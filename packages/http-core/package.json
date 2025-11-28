@@ -1,5 +1,5 @@
 {
-  "name": "ai.matey.http.core",
+  "name": "ai.matey.http-core",
   "version": "1.0.0",
   "description": "Framework-agnostic HTTP core utilities for AI Matey",
   "type": "module",

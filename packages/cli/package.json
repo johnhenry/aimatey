@@ -41,16 +41,8 @@
     "ai.matey.core": "*",
     "ai.matey.errors": "*",
     "ai.matey.utils": "*",
-    "ai.matey.backend.openai": "*",
-    "ai.matey.backend.anthropic": "*",
-    "ai.matey.backend.gemini": "*",
-    "ai.matey.backend.ollama": "*",
-    "ai.matey.backend.mistral": "*",
-    "ai.matey.frontend.openai": "*",
-    "ai.matey.frontend.anthropic": "*",
-    "ai.matey.frontend.gemini": "*",
-    "ai.matey.frontend.ollama": "*",
-    "ai.matey.frontend.mistral": "*"
+    "ai.matey.backend": "*",
+    "ai.matey.frontend": "*"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
