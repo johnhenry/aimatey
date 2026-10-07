@@ -33,6 +33,31 @@
       "timestamp": 0
     }
   },
+  "providerRequest": {
+    "model": "gpt-6-luna",
+    "input": "Subject: Duplicate charge. Body: I was billed twice this month, please refund me today.",
+    "questions": [
+      {
+        "name": "team",
+        "type": "choice",
+        "instructions": "Which team should handle this?",
+        "choices": [
+          {
+            "value": "billing",
+            "description": "invoices, refunds, charges"
+          },
+          {
+            "value": "technical",
+            "description": "bugs, outages"
+          },
+          {
+            "value": "account",
+            "description": "logins, profile changes"
+          }
+        ]
+      }
+    ]
+  },
   "providerResponse": {
     "model": "gpt-6-luna",
     "answers": [
