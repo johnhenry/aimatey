@@ -1,5 +1,12 @@
 # @johnhenry/aimatey-models
 
+## 0.3.2
+
+### Patch Changes
+
+- b9ecb2c: Gemini 4 Argon: standard-tier price is now input 4 / output 20 / cache 0.20 USD per 1M tokens (doubled on 2026-12-01, re-verified 2026-12-06). The expired `pricingEffectiveUntil` note is removed.
+- 049885e: Gemini: add Gemini 4 Carbon (4 / 20 / 0.20 per 1M tokens) and make it the recommended `best` model. Gemini 4 Argon is now `deprecated` with `retiresOn` 2026-12-15 and `successor` gemini-4-carbon: Google routes its API requests to Carbon from that date. Gemini 2.5 Pro's successor is now Carbon. Gemini 3.5 Flash-Lite gains its cached-input price (0.03). Prices re-verified on 2026-12-06 for the current Gemini, Anthropic, OpenAI and DeepSeek models (`pricingAsOf`).
+
 ## 0.3.1
 
 ### Patch Changes
