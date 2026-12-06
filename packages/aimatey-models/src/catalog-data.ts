@@ -39,7 +39,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "claude-opus-5-5": {
           "id": "claude-opus-5-5",
@@ -60,7 +60,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "claude-sonnet-5-5": {
           "id": "claude-sonnet-5-5",
@@ -81,7 +81,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "claude-haiku-5-5": {
           "id": "claude-haiku-5-5",
@@ -103,7 +103,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "claude-fable-5": {
           "id": "claude-fable-5",
@@ -619,7 +619,7 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "gpt-6.1-sol": {
           "id": "gpt-6.1-sol",
@@ -641,7 +641,7 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "gpt-6-luna": {
           "id": "gpt-6-luna",
@@ -663,7 +663,7 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "gpt-6-sol": {
           "id": "gpt-6-sol",
@@ -1210,9 +1210,10 @@ export const CATALOG: ModelCatalog = {
     },
     "gemini": {
       "label": "Google Gemini",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-06",
       "sources": [
         "https://ai.google.dev/gemini-api/docs/models",
+        "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
         "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
         "https://ai.google.dev/gemini-api/docs/pricing",
         "https://ai.google.dev/gemini-api/docs/deprecations"
@@ -1221,12 +1222,12 @@ export const CATALOG: ModelCatalog = {
       "recommended": {
         "default": "gemini-3.8-flash",
         "fast": "gemini-3.5-flash-lite",
-        "best": "gemini-4-argon"
+        "best": "gemini-4-carbon"
       },
       "models": {
-        "gemini-4-argon": {
-          "id": "gemini-4-argon",
-          "name": "Gemini 4 Argon",
+        "gemini-4-carbon": {
+          "id": "gemini-4-carbon",
+          "name": "Gemini 4 Carbon",
           "family": "gemini-4",
           "status": "current",
           "contextWindow": 1048576,
@@ -1237,7 +1238,31 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "pricingAsOf": "2026-12-06",
-          "pricingNote": "Standard tier since 2026-12-01 (was input 2 / output 10 / cache 0.10). Batch/Flex is half (2 / 10 / 0.10). Implicit caching only. Not on the free tier. Output can reach 1,048,576 with long decode.",
+          "pricingNote": "Batch/Flex is half (2 / 10 / 0.10); Priority is 7.20 / 36 / 0.36. Implicit caching only. Not on the free tier. Output can reach 1,048,576 with long decode.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "gemini-4-argon": {
+          "id": "gemini-4-argon",
+          "name": "Gemini 4 Argon",
+          "family": "gemini-4",
+          "status": "deprecated",
+          "retiresOn": "2026-12-15",
+          "successor": "gemini-4-carbon",
+          "contextWindow": 1048576,
+          "maxOutputTokens": 65536,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          },
+          "pricingAsOf": "2026-12-06",
+          "pricingNote": "Standard tier since 2026-12-01 (was input 2 / output 10 / cache 0.10). Batch/Flex is half (2 / 10 / 0.10). Implicit caching only. Not on the free tier.",
+          "notes": "Deprecated by Google. From 2026-12-15 it can no longer be selected in Google AI Studio and API requests are routed to Gemini 4 Carbon, billed at Carbon rates.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1263,7 +1288,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1286,7 +1311,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1297,7 +1322,8 @@ export const CATALOG: ModelCatalog = {
           "status": "current",
           "pricing": {
             "inputPer1M": 0.3,
-            "outputPer1M": 2.5
+            "outputPer1M": 2.5,
+            "cachedInputPer1M": 0.03
           },
           "capabilities": {
             "tools": true,
@@ -1305,7 +1331,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1388,7 +1414,7 @@ export const CATALOG: ModelCatalog = {
           "name": "Gemini 2.5 Pro",
           "family": "gemini-2.5",
           "status": "legacy",
-          "successor": "gemini-4-argon",
+          "successor": "gemini-4-carbon",
           "notes": "Access limited to accounts that already used 2.5 models. Price not captured (tiered by prompt size).",
           "capabilities": {
             "tools": true,
@@ -1769,7 +1795,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 1.2,
             "cachedInputPer1M": 0.006
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "deepseek-v4-pro": {
           "id": "deepseek-v4-pro",
@@ -1789,7 +1815,7 @@ export const CATALOG: ModelCatalog = {
             "vision": false,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-06"
         },
         "deepseek-v4-flash": {
           "id": "deepseek-v4-flash",
