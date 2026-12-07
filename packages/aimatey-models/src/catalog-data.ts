@@ -3,7 +3,7 @@ import type { ModelCatalog } from './types.js';
 
 export const CATALOG: ModelCatalog = {
   "schemaVersion": 1,
-  "generatedOn": "2026-11-02",
+  "generatedOn": "2026-12-07",
   "providers": {
     "anthropic": {
       "label": "Anthropic",
@@ -31,6 +31,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 0.25
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-01",
           "notes": "Most capable; for demanding reasoning and long-horizon agentic work.",
           "capabilities": {
@@ -38,8 +39,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-opus-5-5": {
           "id": "claude-opus-5-5",
@@ -53,14 +53,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-22",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-sonnet-5-5": {
           "id": "claude-sonnet-5-5",
@@ -74,14 +74,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-28",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-haiku-5-5": {
           "id": "claude-haiku-5-5",
@@ -95,6 +95,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Prompts over 100,000 tokens bill at 0.50 / 2.50 (cached 0.05).",
           "retiresNoSoonerThan": "2027-10-07",
           "capabilities": {
@@ -102,8 +103,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-fable-5": {
           "id": "claude-fable-5",
@@ -304,7 +304,7 @@ export const CATALOG: ModelCatalog = {
           "id": "claude-sonnet-4-5-20250929",
           "name": "Claude Sonnet 4.5",
           "family": "claude-sonnet",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-09-30",
           "retiresOn": "2026-11-30",
           "successor": "claude-sonnet-5-5",
@@ -611,6 +611,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 1
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Flagship for complex reasoning.",
           "capabilities": {
             "tools": true,
@@ -618,8 +619,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6.1-sol": {
           "id": "gpt-6.1-sol",
@@ -633,6 +633,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Near-Astra performance at lower cost.",
           "capabilities": {
             "tools": true,
@@ -640,8 +641,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6-luna": {
           "id": "gpt-6-luna",
@@ -655,6 +655,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Most efficient; the documented replacement for gpt-4o-mini / gpt-4.1.",
           "capabilities": {
             "tools": true,
@@ -662,8 +663,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6-sol": {
           "id": "gpt-6-sol",
@@ -1241,8 +1241,8 @@ export const CATALOG: ModelCatalog = {
           "pricingNote": "Batch/Flex is half (2 / 10 / 0.10); Priority is 7.20 / 36 / 0.36. Implicit caching only. Not on the free tier. Output can reach 1,048,576 with long decode.",
           "capabilities": {
             "tools": true,
-            "vision": true,
             "json": true,
+            "vision": true,
             "streaming": true
           }
         },
@@ -1280,6 +1280,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Doubles on 2027-01-01 (1.50 / 7.50 / 0.15).",
           "pricingEffectiveUntil": "2026-12-31",
           "capabilities": {
@@ -1288,7 +1289,6 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1303,6 +1303,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Doubles on 2027-01-01.",
           "pricingEffectiveUntil": "2026-12-31",
           "capabilities": {
@@ -1311,7 +1312,6 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1325,13 +1325,13 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2.5,
             "cachedInputPer1M": 0.03
           },
+          "pricingAsOf": "2026-12-06",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1380,13 +1380,11 @@ export const CATALOG: ModelCatalog = {
           "notes": "Access limited to accounts that already used 2.5 models.",
           "capabilities": {
             "tools": true,
-            "json": true,
             "vision": true,
+            "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
-          "contextWindow": 1048576,
-          "maxOutputTokens": 65535
+          "pricingAsOf": "2026-10-20"
         },
         "gemini-2.5-flash-lite": {
           "id": "gemini-2.5-flash-lite",
@@ -1418,12 +1416,10 @@ export const CATALOG: ModelCatalog = {
           "notes": "Access limited to accounts that already used 2.5 models. Price not captured (tiered by prompt size).",
           "capabilities": {
             "tools": true,
-            "json": true,
             "vision": true,
+            "json": true,
             "streaming": true
-          },
-          "contextWindow": 1048576,
-          "maxOutputTokens": 65536
+          }
         }
       }
     },
@@ -1578,12 +1574,11 @@ export const CATALOG: ModelCatalog = {
           },
           "capabilities": {
             "tools": true,
-            "json": true,
             "vision": true,
+            "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
-          "maxOutputTokens": 230400
+          "pricingAsOf": "2026-10-20"
         },
         "grok-3": {
           "id": "grok-3",
@@ -1809,13 +1804,13 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.96,
             "cachedInputPer1M": 0.044
           },
+          "pricingAsOf": "2026-12-06",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": false,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "deepseek-v4-flash": {
           "id": "deepseek-v4-flash",
@@ -1830,8 +1825,8 @@ export const CATALOG: ModelCatalog = {
             "vision": false,
             "streaming": true
           },
-          "contextWindow": 1048575,
-          "maxOutputTokens": 943717
+          "contextWindow": 1048576,
+          "maxOutputTokens": 393216
         },
         "deepseek-v4-flash-vision-exp": {
           "id": "deepseek-v4-flash-vision-exp",
@@ -1862,8 +1857,8 @@ export const CATALOG: ModelCatalog = {
             "vision": false,
             "streaming": true
           },
-          "contextWindow": 128000,
-          "maxOutputTokens": 16000
+          "contextWindow": 163840,
+          "maxOutputTokens": 16384
         },
         "deepseek-reasoner": {
           "id": "deepseek-reasoner",
