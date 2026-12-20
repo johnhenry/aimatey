@@ -158,7 +158,7 @@ describe('takeTurn through a Bridge and the replay backend', () => {
     expect(heard.claims[0]!.event).toMatchObject({
       interaction: 'hear_from',
       verdict: { status: 'accepted' },
-      params: { speaker: 'wren', claim: 'is_royal_messenger', subject: 'wren', confidence: 0.45 },
+      params: { speaker: 'wren', claim: 'is_royal_messenger', subject: 'wren', confidence: 0.36 },
     });
     expect(engine.serialize()).not.toContain('CASSETTE');
     expect(engine.serialize()).not.toContain('crown');

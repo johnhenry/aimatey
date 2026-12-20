@@ -142,7 +142,11 @@ export {
 } from './turn-context.js';
 
 export {
+  DEFAULT_CLAIM_WEIGHT,
+  DEFAULT_CONFLICT_MARGIN,
   DEFAULT_TURN_METADATA_KEYS,
+  MAX_ERROR_TEXT,
+  MAX_TURN_RETRIES,
   TURN_METADATA,
   takeTurn,
   type ClaimCandidate,

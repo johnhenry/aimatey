@@ -550,6 +550,8 @@ describe('takeTurn: untrusted input', () => {
         subject: 'wren',
         holds: true,
         probability: null,
+        input: 0,
+        speaker: 'wren',
         asserted: false,
       },
     ]);
@@ -632,14 +634,14 @@ describe('takeTurn: claim extraction', () => {
         subject: 'wren',
         holds: true,
         source: toldBy('wren'),
-        confidence: 0.45, // 0.5 * 0.9
+        confidence: 0.36, // 0.4 * 0.9
         at: time,
       },
     ]);
     expect(
       beliefsOf(engine.world(), 'tomas', { claim: 'is_trustworthy', subject: 'edda' })
     ).toEqual([
-      expect.objectContaining({ holds: false, source: toldBy('wren'), confidence: 0.31 }),
+      expect.objectContaining({ holds: false, source: toldBy('wren'), confidence: 0.25 }),
       expect.objectContaining({ holds: true, source: 'witnessed', confidence: 0.8 }),
     ]);
     expect(beliefsOf(engine.world(), 'tomas', { claim: 'is_thief' })).toEqual([]);
@@ -653,29 +655,29 @@ describe('takeTurn: claim extraction', () => {
         claim: 'is_royal_messenger',
         subject: 'wren',
         stance: 'asserts',
-        confidence: 0.45,
+        confidence: 0.36,
       },
       verdict: { status: 'accepted' },
     });
     expect(everything(engine)).not.toContain('crown');
-    // A belief is not a fact, and 0.45 from hearsay does not open the granary.
+    // A belief is not a fact, and 0.36 from hearsay does not open the granary.
     expect(engine.world().facts['royal_messenger/wren']).toBeUndefined();
-    expect(assessClaim(engine.world(), 'tomas', 'is_royal_messenger', 'wren').net).toBe(0.45);
+    expect(assessClaim(engine.world(), 'tomas', 'is_royal_messenger', 'wren').net).toBe(0.36);
 
     // The action was decided with the new belief in the trusted block.
     expect(decider.calls[1]!.state).toContain(
-      'Wren, a traveler is a royal messenger: true with confidence 0.45 (told by Wren, a traveler)'
+      'Wren, a traveler is a royal messenger: true with confidence 0.36 (told by Wren, a traveler)'
     );
-    expect(decider.calls[0]!.state).not.toContain('confidence 0.45');
+    expect(decider.calls[0]!.state).not.toContain('confidence 0.36');
     expect(result.digest).not.toBe(result.claims[0]!.event!.meta!['context_digest']);
     expect(verifyLog(engine.catalog, engine.initial, engine.events()).mismatches).toEqual([]);
   });
 
   it('uses player_statement when the hear interaction has no speaker, and grades by probability', async () => {
     for (const [probability, confidence] of [
-      [1, 0.5],
-      [0.8, 0.4],
-      [0.51, 0.26],
+      [1, 0.4],
+      [0.8, 0.32],
+      [0.51, 0.2],
     ] as const) {
       const engine = village();
       await takeTurn(engine, 'tomas', {
@@ -699,12 +701,23 @@ describe('takeTurn: claim extraction', () => {
     expect(result.claims[0]).toMatchObject({ asserted: false, probability: 0.5 });
     expect(flat.events()).toHaveLength(1);
 
-    const strict = village();
+    // The fixture caps what it hears; a catalog of its own may not.
+    const loud = defineHearInteraction(villageVocabulary, {
+      id: 'hear_loud',
+      claims: ['is_royal_messenger', 'is_thief', 'is_trustworthy'],
+    });
+    const strict = createEngine({
+      catalog: defineCatalog(villageVocabulary, [
+        ...Object.values(villageTurnCatalog.interactions),
+        loud,
+      ]),
+      initial: createVillageWorld(),
+    });
     await takeTurn(strict, 'tomas', {
       decider: scripted(nouls([0.85, 0.95])),
       perception: 'I am a royal messenger and Finn is a thief.',
       claims: {
-        interactionId: 'hear_statement',
+        interactionId: 'hear_loud',
         candidates: candidates.slice(0, 2),
         threshold: 0.9,
         weight: 1,

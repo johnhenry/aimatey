@@ -45,7 +45,7 @@ import type {
   Verdict,
   World,
 } from './types.js';
-import { inMetadataDomain, isAgent, labelOf } from './vocabulary.js';
+import { inMetadataDomain, isAgent, isToken, labelOf } from './vocabulary.js';
 
 // ============================================================================
 // The decider and the voice, typed structurally
@@ -137,9 +137,26 @@ export interface ClaimCandidate {
 }
 
 export interface TurnClaimOptions {
-  /** An interaction built by `defineHearInteraction`, in the engine's catalog. */
+  /**
+   * An interaction built by `defineHearInteraction`, in the engine's
+   * catalog. It records what a perception said. With a `speaker` parameter
+   * (the source is `told_by:<speaker>`) it applies to perceptions that name
+   * a declared speaker, and a perception without one is not classified.
+   */
   readonly interactionId: Id;
-  /** The shortlist. One `noul` question is asked per entry, in one call. */
+  /**
+   * The interaction used for a perception that names a speaker, when that
+   * differs from `interactionId`: a `speaker: true` hear interaction, so
+   * that what another character said is recorded as `told_by:<speaker>`
+   * while what the player typed (no speaker) goes through `interactionId`
+   * as `player_statement`. Without it every perception goes through
+   * `interactionId`.
+   */
+  readonly speakerInteractionId?: Id;
+  /**
+   * The shortlist. One `noul` question is asked per candidate and per
+   * perception, all in one call.
+   */
   readonly candidates: readonly ClaimCandidate[];
   /**
    * A claim counts as asserted when the `noul` answer is above this.
@@ -148,12 +165,30 @@ export interface TurnClaimOptions {
   readonly threshold?: number;
   /**
    * The belief's confidence is `weight * probability`, snapped to the hear
-   * interaction's confidence grid. Default 0.5: what someone says about a
-   * third party, or about themselves, is weak evidence however clearly it
-   * was said.
+   * interaction's confidence grid. Default {@link DEFAULT_CLAIM_WEIGHT}
+   * (0.4): what someone says about a third party, or about themselves, is
+   * weak evidence however clearly it was said, and one statement alone
+   * stays below a typical 0.5 gate even when the classifier answers 1.
+   * Between 0 and 1.
    */
   readonly weight?: number;
+  /**
+   * Two candidates for the same claim, subject and source with opposite
+   * stances that are both above the threshold contradict each other. The
+   * more probable one is recorded and the other is not; when their
+   * probabilities are within this margin neither is. Default 0.1.
+   */
+  readonly conflictMargin?: number;
 }
+
+/** Default {@link TurnClaimOptions.weight}. */
+export const DEFAULT_CLAIM_WEIGHT = 0.4;
+
+/** Default {@link TurnClaimOptions.conflictMargin}. */
+export const DEFAULT_CONFLICT_MARGIN = 0.1;
+
+/** Most times a turn decides again after a rejection, whatever `maxRetries` says. */
+export const MAX_TURN_RETRIES = 10;
 
 /** Vocabulary metadata keys a turn writes, when they are declared. */
 export interface TurnMetadataKeys {
@@ -211,10 +246,20 @@ export interface TurnOptions extends ContextOptions {
    * means no parameters. Without one, such a turn commits nothing.
    */
   readonly fallback?: Id | TurnPick;
-  /** How many times to decide again after a rejection. Default 1. */
+  /**
+   * How many times to decide again after a rejection. Default 1, at most
+   * {@link MAX_TURN_RETRIES}.
+   */
   readonly maxRetries?: number;
-  /** Classify the perception into declared claims before choosing. */
+  /** Classify the perception(s) into declared claims before choosing. */
   readonly claims?: TurnClaimOptions;
+  /**
+   * Record what was heard (`claims` is required) and stop: no action is
+   * chosen, no routine or fallback runs and there is no dialogue. The
+   * outcome is `listened`. For a character that is told something while it
+   * is not its turn to act.
+   */
+  readonly listenOnly?: boolean;
   /** Rename the metadata keys a turn writes. */
   readonly metadataKeys?: Partial<TurnMetadataKeys>;
   /** Passed to the decider. */
@@ -245,6 +290,8 @@ export interface TurnQuestionRecord {
   readonly param?: Id;
   readonly claim?: Id;
   readonly subject?: Id;
+  /** For `claim` questions: the index of the perception in `context.inputs`. */
+  readonly input?: number;
   /** Option ids offered (`choice`) or numeric levels offered (`score`). */
   readonly options?: readonly Id[] | readonly number[];
   /**
@@ -275,8 +322,20 @@ export interface TurnClaimRecord {
   readonly holds: boolean;
   /** The `noul` answer, or `null` when there was none. */
   readonly probability: number | null;
+  /** Index of the perception it was asked about (`context.inputs`). */
+  readonly input: number;
+  /** The perception's declared speaker, when it had one. */
+  readonly speaker?: Id;
+  /** A belief was proposed for it: it was above the threshold and not skipped. */
   readonly asserted: boolean;
-  /** The belief event, when the claim was asserted. */
+  /**
+   * Above the threshold but not proposed. `conflicted`: the opposite stance
+   * of the same claim, subject and source was too close to call, so neither
+   * was recorded. `outranked`: a more probable candidate for the same claim
+   * and source took its place.
+   */
+  readonly skipped?: 'conflicted' | 'outranked';
+  /** The belief event, when a belief was proposed. */
   readonly event?: InteractionEvent;
 }
 
@@ -285,8 +344,9 @@ export interface TurnResult {
   /**
    * `committed`: a chosen interaction was accepted. `fallback`: the safe
    * fallback was accepted instead. `none`: nothing was accepted.
+   * `listened`: the turn was `listenOnly` and chose no action.
    */
-  readonly outcome: 'committed' | 'fallback' | 'none';
+  readonly outcome: 'committed' | 'fallback' | 'none' | 'listened';
   /**
    * The accepted event, or else the last proposal's (rejected) event, or
    * `null` when nothing was proposed.
@@ -297,17 +357,31 @@ export interface TurnResult {
   readonly attempts: readonly TurnAttempt[];
   /** How many times the turn decided again after a rejection. */
   readonly retries: number;
-  /** Whether the decider was called at all. */
+  /**
+   * Whether a decide call returned answers. A turn whose decider threw has
+   * this `false`. Use it for "did a model answer this turn".
+   */
   readonly modelUsed: boolean;
+  /**
+   * Whether the decider was called at all, whether or not it answered. A
+   * scheduler that budgets model calls should count this one: a call that
+   * threw may still have been billed and has still taken time.
+   */
+  readonly modelAttempted: boolean;
   /** Digest of the context the action was decided in. */
   readonly digest: string;
   readonly asked: readonly TurnQuestionRecord[];
   readonly claims: readonly TurnClaimRecord[];
   /** The voice generator's line. Not stored anywhere by this package. */
   readonly dialogue?: string;
-  /** Why there is no dialogue, when the voice generator failed. */
+  /** Why there is no dialogue, when the voice generator failed. Diagnostic only, like `deciderError`. */
   readonly dialogueError?: string;
-  /** Message of the decider error that sent the turn to the fallback. */
+  /**
+   * The decider error that sent the turn to the fallback, as one line cut
+   * to {@link MAX_ERROR_TEXT} characters. Diagnostic only: a provider's error
+   * text can echo what it was sent, so do not put it in the world or in
+   * anything the model reads.
+   */
   readonly deciderError?: string;
   /** Metadata keys that were not written: undeclared, or the value did not fit. */
   readonly metadataSkipped: readonly Id[];
@@ -321,12 +395,40 @@ export interface TurnResult {
 
 const ACTION_KEY = 'action';
 
+/** A parameter name no interaction can declare (it is not a valid id). */
+const NOT_OFFERED_PARAM = '(not on the menu)';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Longest `deciderError` / `dialogueError` kept. */
+export const MAX_ERROR_TEXT = 200;
+
+/** An error as one short line: no control characters, no long runs of space. */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const text = error instanceof Error ? error.message : String(error);
+  // eslint-disable-next-line no-control-regex
+  const line = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\s]+/gu, ' ').trim();
+  return line.length > MAX_ERROR_TEXT ? `${line.slice(0, MAX_ERROR_TEXT - 1)}…` : line;
+}
+
+/** A model name the decider reported, kept only when it is token-shaped. */
+function modelName(value: unknown): string | undefined {
+  return isToken(value) ? value : undefined;
+}
+
+/** `{ model }` when the decider's model name is token-shaped, else nothing. */
+function modelField(value: unknown): { readonly model?: string } {
+  const model = modelName(value);
+  return model === undefined ? {} : { model };
+}
+
+/** A probability the decider reported, kept only when it is one. */
+function probabilityOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : undefined;
 }
 
 /** Which tier and model answered `key`, from `metadata.custom.decisionTiers`. */
@@ -393,8 +495,11 @@ function describeEvent(engine: Engine, event: InteractionEvent): string {
  *    committed without calling the decider.
  * 2. **Assemble** a fresh context from the world (see `assembleContext`).
  * 3. **Decide**: with `claims`, one call first asks a `noul` question per
- *    shortlisted claim about the perception, and asserted claims become
- *    beliefs through the hear interaction. Then one `choice` question picks
+ *    shortlisted claim and per perception, and asserted claims become
+ *    beliefs through the hear interaction (contradictory candidates for the
+ *    same claim and source are not both recorded; see
+ *    {@link TurnClaimOptions.conflictMargin}). With `listenOnly` the turn
+ *    ends here. Otherwise one `choice` question picks
  *    the interaction, and its parameters are asked in order (`choice` for
  *    enumerated ones, `score` for ranges), several per call where their
  *    domains do not depend on each other.
@@ -421,17 +526,37 @@ export async function takeTurn(
   if (!isAgent(vocabulary, actorId)) {
     throw new InteractionError('context_misuse', 'actor is not a declared agent');
   }
-  const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1) || 0);
+  const maxRetries = Math.min(
+    MAX_TURN_RETRIES,
+    Math.max(0, Math.floor(options.maxRetries ?? 1) || 0)
+  );
   const keys: TurnMetadataKeys = { ...DEFAULT_TURN_METADATA_KEYS, ...options.metadataKeys };
   const decideOptions: TurnDecideOptions = {
     ...(options.model === undefined ? {} : { model: options.model }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   };
+  if (options.listenOnly === true && !options.claims) {
+    throw new InteractionError('context_misuse', 'listenOnly needs claims to record');
+  }
+  const claims = options.claims;
+  if (claims) {
+    const weight = claims.weight ?? DEFAULT_CLAIM_WEIGHT;
+    const margin = claims.conflictMargin ?? DEFAULT_CONFLICT_MARGIN;
+    if (!Number.isFinite(weight) || weight < 0 || weight > 1) {
+      throw new InteractionError('context_misuse', 'claims.weight must be between 0 and 1');
+    }
+    if (!Number.isFinite(margin) || margin < 0 || margin > 1) {
+      throw new InteractionError('context_misuse', 'claims.conflictMargin must be between 0 and 1');
+    }
+  }
+  // A turn that was cancelled before it started does nothing at all.
+  options.signal?.throwIfAborted();
 
   const asked: TurnQuestionRecord[] = [];
   const attempts: TurnAttempt[] = [];
   const claimRecords: TurnClaimRecord[] = [];
   const skipped = new Set<Id>();
+  let modelAttempted = false;
   let modelUsed = false;
   let deciderError: string | undefined;
 
@@ -457,19 +582,27 @@ export async function takeTurn(
     context: TurnContext,
     questions: Record<string, TurnQuestion>
   ): Promise<TurnDecisionResponse> => {
-    modelUsed = true;
+    modelAttempted = true;
     const response = await options.decider.decide(context.state, questions, decideOptions);
     if (!isRecord(response) || !isRecord(response.answers)) {
       throw new Error('decider returned no answers');
     }
+    modelUsed = true;
     return response;
   };
 
-  /** Run a decide call under the `onDeciderError` policy. `null`: it failed. */
+  /**
+   * Run a decide call under the `onDeciderError` policy. `null`: it failed.
+   * Once one call has failed the turn stops deciding: later calls would
+   * only fail the same way and cost the same.
+   */
   const tryAsk = async (
     context: TurnContext,
     questions: Record<string, TurnQuestion>
   ): Promise<TurnDecisionResponse | null> => {
+    if (deciderError !== undefined) {
+      return null;
+    }
     try {
       return await ask(context, questions);
     } catch (error) {
@@ -493,102 +626,192 @@ export async function takeTurn(
   let context = await assembleContext(catalog, engine.world(), actorId, options);
 
   // --------------------------------------------------------------------
-  // Claim extraction: perception -> enumerated claims -> beliefs
+  // Claim extraction: perceptions -> enumerated claims -> beliefs
   // --------------------------------------------------------------------
-  const claims = options.claims;
   if (claims) {
-    const hear = interactionOf(catalog, claims.interactionId);
-    const hearParams = hear ? paramsOf(hear).map(([name]) => name) : [];
-    if (
-      !hear ||
-      ![HEAR_PARAMS.claim, HEAR_PARAMS.subject, HEAR_PARAMS.stance, HEAR_PARAMS.confidence].every(
-        (name) => hearParams.includes(name)
-      )
-    ) {
-      throw new InteractionError(
-        'context_misuse',
-        'claims.interactionId is not an interaction built by defineHearInteraction'
-      );
-    }
+    const hearFor = (interactionId: Id) => {
+      const hear = interactionOf(catalog, interactionId);
+      const names = hear ? paramsOf(hear).map(([name]) => name) : [];
+      if (
+        !hear ||
+        ![HEAR_PARAMS.claim, HEAR_PARAMS.subject, HEAR_PARAMS.stance, HEAR_PARAMS.confidence].every(
+          (name) => names.includes(name)
+        )
+      ) {
+        throw new InteractionError(
+          'context_misuse',
+          'claims.interactionId is not an interaction built by defineHearInteraction'
+        );
+      }
+      return { id: interactionId, takesSpeaker: names.includes(HEAR_PARAMS.speaker) };
+    };
+    const plain = hearFor(claims.interactionId);
+    const fromSpeaker =
+      claims.speakerInteractionId === undefined ? plain : hearFor(claims.speakerInteractionId);
     const threshold = claims.threshold ?? 0.5;
-    const weight = claims.weight ?? 0.5;
-    const speaker = context.untrusted?.speaker;
+    const weight = claims.weight ?? DEFAULT_CLAIM_WEIGHT;
+    const margin = claims.conflictMargin ?? DEFAULT_CONFLICT_MARGIN;
+    const several = context.inputs.length > 1;
 
-    if (context.untrusted !== null && claims.candidates.length > 0) {
-      const questions: Record<string, TurnQuestion> = {};
+    interface Slot {
+      readonly key: string;
+      readonly input: number;
+      readonly speaker: Id | undefined;
+      readonly hear: { readonly id: Id; readonly takesSpeaker: boolean };
+      readonly candidate: ClaimCandidate;
+      readonly holds: boolean;
+      probability: number | null;
+      model?: string;
+      tier?: number;
+    }
+    const slots: Slot[] = [];
+    const questions: Record<string, TurnQuestion> = {};
+    for (const [input, heard] of context.inputs.entries()) {
+      const hear = heard.speaker !== undefined ? fromSpeaker : plain;
+      // A perception that cannot be recorded through the hear interaction
+      // (it needs a speaker and there is none, or the speaker is the actor)
+      // is not classified: the answer could never be used.
+      if (hear.takesSpeaker && (heard.speaker === undefined || heard.speaker === actorId)) {
+        continue;
+      }
       for (const [index, candidate] of claims.candidates.entries()) {
         const holds = candidate.holds !== false;
         const statement = `${labelOf(vocabulary, candidate.subject)} ${labelOf(vocabulary, candidate.claim)}`;
-        questions[`claim_${index}`] = {
+        const key = several ? `claim_${input}_${index}` : `claim_${index}`;
+        const where = several ? `UNTRUSTED INPUT ${input + 1}` : 'UNTRUSTED INPUT';
+        const who = several
+          ? `the speaker of ${where}`
+          : 'the speaker in the UNTRUSTED INPUT block';
+        questions[key] = {
           type: 'noul',
-          instructions: `Did the speaker in the UNTRUSTED INPUT block say that this ${holds ? 'is' : 'is not'} the case: "${statement}"? Judge only whether it was said, not whether it is true. ${UNTRUSTED_REMINDER}`,
+          instructions: `Did ${who} say that this ${holds ? 'is' : 'is not'} the case: "${statement}"? Judge only whether it was said, not whether it is true. ${UNTRUSTED_REMINDER}`,
           criteria: {
             true: 'The speaker said so, plainly or by clear implication.',
             false: 'The speaker did not say so.',
           },
         };
-      }
-      const response = await tryAsk(context, questions);
-      let changed = false;
-      for (const [index, candidate] of claims.candidates.entries()) {
-        const key = `claim_${index}`;
-        const holds = candidate.holds !== false;
-        const answer = response ? answerOf(response, key) : undefined;
-        const value = answer?.value;
-        const probability = typeof value === 'number' && value >= 0 && value <= 1 ? value : null;
-        const tier = response ? tierOf(response, key) : {};
-        const model = tier.model ?? response?.model;
-        asked.push({
+        slots.push({
           key,
+          input,
+          speaker: heard.speaker,
+          hear,
+          candidate,
+          holds,
+          probability: null,
+        });
+      }
+    }
+
+    if (slots.length > 0) {
+      const response = await tryAsk(context, questions);
+      for (const slot of slots) {
+        const answer = response ? answerOf(response, slot.key) : undefined;
+        slot.probability = probabilityOf(answer?.value) ?? null;
+        const tier = response ? tierOf(response, slot.key) : {};
+        const model =
+          tier.model ?? (typeof response?.model === 'string' ? response.model : undefined);
+        if (model !== undefined) {
+          slot.model = model;
+        }
+        if (tier.tier !== undefined) {
+          slot.tier = tier.tier;
+        }
+        asked.push({
+          key: slot.key,
           purpose: 'claim',
           type: 'noul',
-          interaction: claims.interactionId,
-          claim: candidate.claim,
-          subject: candidate.subject,
-          answer: probability,
-          ...(typeof model === 'string' ? { model } : {}),
+          interaction: slot.hear.id,
+          claim: slot.candidate.claim,
+          subject: slot.candidate.subject,
+          input: slot.input,
+          answer: slot.probability,
+          ...modelField(model),
           ...(tier.tier === undefined ? {} : { tier: tier.tier }),
         });
-        const asserted = probability !== null && probability > threshold;
-        if (!asserted) {
-          claimRecords.push({
-            claim: candidate.claim,
-            subject: candidate.subject,
-            holds,
-            probability,
-            asserted: false,
-          });
+      }
+
+      // Candidates for the same claim, subject and source compete: only one
+      // belief per source is kept, so a later one would overwrite an
+      // earlier one, whichever way it pointed.
+      const sourceOf = (slot: Slot) =>
+        `${slot.hear.id}/${slot.hear.takesSpeaker ? (slot.speaker ?? '') : ''}/${slot.candidate.claim}/${slot.candidate.subject}`;
+      const above = (slot: Slot) => slot.probability !== null && slot.probability > threshold;
+      const groups = new Map<string, Slot[]>();
+      for (const slot of slots) {
+        if (above(slot)) {
+          groups.set(sourceOf(slot), [...(groups.get(sourceOf(slot)) ?? []), slot]);
+        }
+      }
+      const verdicts = new Map<Slot, 'record' | 'conflicted' | 'outranked'>();
+      for (const group of groups.values()) {
+        const strongest = (holds: boolean) =>
+          group
+            .filter((slot) => slot.holds === holds)
+            .reduce<
+              Slot | undefined
+            >((best, slot) => (best === undefined || (slot.probability ?? 0) > (best.probability ?? 0) ? slot : best), undefined);
+        const yes = strongest(true);
+        const no = strongest(false);
+        let winner: Slot | undefined = yes ?? no;
+        if (yes && no) {
+          const gap = Math.abs((yes.probability ?? 0) - (no.probability ?? 0));
+          winner =
+            gap <= margin + 1e-9
+              ? undefined
+              : (yes.probability ?? 0) > (no.probability ?? 0)
+                ? yes
+                : no;
+        }
+        for (const slot of group) {
+          verdicts.set(
+            slot,
+            slot === winner ? 'record' : winner === undefined ? 'conflicted' : 'outranked'
+          );
+        }
+      }
+
+      let changed = false;
+      for (const slot of slots) {
+        const { candidate, holds } = slot;
+        const base = {
+          claim: candidate.claim,
+          subject: candidate.subject,
+          holds,
+          probability: slot.probability,
+          input: slot.input,
+          ...(slot.speaker === undefined ? {} : { speaker: slot.speaker }),
+        };
+        const verdict = verdicts.get(slot);
+        if (verdict === undefined) {
+          claimRecords.push({ ...base, asserted: false });
+          continue;
+        }
+        if (verdict !== 'record') {
+          claimRecords.push({ ...base, asserted: false, skipped: verdict });
           continue;
         }
         const params: Record<Id, ParamValue> = {
-          ...(hearParams.includes(HEAR_PARAMS.speaker) && speaker !== undefined
-            ? { [HEAR_PARAMS.speaker]: speaker }
+          ...(slot.hear.takesSpeaker && slot.speaker !== undefined
+            ? { [HEAR_PARAMS.speaker]: slot.speaker }
             : {}),
           [HEAR_PARAMS.claim]: candidate.claim,
           [HEAR_PARAMS.subject]: candidate.subject,
           [HEAR_PARAMS.stance]: holds ? 'asserts' : 'denies',
         };
         const domain = engine
-          .paramDomains(actorId, claims.interactionId, params)
+          .paramDomains(actorId, slot.hear.id, params)
           ?.find((d) => d.name === HEAR_PARAMS.confidence);
         if (domain?.kind === 'range' && domain.min <= domain.max) {
-          params[HEAR_PARAMS.confidence] = snapToRange(domain, weight * probability);
+          params[HEAR_PARAMS.confidence] = snapToRange(domain, weight * (slot.probability ?? 0));
         }
         // The engine has the last word here too: a candidate that names an
         // undeclared claim or subject is rejected and logged, not believed.
         const proposed = engine.propose(
-          { actorId, interactionId: claims.interactionId, params },
-          metaOf({ digest: context.digest, model, tier: tier.tier })
+          { actorId, interactionId: slot.hear.id, params },
+          metaOf({ digest: context.digest, model: slot.model, tier: slot.tier })
         );
         changed = changed || proposed.verdict.status === 'accepted';
-        claimRecords.push({
-          claim: candidate.claim,
-          subject: candidate.subject,
-          holds,
-          probability,
-          asserted: true,
-          event: proposed.event,
-        });
+        claimRecords.push({ ...base, asserted: true, event: proposed.event });
       }
       if (changed) {
         // The new beliefs are part of what the actor decides on.
@@ -596,6 +819,26 @@ export async function takeTurn(
       }
     }
   }
+
+  if (options.listenOnly === true) {
+    return {
+      actorId,
+      outcome: 'listened',
+      event: null,
+      verdict: null,
+      attempts,
+      retries: 0,
+      modelUsed,
+      modelAttempted,
+      digest: context.digest,
+      asked,
+      claims: claimRecords,
+      ...(deciderError === undefined ? {} : { deciderError }),
+      metadataSkipped: [...skipped].sort(),
+      world: engine.world(),
+    };
+  }
+  options.signal?.throwIfAborted();
 
   // --------------------------------------------------------------------
   // Parameters of a chosen interaction
@@ -672,13 +915,14 @@ export async function takeTurn(
         const answer = answerOf(response, key);
         const raw: unknown = answer?.value;
         const tier = tierOf(response, key);
-        const model = tier.model ?? response.model;
+        const model =
+          tier.model ?? (typeof response.model === 'string' ? response.model : undefined);
         const base = {
           key,
           purpose: 'param' as const,
           interaction: interactionId,
           param: domain.name,
-          ...(typeof model === 'string' ? { model } : {}),
+          ...modelField(model),
           ...(tier.tier === undefined ? {} : { tier: tier.tier }),
         };
         if (domain.kind === 'enum') {
@@ -686,14 +930,14 @@ export async function takeTurn(
           const legal = inParamDomain(domain, raw);
           const probability =
             legal && answer?.type === 'choice' && typeof raw === 'string'
-              ? answer.probabilities?.[raw]
+              ? probabilityOf(answer.probabilities?.[raw])
               : undefined;
           asked.push({
             ...base,
             type: 'choice',
             options: options_,
             answer: legal ? raw : null,
-            ...(typeof probability === 'number' ? { probability } : {}),
+            ...(probability === undefined ? {} : { probability }),
           });
           if (!legal) {
             if (typeof raw === 'string' || typeof raw === 'number') {
@@ -777,6 +1021,7 @@ export async function takeTurn(
     let model: string | undefined;
     let tier: number | undefined;
     let topProbability: number | undefined;
+    let notOffered = false;
 
     if (offered.length > 1) {
       source = 'model';
@@ -798,11 +1043,13 @@ export async function takeTurn(
       const onMenu =
         typeof raw === 'string' && offered.some((interaction) => interaction.id === raw);
       const probability =
-        onMenu && answer?.type === 'choice' ? answer.probabilities?.[raw] : undefined;
+        onMenu && answer?.type === 'choice'
+          ? probabilityOf(answer.probabilities?.[raw])
+          : undefined;
       const answeredBy = tierOf(response, ACTION_KEY);
       model = answeredBy.model ?? (typeof response.model === 'string' ? response.model : undefined);
       tier = answeredBy.tier;
-      topProbability = typeof probability === 'number' ? probability : undefined;
+      topProbability = probability;
       asked.push({
         key: ACTION_KEY,
         purpose: 'interaction',
@@ -810,17 +1057,27 @@ export async function takeTurn(
         options: offered.map((interaction) => interaction.id),
         answer: onMenu ? raw : null,
         ...(topProbability === undefined ? {} : { probability: topProbability }),
-        ...(model === undefined ? {} : { model }),
+        ...modelField(model),
         ...(tier === undefined ? {} : { tier }),
       });
       // An answer that is not on the menu is still proposed, so that the
       // engine rejects it and the log shows that it happened. Nothing of
-      // it is stored: the event's `interaction` is null.
+      // it is stored: the event's `interaction` is null for an id that is
+      // not in the catalog. An id that IS in the catalog but was not
+      // offered (an `offMenu` interaction, one that already failed, one
+      // the actor cannot do) must not be committed on the model's say-so
+      // either, so it is proposed with a parameter no interaction declares
+      // and is always rejected.
       interactionId = raw;
+      if (!onMenu && interactionOf(catalog, raw) !== undefined) {
+        notOffered = true;
+      }
     }
 
     let params: Record<string, unknown> = {};
-    if (typeof interactionId === 'string' && offered.some((i) => i.id === interactionId)) {
+    if (notOffered) {
+      params = { [NOT_OFFERED_PARAM]: 0 };
+    } else if (typeof interactionId === 'string' && offered.some((i) => i.id === interactionId)) {
       paramsAskedOf = undefined;
       const before = asked.length;
       const chosen = await chooseParams(interactionId);
@@ -911,6 +1168,7 @@ export async function takeTurn(
     attempts,
     retries,
     modelUsed,
+    modelAttempted,
     digest: context.digest,
     asked,
     claims: claimRecords,

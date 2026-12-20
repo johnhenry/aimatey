@@ -23,7 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   context block, decide through a caller-supplied `decide()`, validate and commit with a bounded
   retry and a safe fallback, optional voice). Adds claim extraction into beliefs
   (`defineHearInteraction`), a bounded `token` metadata kind for model ids, `offMenu` interactions
-  and an `onError` hook for catalog functions that throw. Still no dependencies
+  and an `onError` hook for catalog functions that throw. A turn takes several perceptions, can be
+  listen-only, and reports `modelAttempted` apart from `modelUsed`; one heard statement cannot reach
+  a 0.5 gate (default claim weight 0.4, #291). Still no dependencies
 - New package `aimatey-models` (`@johnhenry/aimatey-models`): a data-only model catalog (status with dates
   and successor, recommended defaults, capabilities, context limits, pricing with `pricingAsOf`) with
   `mergeLiveModels`, `successorOf` and `isDeprecated`, a generator, staleness checks, and a weekly
