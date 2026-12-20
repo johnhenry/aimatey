@@ -394,8 +394,10 @@ and rate-limited batch processing.
 `createEmulatedDecisionBackend(chatBackend)` is the typed-decision pattern: wrap any chat backend and
 `Bridge.decide()` works on it through one structured-output call. It is opt-in (nothing in `Bridge` or
 `Router` emulates decisions silently) and returns no `probabilities` or `confidence`, since a chat model
-has no calibrated distribution to report. Answers carry a warning and the backend declares
-`decisionsEmulated: true`.
+has no calibrated distribution to report. A `noul` value is the model's own estimate of the probability
+(graded, not a hard 0 or 1; `noul: 'boolean'` restores that). Answers carry a warning and the backend declares
+`decisionsEmulated: true`. `createEscalatingDecisionBackend([cheap, strong], { policy })` answers with the
+first backend and sends only the uncertain questions to the next.
 
 Decision patterns (all default-off, in `@johnhenry/aimatey-patterns`):
 - `createDecisionEscalation({ fallback, when })`: rerun on a stronger backend (Vercel's `when` contract), plus `decisionBands()` -- pick its thresholds from your own `calibrationReport()`, not defaults.

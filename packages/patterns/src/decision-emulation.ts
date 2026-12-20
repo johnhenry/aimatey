@@ -11,9 +11,13 @@
  * own, so a chat backend only answers `decide()` when you wrap it here. It is
  * also honest about what it is: the answers carry **no** `probabilities` and
  * **no** `confidence`. A chat model has no calibrated distribution to report,
- * and a made-up one would be worse than none. Every response carries a
- * warning and the adapter declares `decisionsEmulated: true`, so callers (and
- * escalation logic) can tell it apart from a real decision model.
+ * and a made-up one would be worse than none. A `noul` answer is the one
+ * graded value: the model is asked for the probability that the answer is
+ * yes, so `value` is a self-reported estimate in `[0, 1]` rather than a hard
+ * 0 or 1 -- uncalibrated, but thresholds and escalation bands have something
+ * to work with. Every response carries a warning and the adapter declares
+ * `decisionsEmulated: true`, so callers (and escalation logic) can tell it
+ * apart from a real decision model.
  *
  * @module
  */
@@ -59,6 +63,24 @@ export interface EmulatedDecisionOptions {
   readonly includeReasoning?: boolean;
 
   /**
+   * How a `noul` question is asked.
+   *
+   * - `'probability'`: the model reports the probability that the answer is
+   *   yes, a number from 0 to 1, and that number is the answer's `value`. It
+   *   is the model's own estimate, not a calibrated probability, but it is
+   *   graded, so `probabilityBetween` rules, decision bands, a decision gate
+   *   and `createEscalatingDecisionBackend` can tell a firm answer from a
+   *   shaky one. A reply of `true` / `false` is still accepted and read as
+   *   1 / 0, with a `response-malformed` warning.
+   * - `'boolean'`: the model answers true or false and `value` is exactly 1
+   *   or 0 (the behaviour before the graded default). No middle ever exists,
+   *   so an uncertain band never matches.
+   *
+   * @default 'probability'
+   */
+  readonly noul?: 'probability' | 'boolean';
+
+  /**
    * Adapter name.
    * @default `${chatBackend.metadata.name}-decisions`
    */
@@ -87,15 +109,22 @@ const JSON_ONLY_INSTRUCTION =
  * One chat call per `decide()`: every question is asked at once, and the
  * response is constrained by a JSON schema generated from the questions
  * (`choice` -> enum of criteria keys, `score` -> enum of level labels,
- * `noul` -> boolean). When the chat backend's `structuredOutput` is
+ * `noul` -> a number, the probability of yes; a boolean with
+ * `noul: 'boolean'`). When the chat backend's `structuredOutput` is
  * `'fallback'` or undeclared, a strict JSON-only instruction is added and
  * the reply is parsed defensively (fences and surrounding prose are
- * tolerated). Near-misses are coerced rather than rejected -- `"true"` /
- * `"false"` (any case) or `1` / `0` for `noul`, a numeric string or number for
- * a `score` index, a trimmed / case-insensitive match for a `choice` key or
- * score label (exact matches always win) -- and each coercion adds a
- * `response-malformed` warning. Any other answer outside its enum rejects
- * with a `ProviderError` naming the question.
+ * tolerated). Near-misses are coerced rather than rejected -- for `noul`, a
+ * boolean, `"true"` / `"false"` (any case), a numeric string, or a
+ * percentage with its sign (`"85%"`); with
+ * `noul: 'boolean'`, `"true"` / `"false"` or `1` / `0`; a numeric string or
+ * number for a `score` index; a trimmed / case-insensitive match for a
+ * `choice` key or score label (exact matches always win) -- and each
+ * coercion adds a `response-malformed` warning. Any other answer outside
+ * its enum or range rejects with a `ProviderError` naming the question.
+ *
+ * The `noul` number carries no `minimum` / `maximum` in the schema: several
+ * providers' strict structured output rejects numeric bounds, so the range
+ * is stated in the description and enforced when the reply is read.
  *
  * `score` is asked as the level *label*, not its index: small models are
  * prone to off-by-one on bare integers, and a label cannot point the wrong
@@ -131,6 +160,14 @@ export function createEmulatedDecisionBackend(
   const multiModal = chat.metadata.capabilities.multiModal === true;
   const nativeStructured = chat.metadata.capabilities.structuredOutput === 'native';
   const includeReasoning = opts.includeReasoning === true;
+  const noulMode: NoulMode = opts.noul ?? 'probability';
+  if (noulMode !== 'probability' && noulMode !== 'boolean') {
+    throw new AdapterError({
+      code: ErrorCode.INVALID_REQUEST,
+      message: `createEmulatedDecisionBackend: noul must be 'probability' or 'boolean', got ${JSON.stringify(opts.noul)}`,
+      isRetryable: false,
+    });
+  }
   const gate = createGate(opts.concurrency ?? 4);
 
   const metadata: AdapterMetadata = {
@@ -176,7 +213,10 @@ export function createEmulatedDecisionBackend(
     const text = JSON.stringify({
       state: request.state,
       questions: Object.fromEntries(
-        Object.entries(request.questions).map(([qName, q]) => [qName, describeQuestion(q)])
+        Object.entries(request.questions).map(([qName, q]) => [
+          qName,
+          describeQuestion(q, noulMode),
+        ])
       ),
     });
     const userContent: string | MessageContent[] = sendImages
@@ -193,7 +233,7 @@ export function createEmulatedDecisionBackend(
       messages,
       responseFormat: {
         type: 'json_schema',
-        schema: buildSchema(request.questions, includeReasoning),
+        schema: buildSchema(request.questions, includeReasoning, noulMode),
         strict: true,
       },
       parameters: { temperature: 0, ...(model && { model }) },
@@ -212,7 +252,7 @@ export function createEmulatedDecisionBackend(
       const { chatRequest, warnings: requestWarnings } = buildChatRequest(request);
       const reply = await gate(() => chat.execute(chatRequest, signal));
 
-      const { answers, coerced } = parseAnswers(request, reply, includeReasoning, name);
+      const { answers, coerced } = parseAnswers(request, reply, includeReasoning, name, noulMode);
 
       const warnings: IRWarning[] = [
         ...(request.metadata.warnings ?? []),
@@ -232,7 +272,12 @@ export function createEmulatedDecisionBackend(
         {
           category: 'capability-emulated',
           severity: 'info',
-          message: `Decisions were emulated by chat backend '${chatName}' through structured output, not answered by a decision model; the answers carry no calibrated probabilities or confidence.`,
+          message: `Decisions were emulated by chat backend '${chatName}' through structured output, not answered by a decision model; the answers carry no calibrated probabilities or confidence${
+            noulMode === 'probability' &&
+            Object.values(request.questions).some((q) => q.type === 'noul')
+              ? " (a noul value is the chat model's own estimate of the probability, not a calibrated one)"
+              : ''
+          }.`,
           field: 'decisions',
           source: name,
         },
@@ -285,7 +330,15 @@ function scoreTokens(criteria: readonly string[]): string[] {
     : criteria.map((label, i) => `${i}: ${label}`);
 }
 
-function describeQuestion(question: IRDecisionQuestion): Record<string, unknown> {
+type NoulMode = 'probability' | 'boolean';
+
+const NOUL_PROBABILITY_DESCRIPTION =
+  'Probability that the answer is yes (true), as a number from 0 to 1: 0 is certainly no, 1 is certainly yes, 0.5 is undecided. Use values in between when the state leaves room for doubt.';
+
+function describeQuestion(
+  question: IRDecisionQuestion,
+  noulMode: NoulMode
+): Record<string, unknown> {
   switch (question.type) {
     case 'choice':
       return {
@@ -305,8 +358,9 @@ function describeQuestion(question: IRDecisionQuestion): Record<string, unknown>
       };
     case 'noul':
       return {
-        type: 'yes_no',
+        type: noulMode === 'probability' ? 'yes_no_probability' : 'yes_no',
         instructions: question.instructions,
+        ...(noulMode === 'probability' && { answer_with: NOUL_PROBABILITY_DESCRIPTION }),
         ...(question.criteria && {
           true_means: question.criteria.true,
           false_means: question.criteria.false,
@@ -315,25 +369,30 @@ function describeQuestion(question: IRDecisionQuestion): Record<string, unknown>
   }
 }
 
-function answerSchema(question: IRDecisionQuestion): JSONSchema {
+function answerSchema(question: IRDecisionQuestion, noulMode: NoulMode): JSONSchema {
   switch (question.type) {
     case 'choice':
       return { type: 'string', enum: Object.keys(question.criteria) };
     case 'score':
       return { type: 'string', enum: scoreTokens(question.criteria) };
     case 'noul':
-      return { type: 'boolean' };
+      // No minimum/maximum: strict structured output on several providers
+      // rejects numeric bounds. The range is enforced in toAnswer().
+      return noulMode === 'probability'
+        ? { type: 'number', description: NOUL_PROBABILITY_DESCRIPTION }
+        : { type: 'boolean' };
   }
 }
 
 function buildSchema(
   questions: IRDecisionRequest['questions'],
-  includeReasoning: boolean
+  includeReasoning: boolean,
+  noulMode: NoulMode
 ): JSONSchema {
   const names = Object.keys(questions);
   const properties = Object.fromEntries(
     names.map((qName) => {
-      const answer = answerSchema(questions[qName]!);
+      const answer = answerSchema(questions[qName]!, noulMode);
       return [
         qName,
         includeReasoning
@@ -435,7 +494,8 @@ function parseAnswers(
   request: IRDecisionRequest,
   reply: IRChatResponse,
   includeReasoning: boolean,
-  backend: string
+  backend: string,
+  noulMode: NoulMode
 ): ParsedAnswers {
   const parsed = extractJSON(replyText(reply));
   if (!isRecord(parsed)) {
@@ -462,7 +522,7 @@ function parseAnswers(
       reasoning = typeof value.reasoning === 'string' ? value.reasoning : undefined;
       value = value.answer;
     }
-    answers[qName] = toAnswer(qName, question, value, reasoning, backend, (note) =>
+    answers[qName] = toAnswer(qName, question, value, reasoning, backend, noulMode, (note) =>
       coerced.push({ question: qName, note })
     );
   }
@@ -482,6 +542,7 @@ function toAnswer(
   value: unknown,
   reasoning: string | undefined,
   backend: string,
+  noulMode: NoulMode,
   onCoerced: (note: string) => void
 ): IRDecisionAnswer {
   const extra = reasoning !== undefined ? { reasoning } : {};
@@ -526,6 +587,20 @@ function toAnswer(
       return { type: 'score', value: index, ...extra };
     }
     case 'noul': {
+      if (noulMode === 'probability') {
+        if (typeof value === 'number' && value >= 0 && value <= 1) {
+          return { type: 'noul', value, ...extra };
+        }
+        const read = looseProbability(value);
+        if (read === undefined) {
+          throw fail(
+            backend,
+            `Emulated answer for question '${qName}' is ${JSON.stringify(value)}, expected a probability from 0 to 1`
+          );
+        }
+        onCoerced(`${JSON.stringify(value)} was read as the probability ${read}`);
+        return { type: 'noul', value: read, ...extra };
+      }
       if (typeof value === 'boolean') {
         return { type: 'noul', value: value ? 1 : 0, ...extra };
       }
@@ -564,6 +639,41 @@ function looseBoolean(value: unknown): boolean | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * A probability given some other way than a number in `[0, 1]`: a boolean or
+ * `"true"` / `"false"` (1 / 0), a numeric string in range, or a percentage
+ * with its sign (`"85%"`). Otherwise undefined.
+ */
+function looseProbability(value: unknown): number | undefined {
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  let n: number;
+  let percent = false;
+  if (typeof value === 'number') {
+    n = value;
+  } else if (typeof value === 'string') {
+    const text = value.trim().toLowerCase();
+    if (text === 'true' || text === 'false') {
+      return text === 'true' ? 1 : 0;
+    }
+    const match = /^(\d+(?:\.\d+)?|\.\d+)\s*(%)?$/.exec(text);
+    if (!match) {
+      return undefined;
+    }
+    n = Number(match[1]);
+    percent = match[2] === '%';
+  } else {
+    return undefined;
+  }
+  // A bare number above 1 is not guessed at: 85 probably means 85%, but 2
+  // could be anything, and a silent hundredfold error is worse than a reject.
+  if (percent) {
+    n /= 100;
+  }
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : undefined;
 }
 
 /** An in-range integer level index given as a number or a numeric string; otherwise undefined. */

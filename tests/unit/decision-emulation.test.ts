@@ -2,7 +2,8 @@
  * createEmulatedDecisionBackend tests (#144)
  *
  * Wraps a chat backend so Bridge.decide() works against it through
- * structured output. Opt-in; returns no probabilities.
+ * structured output. Opt-in; returns no probabilities. A noul answer is a
+ * graded, self-reported probability (#269) unless `noul: 'boolean'`.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -75,7 +76,7 @@ function req(extra: Partial<IRDecisionRequest> = {}): IRDecisionRequest {
 }
 
 const goodReply = JSON.stringify({
-  answers: { team: 'billing', urgent: true, severity: 'high' },
+  answers: { team: 'billing', urgent: 0.9, severity: 'high' },
 });
 
 describe('createEmulatedDecisionBackend', () => {
@@ -115,7 +116,11 @@ describe('createEmulatedDecisionBackend', () => {
     expect(schema.required).toEqual(['answers']);
     const props = schema.properties.answers.properties;
     expect(props.team).toEqual({ type: 'string', enum: ['auth', 'billing', 'other'] });
-    expect(props.urgent).toEqual({ type: 'boolean' });
+    expect(props.urgent).toMatchObject({ type: 'number' });
+    // No numeric bounds: strict structured output on some providers rejects them.
+    expect(props.urgent).not.toHaveProperty('minimum');
+    expect(props.urgent).not.toHaveProperty('maximum');
+    expect(props.urgent.description).toMatch(/probability/i);
     expect(props.severity).toEqual({ type: 'string', enum: ['low', 'medium', 'high'] });
     expect(schema.properties.answers.required).toEqual(['team', 'urgent', 'severity']);
     expect(schema.additionalProperties).toBe(false);
@@ -136,7 +141,7 @@ describe('createEmulatedDecisionBackend', () => {
 
     expect(response.answers).toEqual({
       team: { type: 'choice', value: 'billing' },
-      urgent: { type: 'noul', value: 1 },
+      urgent: { type: 'noul', value: 0.9 },
       severity: { type: 'score', value: 2 },
     });
     for (const answer of Object.values(response.answers)) {
@@ -217,7 +222,7 @@ describe('createEmulatedDecisionBackend', () => {
     );
   });
 
-  it('rejects a non-boolean noul answer, naming the question', async () => {
+  it('rejects a noul answer that is not a probability, naming the question', async () => {
     const bad = JSON.stringify({ answers: { team: 'auth', urgent: 'yes', severity: 'low' } });
     await expect(createEmulatedDecisionBackend(fakeChat(bad)).decide!(req())).rejects.toThrow(
       /'urgent'/
@@ -495,5 +500,121 @@ describe('createEmulatedDecisionBackend: coercing chat-model output (#160)', () 
     const res = await createEmulatedDecisionBackend(chat, { includeReasoning: true }).decide!(req());
     expect(res.answers.urgent).toMatchObject({ type: 'noul', value: 1 });
     expect(res.answers.severity).toMatchObject({ type: 'score', value: 1 });
+  });
+});
+
+describe('createEmulatedDecisionBackend: graded noul (#269)', () => {
+  const noulOnly = {
+    urgent: { type: 'noul', instructions: 'Is it urgent?' },
+  } as const satisfies IRDecisionRequest['questions'];
+  const decideNoul = (
+    value: unknown,
+    opts: Parameters<typeof createEmulatedDecisionBackend>[1] = {}
+  ) =>
+    createEmulatedDecisionBackend(
+      fakeChat(JSON.stringify({ answers: { urgent: value } })),
+      opts
+    ).decide!(req({ questions: noulOnly }));
+
+  it('returns the reported probability as the value, not a hard 0 or 1', async () => {
+    for (const p of [0, 0.07, 0.35, 0.5, 0.82, 1]) {
+      const res = await decideNoul(p);
+      expect(res.answers.urgent).toEqual({ type: 'noul', value: p });
+      expect(res.metadata.warnings?.some((w) => w.category === 'response-malformed')).toBeFalsy();
+      // Still a valid IR response.
+      expect(
+        validateDecisionResponse(req({ questions: noulOnly }), res).filter(
+          (w) => w.severity === 'error'
+        )
+      ).toEqual([]);
+    }
+  });
+
+  it('tells the model what the number means, in the question and the schema', async () => {
+    const chat = fakeChat(JSON.stringify({ answers: { urgent: 0.4 } }));
+    await createEmulatedDecisionBackend(chat).decide!(req({ questions: noulOnly }));
+    const call = chat.calls[0]!;
+    const user = JSON.parse(String(call.messages.find((m) => m.role === 'user')!.content));
+    expect(user.questions.urgent.type).toBe('yes_no_probability');
+    expect(user.questions.urgent.answer_with).toMatch(/0 to 1/);
+    const schema = call.responseFormat!.schema as any;
+    expect(schema.properties.answers.properties.urgent.type).toBe('number');
+  });
+
+  it('still adds no confidence: the value is an estimate, and the warning says so', async () => {
+    const res = await decideNoul(0.6);
+    expect('confidence' in res.answers.urgent!).toBe(false);
+    const emulated = res.metadata.warnings!.find((w) => w.category === 'capability-emulated')!;
+    expect(emulated.message).toMatch(/not a calibrated/);
+  });
+
+  it('coerces a boolean, a numeric string and a signed percentage, with a warning', async () => {
+    for (const [given, want] of [
+      [true, 1],
+      [false, 0],
+      ['true', 1],
+      [' FALSE ', 0],
+      ['0.25', 0.25],
+      ['.5', 0.5],
+      ['85%', 0.85],
+      ['100 %', 1],
+    ] as const) {
+      const res = await decideNoul(given);
+      expect(res.answers.urgent).toEqual({ type: 'noul', value: want });
+      expect(res.metadata.warnings?.some((w) => w.category === 'response-malformed')).toBe(true);
+    }
+  });
+
+  it('rejects anything outside [0, 1] rather than guessing', async () => {
+    for (const bad of [1.5, 85, -0.1, '2', '150%', 'maybe', 'yes', null, [0.5], Number.NaN]) {
+      await expect(decideNoul(bad)).rejects.toThrow(/'urgent'.*probability/s);
+    }
+  });
+
+  it('carries reasoning alongside the graded value', async () => {
+    const chat = fakeChat(
+      JSON.stringify({ answers: { urgent: { reasoning: 'says today', answer: 0.8 } } })
+    );
+    const res = await createEmulatedDecisionBackend(chat, { includeReasoning: true }).decide!(
+      req({ questions: noulOnly })
+    );
+    expect(res.answers.urgent).toEqual({ type: 'noul', value: 0.8, reasoning: 'says today' });
+  });
+
+  describe("noul: 'boolean' keeps the hard 0/1 behaviour", () => {
+    it('asks for a boolean and answers exactly 0 or 1', async () => {
+      const chat = fakeChat(JSON.stringify({ answers: { urgent: true } }));
+      const res = await createEmulatedDecisionBackend(chat, { noul: 'boolean' }).decide!(
+        req({ questions: noulOnly })
+      );
+      const schema = chat.calls[0]!.responseFormat!.schema as any;
+      expect(schema.properties.answers.properties.urgent).toEqual({ type: 'boolean' });
+      const user = JSON.parse(String(chat.calls[0]!.messages.find((m) => m.role === 'user')!.content));
+      expect(user.questions.urgent.type).toBe('yes_no');
+      expect(res.answers.urgent).toEqual({ type: 'noul', value: 1 });
+      expect(res.metadata.warnings?.some((w) => w.category === 'response-malformed')).toBeFalsy();
+      expect((await decideNoul(false, { noul: 'boolean' })).answers.urgent).toEqual({
+        type: 'noul',
+        value: 0,
+      });
+    });
+
+    it('coerces "true" and 1/0 as before, and rejects a fraction', async () => {
+      expect((await decideNoul('true', { noul: 'boolean' })).answers.urgent).toEqual({
+        type: 'noul',
+        value: 1,
+      });
+      expect((await decideNoul(0, { noul: 'boolean' })).answers.urgent).toEqual({
+        type: 'noul',
+        value: 0,
+      });
+      await expect(decideNoul(0.7, { noul: 'boolean' })).rejects.toThrow(/'urgent'/);
+    });
+  });
+
+  it('rejects an unknown noul mode', () => {
+    expect(() =>
+      createEmulatedDecisionBackend(fakeChat('{}'), { noul: 'graded' as never })
+    ).toThrow(/noul/);
   });
 });
