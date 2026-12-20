@@ -1,5 +1,15 @@
 # @johnhenry/aimatey-native-apple
 
+## 0.1.12
+
+### Patch Changes
+
+- Updated dependencies [3945d75]
+- Updated dependencies [274bc8c]
+  - @johnhenry/aimatey-utils@0.7.0
+  - @johnhenry/aimatey-types@0.11.0
+  - @johnhenry/aimatey-errors@0.5.3
+
 ## 0.1.11
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @johnhenry/aimatey-mcp
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [274bc8c]
+  - @johnhenry/aimatey-types@0.11.0
+
 ## 0.3.0
 
 ### Minor Changes

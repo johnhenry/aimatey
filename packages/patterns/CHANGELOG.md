@@ -1,5 +1,27 @@
 # @johnhenry/aimatey-patterns
 
+## 0.3.0
+
+### Minor Changes
+
+- d3d6829: Add `createEscalatingDecisionBackend(tiers, { policy })`: a decision backend that answers with the first tier and sends only the uncertain questions to the next. The policy reads the signals an answer carries (`choice`: top probability, margin between the top two, confidence; `score`: top probability, confidence; `noul`: an uncertain band or confidence) plus an optional `shouldEscalate` callback. `metadata.custom.decisionTiers` says which tier answered each question. `scope: 'request'` reruns every question instead, `onTierError` picks between passing over a failing tier and rejecting, and an abort always rejects. It is a `BackendAdapter`, so `Bridge.decide()`, `decideBatch()` and `createDecisionGate()` use it unchanged. `decisionEscalationReason(answer, policy)` is the pure check.
+
+  **Behaviour change, potentially breaking:** `createEmulatedDecisionBackend` now asks the chat model for the probability that a `noul` answer is yes and returns that number as `value`, where it used to ask true/false and return exactly 1 or 0. Code that compared an emulated `noul` value with `=== 1` / `=== 0` should compare against a threshold, or pass `noul: 'boolean'` to keep the old question and the hard 0/1. The value is the model's own estimate, not a calibrated probability; the `capability-emulated` warning says so. The `noul` JSON schema sent to the chat model is now `{ type: 'number' }` (no `minimum`/`maximum`; the range is checked on the reply), a boolean reply is still accepted as 1/0 with a `response-malformed` warning, and a `probabilityBetween` escalation rule or a decision gate's review band can now match an emulated answer.
+
+- 4e22843: `createEmulatedDecisionBackend`: the chat call's `temperature` is configurable and no longer breaks models that reject it, and the call now has an output-token limit and an optional deadline.
+  - `temperature?: number | null` (default `0`, as before; `null` sends none). The parameter is left out, with a `parameter-unsupported` warning, when the chat backend declares `supportsTemperature: false`, or when the backend rejects a call with an error that identifies `temperature` as unsupported: that call is retried once without it and the model is remembered for the life of the adapter. Before, every decision on such a model (OpenAI `gpt-6-luna`, for one) failed with the provider's 400. `isUnsupportedTemperatureError(error)` is exported. An error about the temperature's value (out of range) is not treated as unsupported and reaches the caller.
+  - `maxOutputTokens?: number | null`. **Behaviour change:** a limit is now sent by default (`parameters.maxTokens`), sized from the questions: 4096 tokens, plus the longest allowed answer per question, plus 256 per question with `includeReasoning`. Before, none was sent and a small model could generate for minutes. Pass `null` to send none. A chat backend that rejects the limit itself as an unsupported parameter is retried once without it (warning `parameter-unsupported`), and the model is remembered, as with `temperature`; an error about the limit's value is not retried. A reply cut off by the limit before it is complete JSON rejects with a `ProviderError` that names `maxOutputTokens`.
+  - `timeoutMs?: number | null` (default: no deadline). When it passes, the chat call is aborted and `decide()` rejects with a `ProviderError` whose code is `PROVIDER_TIMEOUT`; the caller's own abort still rejects with the caller's abort reason, so the two can be told apart.
+
+### Patch Changes
+
+- Updated dependencies [3945d75]
+- Updated dependencies [274bc8c]
+  - @johnhenry/aimatey-utils@0.7.0
+  - @johnhenry/aimatey-core@0.9.0
+  - @johnhenry/aimatey-types@0.11.0
+  - @johnhenry/aimatey-errors@0.5.3
+
 ## 0.2.4
 
 ### Patch Changes

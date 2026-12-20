@@ -1,5 +1,12 @@
 # @johnhenry/aimatey-errors
 
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [274bc8c]
+  - @johnhenry/aimatey-types@0.11.0
+
 ## 0.5.2
 
 ### Patch Changes
