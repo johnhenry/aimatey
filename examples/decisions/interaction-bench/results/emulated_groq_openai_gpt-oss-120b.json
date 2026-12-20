@@ -1,0 +1,927 @@
+{
+ "meta": {
+  "system": "emulated:groq:openai/gpt-oss-120b",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:18:52.501Z",
+  "updatedAt": "2026-12-20T18:38:40.524Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": false,
+  "notes": [
+   "chat emulation over groq openai/gpt-oss-120b",
+   "PARTIAL: stopped at 91 of 220 items when the provider account hit its daily request/token cap; failed items removed"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 777.916708,
+   "inputTokens": 562,
+   "outputTokens": 300,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 626.7471660000001,
+   "inputTokens": 688,
+   "outputTokens": 253,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 827.9599590000003,
+   "inputTokens": 697,
+   "outputTokens": 320,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 723.4177089999998,
+   "inputTokens": 935,
+   "outputTokens": 215,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 757.9732079999994,
+   "inputTokens": 944,
+   "outputTokens": 245,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 787.0418339999999,
+   "inputTokens": 1394,
+   "outputTokens": 386,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1073.202166000001,
+   "inputTokens": 595,
+   "outputTokens": 427,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1139.91075,
+   "inputTokens": 716,
+   "outputTokens": 599,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 918.2846249999993,
+   "inputTokens": 742,
+   "outputTokens": 426,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1042.7212089999994,
+   "inputTokens": 950,
+   "outputTokens": 420,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 899.6167920000007,
+   "inputTokens": 976,
+   "outputTokens": 344,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1035.108959000001,
+   "inputTokens": 1409,
+   "outputTokens": 347,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 857.8290839999972,
+   "inputTokens": 593,
+   "outputTokens": 331,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 835.0920830000032,
+   "inputTokens": 715,
+   "outputTokens": 345,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 777.6351250000007,
+   "inputTokens": 730,
+   "outputTokens": 263,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 762.0668749999968,
+   "inputTokens": 949,
+   "outputTokens": 270,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 592.687957999995,
+   "inputTokens": 964,
+   "outputTokens": 188,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 601.4584590000013,
+   "inputTokens": 1408,
+   "outputTokens": 190,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 826.1901670000079,
+   "inputTokens": 568,
+   "outputTokens": 206,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 857.0502500000002,
+   "inputTokens": 685,
+   "outputTokens": 255,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1232.4236660000024,
+   "inputTokens": 704,
+   "outputTokens": 599,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 767.7130000000034,
+   "inputTokens": 919,
+   "outputTokens": 238,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 701.4746670000022,
+   "inputTokens": 938,
+   "outputTokens": 219,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 955.7474159999983,
+   "inputTokens": 1378,
+   "outputTokens": 335,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 795.6151660000032,
+   "inputTokens": 551,
+   "outputTokens": 253,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1300.2619169999962,
+   "inputTokens": 682,
+   "outputTokens": 581,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1335.2527910000063,
+   "inputTokens": 691,
+   "outputTokens": 732,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1140.5678330000082,
+   "inputTokens": 928,
+   "outputTokens": 527,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1161.0330839999951,
+   "inputTokens": 937,
+   "outputTokens": 442,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 896.7159580000152,
+   "inputTokens": 1387,
+   "outputTokens": 386,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 853.6797089999891,
+   "inputTokens": 561,
+   "outputTokens": 256,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 786.9422090000007,
+   "inputTokens": 688,
+   "outputTokens": 319,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 794.0495419999934,
+   "inputTokens": 708,
+   "outputTokens": 312,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 655.3511669999862,
+   "inputTokens": 934,
+   "outputTokens": 263,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 857.1755839999823,
+   "inputTokens": 954,
+   "outputTokens": 269,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 905.4494579999882,
+   "inputTokens": 1393,
+   "outputTokens": 408,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 599.6017499999998,
+   "inputTokens": 584,
+   "outputTokens": 200,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 605.0166250000184,
+   "inputTokens": 705,
+   "outputTokens": 218,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 758.2155000000203,
+   "inputTokens": 715,
+   "outputTokens": 264,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 629.3612910000084,
+   "inputTokens": 939,
+   "outputTokens": 243,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 676.4817500000063,
+   "inputTokens": 949,
+   "outputTokens": 194,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 823.0939580000122,
+   "inputTokens": 1398,
+   "outputTokens": 278,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 566.1367920000339,
+   "inputTokens": 536,
+   "outputTokens": 166,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 669.4962910000468,
+   "inputTokens": 672,
+   "outputTokens": 245,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 766.7338750000345,
+   "inputTokens": 691,
+   "outputTokens": 255,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 649.7677499999991,
+   "inputTokens": 906,
+   "outputTokens": 235,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 611.0099170000176,
+   "inputTokens": 925,
+   "outputTokens": 243,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 850.3646660000086,
+   "inputTokens": 1365,
+   "outputTokens": 250,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 835.3849589999882,
+   "inputTokens": 560,
+   "outputTokens": 240,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 897.5054590000072,
+   "inputTokens": 691,
+   "outputTokens": 325,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 887.9377080000122,
+   "inputTokens": 722,
+   "outputTokens": 399,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 771.6512090000324,
+   "inputTokens": 934,
+   "outputTokens": 272,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 938.3530840000021,
+   "inputTokens": 965,
+   "outputTokens": 409,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "request_payment",
+   "latencyMs": 848.3769169999869,
+   "inputTokens": 1393,
+   "outputTokens": 396,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 1292.5399159999797,
+   "inputTokens": 550,
+   "outputTokens": 618,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1143.937957999995,
+   "inputTokens": 678,
+   "outputTokens": 532,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 942.0801250000368,
+   "inputTokens": 921,
+   "outputTokens": 451,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1172.9860839999747,
+   "inputTokens": 1380,
+   "outputTokens": 597,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 868.066083999991,
+   "inputTokens": 554,
+   "outputTokens": 365,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1122.4337079999968,
+   "inputTokens": 679,
+   "outputTokens": 529,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 979.2157909999951,
+   "inputTokens": 698,
+   "outputTokens": 484,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 846.1127080000006,
+   "inputTokens": 926,
+   "outputTokens": 370,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1025.7842499999679,
+   "inputTokens": 945,
+   "outputTokens": 552,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 865.3172919999924,
+   "inputTokens": 1385,
+   "outputTokens": 336,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 978.0104580000043,
+   "inputTokens": 544,
+   "outputTokens": 338,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 637.1828749999986,
+   "inputTokens": 674,
+   "outputTokens": 203,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 752.9617080000462,
+   "inputTokens": 697,
+   "outputTokens": 312,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 738.0974580000038,
+   "inputTokens": 914,
+   "outputTokens": 278,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 667.7518330000457,
+   "inputTokens": 937,
+   "outputTokens": 305,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 892.1659579999978,
+   "inputTokens": 1373,
+   "outputTokens": 370,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 577.8991669999668,
+   "inputTokens": 549,
+   "outputTokens": 299,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 975.7925830000313,
+   "inputTokens": 671,
+   "outputTokens": 415,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 860.8316249999916,
+   "inputTokens": 689,
+   "outputTokens": 414,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 654.719124999945,
+   "inputTokens": 914,
+   "outputTokens": 305,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 704.2128749999683,
+   "inputTokens": 932,
+   "outputTokens": 324,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 827.8546659999993,
+   "inputTokens": 1373,
+   "outputTokens": 356,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1019.2627499999944,
+   "inputTokens": 560,
+   "outputTokens": 360,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 678.5259999999544,
+   "inputTokens": 694,
+   "outputTokens": 268,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 997.4157500000438,
+   "inputTokens": 708,
+   "outputTokens": 415,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 795.3989589998964,
+   "inputTokens": 928,
+   "outputTokens": 327,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 761.7707909999881,
+   "inputTokens": 942,
+   "outputTokens": 221,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 772.0379170000087,
+   "inputTokens": 1387,
+   "outputTokens": 387,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 776.210500000001,
+   "inputTokens": 547,
+   "outputTokens": 311,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 642.5273329999764,
+   "inputTokens": 676,
+   "outputTokens": 263,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 717.2575000000652,
+   "inputTokens": 701,
+   "outputTokens": 249,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 794.6023329999298,
+   "inputTokens": 919,
+   "outputTokens": 388,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 767.5493750000605,
+   "inputTokens": 944,
+   "outputTokens": 363,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 755.24916700006,
+   "inputTokens": 1378,
+   "outputTokens": 306,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 892.2554579999996,
+   "inputTokens": 561,
+   "outputTokens": 383,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 1323.8806670000013,
+   "inputTokens": 546,
+   "outputTokens": 583,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 427.52070900000035,
+   "inputTokens": 350,
+   "outputTokens": 127,
+   "costUsd": null,
+   "model": "openai/gpt-oss-120b"
+  }
+ ]
+}

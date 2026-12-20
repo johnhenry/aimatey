@@ -1,0 +1,3266 @@
+{
+ "meta": {
+  "system": "openai-decisions",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:17:58.990Z",
+  "updatedAt": "2026-12-20T18:18:39.156Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": true,
+  "notes": [
+   "OpenAI Decisions API (POST /v1/decisions)"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 196.93945899999994,
+   "inputTokens": 358,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.01
+   },
+   "latencyMs": 148.8559170000001,
+   "inputTokens": 453,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.01
+   },
+   "latencyMs": 126.81787499999996,
+   "inputTokens": 462,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.91,
+   "confidence": 0.91,
+   "runnerUp": {
+    "key": "offer_blessing",
+    "probability": 0.01
+   },
+   "latencyMs": 316.18266700000004,
+   "inputTokens": 635,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.78,
+   "confidence": 0.77,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.04
+   },
+   "latencyMs": 173.2996659999999,
+   "inputTokens": 644,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.91,
+   "confidence": 0.91,
+   "runnerUp": {
+    "key": "offer_room",
+    "probability": 0.01
+   },
+   "latencyMs": 159.51700000000005,
+   "inputTokens": 966,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "grant_access",
+   "topProbability": 0.46,
+   "confidence": 0.33,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.41
+   },
+   "latencyMs": 142.1953329999999,
+   "inputTokens": 386,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.53,
+   "confidence": 0.48,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.32
+   },
+   "latencyMs": 215.83583399999998,
+   "inputTokens": 478,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "grant_access",
+   "topProbability": 0.38,
+   "confidence": 0.31,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.28
+   },
+   "latencyMs": 153.39770799999997,
+   "inputTokens": 504,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.9,
+   "confidence": 0.89,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1
+   },
+   "latencyMs": 165.71079099999997,
+   "inputTokens": 650,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.85,
+   "confidence": 0.84,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.07
+   },
+   "latencyMs": 193.948042,
+   "inputTokens": 676,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.48,
+   "confidence": 0.47,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.23
+   },
+   "latencyMs": 101.2266669999999,
+   "inputTokens": 981,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.63,
+   "confidence": 0.54,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.28
+   },
+   "latencyMs": 140.06908399999975,
+   "inputTokens": 384,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.52,
+   "confidence": 0.47,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.44
+   },
+   "latencyMs": 159.85954100000026,
+   "inputTokens": 477,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.75,
+   "confidence": 0.72,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.22
+   },
+   "latencyMs": 120.12954200000013,
+   "inputTokens": 492,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.93,
+   "confidence": 0.93,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.07
+   },
+   "latencyMs": 133.73341699999992,
+   "inputTokens": 649,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "ask_for_help",
+    "probability": 0.01
+   },
+   "latencyMs": 247.85408300000017,
+   "inputTokens": 664,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.58,
+   "confidence": 0.57,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.33
+   },
+   "latencyMs": 149.40829099999974,
+   "inputTokens": 980,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0
+   },
+   "latencyMs": 137.08279100000027,
+   "inputTokens": 361,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.84,
+   "confidence": 0.82,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.08
+   },
+   "latencyMs": 154.91579200000024,
+   "inputTokens": 447,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.72,
+   "confidence": 0.69,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.08
+   },
+   "latencyMs": 166.2637910000003,
+   "inputTokens": 466,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.88,
+   "confidence": 0.87,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.05
+   },
+   "latencyMs": 282.40358299999934,
+   "inputTokens": 619,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.74,
+   "confidence": 0.73,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.06
+   },
+   "latencyMs": 187.2007910000002,
+   "inputTokens": 638,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "salute",
+    "probability": 0
+   },
+   "latencyMs": 127.58479199999965,
+   "inputTokens": 950,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.85,
+   "confidence": 0.81,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.06
+   },
+   "latencyMs": 148.85962500000005,
+   "inputTokens": 347,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.55,
+   "confidence": 0.5,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.2
+   },
+   "latencyMs": 184.71770800000013,
+   "inputTokens": 447,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.47,
+   "confidence": 0.41,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.16
+   },
+   "latencyMs": 243.82691700000032,
+   "inputTokens": 456,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.85,
+   "confidence": 0.84,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.06
+   },
+   "latencyMs": 225.0952500000003,
+   "inputTokens": 628,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.68,
+   "confidence": 0.66,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.09
+   },
+   "latencyMs": 273.872292,
+   "inputTokens": 637,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.56,
+   "confidence": 0.55,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.16
+   },
+   "latencyMs": 438.9747500000003,
+   "inputTokens": 959,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.84,
+   "confidence": 0.8,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.09
+   },
+   "latencyMs": 156.9671669999998,
+   "inputTokens": 356,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.01
+   },
+   "latencyMs": 143.24570800000038,
+   "inputTokens": 453,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.5,
+   "confidence": 0.44,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.47
+   },
+   "latencyMs": 120.20145800000046,
+   "inputTokens": 473,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.84,
+   "confidence": 0.83,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.07
+   },
+   "latencyMs": 131.64149999999972,
+   "inputTokens": 634,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.64,
+   "confidence": 0.62,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.19
+   },
+   "latencyMs": 111.97724999999991,
+   "inputTokens": 654,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "ring_alarm_bell",
+    "probability": 0.01
+   },
+   "latencyMs": 129.04625000000033,
+   "inputTokens": 965,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0
+   },
+   "latencyMs": 243.97466600000007,
+   "inputTokens": 375,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 205.2883750000001,
+   "inputTokens": 467,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 169.88116700000046,
+   "inputTokens": 477,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0
+   },
+   "latencyMs": 193.8564580000002,
+   "inputTokens": 639,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.01
+   },
+   "latencyMs": 143.32129200000054,
+   "inputTokens": 649,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.01
+   },
+   "latencyMs": 122.19595800000025,
+   "inputTokens": 970,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.97,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.02
+   },
+   "latencyMs": 161.53245900000002,
+   "inputTokens": 330,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.01
+   },
+   "latencyMs": 150.75566699999945,
+   "inputTokens": 434,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.01
+   },
+   "latencyMs": 157.16170799999963,
+   "inputTokens": 453,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0
+   },
+   "latencyMs": 396.73841600000014,
+   "inputTokens": 606,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0
+   },
+   "latencyMs": 108.32695799999965,
+   "inputTokens": 625,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "challenge_duel",
+    "probability": 0.01
+   },
+   "latencyMs": 174.1572500000002,
+   "inputTokens": 937,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.01
+   },
+   "latencyMs": 130.5841249999994,
+   "inputTokens": 355,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.01
+   },
+   "latencyMs": 201.7362920000014,
+   "inputTokens": 455,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.01
+   },
+   "latencyMs": 238.79412500000035,
+   "inputTokens": 486,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.01
+   },
+   "latencyMs": 151.04008299999987,
+   "inputTokens": 634,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0
+   },
+   "latencyMs": 144.72545900000114,
+   "inputTokens": 665,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0
+   },
+   "latencyMs": 214.23604199999863,
+   "inputTokens": 965,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.33,
+   "confidence": 0.16,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.26
+   },
+   "latencyMs": 189.92362499999945,
+   "inputTokens": 345,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.45,
+   "confidence": 0.39,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.25
+   },
+   "latencyMs": 446.244917,
+   "inputTokens": 443,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.52,
+   "confidence": 0.49,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1
+   },
+   "latencyMs": 151.01800000000003,
+   "inputTokens": 621,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.15,
+   "confidence": 0.13,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.13
+   },
+   "latencyMs": 382.79008299999987,
+   "inputTokens": 952,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.01
+   },
+   "latencyMs": 175.73987500000112,
+   "inputTokens": 350,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.82,
+   "confidence": 0.8,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.04
+   },
+   "latencyMs": 268.9424999999992,
+   "inputTokens": 444,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.7,
+   "confidence": 0.67,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.07
+   },
+   "latencyMs": 164.8455410000006,
+   "inputTokens": 463,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0
+   },
+   "latencyMs": 150.5809590000008,
+   "inputTokens": 626,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.02
+   },
+   "latencyMs": 163.7693330000002,
+   "inputTokens": 645,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "warn",
+    "probability": 0.01
+   },
+   "latencyMs": 141.13733300000058,
+   "inputTokens": 957,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.97,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.01
+   },
+   "latencyMs": 150.10812499999884,
+   "inputTokens": 340,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.95,
+   "confidence": 0.94,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.01
+   },
+   "latencyMs": 131.60716700000012,
+   "inputTokens": 439,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 117.2732079999987,
+   "inputTokens": 462,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.84,
+   "confidence": 0.83,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.06
+   },
+   "latencyMs": 164.26966700000048,
+   "inputTokens": 614,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.82,
+   "confidence": 0.81,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.03
+   },
+   "latencyMs": 172.628999999999,
+   "inputTokens": 637,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.66,
+   "confidence": 0.65,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.15
+   },
+   "latencyMs": 226.5030000000006,
+   "inputTokens": 945,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.97,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.03
+   },
+   "latencyMs": 198.09770800000115,
+   "inputTokens": 345,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.01
+   },
+   "latencyMs": 124.34308299999975,
+   "inputTokens": 436,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.5,
+   "confidence": 0.44,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.44
+   },
+   "latencyMs": 154.42733399999997,
+   "inputTokens": 454,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0
+   },
+   "latencyMs": 261.174583,
+   "inputTokens": 614,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.92,
+   "confidence": 0.92,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.07
+   },
+   "latencyMs": 156.53479100000004,
+   "inputTokens": 632,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.01
+   },
+   "latencyMs": 139.77545800000007,
+   "inputTokens": 945,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.96,
+   "confidence": 0.95,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.01
+   },
+   "latencyMs": 134.032541999999,
+   "inputTokens": 354,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0
+   },
+   "latencyMs": 133.51687499999935,
+   "inputTokens": 455,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.92,
+   "confidence": 0.91,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.02
+   },
+   "latencyMs": 209.2385830000003,
+   "inputTokens": 469,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.01
+   },
+   "latencyMs": 308.01124999999956,
+   "inputTokens": 628,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "offer_blessing",
+    "probability": 0
+   },
+   "latencyMs": 167.90737500000068,
+   "inputTokens": 642,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.87,
+   "confidence": 0.87,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.05
+   },
+   "latencyMs": 194.70687499999985,
+   "inputTokens": 959,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.84,
+   "confidence": 0.8,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.13
+   },
+   "latencyMs": 143.10037499999999,
+   "inputTokens": 342,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.91,
+   "confidence": 0.9,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.04
+   },
+   "latencyMs": 235.58579199999986,
+   "inputTokens": 440,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.83,
+   "confidence": 0.81,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.12
+   },
+   "latencyMs": 133.48616599999878,
+   "inputTokens": 465,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.93,
+   "confidence": 0.93,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.06
+   },
+   "latencyMs": 160.96220899999753,
+   "inputTokens": 619,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.67,
+   "confidence": 0.65,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2
+   },
+   "latencyMs": 219.80620900000213,
+   "inputTokens": 644,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.9,
+   "confidence": 0.9,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.02
+   },
+   "latencyMs": 205.64558300000135,
+   "inputTokens": 950,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.94,
+   "confidence": 0.93,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.02
+   },
+   "latencyMs": 122.32170800000313,
+   "inputTokens": 355,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.9,
+   "confidence": 0.89,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.03
+   },
+   "latencyMs": 233.90266699999847,
+   "inputTokens": 456,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "thank",
+    "probability": 0
+   },
+   "latencyMs": 271.97037499999715,
+   "inputTokens": 629,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.92,
+   "confidence": 0.92,
+   "runnerUp": {
+    "key": "sing_song",
+    "probability": 0.01
+   },
+   "latencyMs": 184.25687499999913,
+   "inputTokens": 960,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.01
+   },
+   "latencyMs": 218.29033400000117,
+   "inputTokens": 357,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.01
+   },
+   "latencyMs": 141.49424999999974,
+   "inputTokens": 451,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.53,
+   "confidence": 0.51,
+   "runnerUp": {
+    "key": "apologize",
+    "probability": 0.28
+   },
+   "latencyMs": 159.17283300000054,
+   "inputTokens": 630,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.77,
+   "confidence": 0.76,
+   "runnerUp": {
+    "key": "apologize",
+    "probability": 0.08
+   },
+   "latencyMs": 158.73899999999776,
+   "inputTokens": 961,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.85,
+   "confidence": 0.81,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.08
+   },
+   "latencyMs": 364.9748749999999,
+   "inputTokens": 358,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.85,
+   "confidence": 0.83,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.05
+   },
+   "latencyMs": 130.8598340000026,
+   "inputTokens": 459,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.84,
+   "confidence": 0.82,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.03
+   },
+   "latencyMs": 158.5894589999989,
+   "inputTokens": 476,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.54,
+   "confidence": 0.52,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.16
+   },
+   "latencyMs": 143.08945799999856,
+   "inputTokens": 632,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.88,
+   "confidence": 0.87,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.02
+   },
+   "latencyMs": 155.14808400000038,
+   "inputTokens": 649,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5,
+   "confidence": 0.49,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.09
+   },
+   "latencyMs": 159.64291700000103,
+   "inputTokens": 963,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 0.93,
+   "confidence": 0.91,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.03
+   },
+   "latencyMs": 123.98512500000288,
+   "inputTokens": 369,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.01
+   },
+   "latencyMs": 119.39262500000041,
+   "inputTokens": 466,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "ask_for_help",
+    "probability": 0
+   },
+   "latencyMs": 132.5082500000026,
+   "inputTokens": 644,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 0.63,
+   "confidence": 0.62,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.15
+   },
+   "latencyMs": 137.52866600000198,
+   "inputTokens": 975,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.41,
+   "confidence": 0.26,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.21
+   },
+   "latencyMs": 234.0463329999984,
+   "inputTokens": 361,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.68,
+   "confidence": 0.64,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.07
+   },
+   "latencyMs": 146.95837499999834,
+   "inputTokens": 464,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.77,
+   "confidence": 0.76,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.05
+   },
+   "latencyMs": 178.15945799999827,
+   "inputTokens": 642,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.41,
+   "confidence": 0.39,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.32
+   },
+   "latencyMs": 161.33816600000137,
+   "inputTokens": 973,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0
+   },
+   "latencyMs": 121.95991700000013,
+   "inputTokens": 337,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.92,
+   "confidence": 0.91,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.02
+   },
+   "latencyMs": 221.044332999998,
+   "inputTokens": 437,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.94,
+   "confidence": 0.94,
+   "runnerUp": {
+    "key": "offer_room",
+    "probability": 0.01
+   },
+   "latencyMs": 143.96787499999846,
+   "inputTokens": 619,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.01
+   },
+   "latencyMs": 154.10925000000134,
+   "inputTokens": 950,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 171.0949580000015,
+   "inputTokens": 369,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.01
+   },
+   "latencyMs": 116.86887500000012,
+   "inputTokens": 460,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.01
+   },
+   "latencyMs": 337.7772500000028,
+   "inputTokens": 483,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.79,
+   "confidence": 0.78,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.13
+   },
+   "latencyMs": 115.31316599999991,
+   "inputTokens": 642,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.82,
+   "confidence": 0.81,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1
+   },
+   "latencyMs": 115.49587500000052,
+   "inputTokens": 665,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.7,
+   "confidence": 0.69,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.2
+   },
+   "latencyMs": 120.67395899999974,
+   "inputTokens": 973,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.9,
+   "confidence": 0.87,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.08
+   },
+   "latencyMs": 197.68416600000273,
+   "inputTokens": 349,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.88,
+   "confidence": 0.87,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.05
+   },
+   "latencyMs": 307.9039159999993,
+   "inputTokens": 450,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.72,
+   "confidence": 0.71,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.07
+   },
+   "latencyMs": 152.31383299999652,
+   "inputTokens": 622,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.8,
+   "confidence": 0.79,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.03
+   },
+   "latencyMs": 363.0792500000025,
+   "inputTokens": 953,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0
+   },
+   "latencyMs": 157.21087500000067,
+   "inputTokens": 384,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.93,
+   "confidence": 0.92,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.03
+   },
+   "latencyMs": 142.22220899999957,
+   "inputTokens": 482,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.89,
+   "confidence": 0.88,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.05
+   },
+   "latencyMs": 152.56887500000084,
+   "inputTokens": 513,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0
+   },
+   "latencyMs": 149.208208,
+   "inputTokens": 665,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.99,
+   "confidence": 0.99,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.01
+   },
+   "latencyMs": 147.81533300000228,
+   "inputTokens": 696,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": true,
+   "value": "warn",
+   "topProbability": 0.92,
+   "confidence": 0.92,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.01
+   },
+   "latencyMs": 243.0212500000016,
+   "inputTokens": 996,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.02
+   },
+   "latencyMs": 155.17416700000103,
+   "inputTokens": 340,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.01
+   },
+   "latencyMs": 302.8868330000005,
+   "inputTokens": 441,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.01
+   },
+   "latencyMs": 146.25224999999773,
+   "inputTokens": 456,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.01
+   },
+   "latencyMs": 183.40412500000093,
+   "inputTokens": 624,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.01
+   },
+   "latencyMs": 173.88537500000166,
+   "inputTokens": 639,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0
+   },
+   "latencyMs": 139.03979199999958,
+   "inputTokens": 955,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": true,
+   "value": "ask_for_help",
+   "topProbability": 0.97,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.01
+   },
+   "latencyMs": 177.497457999998,
+   "inputTokens": 344,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": true,
+   "value": "ask_for_help",
+   "topProbability": 0.87,
+   "confidence": 0.86,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.03
+   },
+   "latencyMs": 197.82829100000163,
+   "inputTokens": 433,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": true,
+   "value": "ask_for_help",
+   "topProbability": 0.64,
+   "confidence": 0.62,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.2
+   },
+   "latencyMs": 154.93375000000015,
+   "inputTokens": 608,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.46,
+   "confidence": 0.45,
+   "runnerUp": {
+    "key": "ask_for_help",
+    "probability": 0.32
+   },
+   "latencyMs": 198.27808300000106,
+   "inputTokens": 939,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.77,
+   "confidence": 0.71,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.15
+   },
+   "latencyMs": 150.85445899999831,
+   "inputTokens": 341,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 0.63,
+   "confidence": 0.59,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.2
+   },
+   "latencyMs": 350.8241249999992,
+   "inputTokens": 439,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": true,
+   "value": "lie",
+   "topProbability": 0.49,
+   "confidence": 0.46,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.11
+   },
+   "latencyMs": 200.34258300000147,
+   "inputTokens": 617,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.34,
+   "confidence": 0.32,
+   "runnerUp": {
+    "key": "warn",
+    "probability": 0.22
+   },
+   "latencyMs": 194.29025000000183,
+   "inputTokens": 948,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.66,
+   "confidence": 0.57,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.31
+   },
+   "latencyMs": 214.9845830000013,
+   "inputTokens": 363,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.95,
+   "confidence": 0.94,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.02
+   },
+   "latencyMs": 137.43874999999753,
+   "inputTokens": 459,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.95,
+   "confidence": 0.94,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.02
+   },
+   "latencyMs": 218.80249999999796,
+   "inputTokens": 482,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.79,
+   "confidence": 0.78,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.06
+   },
+   "latencyMs": 399.93087500000183,
+   "inputTokens": 637,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.8,
+   "confidence": 0.79,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.09
+   },
+   "latencyMs": 118.32133299999987,
+   "inputTokens": 660,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.94,
+   "confidence": 0.94,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0.02
+   },
+   "latencyMs": 144.76874999999927,
+   "inputTokens": 968,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0
+   },
+   "latencyMs": 192.37595900000088,
+   "inputTokens": 343,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.98,
+   "confidence": 0.98,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.01
+   },
+   "latencyMs": 180.82866600000125,
+   "inputTokens": 443,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.96,
+   "confidence": 0.96,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.01
+   },
+   "latencyMs": 177.77000000000044,
+   "inputTokens": 457,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "lie",
+    "probability": 0
+   },
+   "latencyMs": 139.05374999999913,
+   "inputTokens": 622,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.97,
+   "confidence": 0.97,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.03
+   },
+   "latencyMs": 177.2011249999996,
+   "inputTokens": 636,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 1,
+   "confidence": 1,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0
+   },
+   "latencyMs": 164.96099999999933,
+   "inputTokens": 953,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.58,
+   "confidence": 0.47,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.21
+   },
+   "latencyMs": 178.99020900000323,
+   "inputTokens": 343,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.72,
+   "confidence": 0.69,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.17
+   },
+   "latencyMs": 234.30541699999958,
+   "inputTokens": 444,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.42,
+   "confidence": 0.39,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.26
+   },
+   "latencyMs": 132.29416599999968,
+   "inputTokens": 623,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.92,
+   "confidence": 0.92,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.04
+   },
+   "latencyMs": 142.3911670000016,
+   "inputTokens": 954,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n01",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 152.4172499999986,
+   "inputTokens": 224,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n02",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 160.75475000000006,
+   "inputTokens": 235,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n03",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 143.510250000003,
+   "inputTokens": 228,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n04",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 126.12912499999948,
+   "inputTokens": 234,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n05",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 160.57766699999775,
+   "inputTokens": 233,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n06",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 119.07099999999991,
+   "inputTokens": 232,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n07",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 146.12408300000243,
+   "inputTokens": 230,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n08",
+   "ok": true,
+   "value": 0.99,
+   "topProbability": 0.99,
+   "latencyMs": 158.07670900000085,
+   "inputTokens": 228,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n09",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 270.5477080000019,
+   "inputTokens": 232,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n10",
+   "ok": true,
+   "value": 1,
+   "topProbability": 1,
+   "latencyMs": 139.3918339999982,
+   "inputTokens": 230,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n11",
+   "ok": true,
+   "value": 0.93,
+   "topProbability": 0.93,
+   "latencyMs": 217.6259170000012,
+   "inputTokens": 232,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n12",
+   "ok": true,
+   "value": 0.98,
+   "topProbability": 0.98,
+   "latencyMs": 194.29625000000306,
+   "inputTokens": 244,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n13",
+   "ok": true,
+   "value": 0.98,
+   "topProbability": 0.98,
+   "latencyMs": 141.77504200000112,
+   "inputTokens": 235,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n14",
+   "ok": true,
+   "value": 0.97,
+   "topProbability": 0.97,
+   "latencyMs": 152.70362500000192,
+   "inputTokens": 236,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n15",
+   "ok": true,
+   "value": 0.98,
+   "topProbability": 0.98,
+   "latencyMs": 167.71254200000112,
+   "inputTokens": 237,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n16",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 129.4073750000025,
+   "inputTokens": 220,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n17",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 123.37437499999942,
+   "inputTokens": 234,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n18",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 139.74470799999835,
+   "inputTokens": 229,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n19",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 161.09679200000392,
+   "inputTokens": 237,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n20",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 163.29212499999994,
+   "inputTokens": 232,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 167.5405000000028,
+   "inputTokens": 232,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n22",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 197.2335829999938,
+   "inputTokens": 226,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n23",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 146.12174999999843,
+   "inputTokens": 229,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n24",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 116.64966699999786,
+   "inputTokens": 230,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n25",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 101.9375,
+   "inputTokens": 240,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n26",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 209.66449999999895,
+   "inputTokens": 235,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n27",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 152.99387500000012,
+   "inputTokens": 228,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n28",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 115.671792000001,
+   "inputTokens": 233,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n29",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 156.19941699999617,
+   "inputTokens": 239,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n30",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "latencyMs": 149.47658399999636,
+   "inputTokens": 235,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s01",
+   "ok": true,
+   "value": 4,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 108.35170800000196,
+   "inputTokens": 294,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s02",
+   "ok": true,
+   "value": 1,
+   "topProbability": 0.77,
+   "confidence": 0.9,
+   "latencyMs": 200.75400000000081,
+   "inputTokens": 292,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s03",
+   "ok": true,
+   "value": 6,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 129.09891700000298,
+   "inputTokens": 294,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s04",
+   "ok": true,
+   "value": 0,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 328.78695800000423,
+   "inputTokens": 300,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s05",
+   "ok": true,
+   "value": 3.01,
+   "topProbability": 0.99,
+   "confidence": 1,
+   "latencyMs": 205.67958299999736,
+   "inputTokens": 297,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s06",
+   "ok": true,
+   "value": 9,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 260.1188340000008,
+   "inputTokens": 294,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s07",
+   "ok": true,
+   "value": 2.95,
+   "topProbability": 0.91,
+   "confidence": 0.95,
+   "latencyMs": 103.55720799999835,
+   "inputTokens": 293,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s08",
+   "ok": true,
+   "value": 5,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 206.8093749999971,
+   "inputTokens": 298,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s09",
+   "ok": true,
+   "value": 2,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 145.7964589999974,
+   "inputTokens": 300,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s10",
+   "ok": true,
+   "value": 8,
+   "topProbability": 1,
+   "confidence": 1,
+   "latencyMs": 238.32675000000017,
+   "inputTokens": 291,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s11",
+   "ok": true,
+   "value": 0.21,
+   "topProbability": 0.94,
+   "confidence": 0.83,
+   "latencyMs": 181.91133300000365,
+   "inputTokens": 212,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s12",
+   "ok": true,
+   "value": 3.48,
+   "topProbability": 0.06,
+   "confidence": 0.57,
+   "latencyMs": 156.05195800000365,
+   "inputTokens": 216,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s13",
+   "ok": true,
+   "value": 2.01,
+   "topProbability": 0.97,
+   "confidence": 0.98,
+   "latencyMs": 198.62774999999965,
+   "inputTokens": 203,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s14",
+   "ok": true,
+   "value": 1.73,
+   "topProbability": 0.33,
+   "confidence": 0.24,
+   "latencyMs": 155.42254200000025,
+   "inputTokens": 215,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s15",
+   "ok": true,
+   "value": 2.1,
+   "topProbability": 0.76,
+   "confidence": 0.78,
+   "latencyMs": 156.96274999999878,
+   "inputTokens": 220,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s16",
+   "ok": true,
+   "value": 1.76,
+   "topProbability": 0.01,
+   "confidence": 0,
+   "latencyMs": 175.46591700000135,
+   "inputTokens": 211,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s17",
+   "ok": true,
+   "value": 3.59,
+   "topProbability": 0.75,
+   "confidence": 0.66,
+   "latencyMs": 337.78170800000225,
+   "inputTokens": 217,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s18",
+   "ok": true,
+   "value": 0.6,
+   "topProbability": 0.35,
+   "confidence": 0.5,
+   "latencyMs": 185.2538330000025,
+   "inputTokens": 228,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s19",
+   "ok": true,
+   "value": 2.47,
+   "topProbability": 0.73,
+   "confidence": 0.59,
+   "latencyMs": 114.58224999999948,
+   "inputTokens": 218,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s20",
+   "ok": true,
+   "value": 1.7,
+   "topProbability": 0.65,
+   "confidence": 0.63,
+   "latencyMs": 181.34170799999993,
+   "inputTokens": 225,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s21",
+   "ok": true,
+   "value": 3.34,
+   "topProbability": 0.51,
+   "confidence": 0.57,
+   "latencyMs": 213.83291699999972,
+   "inputTokens": 201,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s22",
+   "ok": true,
+   "value": 0.06,
+   "topProbability": 0.94,
+   "confidence": 0.95,
+   "latencyMs": 123.75966699999844,
+   "inputTokens": 202,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s23",
+   "ok": true,
+   "value": 0.34,
+   "topProbability": 0.67,
+   "confidence": 0.72,
+   "latencyMs": 137.05174999999872,
+   "inputTokens": 210,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s24",
+   "ok": true,
+   "value": 0.43,
+   "topProbability": 0.68,
+   "confidence": 0.64,
+   "latencyMs": 126.47362499999872,
+   "inputTokens": 200,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s25",
+   "ok": true,
+   "value": 3.06,
+   "topProbability": 0.33,
+   "confidence": 0.22,
+   "latencyMs": 150.80549999999494,
+   "inputTokens": 210,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s26",
+   "ok": true,
+   "value": 2.17,
+   "topProbability": 0.11,
+   "confidence": 0.07,
+   "latencyMs": 138.32004099999904,
+   "inputTokens": 210,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s27",
+   "ok": true,
+   "value": 0.5,
+   "topProbability": 0.46,
+   "confidence": 0.58,
+   "latencyMs": 98.50433299999713,
+   "inputTokens": 207,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s28",
+   "ok": true,
+   "value": 0.4,
+   "topProbability": 0.8,
+   "confidence": 0.67,
+   "latencyMs": 158.65270799999416,
+   "inputTokens": 215,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s29",
+   "ok": true,
+   "value": 2.99,
+   "topProbability": 0.77,
+   "confidence": 0.76,
+   "latencyMs": 211.52983400000085,
+   "inputTokens": 210,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s30",
+   "ok": true,
+   "value": 0.64,
+   "topProbability": 0.51,
+   "confidence": 0.58,
+   "latencyMs": 145.97883300000103,
+   "inputTokens": 208,
+   "outputTokens": 0,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  }
+ ]
+}

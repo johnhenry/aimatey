@@ -1,0 +1,2216 @@
+{
+ "meta": {
+  "system": "emulated:openai-notemp:gpt-6-luna",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:29:14.079Z",
+  "updatedAt": "2026-12-20T18:31:39.284Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 2,
+  "complete": true,
+  "notes": [
+   "chat emulation over openai-notemp gpt-6-luna"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1132.150625,
+   "inputTokens": 426,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 967.9234170000002,
+   "inputTokens": 552,
+   "outputTokens": 33,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1124.9185830000001,
+   "inputTokens": 561,
+   "outputTokens": 44,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1077.8860410000002,
+   "inputTokens": 799,
+   "outputTokens": 49,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1157.4345830000002,
+   "inputTokens": 808,
+   "outputTokens": 64,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1782.3501250000004,
+   "inputTokens": 1258,
+   "outputTokens": 55,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1235.5895,
+   "inputTokens": 459,
+   "outputTokens": 57,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1238.7915839999996,
+   "inputTokens": 580,
+   "outputTokens": 82,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1190.1666249999998,
+   "inputTokens": 606,
+   "outputTokens": 53,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1360.7402500000007,
+   "inputTokens": 814,
+   "outputTokens": 61,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1653.525375000001,
+   "inputTokens": 840,
+   "outputTokens": 167,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1255.0782500000005,
+   "inputTokens": 1273,
+   "outputTokens": 70,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1234.917875000001,
+   "inputTokens": 457,
+   "outputTokens": 86,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1879.1335839999992,
+   "inputTokens": 579,
+   "outputTokens": 152,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1795.9342080000006,
+   "inputTokens": 594,
+   "outputTokens": 68,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1172.4246669999993,
+   "inputTokens": 813,
+   "outputTokens": 85,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 2210.2718750000004,
+   "inputTokens": 828,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 858.2870839999996,
+   "inputTokens": 1272,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1045.1237920000003,
+   "inputTokens": 432,
+   "outputTokens": 31,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1585.8257919999996,
+   "inputTokens": 549,
+   "outputTokens": 78,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1156.8476249999985,
+   "inputTokens": 568,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1309.7472500000003,
+   "inputTokens": 783,
+   "outputTokens": 66,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1239.374125000002,
+   "inputTokens": 802,
+   "outputTokens": 76,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1118.0090419999979,
+   "inputTokens": 1242,
+   "outputTokens": 51,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1059.8814579999998,
+   "inputTokens": 415,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1177.6942090000011,
+   "inputTokens": 546,
+   "outputTokens": 64,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1438.4328750000022,
+   "inputTokens": 555,
+   "outputTokens": 94,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1639.2975000000006,
+   "inputTokens": 792,
+   "outputTokens": 123,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 2319.365791,
+   "inputTokens": 801,
+   "outputTokens": 181,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1158.9845829999977,
+   "inputTokens": 1251,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 857.8322919999991,
+   "inputTokens": 425,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 957.6113750000004,
+   "inputTokens": 552,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1920.7242499999993,
+   "inputTokens": 572,
+   "outputTokens": 182,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 959.5534160000025,
+   "inputTokens": 798,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1238.0639579999988,
+   "inputTokens": 818,
+   "outputTokens": 96,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1077.3791249999995,
+   "inputTokens": 1257,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 899.3696249999994,
+   "inputTokens": 448,
+   "outputTokens": 30,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 919.3409170000014,
+   "inputTokens": 569,
+   "outputTokens": 30,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 877.4685830000017,
+   "inputTokens": 579,
+   "outputTokens": 30,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 939.8485830000027,
+   "inputTokens": 803,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1139.2350000000006,
+   "inputTokens": 813,
+   "outputTokens": 48,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 699.328375000001,
+   "inputTokens": 1262,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 823.6385840000003,
+   "inputTokens": 400,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 2187.220458,
+   "inputTokens": 536,
+   "outputTokens": 27,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 815.0043750000004,
+   "inputTokens": 555,
+   "outputTokens": 48,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 951.148957999998,
+   "inputTokens": 770,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 888.2910420000007,
+   "inputTokens": 789,
+   "outputTokens": 29,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 895.7303749999992,
+   "inputTokens": 1229,
+   "outputTokens": 29,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 879.9981670000016,
+   "inputTokens": 424,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 955.8005830000002,
+   "inputTokens": 555,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1479.177125000002,
+   "inputTokens": 586,
+   "outputTokens": 125,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1155.450582999998,
+   "inputTokens": 798,
+   "outputTokens": 33,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1299.338625000004,
+   "inputTokens": 829,
+   "outputTokens": 51,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 899.4402499999997,
+   "inputTokens": 1257,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 1017.9810840000064,
+   "inputTokens": 414,
+   "outputTokens": 72,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1897.347084000001,
+   "inputTokens": 542,
+   "outputTokens": 134,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1356.949625000001,
+   "inputTokens": 785,
+   "outputTokens": 97,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 2139.717083000003,
+   "inputTokens": 1244,
+   "outputTokens": 152,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 879.5090829999972,
+   "inputTokens": 418,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1018.9363749999975,
+   "inputTokens": 543,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1978.862709000001,
+   "inputTokens": 562,
+   "outputTokens": 193,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1079.0893750000032,
+   "inputTokens": 790,
+   "outputTokens": 54,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2177.897416,
+   "inputTokens": 809,
+   "outputTokens": 172,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 957.737000000001,
+   "inputTokens": 1249,
+   "outputTokens": 44,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1280.1477920000034,
+   "inputTokens": 408,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 839.4206249999988,
+   "inputTokens": 538,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 2839.335041999999,
+   "inputTokens": 561,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1057.5312919999997,
+   "inputTokens": 778,
+   "outputTokens": 53,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1099.736499999999,
+   "inputTokens": 801,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 978.9107919999951,
+   "inputTokens": 1237,
+   "outputTokens": 52,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 937.4968330000047,
+   "inputTokens": 413,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 952.4802920000002,
+   "inputTokens": 535,
+   "outputTokens": 51,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1678.5543340000004,
+   "inputTokens": 553,
+   "outputTokens": 74,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1388.0325420000008,
+   "inputTokens": 778,
+   "outputTokens": 67,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1697.328125,
+   "inputTokens": 796,
+   "outputTokens": 107,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1396.7230419999978,
+   "inputTokens": 1237,
+   "outputTokens": 63,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1100.125,
+   "inputTokens": 424,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 759.2359169999982,
+   "inputTokens": 558,
+   "outputTokens": 27,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 818.3678329999966,
+   "inputTokens": 572,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 854.6708750000034,
+   "inputTokens": 792,
+   "outputTokens": 33,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1260.7050420000014,
+   "inputTokens": 806,
+   "outputTokens": 44,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1276.4541250000038,
+   "inputTokens": 1251,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1096.9462500000009,
+   "inputTokens": 411,
+   "outputTokens": 55,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1098.8721670000014,
+   "inputTokens": 540,
+   "outputTokens": 57,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1259.5274580000041,
+   "inputTokens": 565,
+   "outputTokens": 48,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1458.4969580000034,
+   "inputTokens": 783,
+   "outputTokens": 60,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1318.1553339999955,
+   "inputTokens": 808,
+   "outputTokens": 56,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1642.2668340000018,
+   "inputTokens": 1242,
+   "outputTokens": 47,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 798.6097920000029,
+   "inputTokens": 425,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 856.5792499999952,
+   "inputTokens": 559,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 917.8134169999976,
+   "inputTokens": 793,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1198.807166999999,
+   "inputTokens": 1252,
+   "outputTokens": 45,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1043.0091249999969,
+   "inputTokens": 426,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 978.2303749999992,
+   "inputTokens": 551,
+   "outputTokens": 41,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1116.1453330000004,
+   "inputTokens": 794,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 957.7314169999954,
+   "inputTokens": 1253,
+   "outputTokens": 51,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1019.3622079999986,
+   "inputTokens": 428,
+   "outputTokens": 66,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1182.836166000001,
+   "inputTokens": 562,
+   "outputTokens": 47,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1439.1378750000003,
+   "inputTokens": 579,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1015.9931250000009,
+   "inputTokens": 796,
+   "outputTokens": 56,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 775.7136249999967,
+   "inputTokens": 813,
+   "outputTokens": 42,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1459.4278750000012,
+   "inputTokens": 1255,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 782.1944999999978,
+   "inputTokens": 439,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1133.4753329999949,
+   "inputTokens": 565,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1120.5413750000007,
+   "inputTokens": 808,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 773.5095419999998,
+   "inputTokens": 1267,
+   "outputTokens": 32,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 2105.041207999995,
+   "inputTokens": 428,
+   "outputTokens": 237,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1544.8220419999998,
+   "inputTokens": 563,
+   "outputTokens": 110,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1680.233666,
+   "inputTokens": 806,
+   "outputTokens": 102,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1453.8738750000048,
+   "inputTokens": 1265,
+   "outputTokens": 119,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 617.5103750000126,
+   "inputTokens": 405,
+   "outputTokens": 26,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 905.3238750000019,
+   "inputTokens": 536,
+   "outputTokens": 26,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1123.2246670000022,
+   "inputTokens": 783,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 990.9619589999929,
+   "inputTokens": 1242,
+   "outputTokens": 26,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1093.528833000004,
+   "inputTokens": 438,
+   "outputTokens": 38,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1101.4946659999987,
+   "inputTokens": 559,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1038.6722919999884,
+   "inputTokens": 582,
+   "outputTokens": 29,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2519.1096670000115,
+   "inputTokens": 806,
+   "outputTokens": 77,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1179.4072500000038,
+   "inputTokens": 829,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2179.705833,
+   "inputTokens": 1265,
+   "outputTokens": 171,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1028.052250000008,
+   "inputTokens": 418,
+   "outputTokens": 38,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1216.0490830000053,
+   "inputTokens": 552,
+   "outputTokens": 45,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1110.0027499999997,
+   "inputTokens": 786,
+   "outputTokens": 56,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 10080.591082999992,
+   "inputTokens": 1245,
+   "outputTokens": 45,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1047.466082999992,
+   "inputTokens": 451,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1038.1074579999986,
+   "inputTokens": 579,
+   "outputTokens": 33,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 980.8923749999958,
+   "inputTokens": 610,
+   "outputTokens": 42,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1117.072125000006,
+   "inputTokens": 829,
+   "outputTokens": 42,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1082.0530419999996,
+   "inputTokens": 860,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1136.5792089999886,
+   "inputTokens": 1288,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 997.6217920000054,
+   "inputTokens": 407,
+   "outputTokens": 38,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 998.2307919999876,
+   "inputTokens": 541,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1093.9869580000086,
+   "inputTokens": 556,
+   "outputTokens": 28,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1451.38291700001,
+   "inputTokens": 788,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2219.831083000012,
+   "inputTokens": 803,
+   "outputTokens": 67,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1347.0837500000052,
+   "inputTokens": 1247,
+   "outputTokens": 63,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 933.8922909999965,
+   "inputTokens": 413,
+   "outputTokens": 45,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 1114.5740829999995,
+   "inputTokens": 532,
+   "outputTokens": 42,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 923.3457919999928,
+   "inputTokens": 772,
+   "outputTokens": 50,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 1063.2641250000015,
+   "inputTokens": 1231,
+   "outputTokens": 51,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 1040.3098750000063,
+   "inputTokens": 410,
+   "outputTokens": 56,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 2157.5288750000036,
+   "inputTokens": 538,
+   "outputTokens": 192,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 2178.279666000002,
+   "inputTokens": 781,
+   "outputTokens": 182,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 2296.4827499999956,
+   "inputTokens": 1240,
+   "outputTokens": 219,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1449.1242920000077,
+   "inputTokens": 432,
+   "outputTokens": 83,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1147.1845829999947,
+   "inputTokens": 558,
+   "outputTokens": 94,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1301.7172920000012,
+   "inputTokens": 581,
+   "outputTokens": 95,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1209.6177079999907,
+   "inputTokens": 801,
+   "outputTokens": 94,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1326.0846250000031,
+   "inputTokens": 824,
+   "outputTokens": 83,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1968.2337499999994,
+   "inputTokens": 1260,
+   "outputTokens": 138,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3190.574166999999,
+   "inputTokens": 412,
+   "outputTokens": 28,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1141.6967500000028,
+   "inputTokens": 543,
+   "outputTokens": 66,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1076.7885839999944,
+   "inputTokens": 557,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 959.3989169999986,
+   "inputTokens": 786,
+   "outputTokens": 44,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1000.1051250000019,
+   "inputTokens": 800,
+   "outputTokens": 45,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 863.2402500000026,
+   "inputTokens": 1245,
+   "outputTokens": 39,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1276.8941659999982,
+   "inputTokens": 410,
+   "outputTokens": 75,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1239.4628749999974,
+   "inputTokens": 544,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1206.315082999994,
+   "inputTokens": 787,
+   "outputTokens": 75,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1411.9191249999858,
+   "inputTokens": 1246,
+   "outputTokens": 47,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n01",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1252.4605829999928,
+   "inputTokens": 206,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 941.6307919999963,
+   "inputTokens": 217,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n03",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 978.0088749999995,
+   "inputTokens": 210,
+   "outputTokens": 41,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n04",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1139.203250000006,
+   "inputTokens": 216,
+   "outputTokens": 31,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n05",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 2820.3944169999886,
+   "inputTokens": 215,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n06",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 914.0519580000109,
+   "inputTokens": 214,
+   "outputTokens": 38,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n07",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 999.5134160000016,
+   "inputTokens": 212,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n08",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1022.0074999999924,
+   "inputTokens": 210,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n09",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1116.655666999999,
+   "inputTokens": 214,
+   "outputTokens": 44,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n10",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1057.0737090000039,
+   "inputTokens": 212,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n11",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1219.0336249999964,
+   "inputTokens": 214,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n12",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1137.9315829999978,
+   "inputTokens": 226,
+   "outputTokens": 46,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n13",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 877.8055409999943,
+   "inputTokens": 217,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n14",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1007.406084000002,
+   "inputTokens": 218,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n15",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1138.1965829999972,
+   "inputTokens": 219,
+   "outputTokens": 38,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n16",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 888.0952499999985,
+   "inputTokens": 202,
+   "outputTokens": 31,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n17",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1019.2040829999896,
+   "inputTokens": 216,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n18",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 952.4847080000036,
+   "inputTokens": 211,
+   "outputTokens": 30,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n19",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1238.548250000007,
+   "inputTokens": 219,
+   "outputTokens": 55,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n20",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1004.3842920000025,
+   "inputTokens": 214,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1092.554958000008,
+   "inputTokens": 214,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n22",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1179.7142080000049,
+   "inputTokens": 208,
+   "outputTokens": 29,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n23",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1085.6641669999954,
+   "inputTokens": 211,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n24",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 898.5459580000024,
+   "inputTokens": 212,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n25",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 997.7293750000099,
+   "inputTokens": 222,
+   "outputTokens": 42,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n26",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 817.5835420000076,
+   "inputTokens": 217,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n27",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1318.5485829999961,
+   "inputTokens": 210,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n28",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1020.0066660000011,
+   "inputTokens": 215,
+   "outputTokens": 47,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n29",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 697.5785420000029,
+   "inputTokens": 221,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "n30",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 2800.8719169999968,
+   "inputTokens": 217,
+   "outputTokens": 30,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s01",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1132.4484169999923,
+   "inputTokens": 299,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1075.4223340000026,
+   "inputTokens": 297,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s03",
+   "ok": true,
+   "value": 6,
+   "latencyMs": 946.145709000004,
+   "inputTokens": 299,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s04",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1077.6810419999965,
+   "inputTokens": 305,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s05",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1139.489791999993,
+   "inputTokens": 302,
+   "outputTokens": 34,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s06",
+   "ok": true,
+   "value": 9,
+   "latencyMs": 997.369583000007,
+   "inputTokens": 299,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s07",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1037.2117080000025,
+   "inputTokens": 298,
+   "outputTokens": 40,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s08",
+   "ok": true,
+   "value": 5,
+   "latencyMs": 941.2795420000039,
+   "inputTokens": 303,
+   "outputTokens": 36,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s09",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1079.624125000002,
+   "inputTokens": 305,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s10",
+   "ok": true,
+   "value": 8,
+   "latencyMs": 1012.2196669999976,
+   "inputTokens": 296,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s11",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1222.6881659999926,
+   "inputTokens": 247,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s12",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1038.35487499999,
+   "inputTokens": 251,
+   "outputTokens": 37,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s13",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1098.7617919999757,
+   "inputTokens": 238,
+   "outputTokens": 35,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s14",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1239.8614159999997,
+   "inputTokens": 250,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s15",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 3399.357042000018,
+   "inputTokens": 255,
+   "outputTokens": 208,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s16",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1919.734541999991,
+   "inputTokens": 246,
+   "outputTokens": 73,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s17",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 998.7945830000099,
+   "inputTokens": 252,
+   "outputTokens": 43,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s18",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 2138.7651250000054,
+   "inputTokens": 263,
+   "outputTokens": 123,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s19",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 799.8471669999999,
+   "inputTokens": 253,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s20",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 2177.307625000016,
+   "inputTokens": 260,
+   "outputTokens": 118,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s21",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1096.8415000000095,
+   "inputTokens": 240,
+   "outputTokens": 54,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s22",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 931.3762920000008,
+   "inputTokens": 241,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s23",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1380.9856250000012,
+   "inputTokens": 249,
+   "outputTokens": 59,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s24",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1168.0869579999999,
+   "inputTokens": 239,
+   "outputTokens": 53,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s25",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1316.3233750000072,
+   "inputTokens": 249,
+   "outputTokens": 106,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s26",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1414.7335840000014,
+   "inputTokens": 249,
+   "outputTokens": 82,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s27",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1520.3157920000085,
+   "inputTokens": 246,
+   "outputTokens": 52,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s28",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1659.4747079999943,
+   "inputTokens": 254,
+   "outputTokens": 46,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s29",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1258.9320420000004,
+   "inputTokens": 249,
+   "outputTokens": 69,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  },
+  {
+   "id": "s30",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1319.702917000017,
+   "inputTokens": 247,
+   "outputTokens": 54,
+   "costUsd": null,
+   "model": "gpt-6-luna"
+  }
+ ]
+}

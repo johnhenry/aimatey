@@ -1,0 +1,2216 @@
+{
+ "meta": {
+  "system": "emulated:openai:gpt-4.1-mini",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:18:41.258Z",
+  "updatedAt": "2026-12-20T18:21:54.569Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": true,
+  "notes": [
+   "chat emulation over openai gpt-4.1-mini"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1259.085417,
+   "inputTokens": 427,
+   "outputTokens": 8,
+   "costUsd": 0.00018360000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2866.087041,
+   "inputTokens": 553,
+   "outputTokens": 8,
+   "costUsd": 0.000234,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 867.7587920000005,
+   "inputTokens": 562,
+   "outputTokens": 8,
+   "costUsd": 0.00023760000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 968.4260840000006,
+   "inputTokens": 800,
+   "outputTokens": 8,
+   "costUsd": 0.0003328,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 821.441499999999,
+   "inputTokens": 809,
+   "outputTokens": 8,
+   "costUsd": 0.00033640000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 735.4316250000011,
+   "inputTokens": 1259,
+   "outputTokens": 8,
+   "costUsd": 0.0005164,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 828.1285420000004,
+   "inputTokens": 460,
+   "outputTokens": 8,
+   "costUsd": 0.0001968,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 819.8396670000002,
+   "inputTokens": 581,
+   "outputTokens": 8,
+   "costUsd": 0.0002452,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1049.7168340000007,
+   "inputTokens": 607,
+   "outputTokens": 10,
+   "costUsd": 0.0002588,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 882.107833,
+   "inputTokens": 815,
+   "outputTokens": 8,
+   "costUsd": 0.0003388,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 835.3922500000008,
+   "inputTokens": 841,
+   "outputTokens": 10,
+   "costUsd": 0.0003524,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 955.9325829999998,
+   "inputTokens": 1274,
+   "outputTokens": 8,
+   "costUsd": 0.0005224,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 718.5373330000002,
+   "inputTokens": 458,
+   "outputTokens": 10,
+   "costUsd": 0.00019920000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 718.9635409999992,
+   "inputTokens": 580,
+   "outputTokens": 10,
+   "costUsd": 0.000248,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 738.0439159999987,
+   "inputTokens": 595,
+   "outputTokens": 10,
+   "costUsd": 0.00025400000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 818.3594159999993,
+   "inputTokens": 814,
+   "outputTokens": 10,
+   "costUsd": 0.00034160000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 878.1601670000018,
+   "inputTokens": 829,
+   "outputTokens": 10,
+   "costUsd": 0.00034760000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 739.2469999999994,
+   "inputTokens": 1273,
+   "outputTokens": 10,
+   "costUsd": 0.0005252,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 879.0773750000008,
+   "inputTokens": 433,
+   "outputTokens": 8,
+   "costUsd": 0.00018600000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 978.9422919999997,
+   "inputTokens": 550,
+   "outputTokens": 8,
+   "costUsd": 0.00023280000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1179.973041000001,
+   "inputTokens": 569,
+   "outputTokens": 7,
+   "costUsd": 0.0002388,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 778.7252920000028,
+   "inputTokens": 784,
+   "outputTokens": 8,
+   "costUsd": 0.0003264,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1238.8421249999992,
+   "inputTokens": 803,
+   "outputTokens": 7,
+   "costUsd": 0.0003324,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 639.6386669999993,
+   "inputTokens": 1243,
+   "outputTokens": 8,
+   "costUsd": 0.00051,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 637.9661250000026,
+   "inputTokens": 416,
+   "outputTokens": 7,
+   "costUsd": 0.0001776,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 760.7900000000009,
+   "inputTokens": 547,
+   "outputTokens": 7,
+   "costUsd": 0.00023,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 776.4497499999998,
+   "inputTokens": 556,
+   "outputTokens": 8,
+   "costUsd": 0.00023519999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 719.3152090000003,
+   "inputTokens": 793,
+   "outputTokens": 8,
+   "costUsd": 0.00033,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 758.9607910000013,
+   "inputTokens": 802,
+   "outputTokens": 8,
+   "costUsd": 0.0003336,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1182.783041999999,
+   "inputTokens": 1252,
+   "outputTokens": 8,
+   "costUsd": 0.0005136,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 774.9152499999982,
+   "inputTokens": 426,
+   "outputTokens": 7,
+   "costUsd": 0.00018160000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 900.0589580000014,
+   "inputTokens": 553,
+   "outputTokens": 7,
+   "costUsd": 0.0002324,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 877.9559169999993,
+   "inputTokens": 573,
+   "outputTokens": 8,
+   "costUsd": 0.00024200000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1178.9100830000025,
+   "inputTokens": 799,
+   "outputTokens": 7,
+   "costUsd": 0.0003308,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 958.039082999996,
+   "inputTokens": 819,
+   "outputTokens": 8,
+   "costUsd": 0.0003404,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 882.8505000000005,
+   "inputTokens": 1258,
+   "outputTokens": 7,
+   "costUsd": 0.0005143999999999999,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 974.8097500000003,
+   "inputTokens": 449,
+   "outputTokens": 10,
+   "costUsd": 0.00019560000000000004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 898.9516670000012,
+   "inputTokens": 570,
+   "outputTokens": 10,
+   "costUsd": 0.00024400000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 818.3452919999982,
+   "inputTokens": 580,
+   "outputTokens": 10,
+   "costUsd": 0.000248,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 699.5328749999971,
+   "inputTokens": 804,
+   "outputTokens": 10,
+   "costUsd": 0.0003376,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 812.8881249999977,
+   "inputTokens": 814,
+   "outputTokens": 10,
+   "costUsd": 0.00034160000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 863.4237080000021,
+   "inputTokens": 1263,
+   "outputTokens": 10,
+   "costUsd": 0.0005212,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 944.1967090000035,
+   "inputTokens": 401,
+   "outputTokens": 8,
+   "costUsd": 0.00017319999999999998,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 2453.5965410000063,
+   "inputTokens": 537,
+   "outputTokens": 8,
+   "costUsd": 0.0002276,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 698.3757089999999,
+   "inputTokens": 556,
+   "outputTokens": 8,
+   "costUsd": 0.00023519999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 557.2732079999987,
+   "inputTokens": 771,
+   "outputTokens": 8,
+   "costUsd": 0.0003212,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 898.5152089999974,
+   "inputTokens": 790,
+   "outputTokens": 8,
+   "costUsd": 0.0003288,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 956.3453749999971,
+   "inputTokens": 1230,
+   "outputTokens": 8,
+   "costUsd": 0.0005048,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 761.5775830000057,
+   "inputTokens": 425,
+   "outputTokens": 8,
+   "costUsd": 0.0001828,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 858.745167000001,
+   "inputTokens": 556,
+   "outputTokens": 8,
+   "costUsd": 0.00023519999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 960.6323340000017,
+   "inputTokens": 587,
+   "outputTokens": 8,
+   "costUsd": 0.0002476,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1020.9593749999985,
+   "inputTokens": 799,
+   "outputTokens": 8,
+   "costUsd": 0.0003324,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 556.8204579999947,
+   "inputTokens": 830,
+   "outputTokens": 10,
+   "costUsd": 0.00034800000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 780.6841249999998,
+   "inputTokens": 1258,
+   "outputTokens": 8,
+   "costUsd": 0.000516,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 854.2165830000013,
+   "inputTokens": 415,
+   "outputTokens": 9,
+   "costUsd": 0.00018040000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 857.3537080000024,
+   "inputTokens": 543,
+   "outputTokens": 8,
+   "costUsd": 0.00023,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 980.7640830000018,
+   "inputTokens": 786,
+   "outputTokens": 8,
+   "costUsd": 0.00032720000000000004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 847.7039159999986,
+   "inputTokens": 1245,
+   "outputTokens": 8,
+   "costUsd": 0.0005108000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1244.2114999999976,
+   "inputTokens": 419,
+   "outputTokens": 7,
+   "costUsd": 0.0001788,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 741.9982500000042,
+   "inputTokens": 544,
+   "outputTokens": 7,
+   "costUsd": 0.0002288,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 645.6580000000031,
+   "inputTokens": 563,
+   "outputTokens": 8,
+   "costUsd": 0.00023800000000000004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 847.3991659999956,
+   "inputTokens": 791,
+   "outputTokens": 7,
+   "costUsd": 0.00032760000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 921.9797079999989,
+   "inputTokens": 810,
+   "outputTokens": 7,
+   "costUsd": 0.0003352,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 805.1638749999984,
+   "inputTokens": 1250,
+   "outputTokens": 7,
+   "costUsd": 0.0005112000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 507.4139159999977,
+   "inputTokens": 409,
+   "outputTokens": 8,
+   "costUsd": 0.0001764,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 689.9938750000001,
+   "inputTokens": 539,
+   "outputTokens": 8,
+   "costUsd": 0.00022840000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 901.4773330000025,
+   "inputTokens": 562,
+   "outputTokens": 8,
+   "costUsd": 0.00023760000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 861.3887500000055,
+   "inputTokens": 779,
+   "outputTokens": 8,
+   "costUsd": 0.00032439999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 796.4193749999977,
+   "inputTokens": 802,
+   "outputTokens": 8,
+   "costUsd": 0.0003336,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1075.312583999992,
+   "inputTokens": 1238,
+   "outputTokens": 8,
+   "costUsd": 0.000508,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 663.9078329999902,
+   "inputTokens": 414,
+   "outputTokens": 8,
+   "costUsd": 0.0001784,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 762.7955419999926,
+   "inputTokens": 536,
+   "outputTokens": 8,
+   "costUsd": 0.0002272,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 1073.4124999999913,
+   "inputTokens": 554,
+   "outputTokens": 8,
+   "costUsd": 0.0002344,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 877.8104590000003,
+   "inputTokens": 779,
+   "outputTokens": 8,
+   "costUsd": 0.00032439999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 938.9334999999992,
+   "inputTokens": 797,
+   "outputTokens": 8,
+   "costUsd": 0.0003316,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 779.1506660000014,
+   "inputTokens": 1238,
+   "outputTokens": 8,
+   "costUsd": 0.000508,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 817.9774579999939,
+   "inputTokens": 425,
+   "outputTokens": 7,
+   "costUsd": 0.0001812,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 720.2465000000084,
+   "inputTokens": 559,
+   "outputTokens": 7,
+   "costUsd": 0.00023480000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 917.5148749999935,
+   "inputTokens": 573,
+   "outputTokens": 8,
+   "costUsd": 0.00024200000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 749.0877080000064,
+   "inputTokens": 793,
+   "outputTokens": 7,
+   "costUsd": 0.0003284,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1044.266042000003,
+   "inputTokens": 807,
+   "outputTokens": 8,
+   "costUsd": 0.0003356,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 703.687957999995,
+   "inputTokens": 1252,
+   "outputTokens": 7,
+   "costUsd": 0.0005120000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 699.3786669999972,
+   "inputTokens": 412,
+   "outputTokens": 8,
+   "costUsd": 0.00017759999999999998,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 957.2419999999984,
+   "inputTokens": 541,
+   "outputTokens": 8,
+   "costUsd": 0.00022920000000000004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 763.6270829999994,
+   "inputTokens": 566,
+   "outputTokens": 8,
+   "costUsd": 0.00023920000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 970.4187909999891,
+   "inputTokens": 784,
+   "outputTokens": 8,
+   "costUsd": 0.0003264,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 1219.1957500000135,
+   "inputTokens": 809,
+   "outputTokens": 10,
+   "costUsd": 0.00033960000000000007,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1038.0474160000012,
+   "inputTokens": 1243,
+   "outputTokens": 8,
+   "costUsd": 0.00051,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 739.2469160000037,
+   "inputTokens": 426,
+   "outputTokens": 8,
+   "costUsd": 0.0001832,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 639.3344999999972,
+   "inputTokens": 560,
+   "outputTokens": 8,
+   "costUsd": 0.0002368,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 698.0244579999999,
+   "inputTokens": 794,
+   "outputTokens": 8,
+   "costUsd": 0.0003304,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1558.3884170000092,
+   "inputTokens": 1253,
+   "outputTokens": 8,
+   "costUsd": 0.000514,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 762.1773749999993,
+   "inputTokens": 427,
+   "outputTokens": 8,
+   "costUsd": 0.00018360000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 737.7450839999947,
+   "inputTokens": 552,
+   "outputTokens": 8,
+   "costUsd": 0.00023359999999999999,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 757.4700420000008,
+   "inputTokens": 795,
+   "outputTokens": 8,
+   "costUsd": 0.0003308,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1079.1553339999955,
+   "inputTokens": 1254,
+   "outputTokens": 8,
+   "costUsd": 0.0005143999999999999,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 697.5546250000043,
+   "inputTokens": 429,
+   "outputTokens": 7,
+   "costUsd": 0.00018280000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 1115.7708330000023,
+   "inputTokens": 563,
+   "outputTokens": 7,
+   "costUsd": 0.00023640000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1002.3661250000005,
+   "inputTokens": 580,
+   "outputTokens": 8,
+   "costUsd": 0.0002448,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 678.2611669999897,
+   "inputTokens": 797,
+   "outputTokens": 7,
+   "costUsd": 0.00033,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 680.0802919999987,
+   "inputTokens": 814,
+   "outputTokens": 8,
+   "costUsd": 0.00033840000000000004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": true,
+   "value": "trade",
+   "latencyMs": 862.1711660000001,
+   "inputTokens": 1256,
+   "outputTokens": 7,
+   "costUsd": 0.0005135999999999999,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 514.5115409999999,
+   "inputTokens": 440,
+   "outputTokens": 7,
+   "costUsd": 0.00018720000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 978.8927919999987,
+   "inputTokens": 566,
+   "outputTokens": 7,
+   "costUsd": 0.0002376,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 679.9389169999922,
+   "inputTokens": 809,
+   "outputTokens": 7,
+   "costUsd": 0.00033480000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 999.8378329999978,
+   "inputTokens": 1268,
+   "outputTokens": 7,
+   "costUsd": 0.0005184,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 878.7817080000095,
+   "inputTokens": 429,
+   "outputTokens": 7,
+   "costUsd": 0.00018280000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1237.0686249999999,
+   "inputTokens": 564,
+   "outputTokens": 8,
+   "costUsd": 0.00023840000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1336.9574589999975,
+   "inputTokens": 807,
+   "outputTokens": 8,
+   "costUsd": 0.0003356,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 1044.7609590000066,
+   "inputTokens": 1266,
+   "outputTokens": 8,
+   "costUsd": 0.0005192,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 593.4601249999978,
+   "inputTokens": 406,
+   "outputTokens": 7,
+   "costUsd": 0.00017360000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 817.9010419999977,
+   "inputTokens": 537,
+   "outputTokens": 7,
+   "costUsd": 0.00022600000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 640.2036250000092,
+   "inputTokens": 784,
+   "outputTokens": 7,
+   "costUsd": 0.00032480000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1077.2927500000078,
+   "inputTokens": 1243,
+   "outputTokens": 7,
+   "costUsd": 0.0005084,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 755.8520419999986,
+   "inputTokens": 439,
+   "outputTokens": 8,
+   "costUsd": 0.00018840000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1304.6458339999954,
+   "inputTokens": 560,
+   "outputTokens": 8,
+   "costUsd": 0.0002368,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 635.7977919999976,
+   "inputTokens": 583,
+   "outputTokens": 8,
+   "costUsd": 0.000246,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 699.270875000002,
+   "inputTokens": 807,
+   "outputTokens": 10,
+   "costUsd": 0.00033880000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 959.8053329999966,
+   "inputTokens": 830,
+   "outputTokens": 10,
+   "costUsd": 0.00034800000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 718.4799999999959,
+   "inputTokens": 1266,
+   "outputTokens": 10,
+   "costUsd": 0.0005224,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 658.8214590000134,
+   "inputTokens": 419,
+   "outputTokens": 8,
+   "costUsd": 0.0001804,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 858.5200420000037,
+   "inputTokens": 553,
+   "outputTokens": 8,
+   "costUsd": 0.000234,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 596.4765419999894,
+   "inputTokens": 787,
+   "outputTokens": 8,
+   "costUsd": 0.00032760000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 820.306625000012,
+   "inputTokens": 1246,
+   "outputTokens": 8,
+   "costUsd": 0.0005112,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 638.2257909999898,
+   "inputTokens": 452,
+   "outputTokens": 7,
+   "costUsd": 0.000192,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 819.3366250000108,
+   "inputTokens": 580,
+   "outputTokens": 7,
+   "costUsd": 0.0002432,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 820.9852919999976,
+   "inputTokens": 611,
+   "outputTokens": 7,
+   "costUsd": 0.00025560000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 616.4582500000106,
+   "inputTokens": 830,
+   "outputTokens": 7,
+   "costUsd": 0.00034320000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 794.614916999999,
+   "inputTokens": 861,
+   "outputTokens": 7,
+   "costUsd": 0.0003556,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1025.563083000001,
+   "inputTokens": 1289,
+   "outputTokens": 7,
+   "costUsd": 0.0005268,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 596.2697499999922,
+   "inputTokens": 408,
+   "outputTokens": 8,
+   "costUsd": 0.000176,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 876.2172089999949,
+   "inputTokens": 542,
+   "outputTokens": 8,
+   "costUsd": 0.0002296,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 797.5341670000053,
+   "inputTokens": 557,
+   "outputTokens": 8,
+   "costUsd": 0.00023559999999999998,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 680.1718339999934,
+   "inputTokens": 789,
+   "outputTokens": 8,
+   "costUsd": 0.0003284,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 498.50125000000116,
+   "inputTokens": 804,
+   "outputTokens": 8,
+   "costUsd": 0.0003344,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 939.2202499999985,
+   "inputTokens": 1248,
+   "outputTokens": 8,
+   "costUsd": 0.000512,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 731.6772499999934,
+   "inputTokens": 414,
+   "outputTokens": 9,
+   "costUsd": 0.00018,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 718.7224169999972,
+   "inputTokens": 533,
+   "outputTokens": 9,
+   "costUsd": 0.00022760000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 978.914374999993,
+   "inputTokens": 773,
+   "outputTokens": 9,
+   "costUsd": 0.00032360000000000006,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 720.2636670000065,
+   "inputTokens": 1232,
+   "outputTokens": 9,
+   "costUsd": 0.0005072000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 738.9722920000058,
+   "inputTokens": 411,
+   "outputTokens": 7,
+   "costUsd": 0.0001756,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1098.4988339999982,
+   "inputTokens": 539,
+   "outputTokens": 7,
+   "costUsd": 0.0002268,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 860.8988340000069,
+   "inputTokens": 782,
+   "outputTokens": 7,
+   "costUsd": 0.000324,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1556.4411249999976,
+   "inputTokens": 1241,
+   "outputTokens": 7,
+   "costUsd": 0.0005076,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 598.6486250000016,
+   "inputTokens": 433,
+   "outputTokens": 7,
+   "costUsd": 0.0001844,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 598.7657499999914,
+   "inputTokens": 559,
+   "outputTokens": 7,
+   "costUsd": 0.00023480000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 639.2130000000179,
+   "inputTokens": 582,
+   "outputTokens": 8,
+   "costUsd": 0.0002456,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 798.2377080000006,
+   "inputTokens": 802,
+   "outputTokens": 7,
+   "costUsd": 0.000332,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 725.6674590000184,
+   "inputTokens": 825,
+   "outputTokens": 8,
+   "costUsd": 0.0003428,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 851.8837910000002,
+   "inputTokens": 1261,
+   "outputTokens": 8,
+   "costUsd": 0.0005172,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 556.9739160000172,
+   "inputTokens": 413,
+   "outputTokens": 8,
+   "costUsd": 0.000178,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 903.0993339999986,
+   "inputTokens": 544,
+   "outputTokens": 8,
+   "costUsd": 0.00023040000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 856.9412909999955,
+   "inputTokens": 558,
+   "outputTokens": 8,
+   "costUsd": 0.000236,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 858.3807920000108,
+   "inputTokens": 787,
+   "outputTokens": 8,
+   "costUsd": 0.00032760000000000005,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 897.1355420000036,
+   "inputTokens": 801,
+   "outputTokens": 8,
+   "costUsd": 0.00033319999999999997,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 760.2747080000117,
+   "inputTokens": 1246,
+   "outputTokens": 8,
+   "costUsd": 0.0005112,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 595.8847919999971,
+   "inputTokens": 411,
+   "outputTokens": 8,
+   "costUsd": 0.00017720000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 801.1904579999973,
+   "inputTokens": 545,
+   "outputTokens": 8,
+   "costUsd": 0.00023080000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 837.5070000000123,
+   "inputTokens": 788,
+   "outputTokens": 8,
+   "costUsd": 0.000328,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1019.7026250000054,
+   "inputTokens": 1247,
+   "outputTokens": 8,
+   "costUsd": 0.0005116000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n01",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 478.34679200002574,
+   "inputTokens": 207,
+   "outputTokens": 7,
+   "costUsd": 0.00009400000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 816.8210419999959,
+   "inputTokens": 218,
+   "outputTokens": 7,
+   "costUsd": 0.0000984,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n03",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 980.2284590000054,
+   "inputTokens": 211,
+   "outputTokens": 7,
+   "costUsd": 0.0000956,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n04",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 2457.663958000019,
+   "inputTokens": 217,
+   "outputTokens": 7,
+   "costUsd": 0.000098,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n05",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1087.571917000023,
+   "inputTokens": 216,
+   "outputTokens": 7,
+   "costUsd": 0.0000976,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n06",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1045.2086249999993,
+   "inputTokens": 215,
+   "outputTokens": 7,
+   "costUsd": 0.0000972,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n07",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1048.0043339999975,
+   "inputTokens": 213,
+   "outputTokens": 7,
+   "costUsd": 0.00009640000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n08",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 594.6425829999789,
+   "inputTokens": 211,
+   "outputTokens": 7,
+   "costUsd": 0.0000956,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n09",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 978.1407499999914,
+   "inputTokens": 215,
+   "outputTokens": 7,
+   "costUsd": 0.0000972,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n10",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 636.5008749999979,
+   "inputTokens": 213,
+   "outputTokens": 7,
+   "costUsd": 0.00009640000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n11",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 837.9902500000026,
+   "inputTokens": 215,
+   "outputTokens": 7,
+   "costUsd": 0.0000972,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n12",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 823.9851250000065,
+   "inputTokens": 227,
+   "outputTokens": 7,
+   "costUsd": 0.000102,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n13",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 875.1695419999887,
+   "inputTokens": 218,
+   "outputTokens": 7,
+   "costUsd": 0.0000984,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n14",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 827.3872080000001,
+   "inputTokens": 219,
+   "outputTokens": 7,
+   "costUsd": 0.00009880000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n15",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 568.1387089999916,
+   "inputTokens": 220,
+   "outputTokens": 7,
+   "costUsd": 0.00009920000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n16",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 721.5524159999914,
+   "inputTokens": 203,
+   "outputTokens": 7,
+   "costUsd": 0.00009240000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n17",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 457.4906250000058,
+   "inputTokens": 217,
+   "outputTokens": 7,
+   "costUsd": 0.000098,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n18",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 476.55825000000186,
+   "inputTokens": 212,
+   "outputTokens": 7,
+   "costUsd": 0.000096,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n19",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 779.4942089999968,
+   "inputTokens": 220,
+   "outputTokens": 7,
+   "costUsd": 0.00009920000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n20",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 718.5012500000012,
+   "inputTokens": 215,
+   "outputTokens": 7,
+   "costUsd": 0.0000972,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 696.9440829999803,
+   "inputTokens": 215,
+   "outputTokens": 7,
+   "costUsd": 0.0000972,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n22",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 479.44470799999544,
+   "inputTokens": 209,
+   "outputTokens": 7,
+   "costUsd": 0.00009480000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n23",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 718.6364170000015,
+   "inputTokens": 212,
+   "outputTokens": 7,
+   "costUsd": 0.000096,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n24",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 738.6172080000106,
+   "inputTokens": 213,
+   "outputTokens": 7,
+   "costUsd": 0.00009640000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n25",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 668.0269580000022,
+   "inputTokens": 223,
+   "outputTokens": 7,
+   "costUsd": 0.0001004,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n26",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 816.0805419999815,
+   "inputTokens": 218,
+   "outputTokens": 7,
+   "costUsd": 0.0000984,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n27",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 892.5675829999964,
+   "inputTokens": 211,
+   "outputTokens": 7,
+   "costUsd": 0.0000956,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n28",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 677.6104160000104,
+   "inputTokens": 216,
+   "outputTokens": 7,
+   "costUsd": 0.0000976,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n29",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 679.4552910000202,
+   "inputTokens": 222,
+   "outputTokens": 7,
+   "costUsd": 0.0001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "n30",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 797.4778749999823,
+   "inputTokens": 218,
+   "outputTokens": 7,
+   "costUsd": 0.0000984,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s01",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 920.4915829999954,
+   "inputTokens": 300,
+   "outputTokens": 10,
+   "costUsd": 0.000136,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 898.4117499999993,
+   "inputTokens": 298,
+   "outputTokens": 10,
+   "costUsd": 0.0001352,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s03",
+   "ok": true,
+   "value": 6,
+   "latencyMs": 1068.7690000000002,
+   "inputTokens": 300,
+   "outputTokens": 10,
+   "costUsd": 0.000136,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s04",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 872.0085839999956,
+   "inputTokens": 306,
+   "outputTokens": 10,
+   "costUsd": 0.00013840000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s05",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 815.530792000005,
+   "inputTokens": 303,
+   "outputTokens": 10,
+   "costUsd": 0.0001372,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s06",
+   "ok": true,
+   "value": 9,
+   "latencyMs": 881.2803330000024,
+   "inputTokens": 300,
+   "outputTokens": 10,
+   "costUsd": 0.000136,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s07",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1076.115832999989,
+   "inputTokens": 299,
+   "outputTokens": 10,
+   "costUsd": 0.00013560000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s08",
+   "ok": true,
+   "value": 5,
+   "latencyMs": 951.5623750000086,
+   "inputTokens": 304,
+   "outputTokens": 10,
+   "costUsd": 0.0001376,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s09",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1052.4547500000044,
+   "inputTokens": 306,
+   "outputTokens": 10,
+   "costUsd": 0.00013840000000000003,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s10",
+   "ok": true,
+   "value": 8,
+   "latencyMs": 1012.5502500000002,
+   "inputTokens": 297,
+   "outputTokens": 10,
+   "costUsd": 0.00013480000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s11",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 839.5842910000065,
+   "inputTokens": 248,
+   "outputTokens": 8,
+   "costUsd": 0.00011200000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s12",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 760.8492499999993,
+   "inputTokens": 252,
+   "outputTokens": 8,
+   "costUsd": 0.00011360000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s13",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 838.7650829999766,
+   "inputTokens": 239,
+   "outputTokens": 8,
+   "costUsd": 0.0001084,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s14",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 798.3679160000174,
+   "inputTokens": 251,
+   "outputTokens": 8,
+   "costUsd": 0.0001132,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s15",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 792.1557500000054,
+   "inputTokens": 256,
+   "outputTokens": 8,
+   "costUsd": 0.0001152,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s16",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 672.202541000006,
+   "inputTokens": 247,
+   "outputTokens": 8,
+   "costUsd": 0.0001116,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s17",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1025.1707500000193,
+   "inputTokens": 253,
+   "outputTokens": 8,
+   "costUsd": 0.00011400000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s18",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1058.9903329999943,
+   "inputTokens": 264,
+   "outputTokens": 8,
+   "costUsd": 0.00011840000000000002,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s19",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 855.6157909999893,
+   "inputTokens": 254,
+   "outputTokens": 8,
+   "costUsd": 0.0001144,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s20",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 981.4185410000209,
+   "inputTokens": 261,
+   "outputTokens": 8,
+   "costUsd": 0.0001172,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s21",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 618.8212080000085,
+   "inputTokens": 241,
+   "outputTokens": 7,
+   "costUsd": 0.00010760000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s22",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 660.7173749999783,
+   "inputTokens": 242,
+   "outputTokens": 7,
+   "costUsd": 0.00010800000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s23",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 2692.5294169999834,
+   "inputTokens": 250,
+   "outputTokens": 7,
+   "costUsd": 0.0001112,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s24",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 687.0396670000046,
+   "inputTokens": 240,
+   "outputTokens": 7,
+   "costUsd": 0.0001072,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s25",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 901.9473749999888,
+   "inputTokens": 250,
+   "outputTokens": 7,
+   "costUsd": 0.0001112,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s26",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 633.978792000009,
+   "inputTokens": 250,
+   "outputTokens": 8,
+   "costUsd": 0.0001128,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s27",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 674.0773329999938,
+   "inputTokens": 247,
+   "outputTokens": 7,
+   "costUsd": 0.00011,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s28",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 580.6363330000022,
+   "inputTokens": 255,
+   "outputTokens": 7,
+   "costUsd": 0.00011320000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s29",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 739.3390829999989,
+   "inputTokens": 250,
+   "outputTokens": 7,
+   "costUsd": 0.0001112,
+   "model": "gpt-4.1-mini-2025-04-14"
+  },
+  {
+   "id": "s30",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 931.9823340000003,
+   "inputTokens": 248,
+   "outputTokens": 7,
+   "costUsd": 0.00011040000000000001,
+   "model": "gpt-4.1-mini-2025-04-14"
+  }
+ ]
+}

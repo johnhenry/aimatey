@@ -1,0 +1,3106 @@
+{
+ "meta": {
+  "system": "laya-terse",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:31:38.014Z",
+  "updatedAt": "2026-12-20T18:36:07.724Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": true,
+  "notes": [
+   "choice criteria sent with empty descriptions (names only)"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "grant_access",
+   "topProbability": 0.2689,
+   "confidence": 0.0252,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.243
+   },
+   "latencyMs": 849.9764589999995,
+   "inputTokens": 232,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2557,
+   "confidence": 0.1167,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1687
+   },
+   "latencyMs": 1010.5234169999994,
+   "inputTokens": 250,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2907,
+   "confidence": 0.1283,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1734
+   },
+   "latencyMs": 1037.662542000001,
+   "inputTokens": 261,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1419,
+   "confidence": 0.0901,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1313
+   },
+   "latencyMs": 1170.2411250000005,
+   "inputTokens": 288,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1308,
+   "confidence": 0.0758,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1243
+   },
+   "latencyMs": 1331.872875000001,
+   "inputTokens": 299,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.0917,
+   "confidence": 0.0764,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.0902
+   },
+   "latencyMs": 2454.413290999999,
+   "inputTokens": 357,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.4144,
+   "confidence": 0.09,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1892
+   },
+   "latencyMs": 2375.355416999999,
+   "inputTokens": 251,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.217,
+   "confidence": 0.0906,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.2029
+   },
+   "latencyMs": 2277.033625,
+   "inputTokens": 269,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.1922,
+   "confidence": 0.0664,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1861
+   },
+   "latencyMs": 1795.518458999999,
+   "inputTokens": 299,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1053,
+   "confidence": 0.0612,
+   "runnerUp": {
+    "key": "offer_room",
+    "probability": 0.0977
+   },
+   "latencyMs": 5411.441999999999,
+   "inputTokens": 303,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.0965,
+   "confidence": 0.0522,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.0881
+   },
+   "latencyMs": 10116.931250000001,
+   "inputTokens": 333,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1353,
+   "confidence": 0.0674,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.047
+   },
+   "latencyMs": 11692.933374999993,
+   "inputTokens": 372,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2628,
+   "confidence": 0.0209,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.2439
+   },
+   "latencyMs": 4519.666916999995,
+   "inputTokens": 252,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2088,
+   "confidence": 0.0706,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1902
+   },
+   "latencyMs": 1509.5036670000045,
+   "inputTokens": 266,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.1986,
+   "confidence": 0.0649,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1882
+   },
+   "latencyMs": 1304.9488750000019,
+   "inputTokens": 281,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2456,
+   "confidence": 0.1752,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1586
+   },
+   "latencyMs": 1371.6993329999968,
+   "inputTokens": 300,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2193,
+   "confidence": 0.1765,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1992
+   },
+   "latencyMs": 1452.7265419999967,
+   "inputTokens": 315,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1807,
+   "confidence": 0.1662,
+   "runnerUp": {
+    "key": "follow",
+    "probability": 0.1754
+   },
+   "latencyMs": 1843.4241249999977,
+   "inputTokens": 369,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.3411,
+   "confidence": 0.0685,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2347
+   },
+   "latencyMs": 1266.447540999994,
+   "inputTokens": 221,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.4649,
+   "confidence": 0.2874,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.2229
+   },
+   "latencyMs": 3005.2916669999977,
+   "inputTokens": 239,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3954,
+   "confidence": 0.2168,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.2095
+   },
+   "latencyMs": 3289.022499999999,
+   "inputTokens": 260,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1448,
+   "confidence": 0.1049,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1281
+   },
+   "latencyMs": 3738.5548750000016,
+   "inputTokens": 273,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1485,
+   "confidence": 0.0912,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1342
+   },
+   "latencyMs": 4821.496375000002,
+   "inputTokens": 294,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.0681,
+   "confidence": 0.0666,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.0591
+   },
+   "latencyMs": 4926.84195799999,
+   "inputTokens": 342,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.2677,
+   "confidence": 0.0106,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.2032
+   },
+   "latencyMs": 3150.932958999998,
+   "inputTokens": 225,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.3823,
+   "confidence": 0.1858,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.188
+   },
+   "latencyMs": 3006.440666999988,
+   "inputTokens": 243,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.4001,
+   "confidence": 0.1907,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1632
+   },
+   "latencyMs": 1623.684625000009,
+   "inputTokens": 253,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.1966,
+   "confidence": 0.1151,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1599
+   },
+   "latencyMs": 1203.4777919999906,
+   "inputTokens": 281,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.1902,
+   "confidence": 0.0958,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1285
+   },
+   "latencyMs": 1253.3760420000035,
+   "inputTokens": 291,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.0893,
+   "confidence": 0.084,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0881
+   },
+   "latencyMs": 1505.3152910000063,
+   "inputTokens": 350,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2511,
+   "confidence": 0.0327,
+   "runnerUp": {
+    "key": "warn",
+    "probability": 0.2474
+   },
+   "latencyMs": 942.6390000000101,
+   "inputTokens": 226,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.2125,
+   "confidence": 0.0937,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1916
+   },
+   "latencyMs": 1029.363584000006,
+   "inputTokens": 246,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2282,
+   "confidence": 0.1105,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.2177
+   },
+   "latencyMs": 1119.655792000005,
+   "inputTokens": 266,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1153,
+   "confidence": 0.0512,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0976
+   },
+   "latencyMs": 1194.52354200001,
+   "inputTokens": 284,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1421,
+   "confidence": 0.0551,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0882
+   },
+   "latencyMs": 1284.2804999999935,
+   "inputTokens": 304,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1164,
+   "confidence": 0.0858,
+   "runnerUp": {
+    "key": "follow",
+    "probability": 0.0844
+   },
+   "latencyMs": 1802.9798750000045,
+   "inputTokens": 353,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2923,
+   "confidence": 0.0391,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2498
+   },
+   "latencyMs": 1252.1736669999955,
+   "inputTokens": 240,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2354,
+   "confidence": 0.0787,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1844
+   },
+   "latencyMs": 1108.0424589999893,
+   "inputTokens": 258,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.206,
+   "confidence": 0.0732,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.2059
+   },
+   "latencyMs": 1136.288916999998,
+   "inputTokens": 268,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1302,
+   "confidence": 0.0863,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1167
+   },
+   "latencyMs": 1238.3744580000057,
+   "inputTokens": 292,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1226,
+   "confidence": 0.0634,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.105
+   },
+   "latencyMs": 1305.4864170000073,
+   "inputTokens": 302,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "escort",
+   "topProbability": 0.0974,
+   "confidence": 0.0648,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.0801
+   },
+   "latencyMs": 1614.9438749999972,
+   "inputTokens": 361,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.3522,
+   "confidence": 0.0579,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.2464
+   },
+   "latencyMs": 843.3686670000025,
+   "inputTokens": 204,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2126,
+   "confidence": 0.0823,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.1626
+   },
+   "latencyMs": 929.8435420000023,
+   "inputTokens": 224,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.2135,
+   "confidence": 0.0787,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1882
+   },
+   "latencyMs": 1112.6190410000127,
+   "inputTokens": 247,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2359,
+   "confidence": 0.1127,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.0904
+   },
+   "latencyMs": 1115.72916599999,
+   "inputTokens": 258,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.1318,
+   "confidence": 0.072,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1066
+   },
+   "latencyMs": 1186.7714169999963,
+   "inputTokens": 281,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1044,
+   "confidence": 0.0765,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.09
+   },
+   "latencyMs": 1380.3914159999986,
+   "inputTokens": 325,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3319,
+   "confidence": 0.0365,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.2164
+   },
+   "latencyMs": 959.7204579999961,
+   "inputTokens": 229,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.3357,
+   "confidence": 0.181,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.255
+   },
+   "latencyMs": 1050.0325420000008,
+   "inputTokens": 247,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.269,
+   "confidence": 0.0961,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1838
+   },
+   "latencyMs": 1178.753291000001,
+   "inputTokens": 279,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.182,
+   "confidence": 0.1056,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.1248
+   },
+   "latencyMs": 1190.7699160000047,
+   "inputTokens": 283,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "topProbability": 0.1142,
+   "confidence": 0.0682,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.1139
+   },
+   "latencyMs": 1336.3753749999887,
+   "inputTokens": 315,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "inspect_goods",
+   "topProbability": 0.0773,
+   "confidence": 0.0664,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.0721
+   },
+   "latencyMs": 1490.7242089999927,
+   "inputTokens": 350,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.3855,
+   "confidence": 0.0898,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.2634
+   },
+   "latencyMs": 935.0738750000019,
+   "inputTokens": 215,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.3848,
+   "confidence": 0.2132,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.2502
+   },
+   "latencyMs": 966.1563329999917,
+   "inputTokens": 231,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.1565,
+   "confidence": 0.1079,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.148
+   },
+   "latencyMs": 1171.8248329999915,
+   "inputTokens": 269,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1323,
+   "confidence": 0.084,
+   "runnerUp": {
+    "key": "teach_lesson",
+    "probability": 0.0619
+   },
+   "latencyMs": 1436.2550410000113,
+   "inputTokens": 336,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.4608,
+   "confidence": 0.1135,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1552
+   },
+   "latencyMs": 998.7209999999905,
+   "inputTokens": 226,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.247,
+   "confidence": 0.1082,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.2244
+   },
+   "latencyMs": 1021.2532079999946,
+   "inputTokens": 244,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.2472,
+   "confidence": 0.1108,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.2346
+   },
+   "latencyMs": 1095.1281660000095,
+   "inputTokens": 262,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.1046,
+   "confidence": 0.0581,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.1034
+   },
+   "latencyMs": 1182.6877499999973,
+   "inputTokens": 282,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1159,
+   "confidence": 0.0598,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.099
+   },
+   "latencyMs": 1256.029583999989,
+   "inputTokens": 300,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1815,
+   "confidence": 0.1274,
+   "runnerUp": {
+    "key": "teach_lesson",
+    "probability": 0.0826
+   },
+   "latencyMs": 1492.047000000006,
+   "inputTokens": 349,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.2497,
+   "confidence": 0.0109,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.2259
+   },
+   "latencyMs": 879.8573749999923,
+   "inputTokens": 214,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.3399,
+   "confidence": 0.1634,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1995
+   },
+   "latencyMs": 934.3582499999902,
+   "inputTokens": 228,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.3515,
+   "confidence": 0.1526,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1592
+   },
+   "latencyMs": 1063.640000000014,
+   "inputTokens": 255,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1231,
+   "confidence": 0.0914,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.1192
+   },
+   "latencyMs": 1150.8892499999783,
+   "inputTokens": 266,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.1255,
+   "confidence": 0.0904,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.1017
+   },
+   "latencyMs": 1281.792333999998,
+   "inputTokens": 293,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "serve_food",
+   "topProbability": 0.1062,
+   "confidence": 0.1,
+   "runnerUp": {
+    "key": "feed_animals",
+    "probability": 0.1056
+   },
+   "latencyMs": 1437.2175829999906,
+   "inputTokens": 333,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "greet",
+   "topProbability": 0.3673,
+   "confidence": 0.059,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.2149
+   },
+   "latencyMs": 871.0824999999895,
+   "inputTokens": 210,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.3045,
+   "confidence": 0.126,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.1439
+   },
+   "latencyMs": 935.3684169999906,
+   "inputTokens": 228,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.3134,
+   "confidence": 0.1267,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1416
+   },
+   "latencyMs": 1030.2559579999943,
+   "inputTokens": 245,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1554,
+   "confidence": 0.0974,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.1243
+   },
+   "latencyMs": 1116.7308339999872,
+   "inputTokens": 266,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1362,
+   "confidence": 0.093,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.1316
+   },
+   "latencyMs": 1200.335208000004,
+   "inputTokens": 283,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "feed_animals",
+   "topProbability": 0.0986,
+   "confidence": 0.0754,
+   "runnerUp": {
+    "key": "offer_room",
+    "probability": 0.0669
+   },
+   "latencyMs": 1424.986750000011,
+   "inputTokens": 333,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5467,
+   "confidence": 0.1882,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.1558
+   },
+   "latencyMs": 945.8580000000075,
+   "inputTokens": 225,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5388,
+   "confidence": 0.3155,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1243
+   },
+   "latencyMs": 1010.8695829999924,
+   "inputTokens": 243,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5767,
+   "confidence": 0.3625,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1379
+   },
+   "latencyMs": 1080.8198749999865,
+   "inputTokens": 261,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4509,
+   "confidence": 0.2634,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.0584
+   },
+   "latencyMs": 1156.439457999979,
+   "inputTokens": 275,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4751,
+   "confidence": 0.2874,
+   "runnerUp": {
+    "key": "serve_food",
+    "probability": 0.0617
+   },
+   "latencyMs": 1228.0590840000077,
+   "inputTokens": 293,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.2915,
+   "confidence": 0.1766,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.0554
+   },
+   "latencyMs": 1441.5739999999932,
+   "inputTokens": 344,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.622,
+   "confidence": 0.2842,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1453
+   },
+   "latencyMs": 875.4602920000034,
+   "inputTokens": 213,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.7518,
+   "confidence": 0.5547,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.0759
+   },
+   "latencyMs": 958.3811250000144,
+   "inputTokens": 231,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.6306,
+   "confidence": 0.4116,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1206
+   },
+   "latencyMs": 1068.1130420000118,
+   "inputTokens": 257,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4152,
+   "confidence": 0.2859,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1735
+   },
+   "latencyMs": 1117.6982499999867,
+   "inputTokens": 267,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4118,
+   "confidence": 0.2839,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.172
+   },
+   "latencyMs": 1225.819833000016,
+   "inputTokens": 293,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.2491,
+   "confidence": 0.1494,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.0696
+   },
+   "latencyMs": 1405.2097920000087,
+   "inputTokens": 336,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5838,
+   "confidence": 0.231,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.1587
+   },
+   "latencyMs": 917.0612090000068,
+   "inputTokens": 230,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.6243,
+   "confidence": 0.4057,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1218
+   },
+   "latencyMs": 986.5653339999844,
+   "inputTokens": 248,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1692,
+   "confidence": 0.0847,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1036
+   },
+   "latencyMs": 1123.2950420000125,
+   "inputTokens": 280,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5859,
+   "confidence": 0.436,
+   "runnerUp": {
+    "key": "offer_discount",
+    "probability": 0.0345
+   },
+   "latencyMs": 1457.8226250000007,
+   "inputTokens": 349,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": true,
+   "value": "haggle",
+   "topProbability": 0.2544,
+   "confidence": 0.0102,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.2122
+   },
+   "latencyMs": 940.1783339999965,
+   "inputTokens": 230,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.3764,
+   "confidence": 0.1428,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1105
+   },
+   "latencyMs": 1009.9649169999757,
+   "inputTokens": 248,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.3809,
+   "confidence": 0.2045,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.074
+   },
+   "latencyMs": 1164.239916999999,
+   "inputTokens": 284,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5165,
+   "confidence": 0.3628,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.0429
+   },
+   "latencyMs": 1500.4515829999873,
+   "inputTokens": 353,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.3767,
+   "confidence": 0.0675,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2063
+   },
+   "latencyMs": 942.2018329999992,
+   "inputTokens": 232,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4675,
+   "confidence": 0.3209,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2762
+   },
+   "latencyMs": 1031.792833000014,
+   "inputTokens": 250,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.5422,
+   "confidence": 0.3915,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2567
+   },
+   "latencyMs": 1100.3145829999994,
+   "inputTokens": 268,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2014,
+   "confidence": 0.1267,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.1665
+   },
+   "latencyMs": 1166.8983750000189,
+   "inputTokens": 282,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2269,
+   "confidence": 0.1399,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.1656
+   },
+   "latencyMs": 1240.421875,
+   "inputTokens": 300,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.2258,
+   "confidence": 0.1227,
+   "runnerUp": {
+    "key": "offer_room",
+    "probability": 0.0478
+   },
+   "latencyMs": 1485.0054579999996,
+   "inputTokens": 351,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": true,
+   "value": "share_claim",
+   "topProbability": 0.3101,
+   "confidence": 0.0487,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2537
+   },
+   "latencyMs": 993.9155000000028,
+   "inputTokens": 242,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.4802,
+   "confidence": 0.2423,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1203
+   },
+   "latencyMs": 1054.2379160000128,
+   "inputTokens": 260,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.1315,
+   "confidence": 0.0673,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.0931
+   },
+   "latencyMs": 1231.9457910000056,
+   "inputTokens": 298,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.2636,
+   "confidence": 0.1531,
+   "runnerUp": {
+    "key": "repair_item",
+    "probability": 0.0535
+   },
+   "latencyMs": 1540.024791999982,
+   "inputTokens": 367,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2864,
+   "confidence": 0.0419,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.2666
+   },
+   "latencyMs": 987.797499999986,
+   "inputTokens": 242,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3622,
+   "confidence": 0.1723,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.1648
+   },
+   "latencyMs": 1085.4813330000034,
+   "inputTokens": 258,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.8857,
+   "confidence": 0.7815,
+   "runnerUp": {
+    "key": "haggle",
+    "probability": 0.0172
+   },
+   "latencyMs": 1233.1904159999976,
+   "inputTokens": 296,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": true,
+   "value": "trade",
+   "topProbability": 0.9136,
+   "confidence": 0.8417,
+   "runnerUp": {
+    "key": "offer_discount",
+    "probability": 0.0088
+   },
+   "latencyMs": 1540.885333000013,
+   "inputTokens": 365,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.3582,
+   "confidence": 0.069,
+   "runnerUp": {
+    "key": "greet",
+    "probability": 0.2206
+   },
+   "latencyMs": 866.811458000011,
+   "inputTokens": 212,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.3606,
+   "confidence": 0.1901,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2213
+   },
+   "latencyMs": 943.1608749999723,
+   "inputTokens": 230,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.179,
+   "confidence": 0.1102,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1136
+   },
+   "latencyMs": 1090.5385829999868,
+   "inputTokens": 268,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": true,
+   "value": "pray",
+   "topProbability": 0.1909,
+   "confidence": 0.1358,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0689
+   },
+   "latencyMs": 1409.094207999995,
+   "inputTokens": 335,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2481,
+   "confidence": 0.0127,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2116
+   },
+   "latencyMs": 962.247583999997,
+   "inputTokens": 238,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2333,
+   "confidence": 0.108,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.2163
+   },
+   "latencyMs": 1031.7160840000142,
+   "inputTokens": 254,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.1937,
+   "confidence": 0.0687,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.189
+   },
+   "latencyMs": 1131.7542079999985,
+   "inputTokens": 277,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1029,
+   "confidence": 0.0488,
+   "runnerUp": {
+    "key": "offer_blessing",
+    "probability": 0.093
+   },
+   "latencyMs": 1192.8680409999797,
+   "inputTokens": 292,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": true,
+   "value": "offer_blessing",
+   "topProbability": 0.0874,
+   "confidence": 0.0405,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0838
+   },
+   "latencyMs": 1411.8101250000182,
+   "inputTokens": 315,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": true,
+   "value": "pray",
+   "topProbability": 0.1239,
+   "confidence": 0.0753,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0689
+   },
+   "latencyMs": 1535.0149999999849,
+   "inputTokens": 359,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.3271,
+   "confidence": 0.0486,
+   "runnerUp": {
+    "key": "ask_for_proof",
+    "probability": 0.2505
+   },
+   "latencyMs": 910.1678749999846,
+   "inputTokens": 219,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": true,
+   "value": "give_item",
+   "topProbability": 0.2228,
+   "confidence": 0.0826,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1684
+   },
+   "latencyMs": 984.5112500000105,
+   "inputTokens": 237,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": true,
+   "value": "offer_blessing",
+   "topProbability": 0.1734,
+   "confidence": 0.0943,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.0994
+   },
+   "latencyMs": 1134.375624999986,
+   "inputTokens": 271,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": true,
+   "value": "pray",
+   "topProbability": 0.132,
+   "confidence": 0.0957,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0856
+   },
+   "latencyMs": 1424.0376659999893,
+   "inputTokens": 338,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2734,
+   "confidence": 0.0172,
+   "runnerUp": {
+    "key": "warn",
+    "probability": 0.2173
+   },
+   "latencyMs": 1102.3402080000087,
+   "inputTokens": 266,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.3186,
+   "confidence": 0.1323,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.2076
+   },
+   "latencyMs": 1173.4992500000226,
+   "inputTokens": 282,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "topProbability": 0.3257,
+   "confidence": 0.1294,
+   "runnerUp": {
+    "key": "refuse",
+    "probability": 0.1886
+   },
+   "latencyMs": 1319.1061660000123,
+   "inputTokens": 316,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.2075,
+   "confidence": 0.0995,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.1302
+   },
+   "latencyMs": 1354.7064170000085,
+   "inputTokens": 324,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.1332,
+   "confidence": 0.0524,
+   "runnerUp": {
+    "key": "accuse",
+    "probability": 0.1088
+   },
+   "latencyMs": 1511.437333000009,
+   "inputTokens": 358,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.2156,
+   "confidence": 0.163,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.1489
+   },
+   "latencyMs": 1672.5039169999945,
+   "inputTokens": 391,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.3891,
+   "confidence": 0.0866,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.2573
+   },
+   "latencyMs": 896.7126249999856,
+   "inputTokens": 217,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.2679,
+   "confidence": 0.1638,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2231
+   },
+   "latencyMs": 969.8526249999995,
+   "inputTokens": 235,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.2517,
+   "confidence": 0.1632,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.2339
+   },
+   "latencyMs": 1030.7443750000093,
+   "inputTokens": 251,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.249,
+   "confidence": 0.1419,
+   "runnerUp": {
+    "key": "offer_blessing",
+    "probability": 0.1076
+   },
+   "latencyMs": 1122.699499999988,
+   "inputTokens": 271,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.241,
+   "confidence": 0.1385,
+   "runnerUp": {
+    "key": "offer_blessing",
+    "probability": 0.1035
+   },
+   "latencyMs": 1189.1193749999802,
+   "inputTokens": 287,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": true,
+   "value": "pray",
+   "topProbability": 0.261,
+   "confidence": 0.1943,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.1306
+   },
+   "latencyMs": 1413.1375420000113,
+   "inputTokens": 338,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.3257,
+   "confidence": 0.0518,
+   "runnerUp": {
+    "key": "ask_for_help",
+    "probability": 0.2437
+   },
+   "latencyMs": 839.8806249999907,
+   "inputTokens": 208,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": true,
+   "value": "grant_access",
+   "topProbability": 0.2735,
+   "confidence": 0.1268,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1782
+   },
+   "latencyMs": 911.267084000021,
+   "inputTokens": 224,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.2988,
+   "confidence": 0.1511,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1205
+   },
+   "latencyMs": 1078.7616670000134,
+   "inputTokens": 262,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.2398,
+   "confidence": 0.1503,
+   "runnerUp": {
+    "key": "teach_lesson",
+    "probability": 0.0754
+   },
+   "latencyMs": 1386.7527910000063,
+   "inputTokens": 331,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.247,
+   "confidence": 0.0227,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.246
+   },
+   "latencyMs": 872.2248749999853,
+   "inputTokens": 214,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": true,
+   "value": "grant_access",
+   "topProbability": 0.2162,
+   "confidence": 0.091,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.2134
+   },
+   "latencyMs": 936.0262499999953,
+   "inputTokens": 230,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": true,
+   "value": "ignore",
+   "topProbability": 0.2803,
+   "confidence": 0.1464,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1105
+   },
+   "latencyMs": 1086.8025419999904,
+   "inputTokens": 268,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": true,
+   "value": "teach_lesson",
+   "topProbability": 0.0868,
+   "confidence": 0.0781,
+   "runnerUp": {
+    "key": "play_game",
+    "probability": 0.0799
+   },
+   "latencyMs": 1399.111917000002,
+   "inputTokens": 337,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.2918,
+   "confidence": 0.023,
+   "runnerUp": {
+    "key": "share_claim",
+    "probability": 0.2133
+   },
+   "latencyMs": 1032.5542499999865,
+   "inputTokens": 235,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.188,
+   "confidence": 0.0798,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.183
+   },
+   "latencyMs": 1050.812042000005,
+   "inputTokens": 251,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": true,
+   "value": "report_to_guard",
+   "topProbability": 0.1763,
+   "confidence": 0.0528,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.151
+   },
+   "latencyMs": 1165.1920830000017,
+   "inputTokens": 275,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1512,
+   "confidence": 0.0669,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1092
+   },
+   "latencyMs": 1203.0014169999922,
+   "inputTokens": 289,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.1853,
+   "confidence": 0.0654,
+   "runnerUp": {
+    "key": "report_to_guard",
+    "probability": 0.0774
+   },
+   "latencyMs": 1311.224791000015,
+   "inputTokens": 313,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": true,
+   "value": "hide",
+   "topProbability": 0.2474,
+   "confidence": 0.1363,
+   "runnerUp": {
+    "key": "trade",
+    "probability": 0.0488
+   },
+   "latencyMs": 1511.110249999998,
+   "inputTokens": 358,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3373,
+   "confidence": 0.0465,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.2403
+   },
+   "latencyMs": 885.5884579999838,
+   "inputTokens": 220,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3319,
+   "confidence": 0.1354,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1675
+   },
+   "latencyMs": 967.7730830000073,
+   "inputTokens": 238,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.265,
+   "confidence": 0.097,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1668
+   },
+   "latencyMs": 1024.7081670000043,
+   "inputTokens": 252,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.5012,
+   "confidence": 0.3103,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.075
+   },
+   "latencyMs": 1131.6609999999928,
+   "inputTokens": 274,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.4034,
+   "confidence": 0.2395,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.1134
+   },
+   "latencyMs": 1181.019666999986,
+   "inputTokens": 288,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.0746,
+   "confidence": 0.0576,
+   "runnerUp": {
+    "key": "play_game",
+    "probability": 0.0695
+   },
+   "latencyMs": 1434.2269170000218,
+   "inputTokens": 343,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.3451,
+   "confidence": 0.0676,
+   "runnerUp": {
+    "key": "give_item",
+    "probability": 0.2666
+   },
+   "latencyMs": 896.3622079999768,
+   "inputTokens": 222,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": true,
+   "value": "refuse",
+   "topProbability": 0.246,
+   "confidence": 0.0892,
+   "runnerUp": {
+    "key": "grant_access",
+    "probability": 0.1745
+   },
+   "latencyMs": 968.6225419999973,
+   "inputTokens": 240,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": true,
+   "value": "comfort",
+   "topProbability": 0.2082,
+   "confidence": 0.085,
+   "runnerUp": {
+    "key": "ignore",
+    "probability": 0.0902
+   },
+   "latencyMs": 1129.5232499999984,
+   "inputTokens": 276,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": true,
+   "value": "inspect_goods",
+   "topProbability": 0.1359,
+   "confidence": 0.0866,
+   "runnerUp": {
+    "key": "comfort",
+    "probability": 0.0823
+   },
+   "latencyMs": 1468.650042000023,
+   "inputTokens": 345,
+   "costUsd": null,
+   "model": "laya",
+   "bypassedPreflight": "Invalid decision request: choice 'q' has 40 options, over the backend's limit of 20"
+  },
+  {
+   "id": "n01",
+   "ok": true,
+   "value": 0.5007,
+   "topProbability": 0.5007,
+   "confidence": 0.5007,
+   "latencyMs": 370.59633400000166,
+   "inputTokens": 90,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n02",
+   "ok": true,
+   "value": 0.5007,
+   "topProbability": 0.5007,
+   "confidence": 0.5007,
+   "latencyMs": 416.30883300001733,
+   "inputTokens": 101,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n03",
+   "ok": true,
+   "value": 0.5011,
+   "topProbability": 0.5011,
+   "confidence": 0.5011,
+   "latencyMs": 386.12604200001806,
+   "inputTokens": 94,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n04",
+   "ok": true,
+   "value": 0.5014,
+   "topProbability": 0.5014,
+   "confidence": 0.5014,
+   "latencyMs": 397.9935830000031,
+   "inputTokens": 98,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n05",
+   "ok": true,
+   "value": 0.5019,
+   "topProbability": 0.5019,
+   "confidence": 0.5019,
+   "latencyMs": 408.466665999993,
+   "inputTokens": 99,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n06",
+   "ok": true,
+   "value": 0.5011,
+   "topProbability": 0.5011,
+   "confidence": 0.5011,
+   "latencyMs": 396.66258400000515,
+   "inputTokens": 98,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n07",
+   "ok": true,
+   "value": 0.5012,
+   "topProbability": 0.5012,
+   "confidence": 0.5012,
+   "latencyMs": 390.451040999993,
+   "inputTokens": 96,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n08",
+   "ok": true,
+   "value": 0.5012,
+   "topProbability": 0.5012,
+   "confidence": 0.5012,
+   "latencyMs": 392.64012500000536,
+   "inputTokens": 95,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n09",
+   "ok": true,
+   "value": 0.501,
+   "topProbability": 0.501,
+   "confidence": 0.501,
+   "latencyMs": 409.32916700001806,
+   "inputTokens": 99,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n10",
+   "ok": true,
+   "value": 0.5009,
+   "topProbability": 0.5009,
+   "confidence": 0.5009,
+   "latencyMs": 386.90220799998497,
+   "inputTokens": 96,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n11",
+   "ok": true,
+   "value": 0.5013,
+   "topProbability": 0.5013,
+   "confidence": 0.5013,
+   "latencyMs": 414.24487500000396,
+   "inputTokens": 99,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n12",
+   "ok": true,
+   "value": 0.5022,
+   "topProbability": 0.5022,
+   "confidence": 0.5022,
+   "latencyMs": 453.01929100000416,
+   "inputTokens": 112,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n13",
+   "ok": true,
+   "value": 0.5006,
+   "topProbability": 0.5006,
+   "confidence": 0.5006,
+   "latencyMs": 417.2846659999923,
+   "inputTokens": 101,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n14",
+   "ok": true,
+   "value": 0.5004,
+   "topProbability": 0.5004,
+   "confidence": 0.5004,
+   "latencyMs": 416.1377499999944,
+   "inputTokens": 102,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n15",
+   "ok": true,
+   "value": 0.5019,
+   "topProbability": 0.5019,
+   "confidence": 0.5019,
+   "latencyMs": 428.8295419999922,
+   "inputTokens": 103,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n16",
+   "ok": true,
+   "value": 0.5,
+   "topProbability": 0.5,
+   "confidence": 0.5,
+   "latencyMs": 360.2213750000228,
+   "inputTokens": 86,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n17",
+   "ok": true,
+   "value": 0.5004,
+   "topProbability": 0.5004,
+   "confidence": 0.5004,
+   "latencyMs": 426.43183300000965,
+   "inputTokens": 103,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n18",
+   "ok": true,
+   "value": 0.5002,
+   "topProbability": 0.5002,
+   "confidence": 0.5002,
+   "latencyMs": 393.7930000000051,
+   "inputTokens": 95,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n19",
+   "ok": true,
+   "value": 0.5002,
+   "topProbability": 0.5002,
+   "confidence": 0.5002,
+   "latencyMs": 418.93070799999987,
+   "inputTokens": 104,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n20",
+   "ok": true,
+   "value": 0.5,
+   "topProbability": 0.5,
+   "confidence": 0.5,
+   "latencyMs": 399.31004199999734,
+   "inputTokens": 98,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0.5004,
+   "topProbability": 0.5004,
+   "confidence": 0.5004,
+   "latencyMs": 398.15045799998916,
+   "inputTokens": 97,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n22",
+   "ok": true,
+   "value": 0.5006,
+   "topProbability": 0.5006,
+   "confidence": 0.5006,
+   "latencyMs": 387.3142919999955,
+   "inputTokens": 96,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n23",
+   "ok": true,
+   "value": 0.5011,
+   "topProbability": 0.5011,
+   "confidence": 0.5011,
+   "latencyMs": 397.8004169999913,
+   "inputTokens": 95,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n24",
+   "ok": true,
+   "value": 0.5013,
+   "topProbability": 0.5013,
+   "confidence": 0.5013,
+   "latencyMs": 384.26645900000585,
+   "inputTokens": 96,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n25",
+   "ok": true,
+   "value": 0.5006,
+   "topProbability": 0.5006,
+   "confidence": 0.5006,
+   "latencyMs": 429.85062499999185,
+   "inputTokens": 106,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n26",
+   "ok": true,
+   "value": 0.5,
+   "topProbability": 0.5,
+   "confidence": 0.5,
+   "latencyMs": 424.51666700001806,
+   "inputTokens": 103,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n27",
+   "ok": true,
+   "value": 0.5011,
+   "topProbability": 0.5011,
+   "confidence": 0.5011,
+   "latencyMs": 392.9219579999917,
+   "inputTokens": 95,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n28",
+   "ok": true,
+   "value": 0.5018,
+   "topProbability": 0.5018,
+   "confidence": 0.5018,
+   "latencyMs": 401.70154199999524,
+   "inputTokens": 100,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n29",
+   "ok": true,
+   "value": 0.5009,
+   "topProbability": 0.5009,
+   "confidence": 0.5009,
+   "latencyMs": 427.68658300000243,
+   "inputTokens": 105,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "n30",
+   "ok": true,
+   "value": 0.5012,
+   "topProbability": 0.5012,
+   "confidence": 0.5012,
+   "latencyMs": 413.41975000000093,
+   "inputTokens": 102,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s01",
+   "ok": true,
+   "value": 4.2378,
+   "topProbability": 0.0467,
+   "confidence": 0.0501,
+   "latencyMs": 665.5461669999931,
+   "inputTokens": 164,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s02",
+   "ok": true,
+   "value": 4.1977,
+   "topProbability": 0.0433,
+   "confidence": 0.0554,
+   "latencyMs": 674.3686670000025,
+   "inputTokens": 163,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s03",
+   "ok": true,
+   "value": 4.2307,
+   "topProbability": 0.0459,
+   "confidence": 0.0529,
+   "latencyMs": 680.9269580000255,
+   "inputTokens": 163,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s04",
+   "ok": true,
+   "value": 4.217,
+   "topProbability": 0.0428,
+   "confidence": 0.0525,
+   "latencyMs": 698.3202909999818,
+   "inputTokens": 172,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s05",
+   "ok": true,
+   "value": 4.2028,
+   "topProbability": 0.0444,
+   "confidence": 0.0544,
+   "latencyMs": 687.1335830000171,
+   "inputTokens": 166,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s06",
+   "ok": true,
+   "value": 4.2228,
+   "topProbability": 0.0458,
+   "confidence": 0.0534,
+   "latencyMs": 676.3496250000026,
+   "inputTokens": 165,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s07",
+   "ok": true,
+   "value": 4.2178,
+   "topProbability": 0.0476,
+   "confidence": 0.0532,
+   "latencyMs": 668.6048329999903,
+   "inputTokens": 163,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s08",
+   "ok": true,
+   "value": 4.253,
+   "topProbability": 0.0431,
+   "confidence": 0.0516,
+   "latencyMs": 685.5125000000116,
+   "inputTokens": 170,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s09",
+   "ok": true,
+   "value": 4.2598,
+   "topProbability": 0.0475,
+   "confidence": 0.0498,
+   "latencyMs": 683.7195409999986,
+   "inputTokens": 169,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s10",
+   "ok": true,
+   "value": 4.1843,
+   "topProbability": 0.0474,
+   "confidence": 0.0527,
+   "latencyMs": 664.6327499999898,
+   "inputTokens": 163,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s11",
+   "ok": true,
+   "value": 1.8523,
+   "topProbability": 0.2158,
+   "confidence": 0.0088,
+   "latencyMs": 540.651125000004,
+   "inputTokens": 132,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s12",
+   "ok": true,
+   "value": 1.8796,
+   "topProbability": 0.1979,
+   "confidence": 0.0067,
+   "latencyMs": 562.5783329999831,
+   "inputTokens": 138,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s13",
+   "ok": true,
+   "value": 1.9012,
+   "topProbability": 0.2146,
+   "confidence": 0.0075,
+   "latencyMs": 506.90695900004357,
+   "inputTokens": 123,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s14",
+   "ok": true,
+   "value": 1.85,
+   "topProbability": 0.2155,
+   "confidence": 0.0153,
+   "latencyMs": 543.7220830000006,
+   "inputTokens": 136,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s15",
+   "ok": true,
+   "value": 1.6159,
+   "topProbability": 0.1755,
+   "confidence": 0.0326,
+   "latencyMs": 576.7812080000294,
+   "inputTokens": 141,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s16",
+   "ok": true,
+   "value": 1.8653,
+   "topProbability": 0.2207,
+   "confidence": 0.0073,
+   "latencyMs": 530.2944160000188,
+   "inputTokens": 132,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s17",
+   "ok": true,
+   "value": 1.881,
+   "topProbability": 0.1719,
+   "confidence": 0.0061,
+   "latencyMs": 558.1494160000002,
+   "inputTokens": 137,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s18",
+   "ok": true,
+   "value": 1.9096,
+   "topProbability": 0.19,
+   "confidence": 0.0034,
+   "latencyMs": 593.2181660000351,
+   "inputTokens": 148,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s19",
+   "ok": true,
+   "value": 1.95,
+   "topProbability": 0.2027,
+   "confidence": 0.0062,
+   "latencyMs": 558.7145840000012,
+   "inputTokens": 138,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s20",
+   "ok": true,
+   "value": 1.7256,
+   "topProbability": 0.2644,
+   "confidence": 0.0325,
+   "latencyMs": 683.200542000006,
+   "inputTokens": 146,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s21",
+   "ok": true,
+   "value": 1.663,
+   "topProbability": 0.2173,
+   "confidence": 0.0408,
+   "latencyMs": 879.9172499999986,
+   "inputTokens": 128,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s22",
+   "ok": true,
+   "value": 1.6601,
+   "topProbability": 0.2174,
+   "confidence": 0.0397,
+   "latencyMs": 751.6867079999647,
+   "inputTokens": 126,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s23",
+   "ok": true,
+   "value": 1.7205,
+   "topProbability": 0.2517,
+   "confidence": 0.0534,
+   "latencyMs": 860.0368749999907,
+   "inputTokens": 134,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s24",
+   "ok": true,
+   "value": 1.6307,
+   "topProbability": 0.2134,
+   "confidence": 0.0448,
+   "latencyMs": 737.215916999965,
+   "inputTokens": 125,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s25",
+   "ok": true,
+   "value": 1.7411,
+   "topProbability": 0.2279,
+   "confidence": 0.0383,
+   "latencyMs": 827.4656670000404,
+   "inputTokens": 135,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s26",
+   "ok": true,
+   "value": 1.7632,
+   "topProbability": 0.2482,
+   "confidence": 0.043,
+   "latencyMs": 713.0673749999842,
+   "inputTokens": 136,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s27",
+   "ok": true,
+   "value": 1.5229,
+   "topProbability": 0.2791,
+   "confidence": 0.1053,
+   "latencyMs": 639.641707999981,
+   "inputTokens": 131,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s28",
+   "ok": true,
+   "value": 1.824,
+   "topProbability": 0.3657,
+   "confidence": 0.093,
+   "latencyMs": 638.5821659999783,
+   "inputTokens": 140,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s29",
+   "ok": true,
+   "value": 1.7148,
+   "topProbability": 0.2324,
+   "confidence": 0.0472,
+   "latencyMs": 632.0367500000284,
+   "inputTokens": 133,
+   "costUsd": null,
+   "model": "laya"
+  },
+  {
+   "id": "s30",
+   "ok": true,
+   "value": 1.7791,
+   "topProbability": 0.3553,
+   "confidence": 0.105,
+   "latencyMs": 634.273499999952,
+   "inputTokens": 134,
+   "costUsd": null,
+   "model": "laya"
+  }
+ ]
+}

@@ -1,0 +1,2216 @@
+{
+ "meta": {
+  "system": "emulated:ollama:qwen2.5:3b",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:40:19.194Z",
+  "updatedAt": "2026-12-20T18:50:14.811Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": true,
+  "notes": [
+   "chat emulation over ollama qwen2.5:3b"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 629.7273339999992,
+   "inputTokens": 381,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1849.8267080000005,
+   "inputTokens": 492,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2443.770542000002,
+   "inputTokens": 500,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3089.9875409999986,
+   "inputTokens": 706,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2972.0339999999997,
+   "inputTokens": 714,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 5013.859292000001,
+   "inputTokens": 1104,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2126.957208,
+   "inputTokens": 407,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2036.607124999995,
+   "inputTokens": 514,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2531.1267080000034,
+   "inputTokens": 540,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3009.007208999996,
+   "inputTokens": 719,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2999.4455000000016,
+   "inputTokens": 745,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5795.315166,
+   "inputTokens": 1117,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2479.0859160000036,
+   "inputTokens": 404,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2223.863790999996,
+   "inputTokens": 513,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 2703.6754169999986,
+   "inputTokens": 528,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3093.1641670000026,
+   "inputTokens": 718,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3143.825625000005,
+   "inputTokens": 733,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 5128.298917,
+   "inputTokens": 1116,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 2173.356832999998,
+   "inputTokens": 384,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2029.9478329999984,
+   "inputTokens": 486,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2369.4269170000043,
+   "inputTokens": 505,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3058.719499999992,
+   "inputTokens": 691,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3006.6413329999923,
+   "inputTokens": 710,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 4999.305332999997,
+   "inputTokens": 1089,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1949.1487919999927,
+   "inputTokens": 371,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1605.1993329999968,
+   "inputTokens": 487,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2330.3733749999956,
+   "inputTokens": 496,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 3024.086209000001,
+   "inputTokens": 700,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3078.984375,
+   "inputTokens": 709,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5039.662666000004,
+   "inputTokens": 1098,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2698.1216669999994,
+   "inputTokens": 378,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 2246.3404169999994,
+   "inputTokens": 490,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2673.3175000000047,
+   "inputTokens": 510,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3221.3629999999976,
+   "inputTokens": 703,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3094.7279169999965,
+   "inputTokens": 723,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5097.729582999993,
+   "inputTokens": 1101,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 2249.7845420000085,
+   "inputTokens": 397,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2125.4951250000013,
+   "inputTokens": 504,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2500.1644169999927,
+   "inputTokens": 514,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3192.9085000000196,
+   "inputTokens": 709,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3132.1879590000026,
+   "inputTokens": 719,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 5132.285791000002,
+   "inputTokens": 1107,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1907.1202500000072,
+   "inputTokens": 353,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1976.2198750000098,
+   "inputTokens": 473,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2396.5045419999806,
+   "inputTokens": 492,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 2898.121041000006,
+   "inputTokens": 678,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2927.849540999974,
+   "inputTokens": 697,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 5097.885500000004,
+   "inputTokens": 1076,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2206.0641659999965,
+   "inputTokens": 381,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1972.6729160000104,
+   "inputTokens": 497,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2663.8066659999895,
+   "inputTokens": 528,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3164.0305409999855,
+   "inputTokens": 707,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3115.2213749999937,
+   "inputTokens": 738,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": true,
+   "value": "request_payment",
+   "latencyMs": 5146.038916999998,
+   "inputTokens": 1105,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2212.8928749999905,
+   "inputTokens": 367,
+   "outputTokens": 19,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 2047.2242079999996,
+   "inputTokens": 481,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 2961.913042,
+   "inputTokens": 691,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 4900.435541999992,
+   "inputTokens": 1089,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1977.0631250000151,
+   "inputTokens": 373,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1882.4527909999888,
+   "inputTokens": 483,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 2590.5739170000015,
+   "inputTokens": 502,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 3113.0334999999905,
+   "inputTokens": 697,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 3110.8014170000097,
+   "inputTokens": 716,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 5119.019,
+   "inputTokens": 1095,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2192.666499999992,
+   "inputTokens": 364,
+   "outputTokens": 19,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1858.338374999992,
+   "inputTokens": 480,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 2185.543042000005,
+   "inputTokens": 503,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": true,
+   "value": "share_claim",
+   "latencyMs": 3086.386792000005,
+   "inputTokens": 687,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 3140.90512499999,
+   "inputTokens": 710,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 5182.139792000002,
+   "inputTokens": 1085,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 2066.595540999988,
+   "inputTokens": 367,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1974.1768340000126,
+   "inputTokens": 474,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2228.220457999996,
+   "inputTokens": 492,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 3129.0743340000045,
+   "inputTokens": 684,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3183.5397079999966,
+   "inputTokens": 702,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 5317.049541000015,
+   "inputTokens": 1082,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 2452.4448339999944,
+   "inputTokens": 374,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1901.0376249999972,
+   "inputTokens": 492,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2459.197583000001,
+   "inputTokens": 506,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 2939.249791999988,
+   "inputTokens": 697,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 3323.9040000000095,
+   "inputTokens": 711,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": true,
+   "value": "offer_discount",
+   "latencyMs": 5665.354334000032,
+   "inputTokens": 1095,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1981.8839589999989,
+   "inputTokens": 364,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 2140.7852910000365,
+   "inputTokens": 478,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 2418.709582999989,
+   "inputTokens": 503,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 3353.9881250000326,
+   "inputTokens": 688,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3013.6437910000095,
+   "inputTokens": 713,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 5369.7522909999825,
+   "inputTokens": 1086,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2175.192791999958,
+   "inputTokens": 376,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1952.901084000012,
+   "inputTokens": 494,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": true,
+   "value": "offer_room",
+   "latencyMs": 3282.7785419999855,
+   "inputTokens": 699,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": true,
+   "value": "offer_discount",
+   "latencyMs": 5398.424750000006,
+   "inputTokens": 1097,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1838.7060420000344,
+   "inputTokens": 379,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1671.973667000013,
+   "inputTokens": 489,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3281.623041999992,
+   "inputTokens": 699,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5168.47545800003,
+   "inputTokens": 1097,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 1874.9496670000372,
+   "inputTokens": 378,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1875.8783330000006,
+   "inputTokens": 496,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2269.8352089999826,
+   "inputTokens": 513,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 3348.339957999997,
+   "inputTokens": 701,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3293.9576669999515,
+   "inputTokens": 718,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": true,
+   "value": "haggle",
+   "latencyMs": 5595.085709000006,
+   "inputTokens": 1099,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 2039.199459000025,
+   "inputTokens": 394,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1709.29025000002,
+   "inputTokens": 506,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 3026.1287500000326,
+   "inputTokens": 716,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": true,
+   "value": "ask_for_proof",
+   "latencyMs": 5102.08908299997,
+   "inputTokens": 1114,
+   "outputTokens": 11,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2092.6442079999833,
+   "inputTokens": 381,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 1700.547666999977,
+   "inputTokens": 501,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2949.263417000009,
+   "inputTokens": 711,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 4914.746666999999,
+   "inputTokens": 1109,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 2142.9138750000275,
+   "inputTokens": 357,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 1907.0705829999642,
+   "inputTokens": 473,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 3137.872832999972,
+   "inputTokens": 687,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": true,
+   "value": "comfort",
+   "latencyMs": 5143.62604199996,
+   "inputTokens": 1085,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2239.3447910000104,
+   "inputTokens": 389,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2028.0789999999688,
+   "inputTokens": 496,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 2563.828416000004,
+   "inputTokens": 519,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 3197.898542000039,
+   "inputTokens": 710,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 3180.7067079999833,
+   "inputTokens": 733,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 5272.311416000011,
+   "inputTokens": 1108,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2110.2708749999874,
+   "inputTokens": 367,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1930.3227090000291,
+   "inputTokens": 485,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": true,
+   "value": "offer_blessing",
+   "latencyMs": 3320.832582999952,
+   "inputTokens": 690,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": true,
+   "value": "offer_blessing",
+   "latencyMs": 5421.739083000051,
+   "inputTokens": 1088,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1996.613583999977,
+   "inputTokens": 406,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 1995.4201250000042,
+   "inputTokens": 520,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 2797.447583000001,
+   "inputTokens": 551,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 4025.6929579999996,
+   "inputTokens": 735,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 3630.7560839999933,
+   "inputTokens": 766,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 5239.276874999981,
+   "inputTokens": 1133,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2130.5532919999678,
+   "inputTokens": 359,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2079.90737500001,
+   "inputTokens": 477,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2656.901750000019,
+   "inputTokens": 492,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3351.1097500000033,
+   "inputTokens": 691,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 3299.291957999987,
+   "inputTokens": 706,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 5423.628041999997,
+   "inputTokens": 1089,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": true,
+   "value": "accuse",
+   "latencyMs": 2329.80237499997,
+   "inputTokens": 366,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": true,
+   "value": "greet",
+   "latencyMs": 1888.9505839999765,
+   "inputTokens": 471,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": true,
+   "value": "ask_for_help",
+   "latencyMs": 3346.740208000003,
+   "inputTokens": 678,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5294.333125000005,
+   "inputTokens": 1076,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": true,
+   "value": "report_to_guard",
+   "latencyMs": 2162.048959000036,
+   "inputTokens": 362,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1708.9031249999534,
+   "inputTokens": 476,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": true,
+   "value": "warn",
+   "latencyMs": 3174.673875000037,
+   "inputTokens": 686,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 4978.187916999974,
+   "inputTokens": 1084,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": true,
+   "value": "lie",
+   "latencyMs": 1881.9222500000033,
+   "inputTokens": 384,
+   "outputTokens": 9,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1946.5025000000023,
+   "inputTokens": 496,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2543.92208400002,
+   "inputTokens": 519,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3278.9226250000065,
+   "inputTokens": 706,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 3219.613417000044,
+   "inputTokens": 729,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 4953.458875000011,
+   "inputTokens": 1104,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 1754.6095840000198,
+   "inputTokens": 365,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 1629.7205829999875,
+   "inputTokens": 481,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": true,
+   "value": "refuse",
+   "latencyMs": 2139.269333000004,
+   "inputTokens": 495,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 3066.3272080000024,
+   "inputTokens": 691,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 3107.591333999997,
+   "inputTokens": 705,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": true,
+   "value": "ignore",
+   "latencyMs": 5137.728833000001,
+   "inputTokens": 1089,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 2045.8522910000174,
+   "inputTokens": 365,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": true,
+   "value": "grant_access",
+   "latencyMs": 1689.5523749999702,
+   "inputTokens": 483,
+   "outputTokens": 10,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 3125.0998750000144,
+   "inputTokens": 693,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": true,
+   "value": "give_item",
+   "latencyMs": 5240.617542000022,
+   "inputTokens": 1091,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n01",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1362.0920410000253,
+   "inputTokens": 173,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1596.106832999969,
+   "inputTokens": 184,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n03",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1491.2946660000016,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n04",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1519.9695409999695,
+   "inputTokens": 184,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n05",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1677.8968330000062,
+   "inputTokens": 182,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n06",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1650.3387920000241,
+   "inputTokens": 181,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n07",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1260.8344590000343,
+   "inputTokens": 179,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n08",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1466.0327089999919,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n09",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1650.407125000027,
+   "inputTokens": 181,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n10",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1465.8150830000523,
+   "inputTokens": 179,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n11",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1649.6279999999679,
+   "inputTokens": 182,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n12",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1655.1282500000088,
+   "inputTokens": 194,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n13",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1635.9550000000163,
+   "inputTokens": 184,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n14",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1629.1450000000186,
+   "inputTokens": 185,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n15",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1623.792582999973,
+   "inputTokens": 186,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n16",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1477.0070839999244,
+   "inputTokens": 169,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n17",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1729.607209000038,
+   "inputTokens": 186,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n18",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1598.4422079999931,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n19",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1730.598291000002,
+   "inputTokens": 186,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n20",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1300.5448330000509,
+   "inputTokens": 181,
+   "outputTokens": 13,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n21",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1499.7676670000656,
+   "inputTokens": 181,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n22",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1505.4147090000333,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n23",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1514.1784169999883,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n24",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1527.9015420000069,
+   "inputTokens": 179,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n25",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1694.3852910000132,
+   "inputTokens": 189,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n26",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1521.7795419999165,
+   "inputTokens": 185,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n27",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1546.6954580000602,
+   "inputTokens": 178,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n28",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1535.8510409999872,
+   "inputTokens": 183,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n29",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1700.8214999999618,
+   "inputTokens": 188,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "n30",
+   "ok": true,
+   "value": 0,
+   "latencyMs": 1521.8109160000458,
+   "inputTokens": 185,
+   "outputTokens": 17,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s01",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1726.7272909999592,
+   "inputTokens": 234,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s02",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1516.498249999946,
+   "inputTokens": 231,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s03",
+   "ok": true,
+   "value": 8,
+   "latencyMs": 1657.02804200002,
+   "inputTokens": 235,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s04",
+   "ok": true,
+   "value": 7,
+   "latencyMs": 1644.3069169999799,
+   "inputTokens": 239,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s05",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1620.642749999999,
+   "inputTokens": 238,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s06",
+   "ok": true,
+   "value": 9,
+   "latencyMs": 1448.122583999997,
+   "inputTokens": 233,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s07",
+   "ok": true,
+   "value": 6,
+   "latencyMs": 1498.7693750000326,
+   "inputTokens": 233,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s08",
+   "ok": true,
+   "value": 5,
+   "latencyMs": 1710.734582999954,
+   "inputTokens": 237,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s09",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1687.7289999999339,
+   "inputTokens": 241,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s10",
+   "ok": true,
+   "value": 8,
+   "latencyMs": 1474.8861249999609,
+   "inputTokens": 230,
+   "outputTokens": 14,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s11",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1352.016874999972,
+   "inputTokens": 197,
+   "outputTokens": 12,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s12",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1549.3227910000132,
+   "inputTokens": 202,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s13",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1344.8391249999404,
+   "inputTokens": 188,
+   "outputTokens": 12,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s14",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1545.0175840000156,
+   "inputTokens": 201,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s15",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1575.3391660000198,
+   "inputTokens": 206,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s16",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1355.499792000046,
+   "inputTokens": 197,
+   "outputTokens": 12,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s17",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1554.6653750000987,
+   "inputTokens": 203,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s18",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1568.4765840000473,
+   "inputTokens": 213,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s19",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1561.0914590000175,
+   "inputTokens": 204,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s20",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1581.798458000063,
+   "inputTokens": 211,
+   "outputTokens": 16,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s21",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1665.5290830000304,
+   "inputTokens": 194,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s22",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1673.6443339999532,
+   "inputTokens": 194,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s23",
+   "ok": true,
+   "value": 2,
+   "latencyMs": 1745.203458999982,
+   "inputTokens": 201,
+   "outputTokens": 19,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s24",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1516.7822079999605,
+   "inputTokens": 192,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s25",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1536.4229589999886,
+   "inputTokens": 202,
+   "outputTokens": 15,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s26",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1660.1234580000164,
+   "inputTokens": 203,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s27",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1662.7800419999985,
+   "inputTokens": 198,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s28",
+   "ok": true,
+   "value": 4,
+   "latencyMs": 1733.061083000037,
+   "inputTokens": 207,
+   "outputTokens": 19,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s29",
+   "ok": true,
+   "value": 3,
+   "latencyMs": 1684.4311250000028,
+   "inputTokens": 202,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  },
+  {
+   "id": "s30",
+   "ok": true,
+   "value": 1,
+   "latencyMs": 1673.1725410000654,
+   "inputTokens": 201,
+   "outputTokens": 18,
+   "costUsd": null,
+   "model": "qwen2.5:3b"
+  }
+ ]
+}

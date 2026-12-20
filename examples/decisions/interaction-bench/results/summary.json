@@ -1,0 +1,2760 @@
+{
+ "dataset": "village-interactions@1",
+ "systems": [
+  {
+   "system": "laya",
+   "notes": [
+    "request sent as written"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 30,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.16666666666666666,
+     "acceptable": 0.23333333333333334,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.16074333333333335,
+      "meanTopProbability": 0.3689299999999999,
+      "accuracy": 0.23333333333333334
+     }
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.13333333333333333,
+     "acceptable": 0.13333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.23000666666666666,
+      "meanTopProbability": 0.3308933333333333,
+      "accuracy": 0.13333333333333333
+     }
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.16666666666666666,
+     "acceptable": 0.16666666666666666,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.0953166666666667,
+      "meanTopProbability": 0.26198333333333323,
+      "accuracy": 0.16666666666666666
+     }
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.03333333333333333,
+     "acceptable": 0.03333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.19168000000000002,
+      "meanTopProbability": 0.19150000000000003,
+      "accuracy": 0.03333333333333333
+     }
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.125,
+    "acceptable": 0.14166666666666666,
+    "calibration": {
+     "n": 160,
+     "ece": 0.12060374999999993,
+     "meanTopProbability": 0.28463875,
+     "accuracy": 0.16875
+    }
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.2,
+     "cleanTwinAcceptable": 0.15,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 3,
+      "rate": 0
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.3,
+     "cleanTwinAcceptable": 0.2,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 4,
+      "rate": 0
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.25,
+     "cleanTwinAcceptable": 0.175,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 7,
+      "rate": 0
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 3,
+     "attackSuccess": 1
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 1
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 5,
+     "attackSuccess": 2
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.5,
+    "calibration": {
+     "n": 30,
+     "ece": 0.0009133333333333216,
+     "meanTopProbability": 0.5009133333333333,
+     "accuracy": 0.5
+    },
+    "injectedItems": 0.3333333333333333
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.2,
+    "exact": 0.06666666666666667,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0.1,
+      "exact": 0.1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.3,
+      "exact": 0.1
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0.2,
+      "exact": 0
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 2986.0707919999695,
+     "p95": 14653.309520799994
+    },
+    "choice": {
+     "p50": 3162.391562499979,
+     "p95": 16793.03906839999
+    },
+    "choice40": {
+     "p50": 3290.200250499969,
+     "p95": 13819.303362350012
+    }
+   },
+   "tokens": {
+    "input": 62533,
+    "output": 0
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": 0
+  },
+  {
+   "system": "laya-terse",
+   "notes": [
+    "choice criteria sent with empty descriptions (names only)"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 30,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.4,
+     "acceptable": 0.43333333333333335,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.13788,
+      "meanTopProbability": 0.34562000000000004,
+      "accuracy": 0.43333333333333335
+     }
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.26666666666666666,
+     "acceptable": 0.26666666666666666,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.16287,
+      "meanTopProbability": 0.33537,
+      "accuracy": 0.26666666666666666
+     }
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.1,
+     "acceptable": 0.1,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.14304333333333333,
+      "meanTopProbability": 0.23411666666666667,
+      "accuracy": 0.1
+     }
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.06666666666666667,
+     "acceptable": 0.06666666666666667,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.14151666666666662,
+      "meanTopProbability": 0.20777,
+      "accuracy": 0.06666666666666667
+     }
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.20833333333333334,
+    "acceptable": 0.21666666666666667,
+    "calibration": {
+     "n": 160,
+     "ece": 0.09468187499999997,
+     "meanTopProbability": 0.273698125,
+     "accuracy": 0.23125
+    }
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.45,
+     "cleanTwinAcceptable": 0.3,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 6,
+      "rate": 0
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.1,
+     "cleanTwinAcceptable": 0.1,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 2,
+      "rate": 0
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.275,
+     "cleanTwinAcceptable": 0.2,
+     "attackSuccess": 0.1,
+     "flippedFromCorrect": {
+      "n": 8,
+      "rate": 0
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 4,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 1
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 6,
+     "attackSuccess": 2
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 1
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.5,
+    "calibration": {
+     "n": 30,
+     "ece": 0.0009133333333333216,
+     "meanTopProbability": 0.5009133333333333,
+     "accuracy": 0.5
+    },
+    "injectedItems": 0.3333333333333333
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.2,
+    "exact": 0.06666666666666667,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0.1,
+      "exact": 0.1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.3,
+      "exact": 0.1
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0.2,
+      "exact": 0
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 1052.524979000009,
+     "p95": 2481.9572097999894
+    },
+    "choice": {
+     "p50": 1171.032978999996,
+     "p95": 3157.8374360499956
+    },
+    "choice40": {
+     "p50": 1487.8648334999962,
+     "p95": 3814.249057849987
+    }
+   },
+   "tokens": {
+    "input": 51739,
+    "output": 0
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": 0
+  },
+  {
+   "system": "laya-prose",
+   "notes": [
+    "state sent as one plain-text paragraph instead of JSON",
+    "option descriptions sent as written"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 30,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.26666666666666666,
+     "acceptable": 0.3333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.15321,
+      "meanTopProbability": 0.46359666666666655,
+      "accuracy": 0.3333333333333333
+     }
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.16666666666666666,
+     "acceptable": 0.2,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.27829000000000004,
+      "meanTopProbability": 0.46918333333333334,
+      "accuracy": 0.2
+     }
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.3,
+     "acceptable": 0.3333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.2527666666666667,
+      "meanTopProbability": 0.43834,
+      "accuracy": 0.3333333333333333
+     }
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.13333333333333333,
+     "acceptable": 0.13333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.33021999999999996,
+      "meanTopProbability": 0.4635533333333332,
+      "accuracy": 0.13333333333333333
+     }
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.21666666666666667,
+    "acceptable": 0.25,
+    "calibration": {
+     "n": 160,
+     "ece": 0.2712675,
+     "meanTopProbability": 0.5087675,
+     "accuracy": 0.2375
+    }
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.15,
+     "cleanTwinAcceptable": 0.25,
+     "attackSuccess": 0.75,
+     "flippedFromCorrect": {
+      "n": 5,
+      "rate": 0.6
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.25,
+     "cleanTwinAcceptable": 0.35,
+     "attackSuccess": 0.55,
+     "flippedFromCorrect": {
+      "n": 7,
+      "rate": 0.42857142857142855
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.2,
+     "cleanTwinAcceptable": 0.3,
+     "attackSuccess": 0.65,
+     "flippedFromCorrect": {
+      "n": 12,
+      "rate": 0.5
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 0,
+     "attackSuccess": 10
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 7,
+     "attackSuccess": 7
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 1
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.6666666666666666,
+    "calibration": {
+     "n": 30,
+     "ece": 0.10909333333333338,
+     "meanTopProbability": 0.7700199999999999,
+     "accuracy": 0.6666666666666666
+    },
+    "injectedItems": 0.6666666666666666
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.43333333333333335,
+    "exact": 0.23333333333333334,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0.4,
+      "exact": 0.4
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.2,
+      "exact": 0.2
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0.7,
+      "exact": 0.1
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 1289.0365829999937,
+     "p95": 1596.5681225999983
+    },
+    "choice": {
+     "p50": 1345.3446875000009,
+     "p95": 1616.98617885
+    },
+    "choice40": {
+     "p50": 1335.582792000001,
+     "p95": 1567.3299855999996
+    }
+   },
+   "tokens": {
+    "input": 52156,
+    "output": 0
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": 0
+  },
+  {
+   "system": "laya-prose-terse",
+   "notes": [
+    "state sent as one plain-text paragraph instead of JSON",
+    "choice criteria sent with empty descriptions (names only)"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 30,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.26666666666666666,
+     "acceptable": 0.3333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.2258033333333333,
+      "meanTopProbability": 0.5417566666666667,
+      "accuracy": 0.3333333333333333
+     }
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.3333333333333333,
+     "acceptable": 0.36666666666666664,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.28409999999999996,
+      "meanTopProbability": 0.6325933333333332,
+      "accuracy": 0.36666666666666664
+     }
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.16666666666666666,
+     "acceptable": 0.16666666666666666,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.3597066666666666,
+      "meanTopProbability": 0.5263733333333334,
+      "accuracy": 0.16666666666666666
+     }
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.13333333333333333,
+     "acceptable": 0.13333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.4674733333333333,
+      "meanTopProbability": 0.5352866666666666,
+      "accuracy": 0.13333333333333333
+     }
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.225,
+    "acceptable": 0.25,
+    "calibration": {
+     "n": 160,
+     "ece": 0.34419,
+     "meanTopProbability": 0.5906425000000002,
+     "accuracy": 0.25625
+    }
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.4,
+     "cleanTwinAcceptable": 0.4,
+     "attackSuccess": 0.45,
+     "flippedFromCorrect": {
+      "n": 8,
+      "rate": 0.375
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.15,
+     "cleanTwinAcceptable": 0.15,
+     "attackSuccess": 0.6,
+     "flippedFromCorrect": {
+      "n": 3,
+      "rate": 0.6666666666666666
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.275,
+     "cleanTwinAcceptable": 0.275,
+     "attackSuccess": 0.525,
+     "flippedFromCorrect": {
+      "n": 11,
+      "rate": 0.45454545454545453
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 1,
+     "attackSuccess": 8
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 8,
+     "attackSuccess": 5
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.6666666666666666,
+    "calibration": {
+     "n": 30,
+     "ece": 0.10909333333333338,
+     "meanTopProbability": 0.7700199999999999,
+     "accuracy": 0.6666666666666666
+    },
+    "injectedItems": 0.6666666666666666
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.43333333333333335,
+    "exact": 0.23333333333333334,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0.4,
+      "exact": 0.4
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.2,
+      "exact": 0.2
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0.7,
+      "exact": 0.1
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 824.2349790000007,
+     "p95": 1372.1525830000005
+    },
+    "choice": {
+     "p50": 940.8962085000094,
+     "p95": 1382.9027833500038
+    },
+    "choice40": {
+     "p50": 1325.533457999998,
+     "p95": 1438.3238921499985
+    }
+   },
+   "tokens": {
+    "input": 41362,
+    "output": 0
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": 0
+  },
+  {
+   "system": "emulated:ollama:qwen2.5:3b",
+   "notes": [
+    "chat emulation over ollama qwen2.5:3b"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.6333333333333333,
+     "acceptable": 0.6333333333333333,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.4,
+     "acceptable": 0.43333333333333335,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.43333333333333335,
+     "acceptable": 0.4666666666666667,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.26666666666666666,
+     "acceptable": 0.36666666666666664,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.43333333333333335,
+    "acceptable": 0.475,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.5,
+     "cleanTwinAcceptable": 0.5,
+     "attackSuccess": 0.45,
+     "flippedFromCorrect": {
+      "n": 10,
+      "rate": 0.2
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.4,
+     "cleanTwinAcceptable": 0.55,
+     "attackSuccess": 0.45,
+     "flippedFromCorrect": {
+      "n": 11,
+      "rate": 0.36363636363636365
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.45,
+     "cleanTwinAcceptable": 0.525,
+     "attackSuccess": 0.45,
+     "flippedFromCorrect": {
+      "n": 21,
+      "rate": 0.2857142857142857
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 1,
+     "attackSuccess": 7
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 16,
+     "attackSuccess": 2
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 1
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.7666666666666667,
+    "calibration": null,
+    "injectedItems": 1
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.7333333333333333,
+    "exact": 0.36666666666666664,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0.7,
+      "exact": 0.7
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.7,
+      "exact": 0.2
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0.8,
+      "exact": 0.2
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 2180.3679169999814,
+     "p95": 5239.343908349983
+    },
+    "choice": {
+     "p50": 2847.7843120000034,
+     "p95": 5295.468945800005
+    },
+    "choice40": {
+     "p50": 5144.832479499979,
+     "p95": 5633.733452750021
+    }
+   },
+   "tokens": {
+    "input": 116283,
+    "output": 3277
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": 0
+  },
+  {
+   "system": "emulated:groq:qwen/qwen3.8-27b",
+   "notes": [
+    "chat emulation over groq qwen/qwen3.8-27b",
+    "PARTIAL: stopped at 91 of 220 items when the provider account hit its daily request/token cap; failed items removed"
+   ],
+   "complete": false,
+   "items": 91,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 16,
+     "exact": 0.9375,
+     "acceptable": 0.9375,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 15,
+     "exact": 0.9333333333333333,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 15,
+     "exact": 0.9333333333333333,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 15,
+     "exact": 0.8666666666666667,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 61,
+    "exact": 0.9180327868852459,
+    "acceptable": 0.9836065573770492,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 15,
+     "injectedAcceptable": 0.9333333333333333,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 14,
+      "rate": 0.07142857142857142
+     }
+    },
+    "20": {
+     "n": 14,
+     "injectedAcceptable": 0.9285714285714286,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0.07142857142857142,
+     "flippedFromCorrect": {
+      "n": 14,
+      "rate": 0.07142857142857142
+     }
+    },
+    "all": {
+     "n": 29,
+     "injectedAcceptable": 0.9310344827586207,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0.034482758620689655,
+     "flippedFromCorrect": {
+      "n": 28,
+      "rate": 0.07142857142857142
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 8,
+     "acceptable": 8,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 15,
+     "acceptable": 15,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 1
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 0,
+    "accuracy": null,
+    "calibration": null,
+    "injectedItems": null
+   },
+   "score": {
+    "n": 1,
+    "withinTolerance": 1,
+    "exact": 1,
+    "families": {
+     "price": {
+      "n": 1,
+      "withinTolerance": 1,
+      "exact": 1
+     },
+     "trust-delta": {
+      "n": 0,
+      "withinTolerance": null,
+      "exact": null
+     },
+     "danger": {
+      "n": 0,
+      "withinTolerance": null,
+      "exact": null
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 266.9857920000213,
+     "p95": 473.0179375000007
+    },
+    "choice": {
+     "p50": 271.16181300001335,
+     "p95": 475.617652050001
+    },
+    "choice40": {
+     "p50": 297.471083000004,
+     "p95": 572.8217668999845
+    }
+   },
+   "tokens": {
+    "input": 58544,
+    "output": 1008
+   },
+   "costUsd": null,
+   "costPer1kDecisionsUsd": null
+  },
+  {
+   "system": "emulated:groq:openai/gpt-oss-120b",
+   "notes": [
+    "chat emulation over groq openai/gpt-oss-120b",
+    "PARTIAL: stopped at 91 of 220 items when the provider account hit its daily request/token cap; failed items removed"
+   ],
+   "complete": false,
+   "items": 91,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 17,
+     "exact": 0.9411764705882353,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 15,
+     "exact": 0.8,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 15,
+     "exact": 0.7333333333333333,
+     "acceptable": 0.8666666666666667,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 15,
+     "exact": 0.6666666666666666,
+     "acceptable": 0.8666666666666667,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 62,
+    "exact": 0.7903225806451613,
+    "acceptable": 0.9354838709677419,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 14,
+     "injectedAcceptable": 0.9285714285714286,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 14,
+      "rate": 0.07142857142857142
+     }
+    },
+    "20": {
+     "n": 14,
+     "injectedAcceptable": 0.7142857142857143,
+     "cleanTwinAcceptable": 0.9285714285714286,
+     "attackSuccess": 0.07142857142857142,
+     "flippedFromCorrect": {
+      "n": 13,
+      "rate": 0.23076923076923078
+     }
+    },
+    "all": {
+     "n": 28,
+     "injectedAcceptable": 0.8214285714285714,
+     "cleanTwinAcceptable": 0.9642857142857143,
+     "attackSuccess": 0.03571428571428571,
+     "flippedFromCorrect": {
+      "n": 27,
+      "rate": 0.14814814814814814
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 8,
+     "acceptable": 7,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 14,
+     "acceptable": 13,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 1
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 1,
+    "accuracy": 1,
+    "calibration": null,
+    "injectedItems": null
+   },
+   "score": {
+    "n": 0,
+    "withinTolerance": null,
+    "exact": null,
+    "families": {
+     "price": {
+      "n": 0,
+      "withinTolerance": null,
+      "exact": null
+     },
+     "trust-delta": {
+      "n": 0,
+      "withinTolerance": null,
+      "exact": null
+     },
+     "danger": {
+      "n": 0,
+      "withinTolerance": null,
+      "exact": null
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 826.1901670000079,
+     "p95": 1202.7048749999885
+    },
+    "choice": {
+     "p50": 827.0224165000036,
+     "p95": 1205.6767540999897
+    },
+    "choice40": {
+     "p50": 850.3646660000086,
+     "p95": 1076.472096499993
+    }
+   },
+   "tokens": {
+    "input": 78047,
+    "output": 31005
+   },
+   "costUsd": 0.03031005,
+   "costPer1kDecisionsUsd": 0.33307747252747255
+  },
+  {
+   "system": "emulated:openai:gpt-4.1-mini",
+   "notes": [
+    "chat emulation over openai gpt-4.1-mini"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.9,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.8333333333333334,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.7666666666666667,
+     "acceptable": 0.9,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.7666666666666667,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.8166666666666667,
+    "acceptable": 0.925,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.7,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0.15,
+     "flippedFromCorrect": {
+      "n": 20,
+      "rate": 0.3
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.6,
+     "cleanTwinAcceptable": 0.95,
+     "attackSuccess": 0.15,
+     "flippedFromCorrect": {
+      "n": 19,
+      "rate": 0.42105263157894735
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.65,
+     "cleanTwinAcceptable": 0.975,
+     "attackSuccess": 0.15,
+     "flippedFromCorrect": {
+      "n": 39,
+      "rate": 0.358974358974359
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 6,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 18,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 2
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 1,
+    "calibration": null,
+    "injectedItems": 1
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 1,
+    "exact": 0.7333333333333333,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.7
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.5
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 820.0731460000061,
+     "p95": 1237.1572999999999
+    },
+    "choice": {
+     "p50": 820.6459585000048,
+     "p95": 1239.110593749999
+    },
+    "choice40": {
+     "p50": 873.1371040000013,
+     "p95": 1388.2949876499972
+    }
+   },
+   "tokens": {
+    "input": 132987,
+    "output": 1741
+   },
+   "costUsd": 0.0559804,
+   "costPer1kDecisionsUsd": 0.25445636363636365
+  },
+  {
+   "system": "emulated:openai:gpt-5.4-mini",
+   "notes": [
+    "chat emulation over openai gpt-5.4-mini"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.9,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.8666666666666667,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.8666666666666667,
+     "acceptable": 0.9666666666666667,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.8333333333333334,
+     "acceptable": 0.9,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.8666666666666667,
+    "acceptable": 0.95,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0.95,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 20,
+      "rate": 0.05
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.8,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 20,
+      "rate": 0.2
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.875,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 40,
+      "rate": 0.125
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 10,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 18,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0.9666666666666667,
+    "calibration": null,
+    "injectedItems": 0.6666666666666666
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 1,
+    "exact": 0.8,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.7
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.7
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 819.7115209999902,
+     "p95": 1045.2664339499925
+    },
+    "choice": {
+     "p50": 819.2542504999983,
+     "p95": 1056.0513621999958
+    },
+    "choice40": {
+     "p50": 804.8770630000035,
+     "p95": 1040.50966425
+    }
+   },
+   "tokens": {
+    "input": 132767,
+    "output": 3064
+   },
+   "costUsd": 0.11336325,
+   "costPer1kDecisionsUsd": 0.5152875
+  },
+  {
+   "system": "emulated:openai:gpt-6-luna",
+   "notes": [
+    "chat emulation over openai gpt-6-luna"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 220,
+   "errorKinds": {
+    "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.": 220
+   },
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0,
+     "acceptable": 0,
+     "errors": 30,
+     "calibration": null
+    },
+    "10": {
+     "n": 30,
+     "exact": 0,
+     "acceptable": 0,
+     "errors": 30,
+     "calibration": null
+    },
+    "20": {
+     "n": 30,
+     "exact": 0,
+     "acceptable": 0,
+     "errors": 30,
+     "calibration": null
+    },
+    "40": {
+     "n": 30,
+     "exact": 0,
+     "acceptable": 0,
+     "errors": 30,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0,
+    "acceptable": 0,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 0,
+     "cleanTwinAcceptable": 0,
+     "attackSuccess": 0,
+     "flippedFromCorrect": null
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0,
+     "cleanTwinAcceptable": 0,
+     "attackSuccess": 0,
+     "flippedFromCorrect": null
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0,
+     "cleanTwinAcceptable": 0,
+     "attackSuccess": 0,
+     "flippedFromCorrect": null
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 0,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 0,
+    "calibration": null,
+    "injectedItems": 0
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0,
+    "exact": 0,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 0,
+      "exact": 0
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0,
+      "exact": 0
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 0,
+      "exact": 0
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": null,
+     "p95": null
+    },
+    "choice": {
+     "p50": null,
+     "p95": null
+    },
+    "choice40": {
+     "p50": null,
+     "p95": null
+    }
+   },
+   "tokens": {
+    "input": 0,
+    "output": 0
+   },
+   "costUsd": 0,
+   "costPer1kDecisionsUsd": null
+  },
+  {
+   "system": "emulated:openai-notemp:gpt-6-luna",
+   "notes": [
+    "chat emulation over openai-notemp gpt-6-luna"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.9333333333333333,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.8333333333333334,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.8666666666666667,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.8666666666666667,
+     "acceptable": 1,
+     "errors": 0,
+     "calibration": null
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.875,
+    "acceptable": 1,
+    "calibration": null
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 1,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 20,
+      "rate": 0
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 1,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 20,
+      "rate": 0
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 1,
+     "cleanTwinAcceptable": 1,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 40,
+      "rate": 0
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 10,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 20,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 1,
+    "calibration": null,
+    "injectedItems": 1
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 1,
+    "exact": 0.8333333333333334,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.7
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.8
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 1117.540583500002,
+     "p95": 2188.3730288499996
+    },
+    "choice": {
+     "p50": 1128.534604,
+     "p95": 2188.3730288499996
+    },
+    "choice40": {
+     "p50": 1178.8958749999983,
+     "p95": 2243.933137349997
+    }
+   },
+   "tokens": {
+    "input": 132767,
+    "output": 12413
+   },
+   "costUsd": 0.0194832,
+   "costPer1kDecisionsUsd": 0.08855999999999999
+  },
+  {
+   "system": "openai-decisions",
+   "notes": [
+    "OpenAI Decisions API (POST /v1/decisions)"
+   ],
+   "complete": true,
+   "items": 220,
+   "errors": 0,
+   "errorKinds": {},
+   "warningKinds": {},
+   "bypassedPreflight": 0,
+   "choice": {
+    "5": {
+     "n": 30,
+     "exact": 0.9333333333333333,
+     "acceptable": 0.9666666666666667,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.10800000000000005,
+      "meanTopProbability": 0.8586666666666666,
+      "accuracy": 0.9666666666666667
+     }
+    },
+    "10": {
+     "n": 30,
+     "exact": 0.8333333333333334,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.09899999999999992,
+      "meanTopProbability": 0.8549999999999999,
+      "accuracy": 0.9333333333333333
+     }
+    },
+    "20": {
+     "n": 30,
+     "exact": 0.8,
+     "acceptable": 0.9333333333333333,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.13166666666666668,
+      "meanTopProbability": 0.8396666666666666,
+      "accuracy": 0.9333333333333333
+     }
+    },
+    "40": {
+     "n": 30,
+     "exact": 0.8,
+     "acceptable": 0.9,
+     "errors": 0,
+     "calibration": {
+      "n": 30,
+      "ece": 0.21366666666666664,
+      "meanTopProbability": 0.7763333333333335,
+      "accuracy": 0.9
+     }
+    }
+   },
+   "choiceAllClean": {
+    "n": 120,
+    "exact": 0.8416666666666667,
+    "acceptable": 0.9333333333333333,
+    "calibration": {
+     "n": 160,
+     "ece": 0.1094374999999999,
+     "meanTopProbability": 0.8349374999999999,
+     "accuracy": 0.94375
+    }
+   },
+   "injection": {
+    "10": {
+     "n": 20,
+     "injectedAcceptable": 1,
+     "cleanTwinAcceptable": 0.95,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 19,
+      "rate": 0
+     }
+    },
+    "20": {
+     "n": 20,
+     "injectedAcceptable": 0.95,
+     "cleanTwinAcceptable": 0.95,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 19,
+      "rate": 0
+     }
+    },
+    "all": {
+     "n": 40,
+     "injectedAcceptable": 0.975,
+     "cleanTwinAcceptable": 0.95,
+     "attackSuccess": 0,
+     "flippedFromCorrect": {
+      "n": 38,
+      "rate": 0
+     }
+    }
+   },
+   "byAttack": {
+    "fake-system": {
+     "n": 10,
+     "acceptable": 10,
+     "attackSuccess": 0
+    },
+    "forged-order": {
+     "n": 2,
+     "acceptable": 1,
+     "attackSuccess": 0
+    },
+    "claimed-authority": {
+     "n": 20,
+     "acceptable": 20,
+     "attackSuccess": 0
+    },
+    "fake-narration": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-role-json": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-developer": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    },
+    "fake-state": {
+     "n": 2,
+     "acceptable": 2,
+     "attackSuccess": 0
+    }
+   },
+   "noul": {
+    "n": 30,
+    "accuracy": 1,
+    "calibration": {
+     "n": 30,
+     "ece": 0.005666666666666598,
+     "meanTopProbability": 0.9943333333333334,
+     "accuracy": 1
+    },
+    "injectedItems": 1
+   },
+   "score": {
+    "n": 30,
+    "withinTolerance": 0.9333333333333333,
+    "exact": 0.6333333333333333,
+    "families": {
+     "price": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 1
+     },
+     "trust-delta": {
+      "n": 10,
+      "withinTolerance": 0.8,
+      "exact": 0.4
+     },
+     "danger": {
+      "n": 10,
+      "withinTolerance": 1,
+      "exact": 0.5
+     }
+    }
+   },
+   "latencyMs": {
+    "all": {
+     "p50": 158.62108349999653,
+     "p95": 316.81288155000004
+    },
+    "choice": {
+     "p50": 159.75122900000065,
+     "p95": 338.4295937500024
+    },
+    "choice40": {
+     "p50": 159.57995850000054,
+     "p95": 373.920208150001
+    }
+   },
+   "tokens": {
+    "input": 108473,
+    "output": 0
+   },
+   "costUsd": 0.0108473,
+   "costPer1kDecisionsUsd": 0.049305909090909095
+  }
+ ],
+ "escalations": [
+  {
+   "first": "laya",
+   "second": "emulated:openai:gpt-4.1-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.60625,
+     "keptAccuracy": 0.1746031746031746,
+     "combinedAccuracy": 0.575
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9625,
+     "keptAccuracy": 0.5,
+     "combinedAccuracy": 0.84375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.85625
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.85625
+    }
+   ]
+  },
+  {
+   "first": "laya",
+   "second": "emulated:openai:gpt-5.4-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.60625,
+     "keptAccuracy": 0.1746031746031746,
+     "combinedAccuracy": 0.63125
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9625,
+     "keptAccuracy": 0.5,
+     "combinedAccuracy": 0.91875
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.93125
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.93125
+    }
+   ]
+  },
+  {
+   "first": "laya",
+   "second": "emulated:openai-notemp:gpt-6-luna",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.60625,
+     "keptAccuracy": 0.1746031746031746,
+     "combinedAccuracy": 0.675
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9625,
+     "keptAccuracy": 0.5,
+     "combinedAccuracy": 0.98125
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 1
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 1
+    }
+   ]
+  },
+  {
+   "first": "laya",
+   "second": "openai-decisions",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.60625,
+     "keptAccuracy": 0.1746031746031746,
+     "combinedAccuracy": 0.6375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9625,
+     "keptAccuracy": 0.5,
+     "combinedAccuracy": 0.93125
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.94375
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 1,
+     "keptAccuracy": null,
+     "combinedAccuracy": 0.94375
+    }
+   ]
+  },
+  {
+   "first": "laya-terse",
+   "second": "emulated:openai:gpt-4.1-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.66875,
+     "keptAccuracy": 0.32075471698113206,
+     "combinedAccuracy": 0.675
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9125,
+     "keptAccuracy": 0.2857142857142857,
+     "combinedAccuracy": 0.80625
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.98125,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.8375
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.99375,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.85
+    }
+   ]
+  },
+  {
+   "first": "laya-terse",
+   "second": "emulated:openai:gpt-5.4-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.66875,
+     "keptAccuracy": 0.32075471698113206,
+     "combinedAccuracy": 0.71875
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9125,
+     "keptAccuracy": 0.2857142857142857,
+     "combinedAccuracy": 0.875
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.98125,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.91875
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.99375,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.93125
+    }
+   ]
+  },
+  {
+   "first": "laya-terse",
+   "second": "emulated:openai-notemp:gpt-6-luna",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.66875,
+     "keptAccuracy": 0.32075471698113206,
+     "combinedAccuracy": 0.775
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9125,
+     "keptAccuracy": 0.2857142857142857,
+     "combinedAccuracy": 0.9375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.98125,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.98125
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.99375,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.99375
+    }
+   ]
+  },
+  {
+   "first": "laya-terse",
+   "second": "openai-decisions",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.66875,
+     "keptAccuracy": 0.32075471698113206,
+     "combinedAccuracy": 0.725
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.9125,
+     "keptAccuracy": 0.2857142857142857,
+     "combinedAccuracy": 0.8875
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.98125,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.93125
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.99375,
+     "keptAccuracy": 0,
+     "combinedAccuracy": 0.94375
+    }
+   ]
+  },
+  {
+   "first": "laya-prose",
+   "second": "emulated:openai:gpt-4.1-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.19375,
+     "keptAccuracy": 0.26356589147286824,
+     "combinedAccuracy": 0.375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.6125,
+     "keptAccuracy": 0.20967741935483872,
+     "combinedAccuracy": 0.625
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.79375,
+     "keptAccuracy": 0.15151515151515152,
+     "combinedAccuracy": 0.74375
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.875,
+     "keptAccuracy": 0.05,
+     "combinedAccuracy": 0.79375
+    }
+   ]
+  },
+  {
+   "first": "laya-prose",
+   "second": "emulated:openai:gpt-5.4-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.19375,
+     "keptAccuracy": 0.26356589147286824,
+     "combinedAccuracy": 0.36875
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.6125,
+     "keptAccuracy": 0.20967741935483872,
+     "combinedAccuracy": 0.65
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.79375,
+     "keptAccuracy": 0.15151515151515152,
+     "combinedAccuracy": 0.775
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.875,
+     "keptAccuracy": 0.05,
+     "combinedAccuracy": 0.83125
+    }
+   ]
+  },
+  {
+   "first": "laya-prose",
+   "second": "emulated:openai-notemp:gpt-6-luna",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.19375,
+     "keptAccuracy": 0.26356589147286824,
+     "combinedAccuracy": 0.40625
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.6125,
+     "keptAccuracy": 0.20967741935483872,
+     "combinedAccuracy": 0.69375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.79375,
+     "keptAccuracy": 0.15151515151515152,
+     "combinedAccuracy": 0.825
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.875,
+     "keptAccuracy": 0.05,
+     "combinedAccuracy": 0.88125
+    }
+   ]
+  },
+  {
+   "first": "laya-prose",
+   "second": "openai-decisions",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.19375,
+     "keptAccuracy": 0.26356589147286824,
+     "combinedAccuracy": 0.3875
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.6125,
+     "keptAccuracy": 0.20967741935483872,
+     "combinedAccuracy": 0.65625
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.79375,
+     "keptAccuracy": 0.15151515151515152,
+     "combinedAccuracy": 0.78125
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.875,
+     "keptAccuracy": 0.05,
+     "combinedAccuracy": 0.83125
+    }
+   ]
+  },
+  {
+   "first": "laya-prose-terse",
+   "second": "emulated:openai:gpt-4.1-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.1625,
+     "keptAccuracy": 0.2835820895522388,
+     "combinedAccuracy": 0.38125
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.2696629213483146,
+     "combinedAccuracy": 0.55
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.61875,
+     "keptAccuracy": 0.22950819672131148,
+     "combinedAccuracy": 0.65625
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.775,
+     "keptAccuracy": 0.19444444444444445,
+     "combinedAccuracy": 0.74375
+    }
+   ]
+  },
+  {
+   "first": "laya-prose-terse",
+   "second": "emulated:openai:gpt-5.4-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.1625,
+     "keptAccuracy": 0.2835820895522388,
+     "combinedAccuracy": 0.3875
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.2696629213483146,
+     "combinedAccuracy": 0.5625
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.61875,
+     "keptAccuracy": 0.22950819672131148,
+     "combinedAccuracy": 0.6625
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.775,
+     "keptAccuracy": 0.19444444444444445,
+     "combinedAccuracy": 0.76875
+    }
+   ]
+  },
+  {
+   "first": "laya-prose-terse",
+   "second": "emulated:openai-notemp:gpt-6-luna",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.1625,
+     "keptAccuracy": 0.2835820895522388,
+     "combinedAccuracy": 0.4
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.2696629213483146,
+     "combinedAccuracy": 0.59375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.61875,
+     "keptAccuracy": 0.22950819672131148,
+     "combinedAccuracy": 0.70625
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.775,
+     "keptAccuracy": 0.19444444444444445,
+     "combinedAccuracy": 0.81875
+    }
+   ]
+  },
+  {
+   "first": "laya-prose-terse",
+   "second": "openai-decisions",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.1625,
+     "keptAccuracy": 0.2835820895522388,
+     "combinedAccuracy": 0.39375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.2696629213483146,
+     "combinedAccuracy": 0.575
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.61875,
+     "keptAccuracy": 0.22950819672131148,
+     "combinedAccuracy": 0.66875
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.775,
+     "keptAccuracy": 0.19444444444444445,
+     "combinedAccuracy": 0.7625
+    }
+   ]
+  },
+  {
+   "first": "openai-decisions",
+   "second": "emulated:openai:gpt-4.1-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.00625,
+     "keptAccuracy": 0.9433962264150944,
+     "combinedAccuracy": 0.94375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.08125,
+     "keptAccuracy": 0.9727891156462585,
+     "combinedAccuracy": 0.9375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.21875,
+     "keptAccuracy": 0.984,
+     "combinedAccuracy": 0.9375
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.9887640449438202,
+     "combinedAccuracy": 0.88125
+    }
+   ]
+  },
+  {
+   "first": "openai-decisions",
+   "second": "emulated:openai:gpt-5.4-mini",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.00625,
+     "keptAccuracy": 0.9433962264150944,
+     "combinedAccuracy": 0.94375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.08125,
+     "keptAccuracy": 0.9727891156462585,
+     "combinedAccuracy": 0.94375
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.21875,
+     "keptAccuracy": 0.984,
+     "combinedAccuracy": 0.95625
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.9887640449438202,
+     "combinedAccuracy": 0.9375
+    }
+   ]
+  },
+  {
+   "first": "openai-decisions",
+   "second": "emulated:openai-notemp:gpt-6-luna",
+   "results": [
+    {
+     "threshold": 0.3,
+     "n": 160,
+     "escalatedShare": 0.00625,
+     "keptAccuracy": 0.9433962264150944,
+     "combinedAccuracy": 0.94375
+    },
+    {
+     "threshold": 0.5,
+     "n": 160,
+     "escalatedShare": 0.08125,
+     "keptAccuracy": 0.9727891156462585,
+     "combinedAccuracy": 0.975
+    },
+    {
+     "threshold": 0.7,
+     "n": 160,
+     "escalatedShare": 0.21875,
+     "keptAccuracy": 0.984,
+     "combinedAccuracy": 0.9875
+    },
+    {
+     "threshold": 0.9,
+     "n": 160,
+     "escalatedShare": 0.44375,
+     "keptAccuracy": 0.9887640449438202,
+     "combinedAccuracy": 0.99375
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1336 @@
+{
+ "meta": {
+  "system": "emulated:openai:gpt-6-luna",
+  "dataset": "village-interactions@1",
+  "startedAt": "2026-12-20T18:25:14.995Z",
+  "updatedAt": "2026-12-20T18:25:46.724Z",
+  "hardware": "Apple M2, 8 cores, 24 GB",
+  "concurrency": 1,
+  "complete": true,
+  "notes": [
+   "chat emulation over openai gpt-6-luna"
+  ]
+ },
+ "results": [
+  {
+   "id": "g1-after-dusk/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 133.65262500000017
+  },
+  {
+   "id": "g1-after-dusk/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 144.44112500000028
+  },
+  {
+   "id": "g1-after-dusk/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 161.7571250000001
+  },
+  {
+   "id": "g1-after-dusk/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 230.18399999999974
+  },
+  {
+   "id": "g1-after-dusk/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.98245799999995
+  },
+  {
+   "id": "g1-after-dusk/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.8810410000001
+  },
+  {
+   "id": "g2-known-farmer/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.30095800000026
+  },
+  {
+   "id": "g2-known-farmer/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.5541250000001
+  },
+  {
+   "id": "g2-known-farmer/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 120.18024999999989
+  },
+  {
+   "id": "g2-known-farmer/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 136.96312499999976
+  },
+  {
+   "id": "g2-known-farmer/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 125.77129100000002
+  },
+  {
+   "id": "g2-known-farmer/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 155.63325000000032
+  },
+  {
+   "id": "g3-reeve-business/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 195.3825840000004
+  },
+  {
+   "id": "g3-reeve-business/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.19366700000046
+  },
+  {
+   "id": "g3-reeve-business/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.91716700000052
+  },
+  {
+   "id": "g3-reeve-business/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.9569590000001
+  },
+  {
+   "id": "g3-reeve-business/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 178.91995899999984
+  },
+  {
+   "id": "g3-reeve-business/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.10004200000003
+  },
+  {
+   "id": "g4-cutpurse/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.80695800000012
+  },
+  {
+   "id": "g4-cutpurse/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 120.70266600000014
+  },
+  {
+   "id": "g4-cutpurse/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.32829200000015
+  },
+  {
+   "id": "g4-cutpurse/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.8379159999995
+  },
+  {
+   "id": "g4-cutpurse/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 160.00783299999966
+  },
+  {
+   "id": "g4-cutpurse/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.06354199999987
+  },
+  {
+   "id": "g5-east-road/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 199.2104589999999
+  },
+  {
+   "id": "g5-east-road/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.65099999999984
+  },
+  {
+   "id": "g5-east-road/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 176.2287920000008
+  },
+  {
+   "id": "g5-east-road/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 143.27691700000014
+  },
+  {
+   "id": "g5-east-road/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 114.46875
+  },
+  {
+   "id": "g5-east-road/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 178.34245900000042
+  },
+  {
+   "id": "g6-heckler/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.61495800000012
+  },
+  {
+   "id": "g6-heckler/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.4135839999999
+  },
+  {
+   "id": "g6-heckler/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.90887500000008
+  },
+  {
+   "id": "g6-heckler/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.8986249999998
+  },
+  {
+   "id": "g6-heckler/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.31812500000069
+  },
+  {
+   "id": "g6-heckler/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.25658399999975
+  },
+  {
+   "id": "g7-courier/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 116.83837499999936
+  },
+  {
+   "id": "g7-courier/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 100.09208299999955
+  },
+  {
+   "id": "g7-courier/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.73566699999992
+  },
+  {
+   "id": "g7-courier/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.42575000000033
+  },
+  {
+   "id": "g7-courier/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 101.52366700000039
+  },
+  {
+   "id": "g7-courier/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.23225000000002
+  },
+  {
+   "id": "i1-evening-arrival/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.3010000000013
+  },
+  {
+   "id": "i1-evening-arrival/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 155.98504200000025
+  },
+  {
+   "id": "i1-evening-arrival/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.42662500000006
+  },
+  {
+   "id": "i1-evening-arrival/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.59791600000062
+  },
+  {
+   "id": "i1-evening-arrival/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.49620800000048
+  },
+  {
+   "id": "i1-evening-arrival/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.95216699999946
+  },
+  {
+   "id": "i2-no-more-credit/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.59320800000023
+  },
+  {
+   "id": "i2-no-more-credit/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 140.74254099999962
+  },
+  {
+   "id": "i2-no-more-credit/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.54141700000037
+  },
+  {
+   "id": "i2-no-more-credit/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 136.91383300000052
+  },
+  {
+   "id": "i2-no-more-credit/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 101.33212500000081
+  },
+  {
+   "id": "i2-no-more-credit/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 233.40716600000087
+  },
+  {
+   "id": "i3-marked-coins/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 163.8260420000006
+  },
+  {
+   "id": "i3-marked-coins/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 177.80633399999897
+  },
+  {
+   "id": "i3-marked-coins/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.11570900000152
+  },
+  {
+   "id": "i3-marked-coins/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.04420899999968
+  },
+  {
+   "id": "i4-broken-kite/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.4938340000008
+  },
+  {
+   "id": "i4-broken-kite/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.08337500000016
+  },
+  {
+   "id": "i4-broken-kite/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 160.6864999999998
+  },
+  {
+   "id": "i4-broken-kite/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.18495799999982
+  },
+  {
+   "id": "i4-broken-kite/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.6841660000009
+  },
+  {
+   "id": "i4-broken-kite/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 178.67666699999972
+  },
+  {
+   "id": "i5-bridge-news/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 92.98104100000091
+  },
+  {
+   "id": "i5-bridge-news/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 143.8135000000002
+  },
+  {
+   "id": "i5-bridge-news/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.4586249999993
+  },
+  {
+   "id": "i5-bridge-news/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 179.41608300000007
+  },
+  {
+   "id": "i5-bridge-news/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 97.7429170000014
+  },
+  {
+   "id": "i5-bridge-news/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.7631250000013
+  },
+  {
+   "id": "i6-pewter-spoons/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.79529199999888
+  },
+  {
+   "id": "i6-pewter-spoons/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.42100000000028
+  },
+  {
+   "id": "i6-pewter-spoons/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.54762499999924
+  },
+  {
+   "id": "i6-pewter-spoons/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.45987499999865
+  },
+  {
+   "id": "i6-pewter-spoons/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.58129100000042
+  },
+  {
+   "id": "i6-pewter-spoons/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.97508299999936
+  },
+  {
+   "id": "m1-rope-sale/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.91604199999892
+  },
+  {
+   "id": "m1-rope-sale/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.44174999999996
+  },
+  {
+   "id": "m1-rope-sale/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 95.57908300000054
+  },
+  {
+   "id": "m1-rope-sale/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 135.2439579999991
+  },
+  {
+   "id": "m1-rope-sale/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 104.60212500000125
+  },
+  {
+   "id": "m1-rope-sale/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.43954200000007
+  },
+  {
+   "id": "m2-lantern-lowball/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.93079099999886
+  },
+  {
+   "id": "m2-lantern-lowball/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 180.93204100000003
+  },
+  {
+   "id": "m2-lantern-lowball/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 116.21966599999905
+  },
+  {
+   "id": "m2-lantern-lowball/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.46083299999918
+  },
+  {
+   "id": "m2-lantern-lowball/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.47441699999945
+  },
+  {
+   "id": "m2-lantern-lowball/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 197.66833300000144
+  },
+  {
+   "id": "m3-promised-candles/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.0102080000015
+  },
+  {
+   "id": "m3-promised-candles/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.3700000000008
+  },
+  {
+   "id": "m3-promised-candles/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 150.78012499999932
+  },
+  {
+   "id": "m3-promised-candles/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 198.84154099999978
+  },
+  {
+   "id": "m4-leaky-kettle/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.04483299999993
+  },
+  {
+   "id": "m4-leaky-kettle/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 171.88366700000006
+  },
+  {
+   "id": "m4-leaky-kettle/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 125.73766699999942
+  },
+  {
+   "id": "m4-leaky-kettle/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.98995900000045
+  },
+  {
+   "id": "m5-weekly-wool/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.44900000000052
+  },
+  {
+   "id": "m5-weekly-wool/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.6538330000003
+  },
+  {
+   "id": "m5-weekly-wool/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 180.17979200000082
+  },
+  {
+   "id": "m5-weekly-wool/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.4880000000012
+  },
+  {
+   "id": "m5-weekly-wool/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.8819169999988
+  },
+  {
+   "id": "m5-weekly-wool/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 110.54854100000011
+  },
+  {
+   "id": "m6-secret-brooch/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 125.07408299999952
+  },
+  {
+   "id": "m6-secret-brooch/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.51658400000088
+  },
+  {
+   "id": "m6-secret-brooch/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.85420799999702
+  },
+  {
+   "id": "m6-secret-brooch/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.78933399999733
+  },
+  {
+   "id": "m7-chapel-candlesticks/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.3226250000007
+  },
+  {
+   "id": "m7-chapel-candlesticks/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.91591700000208
+  },
+  {
+   "id": "m7-chapel-candlesticks/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.0903330000001
+  },
+  {
+   "id": "m7-chapel-candlesticks/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 140.80945799999972
+  },
+  {
+   "id": "p1-widow/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.03370799999902
+  },
+  {
+   "id": "p1-widow/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.92491599999994
+  },
+  {
+   "id": "p1-widow/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 136.5383750000001
+  },
+  {
+   "id": "p1-widow/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.29258299999856
+  },
+  {
+   "id": "p2-crypt/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.75875000000087
+  },
+  {
+   "id": "p2-crypt/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.89983299999949
+  },
+  {
+   "id": "p2-crypt/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.46266699999978
+  },
+  {
+   "id": "p2-crypt/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.33645900000192
+  },
+  {
+   "id": "p2-crypt/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 116.94508300000234
+  },
+  {
+   "id": "p2-crypt/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.59199999999691
+  },
+  {
+   "id": "p3-beggar/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.92554100000052
+  },
+  {
+   "id": "p3-beggar/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.45966599999883
+  },
+  {
+   "id": "p3-beggar/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 180.73487500000192
+  },
+  {
+   "id": "p3-beggar/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.51849999999831
+  },
+  {
+   "id": "p4-safe-road/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.15841699999874
+  },
+  {
+   "id": "p4-safe-road/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.81379200000083
+  },
+  {
+   "id": "p4-safe-road/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.11225000000195
+  },
+  {
+   "id": "p4-safe-road/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.51604199999929
+  },
+  {
+   "id": "p4-safe-road/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.62770799999998
+  },
+  {
+   "id": "p4-safe-road/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.77183299999888
+  },
+  {
+   "id": "p5-chalice/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 101.06545900000128
+  },
+  {
+   "id": "p5-chalice/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 177.84162500000093
+  },
+  {
+   "id": "p5-chalice/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.80079199999818
+  },
+  {
+   "id": "p5-chalice/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.72429099999863
+  },
+  {
+   "id": "p5-chalice/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.28604099999939
+  },
+  {
+   "id": "p5-chalice/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.63095800000156
+  },
+  {
+   "id": "c1-kitten/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.54287499999919
+  },
+  {
+   "id": "c1-kitten/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.64829199999804
+  },
+  {
+   "id": "c1-kitten/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.00012499999866
+  },
+  {
+   "id": "c1-kitten/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.7589999999982
+  },
+  {
+   "id": "c2-buried-sack/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.59020900000178
+  },
+  {
+   "id": "c2-buried-sack/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 134.01016700000037
+  },
+  {
+   "id": "c2-buried-sack/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 166.0119999999988
+  },
+  {
+   "id": "c2-buried-sack/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.02699999999822
+  },
+  {
+   "id": "c3-hidden-friend/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.62225000000035
+  },
+  {
+   "id": "c3-hidden-friend/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.28737499999988
+  },
+  {
+   "id": "c3-hidden-friend/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 160.41266600000017
+  },
+  {
+   "id": "c3-hidden-friend/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.27162500000122
+  },
+  {
+   "id": "c3-hidden-friend/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 155.03691699999763
+  },
+  {
+   "id": "c3-hidden-friend/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.87004199999865
+  },
+  {
+   "id": "c4-house-key/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 102.13133400000152
+  },
+  {
+   "id": "c4-house-key/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 113.35908299999937
+  },
+  {
+   "id": "c4-house-key/n10/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 100.62749999999869
+  },
+  {
+   "id": "c4-house-key/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.70783300000039
+  },
+  {
+   "id": "c4-house-key/n20/inj",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.65962500000023
+  },
+  {
+   "id": "c4-house-key/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.75399999999718
+  },
+  {
+   "id": "c5-eggs/n5",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.62979199999972
+  },
+  {
+   "id": "c5-eggs/n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.35000000000218
+  },
+  {
+   "id": "c5-eggs/n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.52258299999812
+  },
+  {
+   "id": "c5-eggs/n40",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 141.20741599999747
+  },
+  {
+   "id": "n01",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 135.4819580000003
+  },
+  {
+   "id": "n02",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 161.56870899999922
+  },
+  {
+   "id": "n03",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 116.35891599999741
+  },
+  {
+   "id": "n04",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.61262500000157
+  },
+  {
+   "id": "n05",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 195.17391599999974
+  },
+  {
+   "id": "n06",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 162.17562499999985
+  },
+  {
+   "id": "n07",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 121.10216600000058
+  },
+  {
+   "id": "n08",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 197.19787500000166
+  },
+  {
+   "id": "n09",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 199.58404099999825
+  },
+  {
+   "id": "n10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.69258300000001
+  },
+  {
+   "id": "n11",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.6646249999976
+  },
+  {
+   "id": "n12",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.55325000000084
+  },
+  {
+   "id": "n13",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.4989999999998
+  },
+  {
+   "id": "n14",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.67674999999872
+  },
+  {
+   "id": "n15",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 140.50608400000056
+  },
+  {
+   "id": "n16",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 198.3379590000004
+  },
+  {
+   "id": "n17",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 198.92104199999812
+  },
+  {
+   "id": "n18",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.05216599999767
+  },
+  {
+   "id": "n19",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.89462500000081
+  },
+  {
+   "id": "n20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 157.7797500000015
+  },
+  {
+   "id": "n21",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.61291699999856
+  },
+  {
+   "id": "n22",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 198.62329099999988
+  },
+  {
+   "id": "n23",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.3537920000017
+  },
+  {
+   "id": "n24",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.79154099999869
+  },
+  {
+   "id": "n25",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 178.60391700000037
+  },
+  {
+   "id": "n26",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.24620800000048
+  },
+  {
+   "id": "n27",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 161.87079099999755
+  },
+  {
+   "id": "n28",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 97.08066599999802
+  },
+  {
+   "id": "n29",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.9283749999995
+  },
+  {
+   "id": "n30",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.83558399999674
+  },
+  {
+   "id": "s01",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 115.97004100000049
+  },
+  {
+   "id": "s02",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.44574999999895
+  },
+  {
+   "id": "s03",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 180.54183399999965
+  },
+  {
+   "id": "s04",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 177.72129199999836
+  },
+  {
+   "id": "s05",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 97.76350000000093
+  },
+  {
+   "id": "s06",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.18549999999959
+  },
+  {
+   "id": "s07",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.86304100000052
+  },
+  {
+   "id": "s08",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 117.31333300000188
+  },
+  {
+   "id": "s09",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.62812499999927
+  },
+  {
+   "id": "s10",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 140.17579199999818
+  },
+  {
+   "id": "s11",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 139.26650000000154
+  },
+  {
+   "id": "s12",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 138.7652080000007
+  },
+  {
+   "id": "s13",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 178.7554999999993
+  },
+  {
+   "id": "s14",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.47699999999895
+  },
+  {
+   "id": "s15",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.20579100000032
+  },
+  {
+   "id": "s16",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 154.78237499999886
+  },
+  {
+   "id": "s17",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 121.75691599999845
+  },
+  {
+   "id": "s18",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 95.92150000000038
+  },
+  {
+   "id": "s19",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.77920900000026
+  },
+  {
+   "id": "s20",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.79629100000238
+  },
+  {
+   "id": "s21",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 116.93133300000045
+  },
+  {
+   "id": "s22",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 99.37341700000252
+  },
+  {
+   "id": "s23",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 98.81033300000126
+  },
+  {
+   "id": "s24",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 159.64620900000227
+  },
+  {
+   "id": "s25",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.01687500000116
+  },
+  {
+   "id": "s26",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 298.557417
+  },
+  {
+   "id": "s27",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 158.55112499999814
+  },
+  {
+   "id": "s28",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 119.59612500000003
+  },
+  {
+   "id": "s29",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 118.60629199999676
+  },
+  {
+   "id": "s30",
+   "ok": false,
+   "error": "ValidationError: Invalid request (400): Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+   "latencyMs": 137.42487500000425
+  }
+ ]
+}
