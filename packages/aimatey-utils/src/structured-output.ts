@@ -1830,7 +1830,7 @@ export function createGenerateObject(bridge: StructuredOutputBridge) {
             ? [{ role: 'user', content: repairText ? `${prompt}\n\n${repairText}` : prompt }]
             : repairText
               ? [...baseMessages, { role: 'user', content: repairText }]
-              : baseMessages,
+              : [...baseMessages],
         parameters: {
           model: model ?? bridge.config?.defaultModel,
           temperature,

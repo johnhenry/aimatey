@@ -143,6 +143,28 @@ describe('generateObject with messages', () => {
     expect(requests[0]!.messages).not.toBe(messages);
   });
 
+  it('gives every attempt its own array, so a middleware that edits one request cannot leak into the next', async () => {
+    const { bridge, requests } = stubBridge([{ name: 1 }, { name: 'Alice', age: 30 }]);
+    const original = bridge.executeIR;
+    let calls = 0;
+    bridge.executeIR = (request: IRChatRequest) => {
+      const result = original(request);
+      if (++calls === 1) {
+        (request.messages as IRMessage[]).push({ role: 'user', content: 'INJECTED' });
+      }
+      return result;
+    };
+    await createGenerateObject(bridge)({
+      schema: UserSchema,
+      messages: conversation,
+      repairPrompt: false,
+    });
+
+    expect(requests).toHaveLength(2);
+    expect(JSON.stringify(requests[1]!.messages)).not.toContain('INJECTED');
+    expect(requests[1]!.messages).toHaveLength(conversation.length);
+  });
+
   describe('repair on a validation failure', () => {
     it('adds the correction as one trailing user message, leaving the originals as they were', async () => {
       const { bridge, requests } = stubBridge([
