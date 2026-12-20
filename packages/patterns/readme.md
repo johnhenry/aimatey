@@ -118,12 +118,17 @@ The chat call's parameters:
   400 / 422 whose body names the parameter (`error.param: "temperature"`, as OpenAI-shaped APIs
   return), or failing that whose provider message says `temperature` is unsupported;
   `isUnsupportedTemperatureError(error)` is the check, exported for reuse. Pass `temperature: null`
-  when you already know the model takes none, and no call is wasted.
-- **`maxOutputTokens`.** The default is a ceiling on a runaway reply, not a tight fit: 1024 tokens,
+  when you already know the model takes none, and no call is wasted. An error about the
+  temperature's *value* (out of range, "must be between 0 and 2") is not a refusal of the parameter
+  and is never retried: it reaches the caller.
+- **`maxOutputTokens`.** The default is a ceiling on a runaway reply, not a tight fit: 4096 tokens,
   plus the longest allowed answer to each question, plus 256 per question with `includeReasoning`.
   The headroom is there because a model that reasons before answering spends the same limit on its
   reasoning. A reply that the limit cuts off before it is complete JSON rejects with a
-  `ProviderError` that names `maxOutputTokens`.
+  `ProviderError` that names `maxOutputTokens`. A chat backend that refuses the limit itself
+  (`max_tokens` is not supported with this model) gets the same treatment as `temperature`: the call
+  is retried once without it, with a `parameter-unsupported` warning, and the model is remembered.
+  An error about the limit's *value* (too large) is not retried.
 - **`timeoutMs`.** When the deadline passes the chat call's signal is aborted and `decide()` rejects
   with a `ProviderError` whose `code` is `PROVIDER_TIMEOUT` (retryable), even if the backend ignores
   its signal. Your own abort signal still works and is kept apart: it rejects with your abort reason
