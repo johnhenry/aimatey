@@ -63,6 +63,14 @@ export function applyEvent(vocabulary: Vocabulary, world: World, event: Interact
   return deepFreeze({ seq: event.seq, time: event.at, facts: next.facts, beliefs: next.beliefs });
 }
 
+function checkEventOrThrow(catalog: Catalog, event: InteractionEvent): void {
+  const problems = checkEvent(catalog, event);
+  if (problems.length > 0) {
+    const seq = (event as { seq?: unknown } | null)?.seq;
+    throw new InteractionError('invalid_event', `event ${String(seq)}: ${problems.join('; ')}`);
+  }
+}
+
 /**
  * Rebuild the world from an initial world and a log. Given the same
  * arguments it returns a world whose `serializeWorld` output is the same
@@ -76,13 +84,7 @@ export function replay(
 ): World {
   let world = initial;
   for (const event of events) {
-    const problems = checkEvent(catalog, event);
-    if (problems.length > 0) {
-      throw new InteractionError(
-        'invalid_event',
-        `event ${String(event.seq)}: ${problems.join('; ')}`
-      );
-    }
+    checkEventOrThrow(catalog, event);
     world = applyEvent(catalog.vocabulary, world, event);
   }
   return world;
@@ -103,6 +105,7 @@ export function verifyLog(
   let world = initial;
   const mismatches: number[] = [];
   for (const event of events) {
+    checkEventOrThrow(catalog, event);
     if (event.verdict.status === 'accepted') {
       const again = validateProposal(catalog, world, {
         actorId: event.actor,

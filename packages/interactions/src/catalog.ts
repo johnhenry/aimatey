@@ -91,8 +91,10 @@ function checkParam(what: string, vocabulary: Vocabulary, param: ParamSpec) {
       if (!Number.isFinite(param.min) || !Number.isFinite(param.max) || param.min > param.max) {
         fail(`${what}: range needs finite min <= max`);
       }
-      if (!Number.isFinite(step) || step <= 0) {
-        fail(`${what}: step must be a positive number`);
+      // Grid points are matched to within 1e-9 of a step and spelled to 10
+      // decimals, so a finer grid cannot be told apart.
+      if (!Number.isFinite(step) || step < 1e-9) {
+        fail(`${what}: step must be a number of at least 1e-9`);
       }
       break;
     }

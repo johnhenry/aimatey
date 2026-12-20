@@ -7,7 +7,7 @@
 
 import { interactionOf, paramsOf } from './catalog.js';
 import { InteractionError } from './errors.js';
-import { domainOf, inParamDomain } from './resolver.js';
+import { canonicalParam, domainOf, inParamDomain } from './resolver.js';
 import { deepFreeze, stableStringify } from './serialize.js';
 import type { Catalog, InteractionEvent, RejectionReason } from './types.js';
 import { inMetadataDomain, isAgent, isId } from './vocabulary.js';
@@ -113,13 +113,10 @@ export function checkEvent(catalog: Catalog, event: unknown): readonly string[] 
       const declared = paramsOf(spec);
       for (const [name, value] of Object.entries(params)) {
         const param = declared.find(([known]) => known === name)?.[1];
-        if (
-          !param ||
-          !inParamDomain(
-            domainOf(catalog, actor, { ...spec, target: undefined }, name, param, null),
-            value
-          )
-        ) {
+        const domain = param
+          ? domainOf(catalog, actor, { ...spec, target: undefined }, name, param, null)
+          : undefined;
+        if (!domain || !inParamDomain(domain, value) || canonicalParam(domain, value) !== value) {
           problems.push('parameter is not declared or outside its declared domain');
         }
       }

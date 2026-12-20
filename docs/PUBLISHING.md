@@ -107,7 +107,8 @@ package, then add it to the batch list in `scripts/staggered-publish.sh` after
 the packages it depends on. A package missing from the script is never
 published.
 
-The first publish of a new package name is the owner's to make. A package with no
+The first publish of a new package name is the owner's to make (by hand, then set up
+trusted publishing on npmjs.com before CI publishes later versions). A package with no
 workspace dependencies still gets its own batch; `@johnhenry/aimatey-interactions`
 (batch 6e) is the current example. `@johnhenry/aimatey-simulation` (batch 6f) depends on it and
 publishes in the batch after.
