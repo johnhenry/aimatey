@@ -501,7 +501,9 @@ describe('createEmulatedDecisionBackend: coercing chat-model output (#160)', () 
         },
       })
     );
-    const res = await createEmulatedDecisionBackend(chat, { includeReasoning: true }).decide!(req());
+    const res = await createEmulatedDecisionBackend(chat, { includeReasoning: true }).decide!(
+      req()
+    );
     expect(res.answers.urgent).toMatchObject({ type: 'noul', value: 1 });
     expect(res.answers.severity).toMatchObject({ type: 'score', value: 1 });
   });
@@ -515,10 +517,8 @@ describe('createEmulatedDecisionBackend: graded noul (#269)', () => {
     value: unknown,
     opts: Parameters<typeof createEmulatedDecisionBackend>[1] = {}
   ) =>
-    createEmulatedDecisionBackend(
-      fakeChat(JSON.stringify({ answers: { urgent: value } })),
-      opts
-    ).decide!(req({ questions: noulOnly }));
+    createEmulatedDecisionBackend(fakeChat(JSON.stringify({ answers: { urgent: value } })), opts)
+      .decide!(req({ questions: noulOnly }));
 
   it('returns the reported probability as the value, not a hard 0 or 1', async () => {
     for (const p of [0, 0.07, 0.35, 0.5, 0.82, 1]) {
@@ -593,7 +593,9 @@ describe('createEmulatedDecisionBackend: graded noul (#269)', () => {
       );
       const schema = chat.calls[0]!.responseFormat!.schema as any;
       expect(schema.properties.answers.properties.urgent).toEqual({ type: 'boolean' });
-      const user = JSON.parse(String(chat.calls[0]!.messages.find((m) => m.role === 'user')!.content));
+      const user = JSON.parse(
+        String(chat.calls[0]!.messages.find((m) => m.role === 'user')!.content)
+      );
       expect(user.questions.urgent.type).toBe('yes_no');
       expect(res.answers.urgent).toEqual({ type: 'noul', value: 1 });
       expect(res.metadata.warnings?.some((w) => w.category === 'response-malformed')).toBeFalsy();
@@ -759,6 +761,164 @@ describe('createEmulatedDecisionBackend: call parameters (#283)', () => {
     });
   });
 
+  describe('a rejected temperature VALUE is not an unsupported parameter', () => {
+    const outOfRange = () =>
+      createErrorFromHttpResponse(
+        400,
+        '',
+        {
+          error: {
+            message: 'Invalid temperature: must be between 0 and 2.',
+            type: 'invalid_request_error',
+            param: 'temperature',
+            code: 'decimal_above_max_value',
+          },
+        },
+        { backend: 'fake-chat' }
+      );
+
+    it('is not recognised as unsupported, with or without a code', () => {
+      expect(isUnsupportedTemperatureError(outOfRange())).toBe(false);
+      expect(
+        isUnsupportedTemperatureError(
+          createErrorFromHttpResponse(
+            400,
+            '',
+            { error: { message: 'temperature must be at most 1', param: 'temperature' } },
+            { backend: 'x' }
+          )
+        )
+      ).toBe(false);
+    });
+
+    it('surfaces to the caller instead of being retried without the setting', async () => {
+      const chat = fakeChat(goodReply);
+      chat.execute = async (request) => {
+        chat.calls.push(request);
+        throw outOfRange();
+      };
+      await expect(
+        createEmulatedDecisionBackend(chat, { temperature: 5 }).decide!(req())
+      ).rejects.toThrow(/between 0 and 2/);
+      expect(chat.calls).toHaveLength(1);
+    });
+  });
+
+  describe('output-token limit rejected as unsupported', () => {
+    const maxTokensRejection = () =>
+      createErrorFromHttpResponse(
+        400,
+        '',
+        {
+          error: {
+            message:
+              "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.",
+            type: 'invalid_request_error',
+            param: 'max_tokens',
+            code: 'unsupported_parameter',
+          },
+        },
+        { backend: 'fake-chat' }
+      );
+
+    function pickyLimit(rejectFor: (model: string | undefined) => boolean = () => true) {
+      const chat = fakeChat(goodReply);
+      const execute = chat.execute!.bind(chat);
+      chat.execute = async (request, signal) => {
+        if (request.parameters?.maxTokens !== undefined && rejectFor(request.parameters.model)) {
+          chat.calls.push(request);
+          throw maxTokensRejection();
+        }
+        return execute(request, signal);
+      };
+      return chat;
+    }
+
+    it('retries once without the limit, warns, and remembers per model', async () => {
+      const chat = pickyLimit((model) => model === 'luna');
+      const backend = createEmulatedDecisionBackend(chat, { model: 'luna' });
+
+      const first = await backend.decide!(req());
+      expect(first.answers.team).toEqual({ type: 'choice', value: 'billing' });
+      expect(chat.calls).toHaveLength(2);
+      expect(chat.calls[0]!.parameters?.maxTokens).toBeGreaterThan(0);
+      expect(chat.calls[1]!.parameters).not.toHaveProperty('maxTokens');
+      expect(chat.calls[1]!.parameters?.temperature).toBe(0);
+      expect(unsupported(first)).toMatchObject([
+        { severity: 'info', field: 'parameters.maxTokens' },
+      ]);
+
+      await backend.decide!(req());
+      expect(chat.calls).toHaveLength(3);
+      expect(chat.calls[2]!.parameters).not.toHaveProperty('maxTokens');
+
+      const other = await backend.decide!(req({ parameters: { model: 'mini' } }));
+      expect(chat.calls[3]!.parameters).toMatchObject({ model: 'mini' });
+      expect(chat.calls[3]!.parameters?.maxTokens).toBeGreaterThan(0);
+      expect(unsupported(other)).toHaveLength(0);
+    });
+
+    it('drops both parameters when both are refused, in at most two retries', async () => {
+      const chat = fakeChat(goodReply);
+      const execute = chat.execute!.bind(chat);
+      chat.execute = async (request, signal) => {
+        if (request.parameters?.temperature !== undefined) {
+          chat.calls.push(request);
+          throw temperatureRejection();
+        }
+        if (request.parameters?.maxTokens !== undefined) {
+          chat.calls.push(request);
+          throw maxTokensRejection();
+        }
+        return execute(request, signal);
+      };
+      const res = await createEmulatedDecisionBackend(chat).decide!(req());
+      expect(chat.calls).toHaveLength(3);
+      expect(unsupported(res).map((w) => (w as { field?: string }).field)).toEqual([
+        'parameters.temperature',
+        'parameters.maxTokens',
+      ]);
+    });
+
+    it('retries only once: a persistent rejection is the error', async () => {
+      const chat = fakeChat(goodReply);
+      chat.execute = async (request) => {
+        chat.calls.push(request);
+        throw maxTokensRejection();
+      };
+      await expect(createEmulatedDecisionBackend(chat).decide!(req())).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(chat.calls).toHaveLength(2);
+    });
+
+    it('does not retry a limit that is too large, or send a limit set to null', async () => {
+      const tooLarge = fakeChat(goodReply);
+      tooLarge.execute = async (request) => {
+        tooLarge.calls.push(request);
+        throw createErrorFromHttpResponse(
+          400,
+          '',
+          {
+            error: {
+              message: 'max_tokens is too large: 999999. This model supports at most 16384.',
+              param: 'max_tokens',
+            },
+          },
+          { backend: 'fake-chat' }
+        );
+      };
+      await expect(
+        createEmulatedDecisionBackend(tooLarge, { maxOutputTokens: 999999 }).decide!(req())
+      ).rejects.toThrow(/too large/);
+      expect(tooLarge.calls).toHaveLength(1);
+
+      const none = pickyLimit();
+      await createEmulatedDecisionBackend(none, { maxOutputTokens: null }).decide!(req());
+      expect(none.calls).toHaveLength(1);
+    });
+  });
+
   describe('isUnsupportedTemperatureError', () => {
     const http = (status: number, body: unknown) =>
       createErrorFromHttpResponse(status, '', body, { backend: 'x' });
@@ -827,8 +987,8 @@ describe('createEmulatedDecisionBackend: call parameters (#283)', () => {
       const plain = fakeChat(goodReply);
       await createEmulatedDecisionBackend(plain).decide!(req());
       const base = plain.calls[0]!.parameters?.maxTokens;
-      expect(base).toBeGreaterThanOrEqual(1024);
-      expect(base).toBeLessThan(2048);
+      expect(base).toBeGreaterThanOrEqual(4096);
+      expect(base).toBeLessThan(5000);
 
       const reasoned = fakeChat(
         JSON.stringify({
@@ -1024,6 +1184,20 @@ describe('createEmulatedDecisionBackend: call parameters (#283)', () => {
       const res = await createEmulatedDecisionBackend(chat, { timeoutMs: 1000 }).decide!(req());
       expect(chat.calls).toHaveLength(2);
       expect(unsupported(res)).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('releases the timer and the caller listener when the backend throws synchronously', async () => {
+      vi.useFakeTimers();
+      const chat = fakeChat(goodReply);
+      chat.execute = ((request: IRChatRequest) => {
+        chat.calls.push(request);
+        throw new Error('sync boom');
+      }) as never;
+      const controller = new AbortController();
+      await expect(
+        createEmulatedDecisionBackend(chat, { timeoutMs: 5000 }).decide!(req(), controller.signal)
+      ).rejects.toThrow('sync boom');
       expect(vi.getTimerCount()).toBe(0);
     });
 

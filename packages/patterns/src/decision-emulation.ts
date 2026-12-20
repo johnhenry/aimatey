@@ -108,7 +108,7 @@ export interface EmulatedDecisionOptions {
    * sends none.
    *
    * The default is sized per request from the questions, and is a ceiling on
-   * a runaway reply rather than a tight fit: 1024 tokens, plus the length of
+   * a runaway reply rather than a tight fit: 4096 tokens, plus the length of
    * the longest allowed answer to each question, plus 256 per question when
    * `includeReasoning` is on. The headroom is deliberate: models that reason
    * before answering count that reasoning against the same limit. A reply
@@ -245,8 +245,8 @@ export function createEmulatedDecisionBackend(
     throw invalidOption('timeoutMs', 'a positive number or null', opts.timeoutMs);
   }
   const temperatureDeclaredUnsupported = chat.metadata.capabilities.supportsTemperature === false;
-  /** Models (by id; '' is the backend's default) that rejected `temperature`. */
-  const temperatureRejectedBy = new Set<string>();
+  /** Per model (by id; '' is the backend's default): call parameters it rejected as unsupported. */
+  const rejectedParams = new Map<string, Set<DroppableParam>>();
   const gate = createGate(opts.concurrency ?? 4);
 
   const metadata: AdapterMetadata = {
@@ -269,14 +269,14 @@ export function createEmulatedDecisionBackend(
   };
 
   /**
-   * `withTemperature: false` forces the parameter out (the retry after a
-   * rejection); otherwise it is sent unless the option, the backend's
-   * declared capabilities or an earlier rejection says not to.
+   * `dropped` lists parameters to leave out because the chat backend refused
+   * them (this call's retry, or an earlier call's memory); otherwise each is
+   * sent unless its option, the backend's declared capabilities say not to.
    */
   const buildChatRequest = (
     request: IRDecisionRequest,
-    withTemperature = true
-  ): { chatRequest: IRChatRequest; warnings: IRWarning[]; sentTemperature: boolean } => {
+    dropped: ReadonlySet<DroppableParam> = new Set()
+  ): { chatRequest: IRChatRequest; warnings: IRWarning[]; sent: ReadonlySet<DroppableParam> } => {
     const warnings: IRWarning[] = [];
     const images = request.images ?? [];
     const sendImages = multiModal && images.length > 0;
@@ -314,9 +314,9 @@ export function createEmulatedDecisionBackend(
     ];
     const model = request.parameters?.model ?? opts.model;
 
-    let sentTemperature = false;
+    const sent = new Set<DroppableParam>();
     if (temperature !== null) {
-      const rejected = !withTemperature || temperatureRejectedBy.has(model ?? '');
+      const rejected = dropped.has('temperature');
       if (rejected || temperatureDeclaredUnsupported) {
         warnings.push({
           category: 'parameter-unsupported',
@@ -331,13 +331,30 @@ export function createEmulatedDecisionBackend(
           source: name,
         });
       } else {
-        sentTemperature = true;
+        sent.add('temperature');
       }
     }
-    const maxTokens =
+    let maxTokens =
       maxOutputTokens === undefined
         ? defaultMaxOutputTokens(request.questions, includeReasoning)
         : maxOutputTokens;
+    if (maxTokens !== null) {
+      if (dropped.has('maxTokens')) {
+        warnings.push({
+          category: 'parameter-unsupported',
+          severity: 'info',
+          message: `Chat backend '${chatName}' rejected the output-token limit for ${
+            model ? `model '${model}'` : 'its default model'
+          }; the call was made without one.`,
+          field: 'parameters.maxTokens',
+          originalValue: maxTokens,
+          source: name,
+        });
+        maxTokens = null;
+      } else {
+        sent.add('maxTokens');
+      }
+    }
 
     const chatRequest: IRChatRequest = {
       messages,
@@ -347,7 +364,7 @@ export function createEmulatedDecisionBackend(
         strict: true,
       },
       parameters: {
-        ...(sentTemperature && { temperature: temperature! }),
+        ...(sent.has('temperature') && { temperature: temperature! }),
         ...(maxTokens !== null && { maxTokens }),
         ...(model && { model }),
       },
@@ -356,30 +373,41 @@ export function createEmulatedDecisionBackend(
         provenance: { ...request.metadata.provenance, backend: name },
       },
     };
-    return { chatRequest, warnings, sentTemperature };
+    return { chatRequest, warnings, sent };
   };
 
-  /** One chat call under the deadline; a rejected temperature is retried once without it. */
+  /**
+   * One chat call under the deadline. A call the chat backend refuses
+   * because of a parameter it does not support (`temperature`, the
+   * output-token limit) is retried without that parameter; the model is
+   * remembered once a retry succeeds. Each retry drops a parameter that was
+   * actually sent, so there are at most two and never a loop.
+   */
   const callChat = async (
     request: IRDecisionRequest,
     signal: AbortSignal | undefined
   ): Promise<{ reply: IRChatResponse; warnings: IRWarning[] }> => {
-    const first = buildChatRequest(request);
-    try {
-      return {
-        reply: await withDeadline(chat, first.chatRequest, signal, timeoutMs, name),
-        warnings: first.warnings,
-      };
-    } catch (error) {
-      if (!first.sentTemperature || signal?.aborted || !isUnsupportedTemperatureError(error)) {
-        throw error;
+    const model = request.parameters?.model ?? opts.model ?? '';
+    const dropped = new Set<DroppableParam>(rejectedParams.get(model));
+    const learned: DroppableParam[] = [];
+    for (;;) {
+      const built = buildChatRequest(request, dropped);
+      try {
+        const reply = await withDeadline(chat, built.chatRequest, signal, timeoutMs, name);
+        if (learned.length > 0) {
+          rejectedParams.set(model, new Set([...(rejectedParams.get(model) ?? []), ...learned]));
+        }
+        return { reply, warnings: built.warnings };
+      } catch (error) {
+        const refused = signal?.aborted
+          ? undefined
+          : DROPPABLE_PARAMS.find((param) => built.sent.has(param) && REFUSES[param](error));
+        if (refused === undefined) {
+          throw error;
+        }
+        dropped.add(refused);
+        learned.push(refused);
       }
-      temperatureRejectedBy.add(first.chatRequest.parameters?.model ?? '');
-      const second = buildChatRequest(request, false);
-      return {
-        reply: await withDeadline(chat, second.chatRequest, signal, timeoutMs, name),
-        warnings: second.warnings,
-      };
     }
   };
 
@@ -465,7 +493,7 @@ function invalidOption(option: string, expected: string, got: unknown): AdapterE
 }
 
 /** Floor of the default output-token limit: room for a model that reasons before it answers. */
-const BASE_OUTPUT_TOKENS = 1024;
+const BASE_OUTPUT_TOKENS = 4096;
 /** Added per question when the reply carries a `reasoning` string. */
 const REASONING_OUTPUT_TOKENS = 256;
 
@@ -543,10 +571,12 @@ async function withDeadline(
     }, timeoutMs);
   });
   // Whichever settles second is dropped; neither may surface as unhandled.
-  const call = chat.execute(chatRequest, controller.signal);
-  call.catch(() => undefined);
   interrupted.catch(() => undefined);
   try {
+    // Inside the try: a backend that throws synchronously must still release
+    // the timer and the caller-signal listener.
+    const call = chat.execute(chatRequest, controller.signal);
+    call.catch(() => undefined);
     return await Promise.race([call, interrupted]);
   } catch (error) {
     // A backend that rejects synchronously on abort can win the race with
@@ -594,6 +624,44 @@ function abortReason(signal: AbortSignal): Error {
  * against another copy of the errors package would fail that check.
  */
 export function isUnsupportedTemperatureError(error: unknown): boolean {
+  return refusesParameter(error, TEMPERATURE_FIELD, TEMPERATURE_MENTION);
+}
+
+/**
+ * {@link isUnsupportedTemperatureError} for the output-token limit
+ * (`max_tokens`, `max_completion_tokens`, `max_output_tokens`).
+ */
+function isUnsupportedMaxTokensError(error: unknown): boolean {
+  return refusesParameter(error, MAX_TOKENS_FIELD, MAX_TOKENS_MENTION);
+}
+
+type DroppableParam = 'temperature' | 'maxTokens';
+const DROPPABLE_PARAMS: readonly DroppableParam[] = ['temperature', 'maxTokens'];
+const REFUSES: Record<DroppableParam, (error: unknown) => boolean> = {
+  temperature: isUnsupportedTemperatureError,
+  maxTokens: isUnsupportedMaxTokensError,
+};
+
+const TEMPERATURE_FIELD = /^(?:parameters\.)?temperature$/i;
+const TEMPERATURE_MENTION = /\btemperature\b/i;
+const MAX_TOKENS_FIELD =
+  /^(?:parameters\.)?(?:max_?tokens|max_completion_tokens|max_output_tokens|maxOutputTokens)$/i;
+const MAX_TOKENS_MENTION =
+  /\b(?:max_tokens|max_completion_tokens|max_output_tokens|maxTokens|maxOutputTokens)\b/i;
+
+const REFUSAL_WORDING =
+  /unsupported|not supported|does(?:n't| not) support|deprecated|not (?:allowed|permitted|available)|unknown|unrecognized|unexpected|only the default/i;
+
+/**
+ * The provider objects to the parameter's VALUE, not to the parameter:
+ * out of range, too large. Such an error is the caller's to see; retrying
+ * without the parameter would hide a setting they chose.
+ */
+const VALUE_REJECTION_WORDING =
+  /\b(?:between|at most|at least|no more than|no less than|less than|greater than|too (?:large|high|big|small|low)|exceeds?|out of range|must be (?:<|>|\d)|maximum|minimum)\b/i;
+const VALUE_REJECTION_CODE = /above_max|below_min|out_of_range/i;
+
+function refusesParameter(error: unknown, field: RegExp, mention: RegExp): boolean {
   if (!isRecord(error) && !(error instanceof Error)) {
     return false;
   }
@@ -614,33 +682,40 @@ export function isUnsupportedTemperatureError(error: unknown): boolean {
     return false;
   }
 
-  for (const raw of [details.responseBody, httpContext.responseBody]) {
-    const body = parseBody(raw);
-    const inner = isRecord(body?.error) ? body.error : body;
-    if (inner && isTemperatureField(inner.param)) {
-      return true;
-    }
-  }
-  if (
-    Array.isArray(e.validationDetails) &&
-    e.validationDetails.some((d) => isRecord(d) && isTemperatureField(d.field))
-  ) {
-    return true;
-  }
-
+  const bodies = [details.responseBody, httpContext.responseBody].map(parseBody);
+  const inners = bodies.map((body) => (isRecord(body?.error) ? body.error : body));
   const text = [e.providerMessage, e.message].find(
     (m): m is string => typeof m === 'string' && m.length > 0
   );
-  return (
-    text !== undefined && /\btemperature\b/i.test(text) && TEMPERATURE_REFUSAL_WORDING.test(text)
+
+  // The provider says the value is out of range: not an unsupported parameter.
+  const messages = [text, ...inners.map((i) => i?.message)].filter(
+    (m): m is string => typeof m === 'string'
   );
+  const codes = inners.map((i) => i?.code).filter((c): c is string => typeof c === 'string');
+  if (
+    codes.some((c) => VALUE_REJECTION_CODE.test(c)) ||
+    messages.some(
+      (m) => mention.test(m) && VALUE_REJECTION_WORDING.test(m) && !REFUSAL_WORDING.test(m)
+    )
+  ) {
+    return false;
+  }
+
+  if (inners.some((inner) => inner && isNamedField(inner.param, field))) {
+    return true;
+  }
+  if (
+    Array.isArray(e.validationDetails) &&
+    e.validationDetails.some((d) => isRecord(d) && isNamedField(d.field, field))
+  ) {
+    return true;
+  }
+  return text !== undefined && mention.test(text) && REFUSAL_WORDING.test(text);
 }
 
-const TEMPERATURE_REFUSAL_WORDING =
-  /unsupported|not supported|does(?:n't| not) support|deprecated|not (?:allowed|permitted|available)|unknown|unrecognized|unexpected|only the default/i;
-
-function isTemperatureField(value: unknown): boolean {
-  return typeof value === 'string' && /^(?:parameters\.)?temperature$/i.test(value.trim());
+function isNamedField(value: unknown, field: RegExp): boolean {
+  return typeof value === 'string' && field.test(value.trim());
 }
 
 function parseBody(raw: unknown): Record<string, unknown> | undefined {
