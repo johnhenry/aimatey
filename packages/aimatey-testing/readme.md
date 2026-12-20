@@ -73,13 +73,20 @@ A general-purpose mock backend (not fixture-driven) lives in a different package
 
 ## Record/replay backend
 
+> **Import from the subpaths in plain scripts and browsers.** The root entry of
+> `@johnhenry/aimatey-testing` also re-exports the Vitest helpers, so it needs `vitest` installed.
+> Everything below is also available without Vitest, in ESM and CJS:
+> `@johnhenry/aimatey-testing/replay` (backend, memory store, hashing; browser-safe) and
+> `@johnhenry/aimatey-testing/replay/file-store` (`createFileReplayStore`, Node only).
+
 `createReplayBackend` wraps any `BackendAdapter`. Run a suite once in `record` mode against a real
 backend, commit the recording, and from then on run it in `replay` mode: offline, deterministic, and
 with the wrapped backend never called. It covers `execute` (chat), `executeStream`, `decide` and
 `embed`.
 
 ```typescript
-import { createReplayBackend, createFileReplayStore } from '@johnhenry/aimatey-testing';
+import { createReplayBackend } from '@johnhenry/aimatey-testing/replay';
+import { createFileReplayStore } from '@johnhenry/aimatey-testing/replay/file-store';
 
 const store = createFileReplayStore('tests/cassettes/guard-npc.json');
 const backend = createReplayBackend({
@@ -124,9 +131,10 @@ createReplayBackend({
 
 **Repeated requests.** Each hash holds a sequence: the Nth identical call made through one backend
 gets the Nth recording. Running past the end is a miss (`onExhausted: 'last'` keeps serving the last
-one instead). `backend.reset()` starts the counts over. Recordings are appended in the order calls
-*complete*; identical requests issued concurrently while recording are therefore only as ordered as
-the wrapped backend is.
+one instead). `backend.reset()` starts the counts over. Recordings are filed in call order, not
+completion order, so identical requests issued concurrently still replay to the callers that made
+them. A call that fails without being recorded (`recordErrors` off) gives its slot back, so a retry
+is paired with the recording that is actually stored next.
 
 **Misses.** `ReplayMissError` (`code: 'REPLAY_MISS'`) carries `hash`, `kind`, `index`, `recorded`
 (how many recordings the hash has), the normalized `request`, and a one-line `summary` that is also
@@ -158,6 +166,9 @@ hashed or stored. Add keys with `secretKeys`, or rewrite any stored value with
 `redact(value, { kind, part })`. Redaction is by key, not by scanning text: a secret pasted into a
 message body is still content, so scrub those with `redact`. The request snapshot never contains
 `metadata.principal`; a response is stored as the backend returned it apart from redaction.
+Because redacted values no longer tell requests apart, two requests that differ only under a secret
+key share a recording (intended for API keys, surprising for data such as `state: { password }`);
+a decision's question and answer names are exempt, so a question called `password` is kept.
 
 ### Stores
 
