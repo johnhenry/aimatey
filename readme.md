@@ -35,6 +35,7 @@ Provider-agnostic interface for AI APIs. Write once, run anywhere.
 | Know which models are current/deprecated, their successors, context limits and prices | [`aimatey-models`](./packages/aimatey-models) (`@johnhenry/aimatey-models`) -- data-only catalog, refreshed weekly |
 | Call MCP tools from the agentic tool loop | [`mcp`](./packages/mcp) (`@johnhenry/aimatey-mcp`) |
 | Use a validated production pattern (routing, batching, failover) | [`patterns`](./packages/patterns) (`@johnhenry/aimatey-patterns`) |
+| Let agents act only through a declared catalog, with a validator and a replayable event log owning the state | [`interactions`](./packages/interactions) (`@johnhenry/aimatey-interactions`) -- deterministic; calls no model |
 | Run a local model (llama.cpp, Apple Foundation Models, Laya) | `native-node-llamacpp` / `native-apple` / `native-laya` / `native-model-runner` |
 | Convert between request/response formats from the CLI | [`cli`](./packages/cli) (`@johnhenry/aimatey-cli`, binary `ai-matey`) |
 
@@ -469,6 +470,7 @@ registerModels([
 | [`@johnhenry/aimatey-testing`](./packages/aimatey-testing) | Testing utilities and mocks (incl. `createMockDecisionBackend`, `calibrationReport`, `fitTemperature`, `nameInvariance`, `createDecisionCapture`) | [README](./packages/aimatey-testing/readme.md) |
 | [`@johnhenry/aimatey-cli`](./packages/cli) | CLI and conversion utilities (incl. `ai-matey decide` and decision routes on `proxy`) | [README](./packages/cli/readme.md) |
 | [`@johnhenry/aimatey-patterns`](./packages/patterns) | Production integration patterns (incl. decision escalation, neutral keys, ensemble, screening, calibration, emulation) | [README](./packages/patterns/readme.md) |
+| [`@johnhenry/aimatey-interactions`](./packages/interactions) | Deterministic interaction engine: declared catalog, availability resolver, validator, append-only event log with replay, belief store | [README](./packages/interactions/readme.md) |
 
 ### Backend Adapters
 

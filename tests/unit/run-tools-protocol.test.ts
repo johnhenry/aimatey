@@ -128,6 +128,42 @@ describe('runTools protocol seam', () => {
     ).rejects.toThrow(/exceeded 3 iterations/);
   });
 
+  it("returns status max-iterations for protocol loops with onMaxIterations: 'return'", async () => {
+    const result = await bridgeOf(backend(['CALL add {"a":1,"b":1}'])).runTools({
+      prompt: 'p',
+      tools,
+      protocol: lineProtocol,
+      maxIterations: 3,
+      onMaxIterations: 'return',
+    });
+    expect(result.status).toBe('max-iterations');
+    expect(result.steps).toHaveLength(3);
+  });
+
+  it("a 'final' outcome may report the calls made on the way to it (#248)", async () => {
+    // "CALL ... THEN <answer>": runs the tool and answers in the same reply
+    const callThenAnswer: ToolProtocol = {
+      name: 'call-then-answer',
+      prepare: (request) => ({ ...request, tools: undefined }),
+      async interpret(response, ctx) {
+        const m = /^CALL (\w+) (.*) THEN (.*)$/.exec(response.message.content as string);
+        if (!m) return { kind: 'final' };
+        const call = { id: `c${ctx.iteration}`, name: m[1], input: JSON.parse(m[2]) };
+        const result = await ctx.invoke(call);
+        return { kind: 'final', text: m[3], calls: [call], results: [result] };
+      },
+    };
+    const b = backend(['CALL add {"a":2,"b":3} THEN five']);
+    const result = await bridgeOf(b).runTools({ prompt: 'p', tools, protocol: callThenAnswer });
+
+    expect(result.status).toBe('completed');
+    expect(result.text).toBe('five');
+    expect(b.requests).toHaveLength(1);
+    expect(result.steps).toHaveLength(1);
+    expect(result.steps[0].toolCalls).toEqual([{ id: 'c1', name: 'add', input: { a: 2, b: 3 } }]);
+    expect(result.steps[0].toolResults).toEqual([{ toolCallId: 'c1', result: 5 }]);
+  });
+
   it('exposes backend native-tool support to the protocol', async () => {
     let supports: boolean | undefined = true;
     const probe: ToolProtocol = {

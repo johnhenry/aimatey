@@ -202,7 +202,11 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
       }
 
       if (run.final) {
-        return { kind: 'final', text: show(run.final.answer) };
+        return {
+          kind: 'final',
+          text: show(run.final.answer),
+          ...(calls.length > 0 && { calls, results }),
+        };
       }
 
       const parts: string[] = [];

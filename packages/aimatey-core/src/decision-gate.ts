@@ -136,7 +136,9 @@ function buildRequest(
  *
  * The backend is called directly (not through a `Bridge`), so decision
  * middleware does not run; if the backend throws, so does the gate, and
- * `runTools` fails closed by denying the call.
+ * `runTools` fails closed by denying the call. The run's abort signal
+ * (`call.signal`) is forwarded to the decision call, so aborting the run
+ * also cancels a decision in flight.
  *
  * @throws AdapterError UNSUPPORTED_FEATURE when the backend lacks decide()
  * @throws RangeError when `policy` is incoherent or `questions` has no `noul`
@@ -182,7 +184,8 @@ export function createDecisionGate(
 
   return async (call): Promise<GateDecision> => {
     const response = await decider.decide(
-      buildRequest(questions, buildState(call), config.model, 'decision-gate')
+      buildRequest(questions, buildState(call), config.model, 'decision-gate'),
+      call.signal
     );
 
     let probability = 1;
