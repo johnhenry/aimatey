@@ -1,5 +1,5 @@
 /**
- * Decision patterns: escalation, neutral option keys, ensemble, state
+ * Decision patterns: escalation (middleware and tiered backend), neutral option keys, ensemble, state
  * screening and calibration for typed-decision backends (#147).
  *
  * @module
@@ -19,6 +19,19 @@ export {
   type DecisionEscalationInfo,
   type DecisionEscalationOptions,
 } from './escalation.js';
+
+export {
+  createEscalatingDecisionBackend,
+  decisionEscalationReason,
+  type DecisionConfidencePolicy,
+  type DecisionEscalationContext,
+  type DecisionEscalationReason,
+  type DecisionEscalatedQuestion,
+  type DecisionTier,
+  type DecisionTierTrace,
+  type DecisionTiersInfo,
+  type EscalatingDecisionOptions,
+} from './escalating-backend.js';
 
 export { createNeutralOptionKeys, type NeutralOptionKeysOptions } from './neutral-keys.js';
 
