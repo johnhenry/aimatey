@@ -43,13 +43,22 @@ function positive(name: string, value: number): void {
 
 /** `value mod period`, always in `[0, period)`. */
 export function phaseOf(value: number, period: number): number {
-  const phase = value % period;
-  return phase < 0 ? phase + period : phase;
+  const raw = value % period;
+  const phase = raw < 0 ? raw + period : raw;
+  // A value a rounding error short of a period boundary is on it.
+  return period - phase <= 1e-9 * Math.max(1, period) ? 0 : phase;
+}
+
+/** Drop floating-point noise (28.999999999999996 -> 29) so edges fall where they are written. */
+function snap(value: number): number {
+  return Number(value.toPrecision(12));
 }
 
 /**
  * Create a virtual clock. Time is computed as `start + tick * tickSize`
- * rather than accumulated, so a fractional tick size does not drift.
+ * rather than accumulated, and rounded to 12 significant digits, so a
+ * fractional tick size neither drifts nor lands a hair short of a day or
+ * window edge.
  */
 export function createVirtualClock(options: VirtualClockOptions = {}): VirtualClock {
   const start = options.start ?? 0;
@@ -62,7 +71,7 @@ export function createVirtualClock(options: VirtualClockOptions = {}): VirtualCl
   positive('dayLength', dayLength);
 
   let index = 0;
-  const now = (): number => start + index * tickSize;
+  const now = (): number => snap(start + index * tickSize);
   return {
     start,
     tickSize,

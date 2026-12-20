@@ -54,6 +54,12 @@ export type TurnReason = 'stimulus' | 'idle';
 export interface TurnResult {
   /** Whether the turn called a model. Only such turns count against budgets. */
   readonly usedModel: boolean;
+  /**
+   * How many of `ctx.stimuli` (oldest first) the turn dealt with. The rest
+   * stay queued, in order, ahead of anything queued later. Default: all.
+   * Must be a whole number from 0 to `ctx.stimuli.length`.
+   */
+  readonly consumed?: number;
 }
 
 /** What the turn callback is told about the moment it runs in. */
@@ -68,8 +74,9 @@ export interface TurnContext<S = unknown> {
   readonly timeOfDay: number;
   readonly reason: TurnReason;
   /**
-   * The stimuli that were waiting for this agent, oldest first. They leave
-   * the queue when the turn resolves; the scheduler keeps no copy.
+   * The stimuli that were waiting for this agent when the tick began,
+   * oldest first. The first `consumed` of them (default: all) leave the
+   * queue when the turn resolves; if it throws, none do.
    */
   readonly stimuli: readonly S[];
   /** The signal given to `step()` / `run()`, if any. */
@@ -136,6 +143,8 @@ export interface TurnRecord<R extends TurnResult = TurnResult> {
   };
   /** How many stimuli were handed to the callback. */
   readonly stimuli: number;
+  /** How many of them the callback consumed; the rest were left queued. */
+  readonly consumed: number;
   /** How many events the engine logged for this agent's part of the tick. */
   readonly events: number;
   /** What the callback resolved to. */
@@ -163,6 +172,13 @@ export interface AgentStats {
   readonly fallbackTurns: number;
   /** Ticks in which the agent did nothing. */
   readonly idleTicks: number;
+  /**
+   * Times each reason withheld something. `agent_day_budget` and
+   * `total_budget` count once per wait: an agent that keeps asking while its
+   * budget stays spent is counted once, not once per tick, and counted again
+   * only after it was served or stopped asking. Each `TurnRecord` still
+   * lists the reasons that applied in its own tick.
+   */
   readonly skips: Readonly<Record<SkipReason, number>>;
   /** Stimuli waiting for the agent. */
   readonly pending: number;
@@ -280,6 +296,8 @@ interface AgentState {
   queue: unknown[];
   /** Tick this agent was last given a turn; -1 if never. */
   lastTurnTick: number;
+  /** The spent-budget reason this agent has already been counted for, until it is served or stops asking. */
+  waitingOn: SkipReason | undefined;
   modelDay: number;
   modelTurnsToday: number;
   /** `entryIndex:occurrence` of `once` entries that have acted. */
@@ -296,6 +314,8 @@ interface Plan {
   readonly agent: AgentState;
   readonly due: readonly DueEntry[];
   readonly reason: TurnReason | undefined;
+  /** Stimuli queued when the plan was made; later arrivals wait for the next tick. */
+  readonly stimuli: number;
   granted: boolean;
   denied: SkipReason | undefined;
 }
@@ -442,6 +462,7 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
     index,
     queue: [],
     lastTurnTick: -1,
+    waitingOn: undefined,
     modelDay: clock.day(),
     modelTurnsToday: 0,
     fired: new Set<string>(),
@@ -544,7 +565,7 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
           reason = 'idle';
         }
       }
-      return { agent, due, reason, granted: false, denied: undefined };
+      return { agent, due, reason, stimuli: agent.queue.length, granted: false, denied: undefined };
     });
 
     // Whoever has waited longest for a turn goes first; a stimulus breaks
@@ -589,6 +610,18 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
     return { params, verdict };
   };
 
+  /** Put stimuli back in front of what was queued since, and apply the queue limit. */
+  const requeue = (agent: AgentState, back: readonly unknown[]): void => {
+    if (back.length === 0) {
+      return;
+    }
+    agent.queue.unshift(...back);
+    while (agent.queue.length > maxPending) {
+      agent.queue.shift();
+      dropped += 1;
+    }
+  };
+
   /** Carry out one agent's part of the tick. */
   const act = async (
     item: Plan,
@@ -603,7 +636,10 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
     const skips: SkipReason[] = [];
     const base = { tick, time, agentId: agent.id };
     const finish = (
-      rest: Omit<TurnRecord<R>, 'tick' | 'time' | 'agentId' | 'skips' | 'events' | 'reason'>
+      rest: Omit<
+        TurnRecord<R>,
+        'tick' | 'time' | 'agentId' | 'skips' | 'events' | 'reason' | 'consumed'
+      > & { consumed?: number }
     ): TurnRecord<R> => {
       const world = engine.world();
       if (world.seq !== seqBefore && world.time !== time) {
@@ -612,11 +648,20 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
           `the engine stamped an event with ${world.time} during the tick at ${time}; build the engine with the simulation clock`
         );
       }
+      // Running out of a day or total budget is a state, not an event: count
+      // it when the wait begins, not on every tick it lasts.
+      const waiting = skips.find((skip) => skip === 'agent_day_budget' || skip === 'total_budget');
       for (const skip of skips) {
-        agent.skips[skip] += 1;
+        if (skip !== waiting || agent.waitingOn !== waiting) {
+          agent.skips[skip] += 1;
+        }
+      }
+      if (rest.kind !== 'idle' || !skips.includes('aborted')) {
+        agent.waitingOn = waiting;
       }
       return {
         ...base,
+        consumed: 0,
         ...rest,
         ...(reason === undefined ? {} : { reason }),
         skips,
@@ -643,11 +688,11 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
     }
 
     if (item.granted && turn !== undefined && reason !== undefined) {
-      // The queue is handed over whole; anything queued during the turn
-      // starts a new one, and is seen from the next tick.
-      const stimuli = agent.queue as S[];
-      agent.queue = [];
+      // What was queued when the tick began is handed over; anything queued
+      // since (by an earlier turn this tick, say) is seen from the next tick.
+      const stimuli = agent.queue.splice(0, item.stimuli) as S[];
       let result: R;
+      let consumed = stimuli.length;
       try {
         result = await turn(engine, agent.id, {
           tick,
@@ -670,9 +715,22 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
             'turn must resolve to an object with a boolean usedModel'
           );
         }
+        if (result.consumed !== undefined) {
+          if (
+            !Number.isInteger(result.consumed) ||
+            result.consumed < 0 ||
+            result.consumed > stimuli.length
+          ) {
+            throw new SimulationError(
+              'invalid_options',
+              `turn consumed ${String(result.consumed)} of ${stimuli.length} stimuli; it must be a whole number in that range`
+            );
+          }
+          consumed = result.consumed;
+        }
       } catch (error) {
         // Not delivered: the stimuli go back to the front of the queue.
-        agent.queue = [...stimuli, ...agent.queue];
+        requeue(agent, stimuli);
         if (isAborted(signal)) {
           skips.push('aborted');
           return {
@@ -682,7 +740,8 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
         }
         throw error;
       }
-      delivered += stimuli.length;
+      requeue(agent, stimuli.slice(consumed));
+      delivered += consumed;
       agent.lastTurnTick = tick;
       agent.turns += 1;
       if (result.usedModel) {
@@ -696,6 +755,7 @@ export function createSimulation<S = unknown, R extends TurnResult = TurnResult>
           kind: 'turn',
           usedModel: result.usedModel,
           stimuli: stimuli.length,
+          consumed,
           result,
         }),
         aborted: false,

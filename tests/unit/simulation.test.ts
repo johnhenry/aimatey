@@ -495,10 +495,10 @@ describe('budgets', () => {
     await sim.step();
     let stats = sim.stats();
     expect(stats.modelTurns).toBe(5);
-    expect(stats.skips.agent_day_budget).toBe(15);
+    expect(stats.skips.agent_day_budget).toBe(5);
     for (const id of VILLAGE_AGENTS) {
       expect(stats.agents[id]).toMatchObject({ modelTurns: 1, modelTurnsToday: 0 });
-      expect(stats.agents[id]?.skips.agent_day_budget).toBe(3);
+      expect(stats.agents[id]?.skips.agent_day_budget).toBe(1);
     }
     // A new day has begun: nothing has been spent in it yet.
     expect(stats.day).toBe(1);
@@ -516,7 +516,8 @@ describe('budgets', () => {
     const stats = sim.stats();
     expect(stats.modelTurns).toBe(7);
     expect(stats.turns).toBe(7);
-    expect(stats.skips.total_budget).toBe(6 * 5 - 7);
+    // Each agent is counted once for running into the cap, not on every tick after.
+    expect(stats.skips.total_budget).toBe(5);
     expect(sim.engine.events()).toHaveLength(7);
   });
 
@@ -1222,5 +1223,154 @@ describe('five agents, three simulation days, no model', () => {
     // These routines do not race each other, so the outcome is the same.
     const facts = (engine: Engine) => JSON.stringify(engine.world().facts);
     expect(facts(c)).toBe(facts(a));
+  });
+});
+
+describe('review fixes', () => {
+  it('counts a spent day budget once per wait, while each tick record still lists it', async () => {
+    const records: TickRecord[] = [];
+    const sim = village<string>({
+      agents: ['mira', 'finn'],
+      dayLength: 10,
+      budgets: { perAgentPerDay: 1 },
+      turn: () => ({ usedModel: true }),
+      onTick: (record) => {
+        records.push(record);
+      },
+    });
+    sim.enqueue('mira', 'one');
+    await sim.step();
+    sim.enqueue('mira', 'two');
+    await sim.run({ ticks: 5 });
+    const mira = (record: TickRecord) => record.turns.find((turn) => turn.agentId === 'mira');
+    expect(records.slice(1).map((record) => mira(record)?.skips)).toEqual(
+      Array(5).fill(['agent_day_budget'])
+    );
+    expect(sim.stats().skips.agent_day_budget).toBe(1);
+    expect(sim.stats().agents['mira']?.skips.agent_day_budget).toBe(1);
+    expect(sim.pending('mira')).toBe(1);
+    // The next day serves it; a later wait is a new episode.
+    await sim.run({ until: 11 });
+    expect(sim.pending('mira')).toBe(0);
+    sim.enqueue('mira', 'three');
+    await sim.step();
+    expect(sim.stats().skips.agent_day_budget).toBe(2);
+  });
+
+  it('keeps counting tick_budget contention per tick', async () => {
+    const sim = village<string>({
+      agents: ['mira', 'finn'],
+      budgets: { perTick: 1 },
+      turn: (_engine, _id, ctx) => ({ usedModel: true, consumed: ctx.stimuli.length }),
+    });
+    for (let i = 0; i < 4; i += 1) {
+      sim.enqueue('mira', 'x');
+      sim.enqueue('finn', 'x');
+      await sim.step();
+    }
+    expect(sim.stats().skips.tick_budget).toBe(4);
+  });
+
+  it('puts day boundaries and window edges where they are written, with a fractional tick size', () => {
+    const clock = createVirtualClock({ tickSize: 0.29, dayLength: 1 });
+    for (let i = 0; i < 100; i += 1) {
+      clock.advance();
+    }
+    expect(clock.now()).toBe(29);
+    expect(clock.day()).toBe(29);
+    expect(clock.timeOfDay()).toBe(0);
+    const entry = { from: 0, to: 0.5, do: WAIT, repeat: 'daily' } as const;
+    expect(occurrenceOf(entry, clock.now(), 1)).toBe(29);
+    expect(occurrenceOf({ ...entry, repeat: 0.29, to: 0.1 }, clock.now(), 1)).toBe(100);
+  });
+
+  it('hands over only the stimuli queued when the tick began', async () => {
+    const seen: Array<[Id, readonly string[]]> = [];
+    const sim = village<string>({
+      seed: 3,
+      agents: ['mira', 'finn'],
+      turn: (_engine, actorId, ctx) => {
+        seen.push([actorId, [...ctx.stimuli]]);
+        // Whoever goes first speaks to the other.
+        ctx.enqueue(actorId === 'mira' ? 'finn' : 'mira', `from ${actorId}`);
+        return { usedModel: true };
+      },
+    });
+    sim.enqueue('mira', 'a');
+    sim.enqueue('finn', 'b');
+    await sim.step();
+    expect(seen.flatMap(([, stimuli]) => stimuli).sort()).toEqual(['a', 'b']);
+    expect(sim.pending('mira')).toBe(1);
+    expect(sim.pending('finn')).toBe(1);
+  });
+
+  it('leaves unconsumed stimuli queued, in order, ahead of newer ones', async () => {
+    const seen: string[][] = [];
+    const sim = village<string>({
+      turn: (_engine, _id, ctx) => {
+        seen.push([...ctx.stimuli]);
+        if (seen.length === 1) {
+          ctx.enqueue('finn', 'd');
+          return { usedModel: true, consumed: 1 };
+        }
+        return { usedModel: true };
+      },
+    });
+    ['a', 'b', 'c'].forEach((word) => sim.enqueue('finn', word));
+    const first = await sim.step();
+    expect(first.turns.find((turn) => turn.agentId === 'finn')).toMatchObject({
+      stimuli: 3,
+      consumed: 1,
+    });
+    expect(sim.pending('finn')).toBe(3);
+    await sim.step();
+    expect(seen).toEqual([
+      ['a', 'b', 'c'],
+      ['b', 'c', 'd'],
+    ]);
+    expect(sim.stats().stimuli).toEqual({ enqueued: 4, delivered: 4, dropped: 0, pending: 0 });
+  });
+
+  it('rejects a consumed count that does not fit, and keeps every stimulus', async () => {
+    for (const consumed of [-1, 3, 1.5, Number.NaN]) {
+      const sim = village<string>({ turn: () => ({ usedModel: false, consumed }) });
+      sim.enqueue('finn', 'a');
+      sim.enqueue('finn', 'b');
+      await expect(sim.step()).rejects.toMatchObject({ code: 'invalid_options' });
+      expect(sim.pending('finn')).toBe(2);
+      expect(sim.stats().stimuli.delivered).toBe(0);
+    }
+  });
+
+  it('does not duplicate or exceed the limit when a turn throws after new stimuli arrived', async () => {
+    const sim = village<string>({
+      maxPendingStimuli: 3,
+      turn: (_engine, _id, ctx) => {
+        ctx.enqueue('finn', 'c');
+        ctx.enqueue('finn', 'd');
+        throw new Error('model unavailable');
+      },
+    });
+    sim.enqueue('finn', 'a');
+    sim.enqueue('finn', 'b');
+    await expect(sim.step()).rejects.toThrow('model unavailable');
+    expect(sim.pending('finn')).toBe(3);
+    expect(sim.stats().stimuli).toMatchObject({
+      enqueued: 4,
+      delivered: 0,
+      dropped: 1,
+      pending: 3,
+    });
+    const seen: string[][] = [];
+    const again = village<string>({
+      maxPendingStimuli: 3,
+      turn: (_engine, _id, ctx) => {
+        seen.push([...ctx.stimuli]);
+        return { usedModel: false };
+      },
+    });
+    again.enqueue('finn', 'a');
+    await again.step();
+    expect(seen).toEqual([['a']]);
   });
 });
