@@ -168,6 +168,12 @@ const routed = new LayaJsBackendAdapter({ predictor: layaRouter, routed: true })
   warning. On a single agent, a `parameters.model` other than the loaded
   one and `parameters.custom.task`/`lang` are reported with
   `parameter-unsupported` warnings.
+- A nested JSON state is read poorly by Laya (answers collapse to the middle of the scale), so it gets
+  a `request-advisory` warning; the state is still sent as given. When the question, options and state
+  fill the model's token budget (512 on the English checkpoint) laya-js cuts the end of the state off
+  without saying so: an agent that can report what it will send gets a `token-limit-exceeded` warning,
+  and a Router (which cannot) gets one when the state is clearly longer than the budget. Neither
+  check changes the request.
 - It declares the same limits as the ONNX backend (20 choice options, 10
   score levels, 512 state tokens, no images, one request at a time).
   `decisionModels` is the loaded checkpoint, or all three with a Router.

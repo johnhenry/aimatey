@@ -754,6 +754,31 @@ describe('LayaJsBackendAdapter loading', () => {
     expect(second.predict).toHaveBeenCalledTimes(1);
   });
 
+  it('close() during a load still disposes the agent once it arrives', async () => {
+    const agent = fakeAgent();
+    let finish!: (value: LayaJsPredictor) => void;
+    const load = vi.fn(() => new Promise<LayaJsPredictor>((resolve) => (finish = resolve)));
+    const backend = new LayaJsBackendAdapter({ model: 'm', load });
+
+    const starting = backend.initialize();
+    const closing = backend.close();
+    finish(agent);
+    await starting;
+    await closing;
+
+    expect(agent.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('close() during a load that fails does not throw', async () => {
+    const backend = new LayaJsBackendAdapter({
+      model: 'm',
+      load: () => Promise.reject(new Error('offline')),
+    });
+    const starting = backend.initialize().catch(() => undefined);
+    await expect(backend.close()).resolves.toBeUndefined();
+    await starting;
+  });
+
   it('close() leaves a predictor the caller supplied alone', async () => {
     const agent = fakeAgent();
     const backend = new LayaJsBackendAdapter({ predictor: agent });
@@ -761,6 +786,88 @@ describe('LayaJsBackendAdapter loading', () => {
     await backend.close();
     expect(agent.dispose).not.toHaveBeenCalled();
     await expect(backend.decide(makeRequest())).resolves.toBeDefined();
+  });
+});
+
+// ============================================================================
+// State warnings (#284): nested JSON, and a state cut off by the token budget
+// ============================================================================
+
+describe('LayaJsBackendAdapter state warnings', () => {
+  const warningsOf = (response: { metadata: { warnings?: readonly { category: string }[] } }) =>
+    (response.metadata.warnings ?? []).map((w) => w.category);
+
+  it('warns, and still answers, when the state is nested JSON', async () => {
+    const agent = fakeAgent();
+    const response = await new LayaJsBackendAdapter({ predictor: agent }).decide(
+      makeRequest({ state: { ticket: { subject: 'Duplicate charge', tags: ['billing'] } } })
+    );
+    expect(response.metadata.warnings).toEqual([
+      expect.objectContaining({
+        category: 'request-advisory',
+        severity: 'warning',
+        field: 'state',
+      }),
+    ]);
+    expect(agent.predict).toHaveBeenCalledTimes(1);
+  });
+
+  it('also warns for an array of objects, and not for flat objects, arrays or text', async () => {
+    const backend = new LayaJsBackendAdapter({ predictor: fakeAgent() });
+    const warnFor = async (state: unknown) =>
+      warningsOf(await backend.decide(makeRequest({ state })));
+
+    expect(await warnFor([{ a: 1 }])).toEqual(['request-advisory']);
+    expect(await warnFor({ subject: 'x', n: 3, ok: true, none: null })).toEqual([]);
+    expect(await warnFor(['a', 'b'])).toEqual([]);
+    expect(await warnFor('plain text')).toEqual([]);
+  });
+
+  it('warns when an agent reports that the sequence fills its token budget', async () => {
+    const agent = {
+      ...fakeAgent(),
+      config: { max_len: 512 },
+      prepare: () => ({ items: [{ ids: new Array(100).fill(1) }, { ids: new Array(512).fill(1) }] }),
+    };
+    const response = await new LayaJsBackendAdapter({ predictor: agent }).decide(makeRequest());
+    expect(response.metadata.warnings).toEqual([
+      expect.objectContaining({
+        category: 'token-limit-exceeded',
+        severity: 'warning',
+        field: 'state',
+      }),
+    ]);
+  });
+
+  it("uses the agent's own max_len, and stays quiet under the budget", async () => {
+    const prepare = () => ({ items: [{ ids: new Array(600).fill(1) }] });
+    const roomy = { ...fakeAgent(), config: { max_len: 1024 }, prepare };
+    expect(
+      warningsOf(await new LayaJsBackendAdapter({ predictor: roomy }).decide(makeRequest()))
+    ).toEqual([]);
+    const tight = { ...fakeAgent(), config: { max_len: 600 }, prepare };
+    expect(
+      warningsOf(await new LayaJsBackendAdapter({ predictor: tight }).decide(makeRequest()))
+    ).toEqual(['token-limit-exceeded']);
+  });
+
+  it('estimates from the length when the predictor cannot prepare (a Router)', async () => {
+    const backend = new LayaJsBackendAdapter({ predictor: fakeAgent(), routed: true });
+    const long = await backend.decide(makeRequest({ state: 'word '.repeat(600) }));
+    expect(warningsOf(long)).toEqual(['token-limit-exceeded']);
+    const short = await backend.decide(makeRequest({ state: 'a short message' }));
+    expect(warningsOf(short)).toEqual([]);
+  });
+
+  it('leaves it to predict() to report input that prepare() rejects', async () => {
+    const agent = {
+      ...fakeAgent(),
+      prepare: () => {
+        throw new Error('Question has too many options for the token budget');
+      },
+    };
+    const response = await new LayaJsBackendAdapter({ predictor: agent }).decide(makeRequest());
+    expect(warningsOf(response)).toEqual([]);
   });
 });
 

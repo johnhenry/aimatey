@@ -50,6 +50,9 @@
  *   token budget) or a state it cannot serialize is a `ValidationError`.
  * - An answer that is missing, of the wrong type, or not shaped like the
  *   question asked is a `ProviderError`.
+ * - A nested JSON state (read poorly by Laya) gets a `request-advisory`
+ *   warning, and a state that fills the token budget (so its end was cut
+ *   off) a `token-limit-exceeded` warning (#284).
  * - Images, and a per-call `model`/`task`/`lang` on a single agent, cannot
  *   be honoured; they produce `capability-unsupported` /
  *   `parameter-unsupported` warnings (the Decision IR's documented
@@ -124,6 +127,17 @@ export interface LayaJsPredictor {
   dispose?(): void;
   /** `Router.unload()`. */
   unload?(): void;
+  /**
+   * `LayaAgent.prepare(state, questions)`: the token ids each question will
+   * be sent as. Used only to notice a state that was cut off by the token
+   * budget; a predictor without it (a `Router`) gets a length estimate.
+   */
+  prepare?(
+    state: unknown,
+    questions: Record<string, LayaJsQuestion>
+  ): { readonly items: readonly { readonly ids: ArrayLike<number> }[] };
+  /** `LayaAgent.config`: `max_len` is the token budget (default 512). */
+  readonly config?: { readonly max_len?: number };
 }
 
 /**
@@ -331,6 +345,7 @@ export class LayaJsBackendAdapter implements BackendAdapter {
 
     const questions = toLayaJsQuestions(request.questions);
     const { routeOptions, warnings } = this.routeOptionsAndWarnings(request);
+    warnings.push(...stateWarnings(request.state, questions, this.predictor as LayaJsPredictor));
 
     let result: LayaJsPredictResult;
     try {
@@ -471,13 +486,18 @@ export class LayaJsBackendAdapter implements BackendAdapter {
    * Dispose the agent this adapter loaded. A `predictor` passed in by the
    * caller is left alone: the caller owns it.
    */
-  close(): Promise<void> {
-    if (!this.config.predictor && this.predictor) {
-      this.predictor.dispose?.();
-      this.predictor = undefined;
-      this.loading = undefined;
+  async close(): Promise<void> {
+    if (this.config.predictor) {
+      return;
     }
-    return Promise.resolve();
+    // A load still in flight would otherwise finish after this and leave an
+    // agent nobody disposes.
+    if (this.loading) {
+      await this.loading.catch(() => undefined);
+    }
+    this.predictor?.dispose?.();
+    this.predictor = undefined;
+    this.loading = undefined;
   }
 
   /** A real load is the only meaningful check for a local model. */
@@ -488,6 +508,99 @@ export class LayaJsBackendAdapter implements BackendAdapter {
     } catch {
       return false;
     }
+  }
+}
+
+// ============================================================================
+// State warnings
+// ============================================================================
+
+/** Token budget of laya-js's English checkpoint (`max_len`), the default. */
+const DEFAULT_TOKEN_BUDGET = 512;
+
+/** True when `value` is an object or array that holds another object or array. */
+function isNested(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).some((child) => typeof child === 'object' && child !== null)
+  );
+}
+
+/**
+ * Two things laya-js does with a state without telling anyone (#284):
+ *
+ * - A non-string state is sent as `json.dumps(state)`. The model reads
+ *   nested JSON poorly: in the spike it answered a flat 0.50 to every
+ *   `noul` and mid-scale to every `score`, where the same content as prose
+ *   gave real answers. Nothing is rewritten here; the caller is told.
+ * - The question, its options and the state share one token budget
+ *   (`max_len`, 512 by default) and the end of the state is cut off when
+ *   it is exceeded. A `LayaAgent` can say what it will send, so a sequence
+ *   that fills the budget is reported; a predictor that cannot (a
+ *   `Router`) gets a rough length estimate instead.
+ */
+function stateWarnings(
+  state: unknown,
+  questions: Record<string, LayaJsQuestion>,
+  predictor: LayaJsPredictor
+): IRWarning[] {
+  const warnings: IRWarning[] = [];
+
+  if (isNested(state)) {
+    warnings.push({
+      category: 'request-advisory',
+      severity: 'warning',
+      message:
+        'The state is nested JSON. laya-js sends it as JSON text, which Laya reads poorly: answers ' +
+        'can collapse to the middle of the scale. Pass flat text or a flat object of short values.',
+      field: 'state',
+      source: BACKEND_NAME,
+    });
+  }
+
+  const budget = predictor.config?.max_len ?? DEFAULT_TOKEN_BUDGET;
+  let truncated = false;
+  let estimated = false;
+  if (typeof predictor.prepare === 'function') {
+    try {
+      const { items } = predictor.prepare(state, questions);
+      truncated = items.some((item) => item.ids.length >= budget);
+    } catch {
+      // predict() reports whatever prepare() rejects, with a typed error
+    }
+  } else {
+    const text = serializedState(state);
+    estimated = true;
+    // English text runs about 4 characters a token and JSON fewer, so this
+    // under-counts and only fires when the state alone is clearly too long.
+    truncated = text !== undefined && text.length / 4 > budget;
+  }
+  if (truncated) {
+    warnings.push({
+      category: 'token-limit-exceeded',
+      severity: 'warning',
+      message:
+        (estimated
+          ? `The state looks longer than the ${budget}-token budget laya-js shares between the question, its options and the state. `
+          : `A question and its state fill laya-js's ${budget}-token budget. `) +
+        'The end of the state was probably cut off and the answer does not reflect it. ' +
+        'Shorten the state or the options.',
+      field: 'state',
+      source: BACKEND_NAME,
+    });
+  }
+  return warnings;
+}
+
+function serializedState(state: unknown): string | undefined {
+  if (typeof state === 'string') {
+    return state;
+  }
+  try {
+    return JSON.stringify(state);
+  } catch {
+    return undefined;
   }
 }
 
