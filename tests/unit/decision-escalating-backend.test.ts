@@ -189,6 +189,26 @@ describe('decisionEscalationReason', () => {
     ).toBe('signal_unavailable');
   });
 
+  it('noul: a value that is not a probability is a missing signal, not a confident answer', () => {
+    const p = { noul: { uncertainBand: [0.3, 0.7] as const } };
+    for (const value of [Number.NaN, 1.5, -0.2, Number.POSITIVE_INFINITY]) {
+      expect(decisionEscalationReason({ type: 'noul', value }, p)).toBe('signal_unavailable');
+      expect(
+        decisionEscalationReason({ type: 'noul', value }, { ...p, whenUnavailable: 'accept' })
+      ).toBeUndefined();
+    }
+    expect(
+      decisionEscalationReason(
+        { type: 'noul', value: Number.NaN },
+        { noul: { minConfidence: 0.5 } }
+      )
+    ).toBe('signal_unavailable');
+    // No noul thresholds: nothing to compare, so nothing to escalate.
+    expect(
+      decisionEscalationReason({ type: 'noul', value: Number.NaN }, { noul: {} })
+    ).toBeUndefined();
+  });
+
   it('accepts any answer of a type the policy has no rules for', () => {
     expect(decisionEscalationReason(shaky.team!, {})).toBeUndefined();
     expect(decisionEscalationReason(shaky.urgency!, { choice: { minMargin: 1 } })).toBeUndefined();

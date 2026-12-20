@@ -221,6 +221,15 @@ export function decisionEscalationReason(
     if (!rules) {
       return undefined;
     }
+    // A value that is not a probability (NaN, outside [0, 1]) compares false
+    // against every threshold, which would read as "confident". It carries no
+    // usable signal, so it is handled like a missing one.
+    if (
+      (rules.uncertainBand || rules.minConfidence !== undefined) &&
+      !(typeof answer.value === 'number' && answer.value >= 0 && answer.value <= 1)
+    ) {
+      return unavailable;
+    }
     if (rules.uncertainBand) {
       const [lo, hi] = rules.uncertainBand;
       if (answer.value >= lo && answer.value <= hi) {
