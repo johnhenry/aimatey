@@ -60,6 +60,9 @@ export GEMINI_API_KEY="AIza..."
 - `decisions/gateway/` - A demo decision gateway: `/v1/systemone` (TypeSafe/Ollama), `/v1/decisions` (OpenRouter) and `/v1/evaluate` (Vercel) in front of one `Bridge` + `Router`, with caching, cost tracking, logging, validation and confidence-based escalation to an LLM fallback (`npx tsx examples/decisions/gateway/server.ts`) -- see `decisions/gateway/readme.md`
 - `decisions/bench/` - Benchmark harness: a 40-item built-in triage set (or the public Typed Decisions / Decision Index data) run across Ollama, TypeSafe, OpenRouter, Cloudflare, any System One server, an LLM-emulated backend or Laya, reporting accuracy per question type, Brier, ECE, p50/p95 latency, cost and optional name-invariance flip rate (`npx tsx examples/decisions/bench/bench.ts --backend ollama --limit 10`) -- see `decisions/bench/readme.md`
 
+### Interactions and Simulation (Node.js Only)
+- `village/` - Five villagers on the interaction engine and the simulation scheduler: routines with no model, a budgeted `takeTurn` model turn for whoever is spoken to, and six adversarial scenarios (impersonation, rumor, conflicting beliefs, remembered betrayal, manipulation via a third party, injection) that run offline on recorded model answers (`npx tsx examples/village/demo.ts --replay`) -- see `village/readme.md`
+
 ## Documentation
 
 See [EXAMPLES.md](../EXAMPLES.md) for:
