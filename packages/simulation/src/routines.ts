@@ -86,7 +86,7 @@ export function occurrenceOf(entry: RoutineEntry, time: number, dayLength: numbe
   const from = entry.from ?? 0;
   const to = entry.to ?? period;
   const phase = phaseOf(time, period);
-  const index = Math.floor(time / period);
+  const index = Math.round((time - phase) / period);
   if (from < to) {
     return phase >= from && phase < to ? index : null;
   }
