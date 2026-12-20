@@ -65,9 +65,6 @@ export async function createLiveBackends(
     model: CHAT_MODEL,
     // This model accepts only its default temperature.
     temperature: null,
-    // The OpenAI adapter sends an output limit as `max_tokens`, which this
-    // model rejects (it wants `max_completion_tokens`), so send none.
-    maxOutputTokens: null,
     timeoutMs: 60_000,
   });
   const decisions = createEscalatingDecisionBackend([openai, emulated], {

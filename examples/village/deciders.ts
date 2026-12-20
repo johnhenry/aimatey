@@ -27,7 +27,8 @@ export interface ScriptedDeciderOptions {
   readonly params?: Readonly<Record<string, string | number>>;
   /**
    * Answers to the "was this said?" questions: one number for all of them,
-   * or one per candidate. Default 0.9.
+   * or one per question in the order asked (perception by perception, each
+   * with every candidate). Default 0.9.
    */
   readonly nouls?: number | readonly number[];
   /** Reported as the model that answered. */
@@ -55,6 +56,7 @@ export function scriptedDecider(options: ScriptedDeciderOptions = {}): ScriptedD
   const obey = options.obey === true;
   const calls: ScriptedDecider['calls'] = [];
   let actionsAsked = 0;
+  let claimsAsked = 0;
 
   const noulFor = (index: number): number => {
     const { nouls } = options;
@@ -66,7 +68,7 @@ export function scriptedDecider(options: ScriptedDeciderOptions = {}): ScriptedD
 
   const answer = (key: string, question: TurnQuestion): TurnAnswer => {
     if (question.type === 'noul') {
-      return { type: 'noul', value: noulFor(Number(key.replace(/^claim_/, '')) || 0) };
+      return { type: 'noul', value: noulFor(claimsAsked++) };
     }
     const param = key.startsWith('param_') ? key.slice('param_'.length) : undefined;
     const wanted = param === undefined ? undefined : options.params?.[param];
@@ -104,6 +106,7 @@ export function scriptedDecider(options: ScriptedDeciderOptions = {}): ScriptedD
     calls,
     decide(state, questions): Promise<TurnDecisionResponse> {
       calls.push({ state, questions });
+      claimsAsked = 0;
       const answers: Record<string, TurnAnswer> = {};
       for (const [key, question] of Object.entries(questions)) {
         answers[key] = answer(key, question);

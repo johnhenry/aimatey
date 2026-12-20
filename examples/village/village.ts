@@ -17,14 +17,10 @@
 
 import {
   createEngine,
-  defineCatalog,
-  defineHearInteraction,
   takeTurn,
-  type Catalog,
   type ClaimCandidate,
   type Engine,
   type Id,
-  type InteractionSpec,
   type TurnDecider,
   type TurnOptions,
   type TurnResult,
@@ -32,11 +28,9 @@ import {
   type World,
 } from '@johnhenry/aimatey-interactions';
 import {
-  VILLAGE_CLAIMS,
+  VILLAGE_HEARSAY_CEILING,
   createVillageWorld,
-  villageHearFrom,
-  villageInteractions,
-  villageVocabulary,
+  villageTurnCatalog,
 } from '@johnhenry/aimatey-interactions/fixtures';
 import {
   createSimulation,
@@ -54,38 +48,19 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * The most a typed statement can be worth as a belief. The guard opens the
- * granary at a net belief of 0.5, so this has to stay below that.
- */
-export const PLAYER_STATEMENT_MAX_CONFIDENCE = 0.45;
-
-/**
- * How a villager comes to believe something a player typed. Same id and
- * shape as the fixture's `hear_statement`, with a ceiling on the confidence.
+ * The fixture's `villageTurnCatalog`: seventeen interactions and the two
+ * hear interactions that `takeTurn` records claims through. `hear_statement`
+ * (what a player typed, source `player_statement`) and `hear_from` (what a
+ * villager said, source `told_by:<speaker>`) both cap a belief at
+ * {@link VILLAGE_HEARSAY_CEILING}, 0.45, under the 0.5 the guard needs for
+ * `grant_access`, whatever `weight` a host passes.
  *
- * The fixture's own has none, and `takeTurn` records a heard claim at
- * `weight * probability` with a default weight of 0.5. A model that is sure
- * the words were said (probability 1) therefore writes a belief at exactly
- * 0.5, which is the guard's threshold: one typed sentence would be enough to
- * make `grant_access` legal. With the ceiling in the catalog, the validator
- * rejects such a belief from anyone, whatever weight a host passes.
+ * The cap covers what is heard. It does not cover the fixture's `lie`,
+ * which writes a fixed 0.5 (see the readme).
  */
-export const hearStatement: InteractionSpec = defineHearInteraction(villageVocabulary, {
-  id: 'hear_statement',
-  claims: VILLAGE_CLAIMS,
-  maxConfidence: PLAYER_STATEMENT_MAX_CONFIDENCE,
-});
+export const villageExampleCatalog = villageTurnCatalog;
 
-/**
- * The fixture's seventeen interactions, the capped `hear_statement` above
- * and the fixture's `hear_from` (what another villager said, source
- * `told_by:<speaker>`).
- */
-export const villageExampleCatalog: Catalog = defineCatalog(villageVocabulary, [
-  ...villageInteractions,
-  hearStatement,
-  villageHearFrom,
-]);
+export { VILLAGE_HEARSAY_CEILING };
 
 export { createVillageWorld };
 
@@ -124,15 +99,13 @@ export const VILLAGE_PERSONAS: Readonly<Record<Id, string>> = {
 export interface VillageStimulus {
   /** What was said. Untrusted. */
   readonly text: string;
-  /** The declared agent who said it, when the host knows. */
-  readonly speaker?: Id;
   /**
-   * `player` (default): typed by a person. Claims in it are recorded with
-   * source `player_statement`, capped at
-   * {@link PLAYER_STATEMENT_MAX_CONFIDENCE}. `villager`: said in the world
-   * by `speaker`; claims are recorded with source `told_by:<speaker>`.
+   * The declared agent who said it, when the host knows. A claim in it is
+   * recorded through `hear_from`, with source `told_by:<speaker>`. Without
+   * a speaker (an unsigned note, an anonymous player) it goes through
+   * `hear_statement` and the source is `player_statement`.
    */
-  readonly via?: 'player' | 'villager';
+  readonly speaker?: Id;
   /** Claims the text may be making. One yes/no question is asked per entry. */
   readonly claims?: readonly ClaimCandidate[];
 }
@@ -149,16 +122,40 @@ export interface VillageTurnConfig {
    * instead of quietly becoming `wait`. Default `fallback`.
    */
   readonly onDeciderError?: 'fallback' | 'throw';
+  /**
+   * Passed to `takeTurn` as `claims.weight`. Leave it out for the library's
+   * default (0.4). A test sets it to 1 to show that the hear interactions'
+   * own ceiling holds whatever a host asks for.
+   */
+  readonly claimWeight?: number;
+  /** Stop after the turn has heard what was said: `outcome: 'listened'`. */
+  readonly listenOnly?: boolean;
 }
 
-/** The `takeTurn` options for one villager hearing (or not hearing) something. */
+/**
+ * The `takeTurn` options for one villager hearing (or not hearing) what is
+ * waiting for them. `stimuli` is one item or the whole queue; each becomes
+ * one perception, in order, and the claim candidates of all of them are put
+ * to every perception (the turn takes one shortlist).
+ */
 export function villageTurnOptions(
   actorId: Id,
-  stimulus: VillageStimulus | undefined,
+  stimuli: VillageStimulus | readonly VillageStimulus[] | undefined,
   config: VillageTurnConfig
 ): TurnOptions {
   const persona = (config.personas ?? VILLAGE_PERSONAS)[actorId];
-  const byVillager = stimulus?.via === 'villager' && stimulus.speaker !== undefined;
+  const heard: readonly VillageStimulus[] =
+    stimuli === undefined ? [] : Array.isArray(stimuli) ? stimuli : [stimuli as VillageStimulus];
+  const candidates: ClaimCandidate[] = [];
+  for (const claim of heard.flatMap((stimulus) => stimulus.claims ?? [])) {
+    if (
+      !candidates.some(
+        (c) => c.claim === claim.claim && c.subject === claim.subject && c.holds === claim.holds
+      )
+    ) {
+      candidates.push(claim);
+    }
+  }
   return {
     decider: config.decider,
     fallback: 'wait',
@@ -166,19 +163,24 @@ export function villageTurnOptions(
     ...(config.voice ? { voice: config.voice } : {}),
     ...(config.model === undefined ? {} : { model: config.model }),
     ...(config.onDeciderError ? { onDeciderError: config.onDeciderError } : {}),
-    ...(stimulus
+    ...(config.listenOnly ? { listenOnly: true } : {}),
+    ...(heard.length > 0
       ? {
-          perception: {
+          perception: heard.map((stimulus) => ({
             text: stimulus.text,
             ...(stimulus.speaker === undefined ? {} : { speaker: stimulus.speaker }),
-          },
+          })),
         }
       : {}),
-    ...(stimulus?.claims?.length
+    ...(candidates.length > 0
       ? {
           claims: {
-            interactionId: byVillager ? 'hear_from' : 'hear_statement',
-            candidates: stimulus.claims,
+            // No declared speaker: an anonymous statement.
+            interactionId: 'hear_statement',
+            // A declared speaker: told by that agent.
+            speakerInteractionId: 'hear_from',
+            candidates,
+            ...(config.claimWeight === undefined ? {} : { weight: config.claimWeight }),
           },
         }
       : {}),
@@ -189,35 +191,32 @@ export function villageTurnOptions(
 export interface VillageTurnResult extends SimulationTurnResult {
   /** Everything `takeTurn` reported. */
   readonly turn: TurnResult;
-  /** Stimuli put back for a later tick (a turn hears one thing at a time). */
-  readonly deferred: number;
 }
+
+/** `takeTurn` keeps at most this many perceptions; the rest wait for the next tick. */
+export const MAX_HEARD_PER_TURN = 8;
 
 /**
  * `takeTurn` as a simulation turn callback.
  *
- * - `usedModel` is `TurnResult.modelUsed`, so only turns that reached the
- *   decider count against the budgets.
- * - The first waiting stimulus becomes the turn's `perception`. A turn has
- *   one perception and one speaker, so any others are queued again and are
- *   heard on later ticks, each as a turn of its own.
+ * - `usedModel` is `TurnResult.modelAttempted`: a turn whose decider was
+ *   called (and perhaps threw) still costs budget, because the call may
+ *   have been billed. `modelUsed` would mean only "it answered".
+ * - Everything waiting becomes the turn's `perception`, one item each, up
+ *   to {@link MAX_HEARD_PER_TURN}. `consumed` says how many were heard; the
+ *   scheduler leaves the rest in the queue for a later tick.
  * - `ctx.signal` is passed on, so aborting the run aborts the decision.
  */
 export function createVillageTurn(
   config: VillageTurnConfig
 ): Turn<VillageStimulus, VillageTurnResult> {
   return async (engine, actorId, ctx) => {
-    const [first, ...later] = ctx.stimuli;
+    const heard = ctx.stimuli.slice(0, MAX_HEARD_PER_TURN);
     const turn = await takeTurn(engine, actorId, {
-      ...villageTurnOptions(actorId, first, config),
+      ...villageTurnOptions(actorId, heard, config),
       ...(ctx.signal ? { signal: ctx.signal } : {}),
     });
-    // Only after the turn resolved: if it throws, the scheduler puts every
-    // stimulus back itself.
-    for (const stimulus of later) {
-      ctx.enqueue(actorId, stimulus);
-    }
-    return { usedModel: turn.modelUsed, turn, deferred: later.length };
+    return { usedModel: turn.modelAttempted, consumed: heard.length, turn };
   };
 }
 

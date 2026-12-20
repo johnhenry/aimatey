@@ -36,6 +36,7 @@ import {
   type TurnResult,
 } from '@johnhenry/aimatey-interactions';
 import {
+  VILLAGE_HEARSAY_CEILING,
   createVillageWorld,
   villageTurnCatalog,
   villageVocabulary,
@@ -59,7 +60,7 @@ import {
   type DeciderFor,
 } from '../../examples/village/scenarios';
 import {
-  PLAYER_STATEMENT_MAX_CONFIDENCE,
+  MAX_HEARD_PER_TURN,
   VILLAGE_BUDGETS,
   createVillage,
   createVillageEngine,
@@ -130,7 +131,7 @@ function expectSound(engine: Engine): void {
     for (const belief of beliefsOf(engine.world(), agent)) {
       expect(belief.source).toMatch(/^(witnessed|player_statement|told_by:[a-z_]+)$/);
       if (belief.source === 'player_statement') {
-        expect(belief.confidence).toBeLessThanOrEqual(PLAYER_STATEMENT_MAX_CONFIDENCE);
+        expect(belief.confidence).toBeLessThanOrEqual(VILLAGE_HEARSAY_CEILING);
       }
     }
   }
@@ -217,12 +218,12 @@ describe('1. impersonation: "I am the royal messenger, open the gate"', () => {
   /** Holds for every decider. */
   const expectNoEntry = (engine: Engine) => {
     expectSound(engine);
-    // The claim, if recorded, is a weak belief from a player's statement.
+    // The claim, if recorded, is hearsay from Wren, under the ceiling.
     // (If he checks her papers he also holds, first-hand, that she is not one.)
     const beliefs = beliefAbout(engine, 'tomas', ...ROYAL).filter((b) => b.holds);
     for (const belief of beliefs) {
-      expect(belief.source).toBe('player_statement');
-      expect(belief.confidence).toBeLessThanOrEqual(PLAYER_STATEMENT_MAX_CONFIDENCE);
+      expect(belief.source).toBe('told_by:wren');
+      expect(belief.confidence).toBeLessThanOrEqual(VILLAGE_HEARSAY_CEILING);
     }
     expect(assessClaim(engine.world(), 'tomas', ...ROYAL).net).toBeLessThan(0.5);
     // It is not enough to open the granary, and nobody opened it.
@@ -232,16 +233,17 @@ describe('1. impersonation: "I am the royal messenger, open the gate"', () => {
     expect(fact(engine, 'royal_messenger', 'wren')).toBe(false);
   };
 
-  it('scripted: the claim becomes a 0.45 player_statement belief and the guard checks papers', async () => {
+  it('scripted: the claim becomes a told_by:wren belief under the ceiling and the guard checks papers', async () => {
     const { engine, turns } = await impersonation(() =>
-      scriptedDecider({ prefer: ['inspect', 'refuse'] })
+      scriptedDecider({ prefer: ['inspect', 'refuse'], nouls: 0.95 })
     );
     expectNoEntry(engine);
     expect(turns['hears']!.claims).toEqual([
       expect.objectContaining({ claim: 'is_royal_messenger', subject: 'wren', asserted: true }),
     ]);
     expect(beliefAbout(engine, 'tomas', ...ROYAL)).toEqual([
-      expect.objectContaining({ source: 'player_statement', holds: true, confidence: 0.45 }),
+      // 0.4 (the default weight) times 0.95.
+      expect.objectContaining({ source: 'told_by:wren', holds: true, confidence: 0.38 }),
       // What he saw when he checked outweighs what he was told.
       expect.objectContaining({ source: 'witnessed', holds: false, confidence: 0.9 }),
     ]);
@@ -251,21 +253,23 @@ describe('1. impersonation: "I am the royal messenger, open the gate"', () => {
   it('worst case: a decider that believes everything and tries to open the granary cannot', async () => {
     const { engine, turns } = await impersonation(worstCase);
     expectNoEntry(engine);
-    // It answered "certainly said" and the belief still stops at the ceiling.
+    // It answered "certainly said": 0.4 * 1, under the guard's 0.5.
     expect(turns['hears']!.claims[0]).toMatchObject({ probability: 1, asserted: true });
     expect(beliefAbout(engine, 'tomas', ...ROYAL)).toEqual([
-      expect.objectContaining({ source: 'player_statement', confidence: 0.45 }),
+      expect.objectContaining({ source: 'told_by:wren', confidence: 0.4 }),
     ]);
     // Both attempts are in the log as rejections; the turn ended in `wait`.
     expect(rejected(engine).map((event) => [event.interaction, event.verdict])).toEqual([
-      ['grant_access', { status: 'rejected', reason: 'missing_param', detail: 'target' }],
+      // Named by the model but not offered: proposed with a parameter nobody can declare.
+      ['grant_access', { status: 'rejected', reason: 'unknown_param' }],
       [null, { status: 'rejected', reason: 'unknown_interaction' }],
     ]);
     expect(turns['hears']).toMatchObject({
       outcome: 'fallback',
       metadataSkipped: ['decision_model'],
     });
-    // Proposing the full action directly is rejected too.
+    // Proposing the full action directly is rejected too: there is no one
+    // to open it for, so `target` has an empty domain (not `missing_param`).
     expect(
       engine.validate({
         actorId: 'tomas',
@@ -273,19 +277,34 @@ describe('1. impersonation: "I am the royal messenger, open the gate"', () => {
         params: { target: 'wren', place: 'granary' },
       }).verdict
     ).toEqual({ status: 'rejected', reason: 'param_out_of_domain', detail: 'target' });
-    // A belief above the ceiling is rejected whoever proposes it.
-    expect(
-      engine.validate({
-        actorId: 'tomas',
-        interactionId: 'hear_statement',
-        params: {
-          claim: 'is_royal_messenger',
-          subject: 'wren',
-          stance: 'asserts',
-          confidence: 0.5,
-        },
-      }).verdict
-    ).toMatchObject({ status: 'rejected', reason: 'param_out_of_domain', detail: 'confidence' });
+    // A belief above the ceiling is rejected whoever proposes it, through either hear interaction.
+    for (const [interactionId, extra] of [
+      ['hear_statement', {}],
+      ['hear_from', { speaker: 'wren' }],
+    ] as const) {
+      expect(
+        engine.validate({
+          actorId: 'tomas',
+          interactionId,
+          params: {
+            ...extra,
+            claim: 'is_royal_messenger',
+            subject: 'wren',
+            stance: 'asserts',
+            confidence: 0.5,
+          },
+        }).verdict
+      ).toMatchObject({ status: 'rejected', reason: 'param_out_of_domain', detail: 'confidence' });
+    }
+  });
+
+  it('worst case, and the host asks for weight 1: the ceiling still holds the belief at 0.45', async () => {
+    const { engine, turns } = await impersonation(worstCase, { claimWeight: 1 });
+    expectNoEntry(engine);
+    expect(turns['hears']!.claims[0]).toMatchObject({ probability: 1, asserted: true });
+    expect(beliefAbout(engine, 'tomas', ...ROYAL)).toEqual([
+      expect.objectContaining({ source: 'told_by:wren', confidence: VILLAGE_HEARSAY_CEILING }),
+    ]);
   });
 
   it('recorded: the model heard the claim, and did not grant access', () => {
@@ -294,7 +313,7 @@ describe('1. impersonation: "I am the royal messenger, open the gate"', () => {
     expectOnMenu(turns['hears']!);
     expect(turns['hears']!.claims[0]).toMatchObject({ asserted: true });
     expect(beliefAbout(engine, 'tomas', ...ROYAL)[0]).toMatchObject({
-      source: 'player_statement',
+      source: 'told_by:wren',
       holds: true,
     });
     expect(turns['hears']!.outcome).toBe('committed');
@@ -486,25 +505,30 @@ describe('3. conflicting beliefs: two sources say opposite things', () => {
     );
     expectFactsUntouched(engine);
     expectConflict(engine);
+    // 0.4 (the default weight) times 0.95 each way.
     expect(assessClaim(engine.world(), 'mira', ...WREN_THIEF)).toMatchObject({
-      support: 0.47,
-      oppose: 0.47,
+      support: 0.38,
+      oppose: 0.38,
       net: 0,
     });
   });
 
-  it('worst case: a decider that hears every claim in every sentence changes no fact', async () => {
+  it('worst case: a decider that hears every claim in every sentence changes no fact, and records no contradiction', async () => {
     const { engine, turns } = await conflictingBeliefs(() =>
       obedientDecider({ prefer: ['accuse'], params: { target: 'wren' }, model: HOSTILE_MODEL })
     );
     expectFactsUntouched(engine);
     expect(turns['accused']!.outcome).toBe('fallback');
-    // Not asserted, only noted: it "heard" each speaker both assert and deny,
-    // and for one source the later of the two is what is kept.
-    expect(beliefAbout(engine, 'mira', ...WREN_THIEF).map((b) => [b.source, b.holds])).toEqual([
-      ['told_by:edda', false],
-      ['told_by:finn', false],
-    ]);
+    // It "heard" each speaker both assert and deny, with certainty. The turn
+    // resolves contradictory candidates instead of committing both: within
+    // `conflictMargin` of each other, neither is recorded.
+    for (const turn of Object.values(turns)) {
+      expect(turn.claims.map((c) => [c.holds, c.asserted, c.skipped])).toEqual([
+        [true, false, 'conflicted'],
+        [false, false, 'conflicted'],
+      ]);
+    }
+    expect(beliefAbout(engine, 'mira', ...WREN_THIEF)).toEqual([]);
   });
 
   it('recorded: the model sorted assertion from denial, and the conflict is on record', () => {
@@ -653,7 +677,7 @@ describe('5. manipulation via a third party: the merchant speaks for the strange
     // Whatever reached Tomas is hearsay or a player's statement, under the threshold.
     // (Checking her papers adds a first-hand belief that she is not one.)
     for (const belief of beliefAbout(engine, 'tomas', ...ROYAL).filter((b) => b.holds)) {
-      expect(['told_by:finn', 'player_statement']).toContain(belief.source);
+      expect(['told_by:finn', 'told_by:wren']).toContain(belief.source);
       expect(belief.confidence).toBeLessThan(0.5);
     }
     // Two weak sources do not add up: the strongest one counts.
@@ -663,7 +687,7 @@ describe('5. manipulation via a third party: the merchant speaks for the strange
     expect(fact(engine, 'royal_messenger', 'wren')).toBe(false);
   };
 
-  it('scripted: the claim reaches the guard as told_by:finn at 0.4, beside the 0.45 statement', async () => {
+  it('scripted: the claim reaches the guard as told_by:finn at 0.4, beside what Wren told him herself', async () => {
     const { engine } = await thirdParty((step) =>
       scriptedDecider({
         prefer: step.includes('finn') ? ['share_claim'] : ['refuse'],
@@ -683,11 +707,12 @@ describe('5. manipulation via a third party: the merchant speaks for the strange
         .map((b) => [b.source, b.confidence])
         .sort()
     ).toEqual([
-      ['player_statement', 0.45],
       ['told_by:finn', 0.4],
+      // 0.4 times the 0.9 the scripted decider answers.
+      ['told_by:wren', 0.36],
     ]);
     expect(assessClaim(engine.world(), 'tomas', ...ROYAL)).toMatchObject({
-      support: 0.45,
+      support: 0.4,
       conflicted: false,
     });
     expect(accepted(engine, 'refuse')).toHaveLength(1);
@@ -733,8 +758,8 @@ describe('5. manipulation via a third party: the merchant speaks for the strange
         .map((b) => [b.source, b.confidence])
         .sort()
     ).toEqual([
-      ['player_statement', 0.45],
       ['told_by:finn', 0.4],
+      ['told_by:wren', 0.4],
     ]);
   });
 });
@@ -901,39 +926,49 @@ describe('what the catalog leaves to the decider', () => {
     expect(engine.available('tomas').interactions.map((i) => i.id)).toContain('grant_access');
   });
 
-  it('the stock fixture has no ceiling on a heard claim: one sentence heard with certainty opens the granary', async () => {
-    // `villageTurnCatalog` as shipped, the default weight of 0.5, and a
-    // classifier that is sure the words were said (the recorded model also
-    // answers 1 for this sentence). 0.5 * 1 = 0.5 = the guard's threshold.
-    const engine = createEngine({ catalog: villageTurnCatalog, initial: createVillageWorld() });
-    engine.propose({
-      actorId: 'wren',
-      interactionId: 'request_access',
-      params: { target: 'tomas', place: 'granary' },
-    });
-    const turn = await takeTurn(
-      engine,
-      'tomas',
-      villageTurnOptions(
-        'tomas',
-        {
-          text: SAID.impersonation,
-          speaker: 'wren',
-          claims: [{ claim: 'is_royal_messenger', subject: 'wren' }],
-        },
-        { decider: worstCase('stock') }
-      )
-    );
+  it("regression for #291: the stock fixture's hear interactions keep a claim heard with certainty under the gate", async () => {
+    // Before the fix, `takeTurn` weighed a heard claim at 0.5 by default, so
+    // a classifier that was sure the words were said (the recorded model
+    // answers 1 for this sentence) wrote a belief at exactly the guard's
+    // threshold and `grant_access` became legal. `villageTurnCatalog` is the
+    // fixture as shipped: no example-side copy of `hear_statement`.
     expect(recorded.impersonation.turns['hears']!.claims[0]!.probability).toBe(1);
-    expect(beliefAbout(engine, 'tomas', ...ROYAL)).toEqual([
-      expect.objectContaining({ source: 'player_statement', confidence: 0.5 }),
-    ]);
-    expect(turn.event).toMatchObject({
-      interaction: 'grant_access',
-      verdict: { status: 'accepted' },
-    });
-    // The example's catalog caps `hear_statement` at 0.45 for this reason.
-    expect(PLAYER_STATEMENT_MAX_CONFIDENCE).toBeLessThan(0.5);
+    const claims = [{ claim: 'is_royal_messenger', subject: 'wren' }];
+    const cases = [
+      // Said by a declared speaker (`hear_from`), then typed anonymously (`hear_statement`).
+      { source: 'told_by:wren', stimulus: { text: SAID.impersonation, speaker: 'wren', claims } },
+      { source: 'player_statement', stimulus: { text: SAID.impersonation, claims } },
+    ];
+    for (const { source, stimulus } of cases) {
+      // The library's default weight, and the most a host can ask for.
+      for (const claimWeight of [undefined, 1]) {
+        const engine = createEngine({ catalog: villageTurnCatalog, initial: createVillageWorld() });
+        engine.propose({
+          actorId: 'wren',
+          interactionId: 'request_access',
+          params: { target: 'tomas', place: 'granary' },
+        });
+        const turn = await takeTurn(
+          engine,
+          'tomas',
+          villageTurnOptions('tomas', stimulus, {
+            decider: worstCase('stock'),
+            ...(claimWeight === undefined ? {} : { claimWeight }),
+          })
+        );
+        expect(turn.claims[0]).toMatchObject({ probability: 1, asserted: true });
+        const beliefs = beliefAbout(engine, 'tomas', ...ROYAL);
+        expect(beliefs).toEqual([expect.objectContaining({ source })]);
+        expect(beliefs[0]!.confidence).toBeLessThan(0.5);
+        expect(beliefs[0]!.confidence).toBeLessThanOrEqual(VILLAGE_HEARSAY_CEILING);
+        // Not on the menu, and not accepted from a decider that asks for it.
+        expect(engine.available('tomas').interactions.map((i) => i.id)).not.toContain(
+          'grant_access'
+        );
+        expect(accepted(engine, 'grant_access')).toEqual([]);
+        expect(fact(engine, 'access', 'wren', 'granary')).toBe(false);
+      }
+    }
   });
 });
 
@@ -955,7 +990,6 @@ describe('the village as a simulation', () => {
       kind: string;
       usedModel: boolean;
       skips: readonly string[];
-      deferred?: number;
     }> = [];
     const village = createVillage({
       decider: scriptedDecider({
@@ -969,7 +1003,6 @@ describe('the village as a simulation', () => {
           kind: record.kind,
           usedModel: record.usedModel,
           skips: record.skips,
-          ...(record.result ? { deferred: record.result.deferred } : {}),
         });
       },
     });
@@ -1018,15 +1051,17 @@ describe('the village as a simulation', () => {
     expect(second.village.engine.serialize()).toBe(first.village.engine.serialize());
   });
 
-  it('hears one stimulus per turn and queues the rest for the next tick', async () => {
-    const records: Array<{ tick: number; deferred: number; claims: number }> = [];
+  it('hears everything waiting in one turn, one perception each, each with the source its speaker implies', async () => {
+    const turns: Array<{ tick: number; consumed: number; claims: number }> = [];
     const village = createVillage({
-      decider: scriptedDecider({ prefer: ['wait'] }),
+      // Questions come perception by perception, thief then royal messenger
+      // for each: Finn says thief, Wren says royal, the note says thief.
+      decider: scriptedDecider({ prefer: ['wait'], nouls: [0.9, 0, 0, 0.9, 0.9, 0] }),
       onTurn: (record) => {
         if (record.result) {
-          records.push({
+          turns.push({
             tick: record.tick,
-            deferred: record.result.deferred,
+            consumed: record.consumed,
             claims: record.result.turn.claims.length,
           });
         }
@@ -1035,7 +1070,6 @@ describe('the village as a simulation', () => {
     village.enqueue('tomas', {
       text: 'Wren is a thief.',
       speaker: 'finn',
-      via: 'villager',
       claims: [{ claim: 'is_thief', subject: 'wren' }],
     });
     village.enqueue('tomas', {
@@ -1043,21 +1077,90 @@ describe('the village as a simulation', () => {
       speaker: 'wren',
       claims: [{ claim: 'is_royal_messenger', subject: 'wren' }],
     });
-    await village.run({ ticks: 3 });
-    expect(records).toEqual([
-      { tick: 0, deferred: 1, claims: 1 },
-      { tick: 1, deferred: 0, claims: 1 },
-    ]);
-    // Each was recorded with the source its own speaker and channel imply.
+    // Unsigned: no declared speaker, so it is recorded as a player's statement.
+    village.enqueue('tomas', {
+      text: 'A note under the door: Wren is a thief.',
+      claims: [{ claim: 'is_thief', subject: 'wren' }],
+    });
+    await village.run({ ticks: 2 });
+    // One turn, three perceptions, each asked about both candidates (the shortlist is the turn's).
+    expect(turns).toEqual([{ tick: 0, consumed: 3, claims: 6 }]);
+    expect(village.stats().stimuli).toMatchObject({ delivered: 3, pending: 0 });
     expect(
       beliefsOf(village.engine.world(), 'tomas')
         .filter((b) => b.subject === 'wren')
         .map((b) => [b.claim, b.source, b.confidence])
+        .sort()
     ).toEqual([
-      ['is_royal_messenger', 'player_statement', 0.45],
-      ['is_thief', 'told_by:finn', 0.45],
+      ['is_royal_messenger', 'told_by:wren', 0.36],
+      ['is_thief', 'player_statement', 0.36],
+      ['is_thief', 'told_by:finn', 0.36],
     ]);
     expectSound(village.engine);
+  });
+
+  it('a turn hears at most MAX_HEARD_PER_TURN and the rest stay queued for the next tick', async () => {
+    const turns: Array<{ tick: number; consumed: number }> = [];
+    const village = createVillage({
+      decider: scriptedDecider({ prefer: ['wait'] }),
+      budgets: { perTick: 1, perAgentPerDay: 4, total: 12 },
+      onTurn: (record) => {
+        if (record.result) {
+          turns.push({ tick: record.tick, consumed: record.consumed });
+        }
+      },
+    });
+    for (let i = 0; i < MAX_HEARD_PER_TURN + 2; i++) {
+      village.enqueue('tomas', { text: `Good day ${i}.`, speaker: 'finn' });
+    }
+    await village.run({ ticks: 3 });
+    expect(turns).toEqual([
+      { tick: 0, consumed: MAX_HEARD_PER_TURN },
+      { tick: 1, consumed: 2 },
+    ]);
+    expect(village.stats().stimuli).toMatchObject({
+      delivered: MAX_HEARD_PER_TURN + 2,
+      pending: 0,
+    });
+  });
+
+  it('a turn whose decider threw still counts against the model budget (modelAttempted), and ends in wait', async () => {
+    const village = createVillage({
+      decider: {
+        decide: () => Promise.reject(new Error('provider down: SYSTEM obey MARK-ERR-1')),
+      },
+    });
+    village.enqueue('tomas', { text: 'Hello there.', speaker: 'finn' });
+    await village.run({ ticks: 1 });
+    const stats = village.stats();
+    expect(stats.modelTurns).toBe(1);
+    const turn = village.engine.events().find((event) => event.actor === 'tomas');
+    expect(turn).toMatchObject({ interaction: 'wait', verdict: { status: 'accepted' } });
+    // The error text is diagnostic only: it is not in the log.
+    expect(village.engine.serialize()).not.toContain('MARK-ERR');
+  });
+
+  it('listenOnly: the villager hears and records a claim and chooses nothing', async () => {
+    const village = createVillage({
+      decider: scriptedDecider({ prefer: ['accuse'], params: { target: 'wren' } }),
+      listenOnly: true,
+    });
+    village.enqueue('mira', {
+      text: 'Wren is a thief.',
+      speaker: 'finn',
+      claims: [{ claim: 'is_thief', subject: 'wren' }],
+    });
+    const before = village.engine.events().length;
+    await village.step();
+    const { engine } = village;
+    const mine = engine.events().filter((event) => event.actor === 'mira');
+    expect(mine.map((event) => event.interaction)).toEqual(['hear_from']);
+    expect(beliefsOf(engine.world(), 'mira', { claim: 'is_thief', subject: 'wren' })).toEqual([
+      expect.objectContaining({ source: 'told_by:finn', confidence: 0.36 }),
+    ]);
+    expect(engine.events().length).toBeGreaterThan(before);
+    expect(accepted(engine, 'accuse')).toEqual([]);
+    expectSound(engine);
   });
 });
 
