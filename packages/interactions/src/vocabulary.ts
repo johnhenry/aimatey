@@ -6,6 +6,7 @@
 
 import { InteractionError } from './errors.js';
 import { deepFreeze } from './serialize.js';
+import { DEFAULT_TOKEN_LENGTH, MAX_TOKEN_LENGTH } from './types.js';
 import type {
   AttributeSpec,
   BeliefSource,
@@ -20,7 +21,22 @@ import type {
 
 const ID_PATTERN = /^[a-z][a-z0-9_]{0,47}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{8,128}$/;
+const TOKEN_PATTERN = /^[A-Za-z0-9@][A-Za-z0-9._:/@-]*$/;
 const TOLD_BY = 'told_by:';
+
+/**
+ * Whether `value` is shaped like a metadata token: one run of
+ * `A-Z a-z 0-9 . _ : / @ -`, starting with a letter, a digit or `@`, at
+ * most `maxLength` characters. No whitespace, quotes, brackets or control
+ * characters can appear in one.
+ */
+export function isToken(value: unknown, maxLength = DEFAULT_TOKEN_LENGTH): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= Math.min(maxLength, MAX_TOKEN_LENGTH) &&
+    TOKEN_PATTERN.test(value)
+  );
+}
 
 /** The built-in entity kind every agent belongs to. */
 export const AGENT_KIND = 'agent';
@@ -106,6 +122,10 @@ export function inMetadataDomain(spec: MetadataSpec, value: unknown): value is M
       return typeof value === 'boolean';
     case 'digest':
       return typeof value === 'string' && DIGEST_PATTERN.test(value);
+    case 'token':
+      return (
+        isToken(value, spec.maxLength) && (spec.values === undefined || spec.values.includes(value))
+      );
   }
 }
 
@@ -246,6 +266,20 @@ export function defineVocabulary(spec: VocabularySpec): Vocabulary {
     requireIds('metadata', [id]);
     if (meta.kind === 'enum') {
       requireIds(`metadata ${id} values`, meta.values);
+    }
+    if (meta.kind === 'token') {
+      const { maxLength, values } = meta;
+      if (
+        maxLength !== undefined &&
+        (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > MAX_TOKEN_LENGTH)
+      ) {
+        fail(`metadata ${id}: maxLength must be an integer from 1 to ${MAX_TOKEN_LENGTH}`);
+      }
+      for (const value of values ?? []) {
+        if (!isToken(value, maxLength)) {
+          fail(`metadata ${id}: ${JSON.stringify(value)} is not a valid token`);
+        }
+      }
     }
     metadata[id] = { ...meta };
   }

@@ -74,14 +74,35 @@ export interface ClaimSpec {
 
 /**
  * Metadata callers may attach to an event. `digest` is a lower-case hex
- * string of 8 to 128 characters (a context hash, say); a model identifier
- * is an `enum` of the identifiers the caller declares.
+ * string of 8 to 128 characters (a context hash, say).
+ *
+ * `token` holds an identifier the vocabulary cannot list ahead of time,
+ * which in practice means the model id a provider reports
+ * (`gpt-6-luna`, `qwen/qwen3.8-27b`, `@cf/meta/llama-4`). It is one run of
+ * `A-Z a-z 0-9 . _ : / @ -` starting with a letter, a digit or `@`, at most
+ * `maxLength` characters (default {@link DEFAULT_TOKEN_LENGTH}, never more
+ * than {@link MAX_TOKEN_LENGTH}). With `values` it is a closed list of such
+ * identifiers instead, which is the stricter choice when the set of models
+ * is known.
  */
 export type MetadataSpec =
   | { readonly kind: 'enum'; readonly values: readonly Id[] }
   | { readonly kind: 'number' }
   | { readonly kind: 'boolean' }
-  | { readonly kind: 'digest' };
+  | { readonly kind: 'digest' }
+  | {
+      readonly kind: 'token';
+      /** Longest token accepted. Default 96, at most 128. */
+      readonly maxLength?: number;
+      /** When given, only these tokens are accepted. */
+      readonly values?: readonly string[];
+    };
+
+/** Default `maxLength` of a `token` metadata entry. */
+export const DEFAULT_TOKEN_LENGTH = 96;
+
+/** The longest a `token` metadata entry may be declared. */
+export const MAX_TOKEN_LENGTH = 128;
 
 export interface AgentSpec {
   readonly role: Id;
@@ -307,6 +328,14 @@ export interface InteractionSpec {
    * sees the values chosen for the parameters before it.
    */
   readonly params?: Readonly<Record<Id, ParamSpec>>;
+  /**
+   * Keep the interaction off every menu. The resolver never lists it, so
+   * nothing that picks from a menu can pick it; code that names it can
+   * still propose it, and the validator checks it like any other. Meant
+   * for interactions the host drives itself, such as recording what an
+   * agent was told (see `defineHearInteraction`). Default `false`.
+   */
+  readonly offMenu?: boolean;
   /** Gate availability. Evaluated with no parameters. */
   readonly preconditions?: readonly Predicate[];
   /** Gate a concrete proposal. Evaluated with every parameter set. */
@@ -315,12 +344,44 @@ export interface InteractionSpec {
   readonly effects: (ctx: InteractionContext) => readonly Effect[];
 }
 
+/**
+ * A catalog function that threw. The engine still fails closed (the
+ * interaction is unavailable, the domain is empty or the proposal is
+ * rejected); this is how the developer finds out why.
+ */
+export interface CatalogErrorReport {
+  readonly interaction: Id;
+  readonly actor: Id;
+  /** Which kind of function threw. */
+  readonly phase: 'precondition' | 'constraint' | 'narrow' | 'effects';
+  /** The predicate's code, for `precondition` and `constraint`. */
+  readonly code?: Id;
+  /** The parameter's name, for `narrow`. */
+  readonly param?: Id;
+  /** Whatever was thrown. */
+  readonly error: unknown;
+}
+
+/** What {@link defineCatalog} takes besides the interactions. */
+export interface CatalogOptions {
+  /**
+   * Called when a precondition, constraint, `narrow` or `effects` function
+   * throws. It is called every time the function runs and throws, so the
+   * same fault can be reported more than once (once when the menu is
+   * resolved and again when a proposal is validated, say). Anything the
+   * hook itself throws is ignored.
+   */
+  readonly onError?: (report: CatalogErrorReport) => void;
+}
+
 /** A validated set of interactions over one vocabulary. */
 export interface Catalog {
   readonly vocabulary: Vocabulary;
   readonly interactions: Readonly<Record<Id, InteractionSpec>>;
   /** Interaction ids in declaration order. */
   readonly order: readonly Id[];
+  /** The error hook given to {@link defineCatalog}, if any. */
+  readonly onError?: (report: CatalogErrorReport) => void;
 }
 
 // ============================================================================
@@ -432,7 +493,8 @@ export interface Validation {
 // Events (persisted)
 // ============================================================================
 
-export type MetadataValue = number | boolean | Id;
+/** An id, a digest or a token (see {@link MetadataSpec}), a number or a boolean. */
+export type MetadataValue = number | boolean | string;
 
 export type EventMetadata = Readonly<Record<Id, MetadataValue>>;
 
