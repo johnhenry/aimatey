@@ -181,7 +181,8 @@ export function canonicalParam(domain: ParamDomain, value: ParamValue): ParamVal
   return tidy(domain.min + Math.round((value - domain.min) / domain.step) * domain.step);
 }
 
-function isEmpty(domain: ParamDomain): boolean {
+/** Whether no value is legal for `domain`. */
+export function isEmpty(domain: ParamDomain): boolean {
   return domain.kind === 'enum' ? domain.options.length === 0 : domain.min > domain.max;
 }
 

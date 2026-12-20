@@ -20,6 +20,27 @@
   answering tier, top probability, attempt, fallback).
 - `defineCatalog(vocabulary, interactions, { onError })`: reports a precondition, constraint,
   `narrow` or `effects` function that throws. The engine still fails closed.
+- A turn takes one perception or a list (`perception: [{ text, speaker? }, ...]`, at most
+  `maxPerceptions`), quoted one block per item, and classifies all of them in one call;
+  `claims.speakerInteractionId` records what a declared speaker said as `told_by:<speaker>`.
+- `listenOnly`: record what was heard without choosing an action (`outcome: 'listened'`).
+- Contradictory claim candidates (same claim, subject and source, opposite stances) no longer
+  overwrite each other: the more probable is recorded, within `conflictMargin` neither is, and
+  `TurnClaimRecord.skipped` says which.
+- `TurnResult.modelAttempted`: the decider was called. `modelUsed` is now true only when a call
+  returned answers; budget on `modelAttempted`. A turn stops deciding after the first failure.
+- The default claim `weight` is 0.4 (`DEFAULT_CLAIM_WEIGHT`, was 0.5) and the village fixture's
+  hear interactions cap at 0.45, so one statement heard with probability 1 no longer makes
+  `grant_access` legal (#291). Changing a belief confidence and the claim question wording changes
+  the context digest, so cassettes recorded against the earlier context have to be re-recorded.
+- A proposal whose parameter has no legal value at all is `param_out_of_domain`, not
+  `missing_param`.
+- A model answer naming a catalog interaction that was not on the menu (such as an `offMenu` one) is
+  rejected instead of being proposed as named. `maxRetries` is capped at 10.
+- Strings from the decider that reach `TurnResult` are bounded: `asked[].model` only when it is
+  token-shaped, probabilities only when in 0..1, `deciderError` and `dialogueError` one line of at
+  most 200 characters. Unicode line separators in a perception are quoted like newlines and
+  invisible direction-changing characters are removed.
 - Fixtures: `villageTurnCatalog`, `villageHearStatement`, `villageHearFrom`; the village vocabulary
   declares `TURN_METADATA`.
 

@@ -610,12 +610,21 @@ export const villageInteractions: readonly InteractionSpec[] = [
 export const villageCatalog: Catalog = defineCatalog(villageVocabulary, villageInteractions);
 
 /**
+ * The most a villager believes something it was only told. It is below the
+ * 0.5 that `grant_access` asks of `is_royal_messenger`, so no single
+ * statement, however clearly it was classified, opens the granary; the
+ * default `takeTurn` claim weight (0.4) lands under it as well.
+ */
+export const VILLAGE_HEARSAY_CEILING = 0.45;
+
+/**
  * How a villager comes to believe something a player said: source
  * `player_statement`. Off the menu; `takeTurn` proposes it.
  */
 export const villageHearStatement: InteractionSpec = defineHearInteraction(villageVocabulary, {
   id: 'hear_statement',
   claims: VILLAGE_CLAIMS,
+  maxConfidence: VILLAGE_HEARSAY_CEILING,
 });
 
 /** The same for something another villager said: source `told_by:<speaker>`. */
@@ -623,6 +632,7 @@ export const villageHearFrom: InteractionSpec = defineHearInteraction(villageVoc
   id: 'hear_from',
   claims: VILLAGE_CLAIMS,
   speaker: true,
+  maxConfidence: VILLAGE_HEARSAY_CEILING,
 });
 
 /**

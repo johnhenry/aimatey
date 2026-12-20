@@ -14,6 +14,7 @@ export {
   createVillageWorld,
   villageCatalog,
   villageHearFrom,
+  VILLAGE_HEARSAY_CEILING,
   villageHearStatement,
   villageInteractions,
   villageTurnCatalog,
