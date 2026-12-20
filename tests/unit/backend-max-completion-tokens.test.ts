@@ -1,5 +1,5 @@
 /**
- * gpt-5.x / o1-o3-o4 reasoning models require `max_completion_tokens`
+ * gpt-5+ / o-series reasoning models require `max_completion_tokens`
  * instead of the legacy `max_tokens` parameter (#19).
  */
 
@@ -25,7 +25,33 @@ describe('requiresMaxCompletionTokens', () => {
     ['o3', true],
     ['o3-mini', true],
     ['o4-mini', true],
+    // Later generations (#292): gpt-6 and anything numbered above 5.
+    ['gpt-6-luna', true],
+    ['gpt-6.1-sol', true],
+    ['gpt-6-astra', true],
+    ['gpt-7', true],
+    ['gpt-10-mini', true],
+    ['o5', true],
+    ['o5-mini', true],
+    ['o10', true],
+    ['openai/gpt-6-luna', true],
+    ['ft:gpt-5-mini:acme::abc123', true],
+    ['ft:o4-mini:acme::abc123', true],
+    ['GPT-6-LUNA', true],
+    // Legacy families keep max_tokens.
     ['gpt-4.1-nano', false],
+    ['gpt-4.5-preview', false],
+    ['gpt-4-turbo', false],
+    ['chatgpt-4o-latest', false],
+    ['ft:gpt-4o-mini:acme::abc123', false],
+    ['gpt-3.5-turbo-0125', false],
+    // Not OpenAI families: OpenAI-compatible servers keep max_tokens.
+    ['llama-3.1-70b', false],
+    ['mistral-large-latest', false],
+    ['gpt-oss-120b', false],
+    ['deepseek-v4', false],
+    ['qwen3.7', false],
+    ['o', false],
     ['gpt-4o-mini', false],
     ['gpt-4', false],
     ['gpt-3.5-turbo', false],
@@ -41,6 +67,20 @@ describe('requiresMaxCompletionTokens', () => {
 
 describe('OpenAI backend max_tokens vs max_completion_tokens mapping', () => {
   const adapter = new OpenAIBackendAdapter({ apiKey: 'test-key' });
+
+  it('sends max_completion_tokens for gpt-6 models, which reject max_tokens (#292)', () => {
+    for (const model of ['gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra']) {
+      const req = adapter.fromIR(makeRequest(model, 150));
+      expect(req.max_completion_tokens).toBe(150);
+      expect(req.max_tokens).toBeUndefined();
+    }
+  });
+
+  it('sends max_tokens to an OpenAI-compatible server model', () => {
+    const req = adapter.fromIR(makeRequest('llama-3.1-70b', 150));
+    expect(req.max_tokens).toBe(150);
+    expect(req.max_completion_tokens).toBeUndefined();
+  });
 
   it('sends max_completion_tokens for gpt-5.x models', () => {
     const req = adapter.fromIR(makeRequest('gpt-5.4-nano', 200));

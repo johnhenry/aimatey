@@ -96,8 +96,9 @@ export interface OpenAIRequest {
   temperature?: number;
   max_tokens?: number;
   /**
-   * Replaces `max_tokens` for gpt-5.x and o1/o3/o4 reasoning-model families,
-   * which reject `max_tokens` outright. See `requiresMaxCompletionTokens`.
+   * Replaces `max_tokens` for gpt-5+ and the o-series reasoning-model
+   * families, which reject `max_tokens` outright. See
+   * `requiresMaxCompletionTokens`.
    */
   max_completion_tokens?: number;
   top_p?: number;
@@ -198,12 +199,29 @@ export interface OpenAIModelsResponse {
 
 /**
  * Whether a model requires `max_completion_tokens` instead of the legacy
- * `max_tokens` parameter. Covers the gpt-5.x family and o1/o3/o4 reasoning
- * models, which reject `max_tokens` with a 400 error.
+ * `max_tokens` parameter.
+ *
+ * `max_tokens` is the legacy name, kept by the older chat families (gpt-3.x,
+ * gpt-4.x including gpt-4o and gpt-4.1). Every newer OpenAI family rejects it
+ * with a 400 ("Use 'max_completion_tokens' instead"): the reasoning o-series
+ * (`o1`, `o3`, `o4-mini`, ...) and every `gpt-N` with N >= 5 (gpt-5.x,
+ * gpt-6-luna, ...). So the rule names the legacy generations as the
+ * exception and treats a version-numbered OpenAI family as modern, instead
+ * of listing each new family as it ships (#19, #292).
+ *
+ * A name that is not an OpenAI family at all (`llama-3`, `mistral-large`,
+ * `gpt-oss-120b`) is never matched: this adapter is also pointed at
+ * OpenAI-compatible servers, which keep taking `max_tokens`. A routing
+ * prefix (`openai/gpt-6-luna`) or a fine-tune (`ft:gpt-5-mini:org::id`) is
+ * read through.
  */
 export function requiresMaxCompletionTokens(model: string): boolean {
   const normalized = model.toLowerCase();
-  return normalized.includes('gpt-5') || /^o[134](-|$)/.test(normalized);
+  const gpt = /(?:^|[^a-z0-9]|chat)gpt-(\d+)/.exec(normalized);
+  if (gpt) {
+    return Number(gpt[1]) >= 5;
+  }
+  return /(?:^|[/:])o\d+(?=$|[-.:@_/])/.test(normalized);
 }
 
 // ============================================================================
