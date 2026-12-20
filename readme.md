@@ -36,6 +36,7 @@ Provider-agnostic interface for AI APIs. Write once, run anywhere.
 | Call MCP tools from the agentic tool loop | [`mcp`](./packages/mcp) (`@johnhenry/aimatey-mcp`) |
 | Use a validated production pattern (routing, batching, failover) | [`patterns`](./packages/patterns) (`@johnhenry/aimatey-patterns`) |
 | Let agents act only through a declared catalog, with a validator and a replayable event log owning the state | [`interactions`](./packages/interactions) (`@johnhenry/aimatey-interactions`) -- deterministic; calls no model |
+| Run many agents over that engine on a virtual clock, with routines by default and model turns on a budget | [`simulation`](./packages/simulation) (`@johnhenry/aimatey-simulation`) -- seeded and reproducible; the model turn is a callback you inject |
 | Run a local model (llama.cpp, Apple Foundation Models, Laya) | `native-node-llamacpp` / `native-apple` / `native-laya` / `native-model-runner` |
 | Convert between request/response formats from the CLI | [`cli`](./packages/cli) (`@johnhenry/aimatey-cli`, binary `ai-matey`) |
 
@@ -471,6 +472,7 @@ registerModels([
 | [`@johnhenry/aimatey-cli`](./packages/cli) | CLI and conversion utilities (incl. `ai-matey decide` and decision routes on `proxy`) | [README](./packages/cli/readme.md) |
 | [`@johnhenry/aimatey-patterns`](./packages/patterns) | Production integration patterns (incl. decision escalation, neutral keys, ensemble, screening, calibration, emulation) | [README](./packages/patterns/readme.md) |
 | [`@johnhenry/aimatey-interactions`](./packages/interactions) | Deterministic interaction engine: declared catalog, availability resolver, validator, append-only event log with replay, belief store | [README](./packages/interactions/readme.md) |
+| [`@johnhenry/aimatey-simulation`](./packages/simulation) | Simulation scheduler over the interaction engine: virtual clock, model-free routines, seeded ordering, model-turn budgets | [README](./packages/simulation/readme.md) |
 
 ### Backend Adapters
 

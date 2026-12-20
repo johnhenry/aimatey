@@ -46,4 +46,8 @@ describe('package layering', () => {
   it('aimatey-interactions has no runtime dependencies (deterministic core, no model code)', () => {
     expect(Object.keys(dependenciesOf('interactions'))).toEqual([]);
   });
+
+  it('aimatey-simulation depends only on aimatey-interactions (the turn is injected, no model code)', () => {
+    expect(Object.keys(dependenciesOf('simulation'))).toEqual(['@johnhenry/aimatey-interactions']);
+  });
 });

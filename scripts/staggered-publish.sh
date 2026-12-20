@@ -228,6 +228,14 @@ publish_batch "Interactions" \
 wait_between "$DELAY_BETWEEN_BATCHES"
 
 # ============================================================================
+# BATCH 6f: Simulation (depends on interactions)
+# ============================================================================
+publish_batch "Simulation" \
+  "@johnhenry/aimatey-simulation"
+
+wait_between "$DELAY_BETWEEN_BATCHES"
+
+# ============================================================================
 # BATCH 7: HTTP (depends on core, middleware)
 # ============================================================================
 publish_batch "HTTP Adapters" \
