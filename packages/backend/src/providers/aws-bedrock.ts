@@ -384,7 +384,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
-    const bedrockMessages: BedrockMessage[] = messages.map((msg) => {
+    const perMessage: BedrockMessage[] = messages.map((msg) => {
       const role = msg.role === 'assistant' ? 'assistant' : 'user';
       const content: BedrockMessageContent[] =
         typeof msg.content === 'string'
@@ -407,6 +407,20 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
 
       return { role, content };
     });
+
+    // Converse rejects a conversation that does not alternate between user and
+    // assistant, so adjacent same-role messages (two user messages, a
+    // generateObject retry correction after the caller's last user message)
+    // become one message with the content blocks joined in order.
+    const bedrockMessages: BedrockMessage[] = [];
+    for (const message of perMessage) {
+      const previous = bedrockMessages[bedrockMessages.length - 1];
+      if (previous && previous.role === message.role) {
+        previous.content.push(...message.content);
+      } else {
+        bedrockMessages.push({ role: message.role, content: [...message.content] });
+      }
+    }
 
     const bedrockRequest: BedrockRequest = {
       modelId:

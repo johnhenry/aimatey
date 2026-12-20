@@ -1281,6 +1281,8 @@ const result = await bridge.generateObject({
 
 Your messages are sent in order and never rewritten. The schema travels as a forced tool call, not as text added to a system message, so a `system` message of your own is left as it is. When an attempt fails validation, the correction for the retry is sent as one extra `user` message after yours (with `prompt` it is appended to the prompt text); `repairPrompt: false` turns that off, which is the safer setting when the document is untrusted, because the correction quotes the model's rejected output.
 
+Two `user` messages in a row, as above or after a correction, are sent as the provider's API allows: Anthropic combines them, Gemini and AWS Bedrock adapters merge adjacent same-role messages.
+
 ### streamObject
 
 Stream a structured object matching a Zod schema using an LLM, yielding partial results as they become available.
