@@ -16,8 +16,8 @@
  * @module
  */
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import type { ReplayRecording, ReplayStore } from './store.js';
 import {
   REPLAY_CASSETTE_FORMAT,
@@ -32,32 +32,43 @@ export interface FileReplayStore extends ReplayStore {
   readonly path: string;
 }
 
+/** Per absolute path: the tail of the write queue shared by every store on that file. */
+const writeQueues = new Map<string, Promise<unknown>>();
+let tempCounter = 0;
+
+async function readCassette(path: string): Promise<Map<string, readonly ReplayRecording[]>> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return new Map();
+    }
+    throw error;
+  }
+  return new Map(Object.entries(parseCassette(text).recordings));
+}
+
 /**
  * Create a store that reads and writes one cassette file.
  *
  * The file is read once, on first use; a missing file is an empty store.
- * Each `set()` rewrites the whole file atomically (temp file + rename) and
- * resolves once it is on disk. Parent directories are created as needed.
+ * Each `set()` re-reads the file, replaces that hash's sequence and rewrites
+ * the whole file atomically (uniquely named temp file + rename), and
+ * resolves once it is on disk. Writes to one file are serialized across
+ * every store in the process, so two stores on the same path never lose
+ * each other's recordings. Parent directories are created as needed, and
+ * the path is resolved against the working directory when the store is
+ * created.
  *
  * @throws (from `get`/`set`) when the file exists but is not a valid cassette
  */
 export function createFileReplayStore(path: string): FileReplayStore {
+  const absolute = resolve(path);
   let loaded: Promise<Map<string, readonly ReplayRecording[]>> | undefined;
-  let writeTail: Promise<unknown> = Promise.resolve();
 
   const load = (): Promise<Map<string, readonly ReplayRecording[]>> => {
-    loaded ??= (async () => {
-      let text: string;
-      try {
-        text = await readFile(path, 'utf-8');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          return new Map();
-        }
-        throw error;
-      }
-      return new Map(Object.entries(parseCassette(text).recordings));
-    })();
+    loaded ??= readCassette(absolute);
     return loaded;
   };
 
@@ -67,20 +78,33 @@ export function createFileReplayStore(path: string): FileReplayStore {
       return (await load()).get(hash);
     },
     set(hash, recordings) {
-      const write = writeTail.then(async () => {
-        const map = await load();
+      const tail = writeQueues.get(absolute) ?? Promise.resolve();
+      const write = tail.then(async () => {
+        const map = await readCassette(absolute);
         map.set(hash, [...recordings]);
         const text = serializeCassette({
           format: REPLAY_CASSETTE_FORMAT,
           version: REPLAY_CASSETTE_VERSION,
           recordings: Object.fromEntries(map),
         });
-        await mkdir(dirname(path), { recursive: true });
-        const temp = `${path}.${process.pid}.tmp`;
-        await writeFile(temp, text, 'utf-8');
-        await rename(temp, path);
+        await mkdir(dirname(absolute), { recursive: true });
+        const temp = `${absolute}.${process.pid}.${++tempCounter}.tmp`;
+        try {
+          await writeFile(temp, text, 'utf-8');
+          await rename(temp, absolute);
+        } catch (error) {
+          await rm(temp, { force: true });
+          throw error;
+        }
+        loaded = Promise.resolve(map);
       });
-      writeTail = write.catch(() => undefined);
+      const next = write.catch(() => undefined);
+      writeQueues.set(absolute, next);
+      void next.then(() => {
+        if (writeQueues.get(absolute) === next) {
+          writeQueues.delete(absolute);
+        }
+      });
       return write;
     },
   };
