@@ -5,7 +5,7 @@
  * @module
  */
 
-import { TARGET_PARAM, interactionOf, paramsOf } from './catalog.js';
+import { TARGET_PARAM, interactionOf, paramsOf, reportCatalogError } from './catalog.js';
 import { createContext } from './context.js';
 import type {
   AvailableInteraction,
@@ -31,18 +31,29 @@ function tidy(value: number): number {
 
 /**
  * The first predicate that does not hold, or `null`. A predicate that
- * throws counts as not holding: the engine fails closed.
+ * throws counts as not holding: the engine fails closed, and the throw is
+ * reported to the catalog's `onError` hook.
  */
 export function firstFailing(
-  predicates: readonly Predicate[] | undefined,
+  catalog: Catalog,
+  spec: InteractionSpec,
+  phase: 'precondition' | 'constraint',
   ctx: InteractionContext
 ): Predicate | null {
+  const predicates = phase === 'precondition' ? spec.preconditions : spec.constraints;
   for (const predicate of predicates ?? []) {
     let ok: boolean;
     try {
       ok = predicate.test(ctx) === true;
-    } catch {
+    } catch (error) {
       ok = false;
+      reportCatalogError(catalog, {
+        interaction: spec.id,
+        actor: ctx.actor,
+        phase,
+        code: predicate.code,
+        error,
+      });
     }
     if (!ok) {
       return predicate;
@@ -83,8 +94,15 @@ export function domainOf(
         const narrowed = param.narrow(ctx);
         lo = Math.max(lo, narrowed.min);
         hi = Math.min(hi, narrowed.max);
-      } catch {
+      } catch (error) {
         hi = lo - step;
+        reportCatalogError(catalog, {
+          interaction: spec.id,
+          actor,
+          phase: 'narrow',
+          param: name,
+          error,
+        });
       }
     }
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
@@ -111,8 +129,15 @@ export function domainOf(
     let keep: readonly Id[];
     try {
       keep = param.narrow(ctx);
-    } catch {
+    } catch (error) {
       keep = [];
+      reportCatalogError(catalog, {
+        interaction: spec.id,
+        actor,
+        phase: 'narrow',
+        param: name,
+        error,
+      });
     }
     // Filtering the declared list (rather than using `keep` directly) means
     // a narrowing function can only ever shrink the domain.
@@ -182,7 +207,7 @@ export function resolveParamDomains(
   if (!roleAllowed(spec, role)) {
     return null;
   }
-  if (firstFailing(spec.preconditions, createContext(vocabulary, world, actorId, {}))) {
+  if (firstFailing(catalog, spec, 'precondition', createContext(vocabulary, world, actorId, {}))) {
     return null;
   }
   const domains: ParamDomain[] = [];
@@ -204,8 +229,9 @@ export function resolveParamDomains(
 
 /**
  * Everything `actorId` may do in `world`. An interaction is listed when the
- * actor's role is allowed, every precondition holds, and no parameter whose
- * domain is already final is empty. An unknown actor gets an empty menu.
+ * actor's role is allowed, every precondition holds, no parameter whose
+ * domain is already final is empty, and it is not declared `offMenu`. An
+ * unknown actor gets an empty menu.
  *
  * The validator has the last word: a listed interaction can still be
  * rejected for a particular combination of parameters (`constraints`).
@@ -213,6 +239,9 @@ export function resolveParamDomains(
 export function resolveAvailable(catalog: Catalog, world: World, actorId: Id): Menu {
   const interactions: AvailableInteraction[] = [];
   for (const id of catalog.order) {
+    if (interactionOf(catalog, id)?.offMenu === true) {
+      continue;
+    }
     const domains = resolveParamDomains(catalog, world, actorId, id);
     if (!domains || domains.some((domain) => domain.final && isEmpty(domain))) {
       continue;

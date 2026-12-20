@@ -71,7 +71,7 @@ export function checkMetadata(catalog: Catalog, meta: unknown): string | null {
 /**
  * Check one event against the catalog. This is the persistence boundary:
  * every string in the event must be an id the vocabulary or catalog
- * declares (or a digest in declared metadata), every number finite, and
+ * declares (or a digest or token in declared metadata), every number finite, and
  * there may be no field the event shape does not name. Returns the problems
  * found (empty when sound).
  */

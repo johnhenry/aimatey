@@ -13,6 +13,9 @@ export {
   VILLAGE_PRICES,
   createVillageWorld,
   villageCatalog,
+  villageHearFrom,
+  villageHearStatement,
   villageInteractions,
+  villageTurnCatalog,
   villageVocabulary,
 } from './village.js';

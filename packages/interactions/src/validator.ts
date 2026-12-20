@@ -4,7 +4,7 @@
  * @module
  */
 
-import { interactionOf, paramsOf } from './catalog.js';
+import { interactionOf, paramsOf, reportCatalogError } from './catalog.js';
 import { createContext } from './context.js';
 import { canonicalParam, domainOf, firstFailing, inParamDomain, roleAllowed } from './resolver.js';
 import { deepFreeze } from './serialize.js';
@@ -107,7 +107,9 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
     return rejected('role_not_allowed', undefined, loggable);
   }
   const failedPrecondition = firstFailing(
-    spec.preconditions,
+    catalog,
+    spec,
+    'precondition',
     createContext(vocabulary, world, actorId, {})
   );
   if (failedPrecondition) {
@@ -135,7 +137,7 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   }
 
   const ctx = createContext(vocabulary, world, actorId, params);
-  const failedConstraint = firstFailing(spec.constraints, ctx);
+  const failedConstraint = firstFailing(catalog, spec, 'constraint', ctx);
   if (failedConstraint) {
     return rejected('constraint_failed', failedConstraint.code, params);
   }
@@ -143,7 +145,8 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   let produced: unknown;
   try {
     produced = spec.effects(ctx);
-  } catch {
+  } catch (error) {
+    reportCatalogError(catalog, { interaction: spec.id, actor: actorId, phase: 'effects', error });
     return rejected('invalid_effect', undefined, params);
   }
   if (!Array.isArray(produced)) {
