@@ -3,8 +3,9 @@
  *
  * A deterministic interaction engine. Agents may only choose from a declared
  * catalog of interactions; the engine validates each proposal against the
- * world and commits the outcome to an append-only event log. No model is
- * called anywhere in this package.
+ * world and commits the outcome to an append-only event log. The package
+ * calls no model itself: `takeTurn` asks a decider the caller passes in,
+ * and whatever it answers goes through the same validator.
  *
  * @module
  */
@@ -18,6 +19,8 @@ export type {
   BeliefInput,
   BeliefSource,
   Catalog,
+  CatalogErrorReport,
+  CatalogOptions,
   ClaimSpec,
   Effect,
   EntityKind,
@@ -47,6 +50,8 @@ export type {
   World,
 } from './types.js';
 
+export { DEFAULT_TOKEN_LENGTH, MAX_TOKEN_LENGTH } from './types.js';
+
 export { InteractionError, type InteractionErrorCode } from './errors.js';
 
 export {
@@ -58,6 +63,7 @@ export {
   isAgent,
   isId,
   isSource,
+  isToken,
   kindOf,
   labelOf,
   toldBy,
@@ -110,6 +116,57 @@ export {
   type ChoiceQuestion,
   type ScoreQuestion,
 } from './decisions.js';
+
+export {
+  HEAR_PARAMS,
+  HEAR_STANCES,
+  defineHearInteraction,
+  type HearInteractionOptions,
+} from './hear.js';
+
+export {
+  DEFAULT_TURN_INSTRUCTIONS,
+  UNTRUSTED_REMINDER,
+  assembleContext,
+  buildTrustedState,
+  serializeStateProse,
+  sha256Hex,
+  type ContextOptions,
+  type FactRef,
+  type Perception,
+  type TrustedBelief,
+  type TrustedFact,
+  type TrustedState,
+  type TurnContext,
+  type UntrustedInput,
+} from './turn-context.js';
+
+export {
+  DEFAULT_CLAIM_WEIGHT,
+  DEFAULT_CONFLICT_MARGIN,
+  DEFAULT_TURN_METADATA_KEYS,
+  MAX_ERROR_TEXT,
+  MAX_TURN_RETRIES,
+  TURN_METADATA,
+  takeTurn,
+  type ClaimCandidate,
+  type NoulQuestion,
+  type TurnAnswer,
+  type TurnAttempt,
+  type TurnClaimOptions,
+  type TurnClaimRecord,
+  type TurnDecideOptions,
+  type TurnDecider,
+  type TurnDecisionResponse,
+  type TurnMetadataKeys,
+  type TurnOptions,
+  type TurnPick,
+  type TurnQuestion,
+  type TurnQuestionRecord,
+  type TurnResult,
+  type TurnVoice,
+  type VoiceRequest,
+} from './turn.js';
 
 export { createSeededRandom, type SeededRandom } from './random.js';
 

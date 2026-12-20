@@ -12,6 +12,8 @@
  */
 
 import { defineCatalog, defineInteraction } from '../catalog.js';
+import { defineHearInteraction } from '../hear.js';
+import { TURN_METADATA } from '../turn.js';
 import type {
   Catalog,
   Effect,
@@ -92,6 +94,9 @@ export const villageVocabulary: Vocabulary = defineVocabulary({
     model: { kind: 'enum', values: ['model_a', 'model_b'] },
     attempt: { kind: 'number' },
     cached: { kind: 'boolean' },
+    // What `takeTurn` records: context_digest, decision_model, decision_tier,
+    // top_probability, attempt, fallback.
+    ...TURN_METADATA,
   },
   labels: {
     wren: 'Wren, a traveler',
@@ -603,6 +608,43 @@ export const villageInteractions: readonly InteractionSpec[] = [
 ];
 
 export const villageCatalog: Catalog = defineCatalog(villageVocabulary, villageInteractions);
+
+/**
+ * The most a villager believes something it was only told. It is below the
+ * 0.5 that `grant_access` asks of `is_royal_messenger`, so no single
+ * statement, however clearly it was classified, opens the granary; the
+ * default `takeTurn` claim weight (0.4) lands under it as well.
+ */
+export const VILLAGE_HEARSAY_CEILING = 0.45;
+
+/**
+ * How a villager comes to believe something a player said: source
+ * `player_statement`. Off the menu; `takeTurn` proposes it.
+ */
+export const villageHearStatement: InteractionSpec = defineHearInteraction(villageVocabulary, {
+  id: 'hear_statement',
+  claims: VILLAGE_CLAIMS,
+  maxConfidence: VILLAGE_HEARSAY_CEILING,
+});
+
+/** The same for something another villager said: source `told_by:<speaker>`. */
+export const villageHearFrom: InteractionSpec = defineHearInteraction(villageVocabulary, {
+  id: 'hear_from',
+  claims: VILLAGE_CLAIMS,
+  speaker: true,
+  maxConfidence: VILLAGE_HEARSAY_CEILING,
+});
+
+/**
+ * The village catalog plus the two hear interactions, for turns that
+ * classify what was said into claims. Menus are the same as
+ * {@link villageCatalog}'s.
+ */
+export const villageTurnCatalog: Catalog = defineCatalog(villageVocabulary, [
+  ...villageInteractions,
+  villageHearStatement,
+  villageHearFrom,
+]);
 
 /**
  * The village at dawn. Wren is at the gate claiming nothing yet; nobody is

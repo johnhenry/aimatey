@@ -5,7 +5,16 @@
  */
 
 import { InteractionError } from './errors.js';
-import type { Catalog, Id, InteractionSpec, ParamSpec, Predicate, Vocabulary } from './types.js';
+import type {
+  Catalog,
+  CatalogErrorReport,
+  CatalogOptions,
+  Id,
+  InteractionSpec,
+  ParamSpec,
+  Predicate,
+  Vocabulary,
+} from './types.js';
 import { AGENT_KIND, isId } from './vocabulary.js';
 
 /** The name of the implicit parameter an interaction's `target` declares. */
@@ -102,8 +111,12 @@ function checkParam(what: string, vocabulary: Vocabulary, param: ParamSpec) {
  */
 export function defineCatalog(
   vocabulary: Vocabulary,
-  interactions: readonly InteractionSpec[]
+  interactions: readonly InteractionSpec[],
+  options: CatalogOptions = {}
 ): Catalog {
+  if (options.onError !== undefined && typeof options.onError !== 'function') {
+    fail('onError must be a function');
+  }
   const byId: Record<Id, InteractionSpec> = {};
   const order: Id[] = [];
   for (const spec of interactions) {
@@ -137,7 +150,23 @@ export function defineCatalog(
     vocabulary,
     interactions: Object.freeze(byId),
     order: Object.freeze(order),
+    ...(options.onError === undefined ? {} : { onError: options.onError }),
   });
+}
+
+/**
+ * Tell the catalog's `onError` hook that one of its functions threw. Never
+ * throws itself: a broken hook must not change what the engine decides.
+ */
+export function reportCatalogError(catalog: Catalog, report: CatalogErrorReport): void {
+  if (catalog.onError === undefined) {
+    return;
+  }
+  try {
+    catalog.onError(report);
+  } catch {
+    // The hook is diagnostics only.
+  }
 }
 
 /** A declared interaction, or `undefined` for anything off the catalog. */

@@ -13,6 +13,10 @@ export {
   VILLAGE_PRICES,
   createVillageWorld,
   villageCatalog,
+  villageHearFrom,
+  VILLAGE_HEARSAY_CEILING,
+  villageHearStatement,
   villageInteractions,
+  villageTurnCatalog,
   villageVocabulary,
 } from './village.js';

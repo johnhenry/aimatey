@@ -4,9 +4,16 @@
  * @module
  */
 
-import { interactionOf, paramsOf } from './catalog.js';
+import { interactionOf, paramsOf, reportCatalogError } from './catalog.js';
 import { createContext } from './context.js';
-import { canonicalParam, domainOf, firstFailing, inParamDomain, roleAllowed } from './resolver.js';
+import {
+  canonicalParam,
+  domainOf,
+  firstFailing,
+  inParamDomain,
+  isEmpty,
+  roleAllowed,
+} from './resolver.js';
 import { deepFreeze } from './serialize.js';
 import type {
   Catalog,
@@ -73,7 +80,9 @@ function declaredParams(
  *
  * Order of checks: shape, actor, interaction, `expectSeq`, role,
  * preconditions, parameters (unknown names, then each declared parameter in
- * order against its narrowed domain), constraints, and finally the effects
+ * order against its narrowed domain; a parameter with no legal value at all
+ * is `param_out_of_domain` even when it was not given, because supplying it
+ * would not have helped), constraints, and finally the effects
  * themselves, which are applied to a copy of the world to prove they fit.
  */
 export function validateProposal(catalog: Catalog, world: World, proposal: unknown): Validation {
@@ -107,7 +116,9 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
     return rejected('role_not_allowed', undefined, loggable);
   }
   const failedPrecondition = firstFailing(
-    spec.preconditions,
+    catalog,
+    spec,
+    'precondition',
     createContext(vocabulary, world, actorId, {})
   );
   if (failedPrecondition) {
@@ -122,11 +133,14 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   }
   const params: Record<Id, ParamValue> = {};
   for (const [name, param] of declared) {
-    if (!Object.hasOwn(rawParams, name) || rawParams[name] === undefined) {
-      return rejected('missing_param', name, loggable);
-    }
     const ctx = createContext(vocabulary, world, actorId, params);
     const domain = domainOf(catalog, actorId, spec, name, param, ctx);
+    if (!Object.hasOwn(rawParams, name) || rawParams[name] === undefined) {
+      // Nothing legal to give: the interaction is not available to this
+      // actor right now (it is off their menu), and supplying the parameter
+      // would not have helped. Say that rather than "missing".
+      return rejected(isEmpty(domain) ? 'param_out_of_domain' : 'missing_param', name, loggable);
+    }
     const value = rawParams[name];
     if (!inParamDomain(domain, value)) {
       return rejected('param_out_of_domain', name, loggable);
@@ -135,7 +149,7 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   }
 
   const ctx = createContext(vocabulary, world, actorId, params);
-  const failedConstraint = firstFailing(spec.constraints, ctx);
+  const failedConstraint = firstFailing(catalog, spec, 'constraint', ctx);
   if (failedConstraint) {
     return rejected('constraint_failed', failedConstraint.code, params);
   }
@@ -143,7 +157,8 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   let produced: unknown;
   try {
     produced = spec.effects(ctx);
-  } catch {
+  } catch (error) {
+    reportCatalogError(catalog, { interaction: spec.id, actor: actorId, phase: 'effects', error });
     return rejected('invalid_effect', undefined, params);
   }
   if (!Array.isArray(produced)) {
