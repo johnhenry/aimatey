@@ -172,12 +172,16 @@ interface TurnContext<S> {
   day: number;
   timeOfDay: number;
   reason: 'stimulus' | 'idle';
-  stimuli: readonly S[]; // what was waiting for this agent, oldest first
+  stimuli: readonly S[]; // what was waiting when the tick began, oldest first
   signal: AbortSignal | undefined;
   random: SeededRandom; // repeatable, per agent and tick
   enqueue(agentId: string, stimulus: S): void; // seen from the next tick
 }
 ```
+
+The callback resolves to `{ usedModel, consumed? }`. `consumed` is how many of `ctx.stimuli` it dealt
+with, oldest first (default: all); the rest stay queued, in order, ahead of anything queued later.
+If the callback throws, none are consumed.
 
 The callback reads `engine.available(actorId)`, decides, and commits through `engine.propose()`.
 It may be asynchronous; the scheduler awaits it before the next agent acts. Whatever else it
@@ -205,6 +209,11 @@ Each counts turns that reported `usedModel: true`. Omitted means no limit. An ag
 forward and refused is recorded with the first reason that applies, checked in this order:
 `agent_day_budget`, `total_budget`, `tick_budget`. It then acts by routine if an entry is due, or
 by the `fallback` action, or not at all. Its stimuli stay queued.
+
+`stats().skips` counts `agent_day_budget` and `total_budget` once per wait: an agent that keeps
+asking while its budget stays spent is counted once, and again only after it has been served or
+has stopped asking. `tick_budget` is counted on every tick it applies. Each `TurnRecord.skips`
+still lists what applied in that tick.
 
 When more agents ask than the budgets admit, the one that has gone longest without a turn goes
 first; a waiting stimulus breaks a tie, then the tick's seeded order. So an agent that keeps asking
