@@ -89,3 +89,10 @@ export {
 // Decision calibration, name-invariance and dataset-capture helpers
 // (also available Vitest-free from '@johnhenry/aimatey-testing/decisions')
 export * from './decisions/index.js';
+
+// Record/replay backend (browser-safe core also available from
+// '@johnhenry/aimatey-testing/replay'; the Node file store from
+// '@johnhenry/aimatey-testing/replay/file-store')
+export * from './replay/index.js';
+export type { FileReplayStore } from './replay/file-store.js';
+export { createFileReplayStore } from './replay/file-store.js';

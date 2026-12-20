@@ -26,6 +26,26 @@
         "types": "./dist/types/decisions/index.d.ts",
         "default": "./dist/cjs/decisions/index.js"
       }
+    },
+    "./replay": {
+      "import": {
+        "types": "./dist/types/replay/index.d.ts",
+        "default": "./dist/esm/replay/index.js"
+      },
+      "require": {
+        "types": "./dist/types/replay/index.d.ts",
+        "default": "./dist/cjs/replay/index.js"
+      }
+    },
+    "./replay/file-store": {
+      "import": {
+        "types": "./dist/types/replay/file-store.d.ts",
+        "default": "./dist/esm/replay/file-store.js"
+      },
+      "require": {
+        "types": "./dist/types/replay/file-store.d.ts",
+        "default": "./dist/cjs/replay/file-store.js"
+      }
     }
   },
   "files": [
