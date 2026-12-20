@@ -6,10 +6,14 @@
  * graded, self-reported probability (#269) unless `noul: 'boolean'`.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
-import { createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
+import {
+  createEmulatedDecisionBackend,
+  isUnsupportedTemperatureError,
+} from '@johnhenry/aimatey-patterns';
+import { createErrorFromHttpResponse, ErrorCode } from '@johnhenry/aimatey-errors';
 import { supportsDecisions, validateDecisionResponse } from '@johnhenry/aimatey-utils';
 import type {
   BackendAdapter,
@@ -616,5 +620,419 @@ describe('createEmulatedDecisionBackend: graded noul (#269)', () => {
     expect(() =>
       createEmulatedDecisionBackend(fakeChat('{}'), { noul: 'graded' as never })
     ).toThrow(/noul/);
+  });
+});
+
+describe('createEmulatedDecisionBackend: call parameters (#283)', () => {
+  /** The 400 an OpenAI-shaped API returns when a model takes only its default temperature. */
+  function temperatureRejection() {
+    return createErrorFromHttpResponse(
+      400,
+      '',
+      {
+        error: {
+          message:
+            "Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.",
+          type: 'invalid_request_error',
+          param: 'temperature',
+          code: 'unsupported_value',
+        },
+      },
+      { backend: 'fake-chat' }
+    );
+  }
+
+  /** A chat backend that rejects any call carrying a temperature for the listed models. */
+  function pickyChat(rejectFor: (model: string | undefined) => boolean = () => true) {
+    const chat = fakeChat(goodReply);
+    const execute = chat.execute!.bind(chat);
+    chat.execute = async (request, signal) => {
+      if (request.parameters?.temperature !== undefined && rejectFor(request.parameters.model)) {
+        chat.calls.push(request);
+        throw temperatureRejection();
+      }
+      return execute(request, signal);
+    };
+    return chat;
+  }
+
+  const unsupported = (res: { metadata: { warnings?: readonly { category: string }[] } }) =>
+    (res.metadata.warnings ?? []).filter((w) => w.category === 'parameter-unsupported');
+
+  describe('temperature', () => {
+    it('sends 0 by default and the configured value otherwise', async () => {
+      const chat = fakeChat(goodReply);
+      const res = await createEmulatedDecisionBackend(chat).decide!(req());
+      expect(chat.calls[0]!.parameters?.temperature).toBe(0);
+      expect(unsupported(res)).toHaveLength(0);
+
+      const warm = fakeChat(goodReply);
+      await createEmulatedDecisionBackend(warm, { temperature: 0.7 }).decide!(req());
+      expect(warm.calls[0]!.parameters?.temperature).toBe(0.7);
+    });
+
+    it('null sends no temperature at all, and adds no warning', async () => {
+      const chat = fakeChat(goodReply);
+      const res = await createEmulatedDecisionBackend(chat, { temperature: null }).decide!(req());
+      expect(chat.calls).toHaveLength(1);
+      expect(chat.calls[0]!.parameters).not.toHaveProperty('temperature');
+      expect(unsupported(res)).toHaveLength(0);
+    });
+
+    it('sends none when the chat backend declares supportsTemperature: false', async () => {
+      const chat = fakeChat(goodReply, { supportsTemperature: false });
+      const res = await createEmulatedDecisionBackend(chat).decide!(req());
+      expect(chat.calls).toHaveLength(1);
+      expect(chat.calls[0]!.parameters).not.toHaveProperty('temperature');
+      expect(unsupported(res)).toMatchObject([
+        { field: 'parameters.temperature', originalValue: 0, source: 'fake-chat-decisions' },
+      ]);
+    });
+
+    it('retries once without temperature when the backend rejects it, and remembers', async () => {
+      const chat = pickyChat();
+      const backend = createEmulatedDecisionBackend(chat, { model: 'luna' });
+
+      const first = await backend.decide!(req());
+      expect(first.answers.team).toEqual({ type: 'choice', value: 'billing' });
+      expect(chat.calls).toHaveLength(2);
+      expect(chat.calls[0]!.parameters?.temperature).toBe(0);
+      expect(chat.calls[1]!.parameters).not.toHaveProperty('temperature');
+      expect(chat.calls[1]!.parameters?.model).toBe('luna');
+      expect(unsupported(first)).toMatchObject([
+        { severity: 'info', field: 'parameters.temperature', originalValue: 0 },
+      ]);
+      expect(unsupported(first)[0]).toHaveProperty('message', expect.stringMatching(/'luna'/));
+
+      // Remembered: the next decision makes one call, without the parameter.
+      const second = await backend.decide!(req());
+      expect(chat.calls).toHaveLength(3);
+      expect(chat.calls[2]!.parameters).not.toHaveProperty('temperature');
+      expect(unsupported(second)).toHaveLength(1);
+    });
+
+    it('remembers per model, not for the whole backend', async () => {
+      const chat = pickyChat((model) => model === 'luna');
+      const backend = createEmulatedDecisionBackend(chat, { model: 'luna' });
+      await backend.decide!(req());
+      expect(chat.calls).toHaveLength(2);
+
+      const other = await backend.decide!(req({ parameters: { model: 'mini' } }));
+      expect(chat.calls).toHaveLength(3);
+      expect(chat.calls[2]!.parameters).toMatchObject({ model: 'mini', temperature: 0 });
+      expect(unsupported(other)).toHaveLength(0);
+    });
+
+    it('retries only once: a second rejection is the error', async () => {
+      const chat = fakeChat(goodReply);
+      chat.execute = async (request) => {
+        chat.calls.push(request);
+        throw temperatureRejection();
+      };
+      await expect(createEmulatedDecisionBackend(chat).decide!(req())).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(chat.calls).toHaveLength(2);
+    });
+
+    it('does not retry an unrelated error', async () => {
+      const chat = fakeChat(goodReply);
+      chat.execute = async (request) => {
+        chat.calls.push(request);
+        throw createErrorFromHttpResponse(
+          400,
+          '',
+          { error: { message: 'Invalid schema for response_format', param: 'response_format' } },
+          { backend: 'fake-chat' }
+        );
+      };
+      await expect(createEmulatedDecisionBackend(chat).decide!(req())).rejects.toThrow(
+        /response_format/
+      );
+      expect(chat.calls).toHaveLength(1);
+    });
+
+    it('rejects a non-numeric temperature', () => {
+      expect(() =>
+        createEmulatedDecisionBackend(fakeChat('{}'), { temperature: 'low' as never })
+      ).toThrow(/temperature/);
+    });
+  });
+
+  describe('isUnsupportedTemperatureError', () => {
+    const http = (status: number, body: unknown) =>
+      createErrorFromHttpResponse(status, '', body, { backend: 'x' });
+
+    it("reads the provider's structured param", () => {
+      expect(isUnsupportedTemperatureError(temperatureRejection())).toBe(true);
+      // The param decides even when the message does not say why.
+      expect(
+        isUnsupportedTemperatureError(
+          http(400, { error: { message: 'Bad value', param: 'temperature' } })
+        )
+      ).toBe(true);
+    });
+
+    it("falls back to the provider's message when there is no param", () => {
+      expect(
+        isUnsupportedTemperatureError(
+          http(400, { error: { message: '`temperature` is deprecated for this model.' } })
+        )
+      ).toBe(true);
+      expect(
+        isUnsupportedTemperatureError(
+          http(422, { message: 'Unsupported parameter: temperature is not supported' })
+        )
+      ).toBe(true);
+    });
+
+    it('is false for other parameters, other statuses and non-errors', () => {
+      expect(
+        isUnsupportedTemperatureError(
+          http(400, { error: { message: 'max_tokens is not supported', param: 'max_tokens' } })
+        )
+      ).toBe(false);
+      // Mentions temperature, but is not a refusal of the parameter.
+      expect(
+        isUnsupportedTemperatureError(
+          http(400, { error: { message: 'Prompt about room temperature was too long' } })
+        )
+      ).toBe(false);
+      // Right words, wrong kind of failure.
+      expect(
+        isUnsupportedTemperatureError(
+          http(500, { error: { message: 'temperature is not supported', param: 'temperature' } })
+        )
+      ).toBe(false);
+      expect(
+        isUnsupportedTemperatureError(
+          http(429, { error: { message: 'temperature is not supported' } })
+        )
+      ).toBe(false);
+      expect(isUnsupportedTemperatureError(new Error('temperature is not supported'))).toBe(false);
+      expect(isUnsupportedTemperatureError(undefined)).toBe(false);
+      expect(isUnsupportedTemperatureError('temperature is not supported')).toBe(false);
+    });
+
+    it('accepts a validation-class error with no HTTP status (a local backend)', () => {
+      const error = Object.assign(new Error('temperature is not supported by this model'), {
+        code: ErrorCode.UNSUPPORTED_FEATURE,
+      });
+      expect(isUnsupportedTemperatureError(error)).toBe(true);
+    });
+  });
+
+  describe('maxOutputTokens', () => {
+    it('sends a default limit sized to the questions, larger with reasoning', async () => {
+      const plain = fakeChat(goodReply);
+      await createEmulatedDecisionBackend(plain).decide!(req());
+      const base = plain.calls[0]!.parameters?.maxTokens;
+      expect(base).toBeGreaterThanOrEqual(1024);
+      expect(base).toBeLessThan(2048);
+
+      const reasoned = fakeChat(
+        JSON.stringify({
+          answers: {
+            team: { reasoning: 'r', answer: 'billing' },
+            urgent: { reasoning: 'r', answer: 0.9 },
+            severity: { reasoning: 'r', answer: 'high' },
+          },
+        })
+      );
+      await createEmulatedDecisionBackend(reasoned, { includeReasoning: true }).decide!(req());
+      // 256 more per question.
+      expect(reasoned.calls[0]!.parameters?.maxTokens).toBe(base! + 3 * 256);
+    });
+
+    it('grows with the number of questions and the length of the options', async () => {
+      const one = fakeChat(JSON.stringify({ answers: { urgent: 0.5 } }));
+      await createEmulatedDecisionBackend(one).decide!(
+        req({ questions: { urgent: questions.urgent } })
+      );
+      const long = fakeChat(JSON.stringify({ answers: { pick: 'a' } }));
+      await createEmulatedDecisionBackend(long).decide!(
+        req({
+          questions: {
+            pick: {
+              type: 'choice',
+              instructions: 'Which?',
+              criteria: { a: 'A', ['x'.repeat(400)]: 'B' },
+            },
+          },
+        })
+      );
+      const three = fakeChat(goodReply);
+      await createEmulatedDecisionBackend(three).decide!(req());
+
+      const small = one.calls[0]!.parameters!.maxTokens!;
+      expect(three.calls[0]!.parameters!.maxTokens!).toBeGreaterThan(small);
+      expect(long.calls[0]!.parameters!.maxTokens!).toBeGreaterThanOrEqual(small + 150);
+    });
+
+    it('sends the configured limit, and none for null', async () => {
+      const set = fakeChat(goodReply);
+      await createEmulatedDecisionBackend(set, { maxOutputTokens: 77 }).decide!(req());
+      expect(set.calls[0]!.parameters?.maxTokens).toBe(77);
+
+      const none = fakeChat(goodReply);
+      await createEmulatedDecisionBackend(none, { maxOutputTokens: null }).decide!(req());
+      expect(none.calls[0]!.parameters).not.toHaveProperty('maxTokens');
+    });
+
+    it('keeps the limit on the retry without temperature', async () => {
+      const chat = pickyChat();
+      await createEmulatedDecisionBackend(chat, { maxOutputTokens: 300 }).decide!(req());
+      expect(chat.calls.map((c) => c.parameters?.maxTokens)).toEqual([300, 300]);
+    });
+
+    it('names the limit when a cut-off reply cannot be read', async () => {
+      const chat = fakeChat('{"answers": {"team": "bill');
+      const execute = chat.execute!.bind(chat);
+      chat.execute = async (request, signal) => ({
+        ...(await execute(request, signal)),
+        finishReason: 'length',
+      });
+      await expect(
+        createEmulatedDecisionBackend(chat, { maxOutputTokens: 5 }).decide!(req())
+      ).rejects.toThrow(/cut off by the output-token limit.*maxOutputTokens/);
+    });
+
+    it('rejects a limit that is not a positive integer', () => {
+      for (const bad of [0, -1, 1.5, Number.NaN]) {
+        expect(() =>
+          createEmulatedDecisionBackend(fakeChat('{}'), { maxOutputTokens: bad })
+        ).toThrow(/maxOutputTokens/);
+      }
+    });
+  });
+
+  describe('timeoutMs', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A chat backend that answers only when released, and rejects when its signal aborts. */
+    function slowChat(opts: { ignoreSignal?: boolean } = {}) {
+      const chat = fakeChat(goodReply);
+      const signals: (AbortSignal | undefined)[] = [];
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const execute = chat.execute!.bind(chat);
+      chat.execute = (request, signal) => {
+        signals.push(signal);
+        return new Promise((resolve, reject) => {
+          if (!opts.ignoreSignal) {
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+          }
+          void released.then(() => resolve(execute(request, signal)));
+        });
+      };
+      return { chat, signals, release };
+    }
+
+    it('has no deadline by default: the caller signal is passed straight through', async () => {
+      const { chat, signals, release } = slowChat();
+      const controller = new AbortController();
+      const pending = createEmulatedDecisionBackend(chat).decide!(req(), controller.signal);
+      await Promise.resolve();
+      expect(signals[0]).toBe(controller.signal);
+      release();
+      await expect(pending).resolves.toMatchObject({ answers: { team: { value: 'billing' } } });
+    });
+
+    it('rejects with PROVIDER_TIMEOUT when the deadline passes, and aborts the call', async () => {
+      vi.useFakeTimers();
+      const { chat, signals } = slowChat();
+      const pending = createEmulatedDecisionBackend(chat, { timeoutMs: 5000 }).decide!(req());
+      const outcome = pending.catch((e: unknown) => e);
+
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(signals[0]!.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      const error = (await outcome) as any;
+      expect(error.name).toBe('ProviderError');
+      expect(error.code).toBe(ErrorCode.PROVIDER_TIMEOUT);
+      expect(error.isRetryable).toBe(true);
+      expect(error.message).toMatch(/5000 ms/);
+      expect(error.cause.name).toBe('TimeoutError');
+      expect(signals[0]!.aborted).toBe(true);
+      expect(signals[0]!.reason.name).toBe('TimeoutError');
+    });
+
+    it('times out even when the backend ignores its signal', async () => {
+      vi.useFakeTimers();
+      const { chat } = slowChat({ ignoreSignal: true });
+      const outcome = createEmulatedDecisionBackend(chat, { timeoutMs: 100 }).decide!(req()).catch(
+        (e: unknown) => e
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await outcome).toMatchObject({ code: ErrorCode.PROVIDER_TIMEOUT });
+    });
+
+    it('a caller abort rejects with the caller reason, not a timeout', async () => {
+      vi.useFakeTimers();
+      const { chat, signals } = slowChat();
+      const controller = new AbortController();
+      const outcome = createEmulatedDecisionBackend(chat, { timeoutMs: 5000 }).decide!(
+        req(),
+        controller.signal
+      ).catch((e: unknown) => e);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      controller.abort();
+      const error = (await outcome) as any;
+      expect(error.name).toBe('AbortError');
+      expect(error.code).not.toBe(ErrorCode.PROVIDER_TIMEOUT);
+      expect(signals[0]!.aborted).toBe(true);
+
+      // The deadline was cancelled with the call: nothing fires later.
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('a caller abort with a custom reason rejects with that reason', async () => {
+      const { chat } = slowChat({ ignoreSignal: true });
+      const controller = new AbortController();
+      const outcome = createEmulatedDecisionBackend(chat, { timeoutMs: 60_000 }).decide!(
+        req(),
+        controller.signal
+      ).catch((e: unknown) => e);
+      const reason = new Error('user navigated away');
+      controller.abort(reason);
+      expect(await outcome).toBe(reason);
+    });
+
+    it('rejects at once when the caller signal is already aborted', async () => {
+      const { chat, signals } = slowChat();
+      await expect(
+        createEmulatedDecisionBackend(chat, { timeoutMs: 1000 }).decide!(req(), AbortSignal.abort())
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      expect(signals).toHaveLength(0);
+    });
+
+    it('answers normally inside the deadline and clears the timer', async () => {
+      vi.useFakeTimers();
+      const chat = fakeChat(goodReply);
+      const res = await createEmulatedDecisionBackend(chat, { timeoutMs: 1000 }).decide!(req());
+      expect(res.answers.severity).toEqual({ type: 'score', value: 2 });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('gives the retry without temperature its own deadline', async () => {
+      vi.useFakeTimers();
+      const chat = pickyChat();
+      const res = await createEmulatedDecisionBackend(chat, { timeoutMs: 1000 }).decide!(req());
+      expect(chat.calls).toHaveLength(2);
+      expect(unsupported(res)).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('rejects a deadline that is not a positive number', () => {
+      for (const bad of [0, -5, Number.NaN]) {
+        expect(() => createEmulatedDecisionBackend(fakeChat('{}'), { timeoutMs: bad })).toThrow(
+          /timeoutMs/
+        );
+      }
+    });
   });
 });

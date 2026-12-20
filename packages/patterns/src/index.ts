@@ -37,6 +37,7 @@ export {
 
 export {
   createEmulatedDecisionBackend,
+  isUnsupportedTemperatureError,
   type EmulatedDecisionOptions,
 } from './decision-emulation.js';
 
