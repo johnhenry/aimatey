@@ -3,7 +3,7 @@ title: "Tool Protocols Guide"
 description: "How bridge.runTools asks a model to act: native tool calling, a text protocol for models without tool support, and sandboxed JavaScript actions (code mode) with the gate on every call."
 ---
 
-`bridge.runTools()` runs an agent loop: ask the model, run the tools it picks, feed results back, repeat. The **protocol** decides how the model is asked to act and how its reply is read. Everything else is shared by every protocol: the unknown-tool check, argument validation, the `gate`, `maxIterations`, `parallelToolCalls`, `maxDenials` and step reporting.
+`bridge.runTools()` runs an agent loop: ask the model, run the tools it picks, feed results back, repeat. The **protocol** decides how the model is asked to act and how its reply is read. Everything else is shared by every protocol: the unknown-tool check, argument validation, the `gate`, `maxIterations`, `stopWhen`, `parallelToolCalls`, `maxDenials` and step reporting.
 
 | Protocol | How the model acts | Use it when |
 |---|---|---|
@@ -54,9 +54,27 @@ Things to know:
 - Tool arguments and results cross the boundary as JSON. `Map`, `Set`, `Date` and typed arrays do not survive.
 - Each snippet starts from a fresh scope. State between steps goes through return values and `console.log`.
 - Creating and disposing a sandbox costs roughly 100 ms per snippet (measured on this machine; tool calls add almost nothing).
-- If a snippet calls `final()`, calls made before it are not listed in `RunToolsStep.toolCalls` (the gate and `denials` still saw them).
+- If a snippet calls `final()`, the calls made before it are listed in the last step's `RunToolsStep.toolCalls` / `toolResults`, like any other step.
 - andbox is an **optional peer dependency**. Install it plus the pinned engine (`quickjs-emscripten-core`, `@jitl/quickjs-ng-wasmfile-release-sync`). In a browser, serve the engine module and `.wasm` yourself (see andbox's README).
 - Bring your own sandbox by implementing `CodeExecutor` (`run(code, { callTool, toolNames, limits, signal })`).
+
+## How a run ends
+
+Whatever the protocol, `result.status` says how the loop ended: `'completed'` (final answer), `'stop-when'` (a `stopWhen` condition returned true), `'max-denials'`, `'max-iterations'` (with `onMaxIterations: 'return'`; the default still throws `MAX_TOOL_ITERATIONS_EXCEEDED`) or `'aborted'` (with `onAbort: 'return'`; the default still rejects with the abort error). `text` is empty unless the status is `'completed'`; `messages`, `steps`, `totalUsage` and `denials` hold what was accumulated.
+
+```ts
+const result = await bridge.runTools({
+  prompt,
+  tools,
+  protocol: 'text',
+  onMaxIterations: 'return',
+  stopWhen: ({ toolCalls, totalUsage }) => toolCalls.length >= 20 || totalUsage.totalTokens > 50_000,
+});
+```
+
+`stopWhen` takes one condition or an array, sync or async. Each receives `{ iteration, step, steps, messages, toolCalls, totalUsage, denials }` after every iteration that ran tools. For reproducible runs, `generateId` and `clock` replace `crypto.randomUUID()` and `Date.now()` for the request metadata the loop stamps.
+
+A custom `ToolProtocol` that runs tools while producing the final answer can return them on the `final` outcome (`{ kind: 'final', text, calls, results }`) so they appear in the last step.
 
 ## MCP tools
 

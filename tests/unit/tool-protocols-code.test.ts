@@ -203,6 +203,43 @@ describe('code protocol (fake executor)', () => {
     expect(b.requests).toHaveLength(1);
   });
 
+  it('final(answer) after tool calls reports those calls in the last step (#248)', async () => {
+    const b = backend([
+      fence(
+        'const s = await tools.add({a:2,b:3});\n' +
+          'try { await tools.boom({}); } catch (e) {}\n' +
+          'final("sum " + s)'
+      ),
+      'unused',
+    ]);
+    const r = await bridgeOf(b).runTools({
+      prompt: 'p',
+      tools,
+      protocol: codeProtocol({ executor: fakeExecutor() }),
+    });
+    expect(r.status).toBe('completed');
+    expect(r.text).toBe('sum 5');
+    expect(r.steps).toHaveLength(1);
+    expect(r.steps[0].toolCalls).toEqual([
+      { id: 'code-1-1', name: 'add', input: { a: 2, b: 3 } },
+      { id: 'code-1-2', name: 'boom', input: {} },
+    ]);
+    expect(r.steps[0].toolResults).toEqual([
+      { toolCallId: 'code-1-1', result: 5 },
+      { toolCallId: 'code-1-2', result: 'kaboom', isError: true },
+    ]);
+  });
+
+  it('final(answer) with no tool calls leaves the last step empty', async () => {
+    const r = await bridgeOf(backend([fence('final("x")')])).runTools({
+      prompt: 'p',
+      tools,
+      protocol: codeProtocol({ executor: fakeExecutor() }),
+    });
+    expect(r.steps[0].toolCalls).toEqual([]);
+    expect(r.steps[0].toolResults).toEqual([]);
+  });
+
   it('gate sees every call; a denial is catchable and counts toward maxDenials', async () => {
     const seen: string[] = [];
     const b = backend([

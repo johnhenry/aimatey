@@ -64,7 +64,7 @@ Without them `andboxExecutor()` fails on first use with andbox's `ERR_ANDBOX_ENG
 ### What the loop guarantees
 
 - Every `tools.name(...)` call goes through `ctx.invoke`: unknown-tool check, argument validation, your `gate`, then `execute`. Denials and validation errors throw inside the snippet (catchable with `try/catch`), and denials count toward `maxDenials`.
-- Calls made by a snippet appear in `RunToolsStep.toolCalls` with ids `code-<iteration>-<n>`. (If a snippet calls `final(answer)`, the loop ends with a `final` outcome, which carries no call list; the gate and `denials` still saw every call.)
+- Calls made by a snippet appear in `RunToolsStep.toolCalls` with ids `code-<iteration>-<n>`. That includes a snippet that ends in `final(answer)`: its calls and results are in the last step.
 - Snippet errors (syntax, thrown, fuel, memory, deadline) go back to the model as a readable message and use up an iteration. Output is truncated to `maxLogChars` with a `[truncated N chars]` marker.
 - A fresh sandbox per snippet: nothing persists between steps.
 
