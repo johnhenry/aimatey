@@ -3,7 +3,9 @@
  *
  * `createRunTools(bridge)` builds the `bridge.runTools()` method: execute →
  * if the model requests tools, run their handlers → append results →
- * re-execute, until the model answers or `maxIterations` is exhausted.
+ * re-execute, until the model answers, a `stopWhen` condition fires, or a
+ * limit (`maxIterations`, `maxDenials`) or the abort signal ends the run.
+ * Every ending is reported in `RunToolsResult.status`.
  *
  * @module
  */
@@ -16,8 +18,10 @@ import type {
   IRUsage,
   GateDecision,
   RunToolsDenial,
+  RunToolsCallRecord,
   RunToolsOptions,
   RunToolsResult,
+  RunToolsStatus,
   RunToolsStep,
   ToolProtocolCall,
   ToolProtocolContext,
@@ -54,7 +58,18 @@ export function createRunTools(
       signal,
       gate,
       maxDenials,
+      onMaxIterations = 'throw',
+      onAbort = 'throw',
+      clock = () => Date.now(),
+      generateId = () => crypto.randomUUID(),
     } = options;
+
+    const stopConditions =
+      options.stopWhen === undefined
+        ? []
+        : typeof options.stopWhen === 'function'
+          ? [options.stopWhen]
+          : options.stopWhen;
 
     const protocol = resolveToolProtocol(options.protocol);
 
@@ -81,9 +96,64 @@ export function createRunTools(
 
     const steps: RunToolsStep[] = [];
     const denials: RunToolsDenial[] = [];
+    const toolCalls: RunToolsCallRecord[] = [];
     let totalUsage: IRUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 
+    // A run that ended without a final answer: everything accumulated so far.
+    // Needs at least one completed step (callers check before using it).
+    const stopped = (status: RunToolsStatus): RunToolsResult => {
+      const last = steps[steps.length - 1]!;
+      return {
+        text: '',
+        response: last.response,
+        messages,
+        steps,
+        finishReason: last.response.finishReason,
+        totalUsage,
+        status,
+        denials,
+      };
+    };
+
+    // With `onAbort: 'return'`, an abort after at least one completed step
+    // ends the run with a result instead of an error.
+    const returnsOnAbort = (): boolean =>
+      onAbort === 'return' && signal?.aborted === true && steps.length > 0;
+
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
+      if (returnsOnAbort()) {
+        return stopped('aborted');
+      }
+
+      const outcomeOrAbort = await runIteration(iteration).catch((error: unknown) => {
+        if (returnsOnAbort()) {
+          return 'aborted' as const;
+        }
+        throw error;
+      });
+      if (outcomeOrAbort === 'aborted') {
+        return stopped('aborted');
+      }
+      if (outcomeOrAbort) {
+        return outcomeOrAbort;
+      }
+    }
+
+    if (onMaxIterations === 'return' && steps.length > 0) {
+      return stopped('max-iterations');
+    }
+
+    throw new AdapterError({
+      code: ErrorCode.MAX_TOOL_ITERATIONS_EXCEEDED,
+      message: `runTools exceeded ${maxIterations} iterations without a final answer`,
+      isRetryable: false,
+      provenance: {},
+      details: { maxIterations, steps: steps.length },
+    });
+
+    // One model round-trip. Resolves with the result when the run ended in
+    // this iteration, undefined when the loop should go on.
+    async function runIteration(iteration: number): Promise<RunToolsResult | undefined> {
       const supportsNativeTools = bridge.backend?.metadata?.capabilities?.tools;
       const baseContext = {
         iteration,
@@ -102,8 +172,8 @@ export function createRunTools(
         // Only constrain the first round; later rounds must be able to answer
         ...(iteration === 1 && options.toolChoice && { toolChoice: options.toolChoice }),
         metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
+          requestId: generateId(),
+          timestamp: clock(),
           provenance: { frontend: bridge.frontend.metadata.name },
           custom: { runToolsIteration: iteration },
         },
@@ -140,6 +210,7 @@ export function createRunTools(
           iteration: iterationNumber,
           toolCallId: call.id,
           history,
+          ...(signal && { signal }),
         };
 
         let decision: GateDecision;
@@ -252,13 +323,20 @@ export function createRunTools(
         invoke,
       });
 
-      // Model answered without tools: done
+      const record = (calls: readonly ToolProtocolCall[]): RunToolsStep['toolCalls'] => {
+        const listed = calls.map((call) => ({ id: call.id, name: call.name, input: call.input }));
+        toolCalls.push(...listed.map((call) => ({ ...call, iteration })));
+        return listed;
+      };
+
+      // Model answered: done. A protocol may have run tools on the way to the
+      // answer (a code snippet that ends in `final()`); it reports them here.
       if (outcome.kind === 'final') {
         const step: RunToolsStep = {
           iteration,
           response,
-          toolCalls: [],
-          toolResults: [],
+          toolCalls: record(outcome.calls ?? []),
+          toolResults: outcome.results ?? [],
           protocol: protocol.name,
         };
         steps.push(step);
@@ -281,11 +359,7 @@ export function createRunTools(
       const step: RunToolsStep = {
         iteration,
         response,
-        toolCalls: outcome.calls.map((call) => ({
-          id: call.id,
-          name: call.name,
-          input: call.input,
-        })),
+        toolCalls: record(outcome.calls),
         toolResults: outcome.results,
         protocol: protocol.name,
       };
@@ -293,26 +367,18 @@ export function createRunTools(
       await options.onStepFinish?.(step);
 
       if (maxDenials !== undefined && denials.length >= maxDenials) {
-        return {
-          text: '',
-          response,
-          messages,
-          steps,
-          finishReason: response.finishReason,
-          totalUsage,
-          status: 'max-denials',
-          denials,
-        };
+        return stopped('max-denials');
       }
-    }
 
-    throw new AdapterError({
-      code: ErrorCode.MAX_TOOL_ITERATIONS_EXCEEDED,
-      message: `runTools exceeded ${maxIterations} iterations without a final answer`,
-      isRetryable: false,
-      provenance: {},
-      details: { maxIterations, steps: steps.length },
-    });
+      for (const shouldStop of stopConditions) {
+        const state = { iteration, step, steps, messages, toolCalls, totalUsage, denials };
+        if (await shouldStop(state)) {
+          return stopped('stop-when');
+        }
+      }
+
+      return undefined;
+    }
   };
 }
 

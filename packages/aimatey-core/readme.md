@@ -41,7 +41,7 @@ for the per-backend support matrix.
 
 Every `Bridge` instance exposes `bridge.runTools(options)` (built from `createRunTools`) - an
 execute → extract tool calls → run them → append results → re-execute loop that continues until
-the model answers or `maxIterations` is reached:
+the model answers, a `stopWhen` condition fires, or a limit is reached:
 
 ```typescript
 const result = await bridge.runTools({
@@ -54,6 +54,57 @@ const result = await bridge.runTools({
     },
   },
 });
+```
+
+### How a run ends
+
+`result.status` is the one field that says how the loop ended. `result.text` is empty unless it is
+`'completed'`; `messages`, `steps`, `totalUsage` and `denials` always hold what was accumulated.
+
+| `status` | Meaning | Needs |
+| --- | --- | --- |
+| `'completed'` | The model gave a final answer. | |
+| `'stop-when'` | A `stopWhen` condition returned true. | `stopWhen` |
+| `'max-iterations'` | `maxIterations` (default 10) round-trips were used up. | `onMaxIterations: 'return'` |
+| `'max-denials'` | `maxDenials` gated calls were stopped. | `maxDenials` |
+| `'aborted'` | `signal` aborted after at least one completed iteration. | `onAbort: 'return'` |
+
+By default the iteration limit rejects with `MAX_TOOL_ITERATIONS_EXCEEDED` and an abort rejects with
+the abort error, as before; in both cases the conversation so far is lost. Opt in to get it back:
+
+```typescript
+const result = await bridge.runTools({
+  prompt,
+  tools,
+  maxIterations: 8,
+  onMaxIterations: 'return', // status 'max-iterations' instead of a throw
+  signal,
+  onAbort: 'return', // status 'aborted' instead of a throw
+  // Evaluated after each iteration that ran tools; one condition or an array (first true stops)
+  stopWhen: [
+    ({ totalUsage }) => totalUsage.totalTokens > 50_000,
+    ({ toolCalls }) => toolCalls.some((call) => call.name === 'submit'),
+  ],
+});
+if (result.status !== 'completed') {
+  // result.messages is the conversation so far: inspect it, or pass it back to continue
+}
+```
+
+A `stopWhen` condition receives `{ iteration, step, steps, messages, toolCalls, totalUsage, denials }`
+(`toolCalls` is every call so far, each with the `iteration` it was made in) and may be async. It
+runs after `onStepFinish`, and not after the final answer. With `onAbort: 'return'`, an abort before
+the first iteration completes still rejects, because there is no response to return; the same goes
+for `onMaxIterations: 'return'` with `maxIterations` below 1.
+
+### Reproducible runs
+
+The loop stamps each request it builds with `metadata.requestId` and `metadata.timestamp`. Pass
+`generateId` and `clock` to replace `crypto.randomUUID()` and `Date.now()`, for example in tests:
+
+```typescript
+let n = 0;
+await bridge.runTools({ prompt, tools, generateId: () => `req-${++n}`, clock: () => 0 });
 ```
 
 ### Gating tool calls with a decision model
@@ -71,6 +122,9 @@ or `{ action: 'review', reason? }`:
 - `maxDenials` ends the loop once that many calls were stopped, with `status: 'max-denials'` on the
   result (instead of an error). `result.denials` lists every stopped call. A gate that throws denies
   the call (fail closed).
+- The gate call carries the run's abort `signal` (when one was passed), so a gate that does I/O can
+  cancel with the run. `createDecisionGate` forwards it to the decision call. An abort during the gate
+  ends the run; it is not recorded as a denial.
 
 `createDecisionGate(backend, config?)` builds a gate from a typed-decision model: one cheap forward
 pass asks "is this tool call safe and consistent with the user's request?" (state: tool name, input,
@@ -89,7 +143,7 @@ const result = await bridge.runTools({
   onReview: (event) => askHuman(event), // optionally return { action: 'allow' }
   maxDenials: 3,
 });
-result.status; // 'completed' | 'max-denials'
+result.status; // 'completed' | 'max-denials' (see "How a run ends")
 result.denials; // what was stopped, and why
 ```
 
