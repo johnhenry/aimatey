@@ -109,4 +109,5 @@ published.
 
 The first publish of a new package name is the owner's to make. A package with no
 workspace dependencies still gets its own batch; `@johnhenry/aimatey-interactions`
-(batch 6e) is the current example.
+(batch 6e) is the current example. `@johnhenry/aimatey-simulation` (batch 6f) depends on it and
+publishes in the batch after.
