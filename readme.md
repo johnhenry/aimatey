@@ -522,7 +522,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Inception -- `decide()` for Mercury Decide (native endpoint unverified; works through OpenRouter today)
 - Together AI (Tev1) -- `decide()` over chat-completions with a one-letter answer protocol (choice native, 2 to 24 options; `noul`/`score` emulated with a warning); probabilities from logprobs
 - SystemOne (generic) -- `SystemOneBackendAdapter` for any System One-compatible server (Kev, Strands Decider, `laya[serve]`, Nimble, Vercel AI Gateway, OpenRouter), with a selectable wire dialect
-- Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime; lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)
+- Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime, or via laya-js on MLX/WebGPU/CPU (`@johnhenry/aimatey-native-laya/js`); lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)
 
 Decision backends declare `decisionModels`, `decisionTypes`, `decisionImages` and `decisionLimits` in their capabilities. On a decision answer, `probabilities` and `confidence` are optional (a provider, or an LLM, may not report them) and `reasoning` is optional free text.
 
@@ -650,7 +650,7 @@ const result = await runMcpTools(bridge.runTools, {
 |---------|---------|---------------|
 | [`@johnhenry/aimatey-native-node-llamacpp`](./packages/native-node-llamacpp) | llama.cpp via Node | [README](./packages/native-node-llamacpp/readme.md) |
 | [`@johnhenry/aimatey-native-apple`](./packages/native-apple) | Apple Foundation Models (macOS 26+) | [README](./packages/native-apple/readme.md) |
-| [`@johnhenry/aimatey-native-laya`](./packages/native-laya) | Laya typed-decision model, via ONNX Runtime | [README](./packages/native-laya/readme.md) |
+| [`@johnhenry/aimatey-native-laya`](./packages/native-laya) | Laya typed-decision model, via ONNX Runtime or laya-js (MLX/WebGPU/CPU) | [README](./packages/native-laya/readme.md) |
 | [`@johnhenry/aimatey-native-onnx`](./packages/native-onnx) | Shared `onnxruntime-node` integration layer | [README](./packages/native-onnx/readme.md) |
 | [`@johnhenry/aimatey-native-model-runner`](./packages/native-model-runner) | Generic model runner | [README](./packages/native-model-runner/readme.md) |
 
