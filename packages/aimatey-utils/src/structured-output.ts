@@ -20,6 +20,7 @@ import type {
   IRChatRequest,
   IRChatResponse,
   IRChatStream,
+  IRMessage,
   IRTool,
   IRWarning,
 } from '@johnhenry/aimatey-types';
@@ -1004,11 +1005,38 @@ export interface StructuredOutputBridge {
 const EXTRACT_TOOL_NAME = 'extract_data';
 
 /**
- * Options for generateObject
+ * What the model is asked, for generateObject/streamObject: **exactly one**
+ * of `prompt` or `messages`.
+ *
+ * - `prompt`: a single user message.
+ * - `messages`: the conversation as IR messages, sent in the order given.
+ *   Use it to keep content of different trust in separate messages --
+ *   instructions in a `system` message, a document being extracted in a
+ *   `user` message -- instead of concatenating them into one string, or to
+ *   pass multi-part content (images). A `system` message of your own is
+ *   sent untouched: the schema travels as a forced tool call, not as text
+ *   added to the system prompt.
+ *
+ * Passing both, or neither, is a type error here and a `ValidationError`
+ * (`INVALID_REQUEST`) at runtime.
  */
-export interface GenerateObjectOptions<T = any> {
+export type ObjectGenerationInput =
+  | {
+      /** The prompt, sent as a single user message. */
+      prompt: string;
+      messages?: never;
+    }
+  | {
+      /** The conversation to send. At least one message. */
+      messages: readonly IRMessage[];
+      prompt?: never;
+    };
+
+/**
+ * Options for generateObject, apart from the `prompt` / `messages` input
+ */
+export interface GenerateObjectBaseOptions<T = any> {
   schema: T;
-  prompt: string;
   model?: string;
   temperature?: number;
   maxRetries?: number;
@@ -1044,13 +1072,18 @@ export interface GenerateObjectOptions<T = any> {
    * accumulating, so the prompt grows exactly once regardless of
    * `maxRetries`.
    *
+   * With `prompt`, the correction is appended to the prompt text. With
+   * `messages`, it is sent as one extra `user` message after yours; your
+   * messages (a `system` message included) are never rewritten.
+   *
    * Pass `false` to restore the pre-#69 identical-request retry. Do so when
    * extracting from untrusted content: the correction replays the model's
    * own rejected output into the next user turn, and that output may quote
    * text from the document being extracted.
    *
    * A function replaces the built-in wording entirely; its return value is
-   * appended to the prompt as-is.
+   * appended to the prompt as-is (or, with `messages`, sent as the extra
+   * `user` message).
    *
    * @default true
    */
@@ -1068,6 +1101,12 @@ export interface GenerateObjectOptions<T = any> {
 }
 
 /**
+ * Options for generateObject: the schema and settings, plus exactly one of
+ * `prompt` or `messages` ({@link ObjectGenerationInput}).
+ */
+export type GenerateObjectOptions<T = any> = GenerateObjectBaseOptions<T> & ObjectGenerationInput;
+
+/**
  * Result from generateObject
  */
 export interface GenerateObjectResult<T> {
@@ -1081,14 +1120,111 @@ export interface GenerateObjectResult<T> {
 }
 
 /**
- * Options for streamObject
+ * Options for streamObject, apart from the `prompt` / `messages` input
  */
-export interface StreamObjectOptions<T = any> {
+export interface StreamObjectBaseOptions<T = any> {
   schema: T;
-  prompt: string;
   model?: string;
   onPartial?: (partial: Partial<T>) => void;
   signal?: AbortSignal;
+}
+
+/**
+ * Options for streamObject: the schema and settings, plus exactly one of
+ * `prompt` or `messages` ({@link ObjectGenerationInput}).
+ */
+export type StreamObjectOptions<T = any> = StreamObjectBaseOptions<T> & ObjectGenerationInput;
+
+function invalidInput(caller: string, field: string, value: unknown, reason: string): never {
+  throw new ValidationError({
+    code: ErrorCodeEnum.INVALID_REQUEST,
+    message: `${caller}: ${reason}`,
+    validationDetails: [
+      {
+        field,
+        value: describeValue(value),
+        reason,
+        expected: 'Exactly one of options.prompt (string) or options.messages (IRMessage[])',
+      },
+    ],
+  });
+}
+
+/**
+ * Resolve `prompt` | `messages` into what the caller asked, or throw.
+ *
+ * The type already forbids both and neither, but options built from JSON, a
+ * plain-JS caller or a spread of two objects reach here untyped, and both
+ * mistakes have a silent failure mode worth refusing: with both, one input
+ * would quietly win; with neither, the model would be sent the string
+ * `"undefined"`.
+ */
+function resolveObjectInput(
+  options: { readonly prompt?: unknown; readonly messages?: unknown },
+  caller: string
+): { readonly prompt: string | undefined; readonly messages: readonly IRMessage[] } {
+  const hasPrompt = options.prompt !== undefined;
+  const hasMessages = options.messages !== undefined;
+  if (hasPrompt && hasMessages) {
+    invalidInput(
+      caller,
+      'prompt',
+      options.prompt,
+      'pass either options.prompt or options.messages, not both'
+    );
+  }
+  if (hasMessages) {
+    const messages = options.messages;
+    if (!Array.isArray(messages) || messages.length === 0) {
+      invalidInput(
+        caller,
+        'messages',
+        messages,
+        'options.messages must be a non-empty array of messages'
+      );
+    }
+    (messages as readonly unknown[]).forEach((message, index) => {
+      const role = (message as { role?: unknown } | null)?.role;
+      if (typeof message !== 'object' || message === null || typeof role !== 'string') {
+        invalidInput(
+          caller,
+          `messages[${index}]`,
+          message,
+          `options.messages[${index}] must be a message object with a role and content`
+        );
+      }
+    });
+    return { prompt: undefined, messages: [...(messages as readonly IRMessage[])] };
+  }
+  if (typeof options.prompt !== 'string') {
+    invalidInput(
+      caller,
+      'prompt',
+      options.prompt,
+      hasPrompt
+        ? 'options.prompt must be a string'
+        : 'one of options.prompt or options.messages is required'
+    );
+  }
+  return {
+    prompt: options.prompt,
+    messages: [{ role: 'user', content: options.prompt }],
+  };
+}
+
+/** The text of the last `user` message, or `''` when there is none. */
+function lastUserText(messages: readonly IRMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.role !== 'user') {
+      continue;
+    }
+    if (typeof message.content === 'string') {
+      return message.content;
+    }
+    return message.content.map((part) => (part.type === 'text' ? part.text : '')).join('');
+  }
+  return '';
 }
 
 /**
@@ -1531,8 +1667,16 @@ function truncateTo(text: string, maxChars: number): string {
  * What a custom `repairPrompt` function is given (#69).
  */
 export interface RepairPromptContext {
-  /** The caller's original prompt, unmodified. */
+  /**
+   * The caller's original prompt, unmodified. When the call was made with
+   * `messages`, the text of its last `user` message (`''` if it has none).
+   */
   readonly prompt: string;
+  /**
+   * The messages the failed attempt was built from, without any correction:
+   * the caller's `messages`, or the `prompt` as a single user message.
+   */
+  readonly messages: readonly IRMessage[];
   /** The validation issues from the attempt that just failed. */
   readonly errors: readonly unknown[];
   /** The tool-call arguments the provider actually returned. */
@@ -1645,7 +1789,6 @@ export function createGenerateObject(bridge: StructuredOutputBridge) {
   ): Promise<GenerateObjectResult<T>> {
     const {
       schema,
-      prompt,
       model,
       temperature = 0.7,
       maxRetries = 3,
@@ -1658,6 +1801,7 @@ export function createGenerateObject(bridge: StructuredOutputBridge) {
     // Fail fast, outside the retry loop: a bad schema will never succeed
     assertZodSchema(schema, 'options.schema');
     assertAttemptBudget(maxRetries);
+    const { prompt, messages: baseMessages } = resolveObjectInput(options, 'generateObject');
 
     // Convert schema to an IR tool definition (provider-agnostic)
     const {
@@ -1677,7 +1821,16 @@ export function createGenerateObject(bridge: StructuredOutputBridge) {
       throwIfAborted(signal);
 
       const request: IRChatRequest = {
-        messages: [{ role: 'user', content: repairText ? `${prompt}\n\n${repairText}` : prompt }],
+        // `prompt`: the correction joins the prompt text, as it always has.
+        // `messages`: it goes in a user message of its own after the
+        // caller's, so none of their messages (a system message, a document
+        // kept apart from the instructions) is rewritten.
+        messages:
+          prompt !== undefined
+            ? [{ role: 'user', content: repairText ? `${prompt}\n\n${repairText}` : prompt }]
+            : repairText
+              ? [...baseMessages, { role: 'user', content: repairText }]
+              : baseMessages,
         parameters: {
           model: model ?? bridge.config?.defaultModel,
           temperature,
@@ -1822,7 +1975,8 @@ export function createGenerateObject(bridge: StructuredOutputBridge) {
       // than the same one re-sent -- which is the complaint in #69.
       if (repairPrompt !== false) {
         const context: RepairPromptContext = {
-          prompt,
+          prompt: prompt ?? lastUserText(baseMessages),
+          messages: baseMessages,
           errors,
           rejected: data,
           attempt: attempts,
@@ -1853,10 +2007,11 @@ export function createStreamObject(bridge: StructuredOutputBridge) {
   return async function* streamObject<T = any>(
     options: StreamObjectOptions
   ): AsyncGenerator<Partial<T>, T> {
-    const { schema, prompt, model, onPartial, signal } = options;
+    const { schema, model, onPartial, signal } = options;
 
     // Fail fast, before any network call
     assertZodSchema(schema, 'options.schema');
+    const { messages } = resolveObjectInput(options, 'streamObject');
 
     if (!bridge.executeIRStream) {
       throw new Error('streamObject requires a Bridge with executeIRStream() support');
@@ -1866,7 +2021,7 @@ export function createStreamObject(bridge: StructuredOutputBridge) {
     const { tool: irTool, warnings: conversionWarnings } = buildExtractDataTool(schema);
 
     const request: IRChatRequest = {
-      messages: [{ role: 'user', content: prompt }],
+      messages,
       parameters: { model: model ?? bridge.config?.defaultModel },
       tools: [irTool],
       toolChoice: { name: EXTRACT_TOOL_NAME },
