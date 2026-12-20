@@ -167,7 +167,8 @@ export function inParamDomain(domain: ParamDomain, value: unknown): value is Par
   return Math.abs(steps - Math.round(steps)) < EPSILON;
 }
 
-function isEmpty(domain: ParamDomain): boolean {
+/** Whether no value is legal for `domain`. */
+export function isEmpty(domain: ParamDomain): boolean {
   return domain.kind === 'enum' ? domain.options.length === 0 : domain.min > domain.max;
 }
 
