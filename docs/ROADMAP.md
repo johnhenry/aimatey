@@ -463,8 +463,10 @@ above.
   `AdapterError(UNSUPPORTED_FEATURE)`.
 
 **Agent abstraction — new package `@johnhenry/aimatey-agent`** (`packages/agent`):
-- Small core prerequisite: `RunToolsOptions.stopWhen?: (step) => boolean | Promise<boolean>`
-  checked after each iteration in `run-tools.ts`.
+- Small core prerequisite, shipped (#272): `RunToolsOptions.stopWhen` (one condition or an array,
+  `(state) => boolean | Promise<boolean>`, checked after each iteration in `run-tools.ts`), plus
+  `onMaxIterations: 'return'` / `onAbort: 'return'` so a run that hits a limit resolves with
+  `status` and the conversation so far, and injectable `clock` / `generateId`.
 - `Agent` class over `createRunTools`: `{ bridge | backend+model, name, instructions
   (string | (ctx) => string), tools, memory?, maxIterations, stopWhen, approvals?, parameters }`;
   `run()`, `stream()` (v1: per-step events via onStepFinish queue), `asTool()` for multi-agent

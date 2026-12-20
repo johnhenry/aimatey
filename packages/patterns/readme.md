@@ -23,6 +23,7 @@ npm install @johnhenry/aimatey-patterns
 | `createCostOptimizer()` | Cost-optimized routing plus a sliding-window budget ceiling |
 | `createBatchProcessor()` | Bounded-concurrency queue with token-bucket rate limiting and retries |
 | `createEmulatedDecisionBackend()` | Wrap a chat backend so `Bridge.decide()` works on it through structured output (opt-in; no probabilities) |
+| `createEscalatingDecisionBackend()` | Answer with a cheap decision backend first and send only the uncertain questions to the next one |
 
 ## Quick start
 
@@ -59,11 +60,18 @@ questions (`choice` / `score` / `noul`) with one structured-output call. It is *
 and `Router` never emulate decisions on their own, so a chat backend only answers `decide()` when
 you wrap it. It is also **honest**: the answers carry no `probabilities` and no `confidence` (a chat
 model has no calibrated distribution to report, and a made-up one would mislead), every response has
-a `capability-emulated` warning, and the adapter declares `decisionsEmulated: true`. Small models drift
-from the schema, so near-misses are coerced rather than rejected: `"true"` / `"false"` (any case) or
-`1` / `0` for a `noul`, a numeric string or number for a `score` index, and a trimmed,
+a `capability-emulated` warning, and the adapter declares `decisionsEmulated: true`. A `noul` is the
+one graded answer: the model is asked for the probability that the answer is yes, and that number
+(0 to 1) is the `value`. It is the model's own estimate, not a calibrated probability, but it is no
+longer a hard 0 or 1, so `probabilityBetween` rules, decision bands, a decision gate and the
+escalating backend have a middle to act on. Pass `noul: 'boolean'` to get the old true/false question
+with a `value` of exactly 1 or 0. Small models drift
+from the schema, so near-misses are coerced rather than rejected: a boolean, `"true"` / `"false"`
+(any case), a numeric string or a percentage with its sign (`"85%"`) for a `noul`, a numeric string
+or number for a `score` index, and a trimmed,
 case-insensitive match for a `choice` key or score label (an exact match always wins). Each
-coercion adds a `response-malformed` warning; anything else outside the enum still rejects. Prefer a real
+coercion adds a `response-malformed` warning; anything else outside the enum or the 0 to 1 range
+still rejects (a bare `85` is not guessed at). Prefer a real
 decision model (Jev, Laya, Tev1, Ollama's `nimble`) where one is available, and use this as the
 fallback or for local experiments.
 
@@ -86,11 +94,15 @@ const { answers } = await bridge.decide(ticketText, {
   urgent: { type: 'noul', instructions: 'Does the customer need this today?' },
 });
 // answers.team => { type: 'choice', value: 'billing', reasoning: '...' }   (no probabilities)
+// answers.urgent => { type: 'noul', value: 0.85, reasoning: '...' }       (self-reported)
 ```
 
-Options: `model`, `concurrency` (chat calls in flight, default 4), `includeReasoning`, `name`,
+Options: `model`, `concurrency` (chat calls in flight, default 4), `includeReasoning`, `noul`
+(`'probability'`, the default, or `'boolean'`), `name`,
 `systemPrompt`. Questions become a JSON schema (`choice` -> enum of keys, `score` -> enum of level
-labels, `noul` -> boolean). If the chat backend lacks native structured output a JSON-only
+labels, `noul` -> number, or boolean with `noul: 'boolean'`; the number has no `minimum` /
+`maximum` because several providers' strict structured output rejects them, so the range is
+checked when the reply is read). If the chat backend lacks native structured output a JSON-only
 instruction is added and the reply is parsed defensively; an answer outside its enum rejects with a
 `ProviderError` naming the question. Images are passed to multi-modal chat backends and dropped
 (with a warning) otherwise. `estimateDecisionCost()` delegates to the chat backend's `estimateCost()`.
@@ -130,6 +142,72 @@ bridge.useDecision(
 (confidence for `choice`/`score`, `noulConfidence(value)` for `noul`). **Choose the `act` and `review`
 thresholds from your own `calibrationReport()`, not from defaults**: confidence is distribution
 concentration (`decisionConfidence()` in `@johnhenry/aimatey-utils`: `1 - H(p) / ln(n)`), not accuracy, and there are deliberately no built-in numbers.
+
+**Escalating backend.** `createEscalatingDecisionBackend(tiers, { policy })` is the backend form:
+an ordered list of decision backends, cheapest first. Each tier is asked only what is still open; an
+answer the policy accepts is final, and the rest go to the next tier, so one hard question does not
+pay for rerunning the easy ones. It is a `BackendAdapter`, so `Bridge.decide()`,
+`Bridge.decideBatch()` and `createDecisionGate()` take it as they take any backend.
+
+```typescript
+import {
+  createEscalatingDecisionBackend,
+  createEmulatedDecisionBackend,
+} from '@johnhenry/aimatey-patterns';
+
+const backend = createEscalatingDecisionBackend(
+  [
+    smallDecisionBackend, // or { backend, model } to pin a model on a tier
+    createEmulatedDecisionBackend(chatBackend, { model: 'gpt-4o' }),
+  ],
+  {
+    policy: {
+      choice: { minTopProbability: 0.7, minMargin: 0.2 },
+      score: { minConfidence: 0.3 },
+      noul: { uncertainBand: [0.3, 0.7] },
+    },
+  }
+);
+const res = await new Bridge(frontend, backend).decide(ticket, questions);
+res.metadata.custom.decisionTiers.answeredBy.team;
+// => { tier: 1, backend: '...', model: 'gpt-4o', confident: true }
+```
+
+The policy (`DecisionConfidencePolicy`) has no default numbers, for the same reason the bands have
+none:
+
+| Type | Rule | Escalates when |
+|---|---|---|
+| `choice` | `minTopProbability` | the winning option's probability is below it |
+| `choice` | `minMargin` | the two highest probabilities are closer than it |
+| `choice`, `score`, `noul` | `minConfidence` | `confidence` is below it (the given one, else derived from `probabilities`; for `noul`, `noulConfidence(value)`) |
+| `score` | `minTopProbability` | the most likely level's probability is below it |
+| `noul` | `uncertainBand: [lo, hi]` | the value lies inside, inclusive |
+| any | `shouldEscalate(context)` | it returns `true` (`false` accepts, `undefined` keeps the thresholds' verdict) |
+
+Minimums are strict (equal is accepted). A threshold that an answer has no signal for (an emulated
+`choice` has no `probabilities`) escalates by default; `whenUnavailable: 'accept'` lets it through.
+`decisionEscalationReason(answer, policy)` is the pure check.
+
+Options: `scope` (`'question'`, the default, sends on only the uncertain questions; `'request'`
+sends on everything the tier was asked, for backends whose answers lean on each other),
+`onTierError` (`'escalate'`, the default, passes over a tier that throws; `'throw'` rejects),
+`onEscalate`, `name`. An aborted signal always rejects and is checked before every tier. The last
+tier's answers are returned whatever their confidence, marked `confident: false`; if a later tier
+fails, the earlier uncertain answer is kept with a warning, and a question no tier answered rejects
+with the last error.
+
+`metadata.custom.decisionTiers` (`DecisionTiersInfo`) is `{ answeredBy, tiers }`: per question the
+tier index, backend, model and `confident`; per tier that ran, what it was `asked`, what it
+`answered`, what it left `uncertain` (each with a reason such as `top_probability_below`,
+`margin_below`, `probability_in_band`, `signal_unavailable`, `tier_error`), its `error` and its
+`usage`. Response `usage` is the sum over the tiers that ran. `model` is the answering tier's when
+one tier produced every final answer, otherwise `name(model-a,model-b)`. Capabilities are the
+intersection of the tiers'.
+
+Use the middleware (`createDecisionEscalation`) when you want Vercel's `when` contract and a whole
+rerun attributed to one model; use the backend for more than two tiers, per-question escalation, or
+anywhere a backend is expected (a gate, an ensemble member, a router entry).
 
 **Neutral option keys.** Rewrites each `choice` to `opt_1..n` with the original key folded into the
 description (`"billing: Charges and invoices"`), and maps `value` and `probabilities` back. In

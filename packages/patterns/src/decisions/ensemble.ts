@@ -392,7 +392,8 @@ function totalVariation(p: readonly number[], q: readonly number[]): number {
 
 const ALL_TYPES = ['choice', 'score', 'noul'] as const;
 
-function intersectCapabilities(backends: readonly BackendAdapter[]): {
+/** What every one of `backends` can do: shared question types, images, tightest limits. */
+export function intersectCapabilities(backends: readonly BackendAdapter[]): {
   decisionTypes: readonly ('choice' | 'score' | 'noul')[];
   decisionImages: boolean;
   decisionLimits?: NonNullable<AdapterMetadata['capabilities']['decisionLimits']>;

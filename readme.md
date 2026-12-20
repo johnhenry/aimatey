@@ -35,6 +35,7 @@ Provider-agnostic interface for AI APIs. Write once, run anywhere.
 | Know which models are current/deprecated, their successors, context limits and prices | [`aimatey-models`](./packages/aimatey-models) (`@johnhenry/aimatey-models`) -- data-only catalog, refreshed weekly |
 | Call MCP tools from the agentic tool loop | [`mcp`](./packages/mcp) (`@johnhenry/aimatey-mcp`) |
 | Use a validated production pattern (routing, batching, failover) | [`patterns`](./packages/patterns) (`@johnhenry/aimatey-patterns`) |
+| Let agents act only through a declared catalog, with a validator and a replayable event log owning the state | [`interactions`](./packages/interactions) (`@johnhenry/aimatey-interactions`) -- deterministic; calls no model |
 | Run a local model (llama.cpp, Apple Foundation Models, Laya) | `native-node-llamacpp` / `native-apple` / `native-laya` / `native-model-runner` |
 | Convert between request/response formats from the CLI | [`cli`](./packages/cli) (`@johnhenry/aimatey-cli`, binary `ai-matey`) |
 
@@ -394,8 +395,10 @@ and rate-limited batch processing.
 `createEmulatedDecisionBackend(chatBackend)` is the typed-decision pattern: wrap any chat backend and
 `Bridge.decide()` works on it through one structured-output call. It is opt-in (nothing in `Bridge` or
 `Router` emulates decisions silently) and returns no `probabilities` or `confidence`, since a chat model
-has no calibrated distribution to report. Answers carry a warning and the backend declares
-`decisionsEmulated: true`.
+has no calibrated distribution to report. A `noul` value is the model's own estimate of the probability
+(graded, not a hard 0 or 1; `noul: 'boolean'` restores that). Answers carry a warning and the backend declares
+`decisionsEmulated: true`. `createEscalatingDecisionBackend([cheap, strong], { policy })` answers with the
+first backend and sends only the uncertain questions to the next.
 
 Decision patterns (all default-off, in `@johnhenry/aimatey-patterns`):
 - `createDecisionEscalation({ fallback, when })`: rerun on a stronger backend (Vercel's `when` contract), plus `decisionBands()` -- pick its thresholds from your own `calibrationReport()`, not defaults.
@@ -467,6 +470,7 @@ registerModels([
 | [`@johnhenry/aimatey-testing`](./packages/aimatey-testing) | Testing utilities and mocks (incl. `createMockDecisionBackend`, `calibrationReport`, `fitTemperature`, `nameInvariance`, `createDecisionCapture`) | [README](./packages/aimatey-testing/readme.md) |
 | [`@johnhenry/aimatey-cli`](./packages/cli) | CLI and conversion utilities (incl. `ai-matey decide` and decision routes on `proxy`) | [README](./packages/cli/readme.md) |
 | [`@johnhenry/aimatey-patterns`](./packages/patterns) | Production integration patterns (incl. decision escalation, neutral keys, ensemble, screening, calibration, emulation) | [README](./packages/patterns/readme.md) |
+| [`@johnhenry/aimatey-interactions`](./packages/interactions) | Deterministic interaction engine: declared catalog, availability resolver, validator, append-only event log with replay, belief store | [README](./packages/interactions/readme.md) |
 
 ### Backend Adapters
 

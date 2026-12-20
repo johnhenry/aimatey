@@ -73,6 +73,13 @@ export interface ToolCallGateCall {
 
   /** Conversation so far, ending with the assistant message that made the call. */
   readonly history: readonly IRMessage[];
+
+  /**
+   * Abort signal of the `runTools` invocation, when one was passed. A gate
+   * that does I/O (a decision model, a policy service) should forward it so
+   * cancelling the run also cancels the gate's own request.
+   */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -122,8 +129,67 @@ export interface RunToolsDenial {
   readonly response?: IRDecisionResponse;
 }
 
-/** How a tool loop ended: with a final answer, or cut short by `maxDenials`. */
-export type RunToolsStatus = 'completed' | 'max-denials';
+/**
+ * How a tool loop ended. The one field to check before trusting
+ * `RunToolsResult.text`:
+ *
+ * - `'completed'`: the model gave a final answer.
+ * - `'stop-when'`: a `stopWhen` condition returned true.
+ * - `'max-iterations'`: `maxIterations` model round-trips were used up
+ *   without a final answer (only with `onMaxIterations: 'return'`).
+ * - `'max-denials'`: `maxDenials` gated calls were stopped.
+ * - `'aborted'`: the abort signal fired (only with `onAbort: 'return'`).
+ *
+ * `text` is empty for every status except `'completed'`.
+ */
+export type RunToolsStatus =
+  | 'completed'
+  | 'stop-when'
+  | 'max-iterations'
+  | 'max-denials'
+  | 'aborted';
+
+/** One tool call made during a run, with the iteration it was made in. */
+export interface RunToolsCallRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly input: Record<string, unknown>;
+  /** 1-based iteration the call was made in. */
+  readonly iteration: number;
+}
+
+/**
+ * The state of a run after an iteration, as seen by a
+ * {@link RunToolsStopCondition}.
+ */
+export interface RunToolsState {
+  /** 1-based number of the iteration that just finished. */
+  readonly iteration: number;
+
+  /** The step that just finished (same object `onStepFinish` received). */
+  readonly step: RunToolsStep;
+
+  /** Every step so far, including `step`. */
+  readonly steps: readonly RunToolsStep[];
+
+  /** Conversation so far, including this iteration's reply and tool results. */
+  readonly messages: readonly IRMessage[];
+
+  /** Every tool call made so far, across all steps, in order. */
+  readonly toolCalls: readonly RunToolsCallRecord[];
+
+  /** Usage summed over the iterations so far. */
+  readonly totalUsage: IRUsage;
+
+  /** Every call the gate stopped so far. */
+  readonly denials: readonly RunToolsDenial[];
+}
+
+/**
+ * Decides whether the loop should stop after an iteration. Return (or
+ * resolve to) `true` to stop. A condition that throws rejects the run.
+ */
+export type RunToolsStopCondition = (state: RunToolsState) => boolean | Promise<boolean>;
 
 /**
  * Options for `bridge.runTools()`.
@@ -144,8 +210,36 @@ export interface RunToolsOptions {
   /** Tool-choice constraint for the FIRST iteration. */
   readonly toolChoice?: IRChatRequest['toolChoice'];
 
-  /** Maximum model round-trips before aborting. @default 10 */
+  /**
+   * Maximum model round-trips. When they are used up without a final answer
+   * the run ends as `onMaxIterations` says (by default it throws). @default 10
+   */
   readonly maxIterations?: number;
+
+  /**
+   * What happens when `maxIterations` is used up without a final answer.
+   *
+   * - `'throw'` (default): reject with `MAX_TOOL_ITERATIONS_EXCEEDED`; the
+   *   conversation and steps so far are lost.
+   * - `'return'`: resolve with `status: 'max-iterations'` and everything
+   *   accumulated (`messages`, `steps`, `totalUsage`, `denials`), so the
+   *   caller can inspect or resume the run.
+   *
+   * With `maxIterations` below 1 no model call is made, so there is nothing
+   * to return and the error is thrown either way.
+   *
+   * @default 'throw'
+   */
+  readonly onMaxIterations?: 'return' | 'throw';
+
+  /**
+   * Stop the loop early. Evaluated after each iteration that ran tools
+   * (after `onStepFinish`), with the run so far; when a condition returns
+   * true the loop resolves with `status: 'stop-when'`. With an array, the
+   * conditions are checked in order and the first true one stops the loop.
+   * Not evaluated after the final answer: the loop is ending anyway.
+   */
+  readonly stopWhen?: RunToolsStopCondition | readonly RunToolsStopCondition[];
 
   /** Run multiple tool calls from one response concurrently. @default true */
   readonly parallelToolCalls?: boolean;
@@ -183,8 +277,35 @@ export interface RunToolsOptions {
   /** Called after each iteration completes. */
   readonly onStepFinish?: (step: RunToolsStep) => void | Promise<void>;
 
-  /** Abort signal. */
+  /** Abort signal. Forwarded to the backend, the gate, tools and protocols. */
   readonly signal?: AbortSignal;
+
+  /**
+   * What happens when `signal` aborts.
+   *
+   * - `'throw'` (default): the run rejects with the abort error.
+   * - `'return'`: resolve with `status: 'aborted'` and what the completed
+   *   iterations accumulated. If the abort lands before the first iteration
+   *   completes there is nothing to return, and the run rejects as with
+   *   `'throw'`.
+   *
+   * @default 'throw'
+   */
+  readonly onAbort?: 'throw' | 'return';
+
+  /**
+   * Time source for `metadata.timestamp` on the requests the loop builds
+   * (milliseconds since the epoch). Inject a fixed clock to make runs
+   * reproducible in tests. @default Date.now
+   */
+  readonly clock?: () => number;
+
+  /**
+   * Id source for `metadata.requestId` on the requests the loop builds;
+   * called once per iteration. Inject a counter to make runs reproducible
+   * in tests. @default crypto.randomUUID
+   */
+  readonly generateId?: () => string;
 
   /** Additional request parameters (temperature, maxTokens, ...). */
   readonly parameters?: IRParameters;
@@ -258,6 +379,14 @@ export type ToolProtocolOutcome =
       /** The model answered; the loop ends. `text` overrides the reply text. */
       readonly kind: 'final';
       readonly text?: string;
+      /**
+       * Tool calls made while producing the final answer (for example by a
+       * code snippet that calls tools and then `final()`), so they show up
+       * in the last step's `toolCalls`. Omit when none ran.
+       */
+      readonly calls?: readonly ToolProtocolCall[];
+      /** Results of `calls`, for the last step's `toolResults`. */
+      readonly results?: readonly ToolProtocolResult[];
     }
   | {
       /** Tools ran; feed `messages` back and ask the model again. */
@@ -293,7 +422,10 @@ export interface RunToolsStep {
   /** The model response for this iteration. */
   readonly response: IRChatResponse;
 
-  /** Tool calls the model requested (empty on the final iteration). */
+  /**
+   * Tool calls the model requested. Usually empty on the final iteration;
+   * not when the protocol ran tools while producing the final answer.
+   */
   readonly toolCalls: readonly { id: string; name: string; input: Record<string, unknown> }[];
 
   /** Results fed back to the model. */
@@ -304,13 +436,13 @@ export interface RunToolsStep {
 }
 
 /**
- * Result of a completed tool loop.
+ * Result of a tool loop. Check `status` to see how it ended.
  */
 export interface RunToolsResult {
-  /** Final assistant text. */
+  /** Final assistant text; empty unless `status` is `'completed'`. */
   readonly text: string;
 
-  /** Final model response. */
+  /** The last model response received. */
   readonly response: IRChatResponse;
 
   /** Full conversation including tool calls and results. */
@@ -325,7 +457,7 @@ export interface RunToolsResult {
   /** Summed usage across iterations (when providers report it). */
   readonly totalUsage: IRUsage;
 
-  /** `'completed'` with a final answer, or `'max-denials'` when `maxDenials` cut the loop short (`text` is then empty). */
+  /** How the loop ended; see {@link RunToolsStatus}. `text` is empty unless this is `'completed'`. */
   readonly status: RunToolsStatus;
 
   /** Every call the gate stopped, in order. Empty when no gate is set. */
