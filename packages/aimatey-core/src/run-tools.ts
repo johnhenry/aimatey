@@ -139,6 +139,11 @@ export function createRunTools(
       }
     }
 
+    // An abort during the last allowed iteration is an abort, not a limit
+    if (returnsOnAbort()) {
+      return stopped('aborted');
+    }
+
     if (onMaxIterations === 'return' && steps.length > 0) {
       return stopped('max-iterations');
     }

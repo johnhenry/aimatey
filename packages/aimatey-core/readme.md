@@ -143,7 +143,7 @@ const result = await bridge.runTools({
   onReview: (event) => askHuman(event), // optionally return { action: 'allow' }
   maxDenials: 3,
 });
-result.status; // 'completed' | 'max-denials' (see "How a run ends")
+result.status; // 'completed' | 'max-denials' | ... (see "How a run ends")
 result.denials; // what was stopped, and why
 ```
 

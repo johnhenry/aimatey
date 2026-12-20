@@ -493,6 +493,27 @@ describe('runTools onAbort', () => {
     await expect(run).rejects.toThrow();
   });
 
+  it("reports aborted, not max-iterations, when the abort lands during the last allowed iteration", async () => {
+    const controller = new AbortController();
+    const abortingTool: ToolDefinition = {
+      ...weather,
+      execute: () => {
+        controller.abort(new Error('user cancelled'));
+        return 'sunny';
+      },
+    };
+    const result = await makeBridge(scriptedBackend([callsTool('t1')])).runTools({
+      prompt: 'Go',
+      tools: { get_weather: abortingTool },
+      maxIterations: 1,
+      signal: controller.signal,
+      onAbort: 'return',
+    });
+
+    expect(result.status).toBe('aborted');
+    expect(result.steps).toHaveLength(1);
+  });
+
   it('does not turn an unrelated error into an aborted result', async () => {
     const backend = scriptedBackend([callsTool('t1')], (_request, call) => {
       if (call === 2) {
