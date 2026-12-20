@@ -142,6 +142,20 @@ export function inParamDomain(domain: ParamDomain, value: unknown): value is Par
   return Math.abs(steps - Math.round(steps)) < EPSILON;
 }
 
+/**
+ * The canonical spelling of a legal range value: the exact grid point
+ * `inParamDomain` matched it to. Non-range domains and non-numbers pass
+ * through. A value that is only within tolerance of the grid (`0.1 + 0.2`,
+ * or `0.3000000001`) is stored as the grid point, so what is logged and
+ * applied is always a value the menu offered.
+ */
+export function canonicalParam(domain: ParamDomain, value: ParamValue): ParamValue {
+  if (domain.kind !== 'range' || typeof value !== 'number') {
+    return value;
+  }
+  return tidy(domain.min + Math.round((value - domain.min) / domain.step) * domain.step);
+}
+
 function isEmpty(domain: ParamDomain): boolean {
   return domain.kind === 'enum' ? domain.options.length === 0 : domain.min > domain.max;
 }

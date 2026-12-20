@@ -6,7 +6,7 @@
 
 import { interactionOf, paramsOf } from './catalog.js';
 import { createContext } from './context.js';
-import { domainOf, firstFailing, inParamDomain, roleAllowed } from './resolver.js';
+import { canonicalParam, domainOf, firstFailing, inParamDomain, roleAllowed } from './resolver.js';
 import { deepFreeze } from './serialize.js';
 import type {
   Catalog,
@@ -61,7 +61,7 @@ function declaredParams(
     const value = Object.hasOwn(raw, name) ? raw[name] : undefined;
     const declared = domainOf(catalog, actor, { ...spec, target: undefined }, name, param, null);
     if (inParamDomain(declared, value)) {
-      kept[name] = value;
+      kept[name] = canonicalParam(declared, value);
     }
   }
   return kept;
@@ -131,7 +131,7 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
     if (!inParamDomain(domain, value)) {
       return rejected('param_out_of_domain', name, loggable);
     }
-    params[name] = value;
+    params[name] = canonicalParam(domain, value);
   }
 
   const ctx = createContext(vocabulary, world, actorId, params);
