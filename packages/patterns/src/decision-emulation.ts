@@ -19,6 +19,10 @@
  * `decisionsEmulated: true`, so callers (and escalation logic) can tell it
  * apart from a real decision model.
  *
+ * The chat call is bounded: it carries an output-token limit sized to the
+ * answer (`maxOutputTokens`), can be given a deadline (`timeoutMs`), and
+ * sends `temperature: 0` only to models that accept it (`temperature`).
+ *
  * @module
  */
 
@@ -81,6 +85,58 @@ export interface EmulatedDecisionOptions {
   readonly noul?: 'probability' | 'boolean';
 
   /**
+   * Sampling temperature sent with the chat call. `null` sends none, leaving
+   * the model on its own default -- the setting for a model that rejects the
+   * parameter.
+   *
+   * A temperature is also left out automatically, with a
+   * `parameter-unsupported` warning on the response, when:
+   *
+   * - the chat backend declares `capabilities.supportsTemperature: false`; or
+   * - the chat backend rejects a call with an error that identifies
+   *   `temperature` as the unsupported parameter (some hosted models accept
+   *   only their default). That call is retried once without it, and the
+   *   model is remembered for the life of this adapter, so later calls for
+   *   the same model send none from the start.
+   *
+   * @default 0
+   */
+  readonly temperature?: number | null;
+
+  /**
+   * Output-token limit for the chat call (`parameters.maxTokens`). `null`
+   * sends none.
+   *
+   * The default is sized per request from the questions, and is a ceiling on
+   * a runaway reply rather than a tight fit: 4096 tokens, plus the length of
+   * the longest allowed answer to each question, plus 256 per question when
+   * `includeReasoning` is on. The headroom is deliberate: models that reason
+   * before answering count that reasoning against the same limit. A reply
+   * that is cut off by the limit and cannot be read rejects with a
+   * `ProviderError` that says so.
+   *
+   * @default sized from the questions (see above)
+   */
+  readonly maxOutputTokens?: number | null;
+
+  /**
+   * Deadline for each chat call, in milliseconds. When it passes, the call's
+   * signal is aborted and `decide()` rejects with a `ProviderError` whose
+   * code is `PROVIDER_TIMEOUT` (retryable), without waiting for a backend
+   * that ignores its signal. The caller's own abort is kept distinct: it
+   * rejects with the caller's abort reason (an `AbortError`), never with
+   * `PROVIDER_TIMEOUT`. Time spent queued behind `concurrency` is not
+   * counted. `null` or omitted means no deadline.
+   *
+   * Off by default: a fair deadline differs by orders of magnitude between a
+   * hosted model and a local one loading into memory, and the default
+   * `maxOutputTokens` already bounds how long a reply can run.
+   *
+   * @default no deadline
+   */
+  readonly timeoutMs?: number | null;
+
+  /**
    * Adapter name.
    * @default `${chatBackend.metadata.name}-decisions`
    */
@@ -121,6 +177,10 @@ const JSON_ONLY_INSTRUCTION =
  * `choice` key or score label (exact matches always win) -- and each
  * coercion adds a `response-malformed` warning. Any other answer outside
  * its enum or range rejects with a `ProviderError` naming the question.
+ *
+ * The call sends `temperature: 0` (unless the model does not take one: see
+ * {@link EmulatedDecisionOptions.temperature}), an output-token limit sized
+ * to the questions, and an optional deadline (`timeoutMs`).
  *
  * The `noul` number carries no `minimum` / `maximum` in the schema: several
  * providers' strict structured output rejects numeric bounds, so the range
@@ -168,6 +228,25 @@ export function createEmulatedDecisionBackend(
       isRetryable: false,
     });
   }
+  const temperature = opts.temperature === undefined ? 0 : opts.temperature;
+  if (temperature !== null && !Number.isFinite(temperature)) {
+    throw invalidOption('temperature', 'a finite number or null', opts.temperature);
+  }
+  const maxOutputTokens = opts.maxOutputTokens;
+  if (
+    maxOutputTokens !== undefined &&
+    maxOutputTokens !== null &&
+    !(Number.isInteger(maxOutputTokens) && maxOutputTokens > 0)
+  ) {
+    throw invalidOption('maxOutputTokens', 'a positive integer or null', maxOutputTokens);
+  }
+  const timeoutMs = opts.timeoutMs ?? undefined;
+  if (timeoutMs !== undefined && !(Number.isFinite(timeoutMs) && timeoutMs > 0)) {
+    throw invalidOption('timeoutMs', 'a positive number or null', opts.timeoutMs);
+  }
+  const temperatureDeclaredUnsupported = chat.metadata.capabilities.supportsTemperature === false;
+  /** Per model (by id; '' is the backend's default): call parameters it rejected as unsupported. */
+  const rejectedParams = new Map<string, Set<DroppableParam>>();
   const gate = createGate(opts.concurrency ?? 4);
 
   const metadata: AdapterMetadata = {
@@ -189,9 +268,15 @@ export function createEmulatedDecisionBackend(
     config: { chatBackend: chatName },
   };
 
+  /**
+   * `dropped` lists parameters to leave out because the chat backend refused
+   * them (this call's retry, or an earlier call's memory); otherwise each is
+   * sent unless its option, the backend's declared capabilities say not to.
+   */
   const buildChatRequest = (
-    request: IRDecisionRequest
-  ): { chatRequest: IRChatRequest; warnings: IRWarning[] } => {
+    request: IRDecisionRequest,
+    dropped: ReadonlySet<DroppableParam> = new Set()
+  ): { chatRequest: IRChatRequest; warnings: IRWarning[]; sent: ReadonlySet<DroppableParam> } => {
     const warnings: IRWarning[] = [];
     const images = request.images ?? [];
     const sendImages = multiModal && images.length > 0;
@@ -229,6 +314,48 @@ export function createEmulatedDecisionBackend(
     ];
     const model = request.parameters?.model ?? opts.model;
 
+    const sent = new Set<DroppableParam>();
+    if (temperature !== null) {
+      const rejected = dropped.has('temperature');
+      if (rejected || temperatureDeclaredUnsupported) {
+        warnings.push({
+          category: 'parameter-unsupported',
+          severity: 'info',
+          message: rejected
+            ? `Chat backend '${chatName}' rejected the temperature parameter for ${
+                model ? `model '${model}'` : 'its default model'
+              }; the call was made without it, at the model's own default.`
+            : `Chat backend '${chatName}' declares no temperature support; the call was made without it.`,
+          field: 'parameters.temperature',
+          originalValue: temperature,
+          source: name,
+        });
+      } else {
+        sent.add('temperature');
+      }
+    }
+    let maxTokens =
+      maxOutputTokens === undefined
+        ? defaultMaxOutputTokens(request.questions, includeReasoning)
+        : maxOutputTokens;
+    if (maxTokens !== null) {
+      if (dropped.has('maxTokens')) {
+        warnings.push({
+          category: 'parameter-unsupported',
+          severity: 'info',
+          message: `Chat backend '${chatName}' rejected the output-token limit for ${
+            model ? `model '${model}'` : 'its default model'
+          }; the call was made without one.`,
+          field: 'parameters.maxTokens',
+          originalValue: maxTokens,
+          source: name,
+        });
+        maxTokens = null;
+      } else {
+        sent.add('maxTokens');
+      }
+    }
+
     const chatRequest: IRChatRequest = {
       messages,
       responseFormat: {
@@ -236,21 +363,59 @@ export function createEmulatedDecisionBackend(
         schema: buildSchema(request.questions, includeReasoning, noulMode),
         strict: true,
       },
-      parameters: { temperature: 0, ...(model && { model }) },
+      parameters: {
+        ...(sent.has('temperature') && { temperature: temperature! }),
+        ...(maxTokens !== null && { maxTokens }),
+        ...(model && { model }),
+      },
       metadata: {
         ...request.metadata,
         provenance: { ...request.metadata.provenance, backend: name },
       },
     };
-    return { chatRequest, warnings };
+    return { chatRequest, warnings, sent };
+  };
+
+  /**
+   * One chat call under the deadline. A call the chat backend refuses
+   * because of a parameter it does not support (`temperature`, the
+   * output-token limit) is retried without that parameter; the model is
+   * remembered once a retry succeeds. Each retry drops a parameter that was
+   * actually sent, so there are at most two and never a loop.
+   */
+  const callChat = async (
+    request: IRDecisionRequest,
+    signal: AbortSignal | undefined
+  ): Promise<{ reply: IRChatResponse; warnings: IRWarning[] }> => {
+    const model = request.parameters?.model ?? opts.model ?? '';
+    const dropped = new Set<DroppableParam>(rejectedParams.get(model));
+    const learned: DroppableParam[] = [];
+    for (;;) {
+      const built = buildChatRequest(request, dropped);
+      try {
+        const reply = await withDeadline(chat, built.chatRequest, signal, timeoutMs, name);
+        if (learned.length > 0) {
+          rejectedParams.set(model, new Set([...(rejectedParams.get(model) ?? []), ...learned]));
+        }
+        return { reply, warnings: built.warnings };
+      } catch (error) {
+        const refused = signal?.aborted
+          ? undefined
+          : DROPPABLE_PARAMS.find((param) => built.sent.has(param) && REFUSES[param](error));
+        if (refused === undefined) {
+          throw error;
+        }
+        dropped.add(refused);
+        learned.push(refused);
+      }
+    }
   };
 
   return {
     metadata,
 
     async decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
-      const { chatRequest, warnings: requestWarnings } = buildChatRequest(request);
-      const reply = await gate(() => chat.execute(chatRequest, signal));
+      const { reply, warnings: requestWarnings } = await gate(() => callChat(request, signal));
 
       const { answers, coerced } = parseAnswers(request, reply, includeReasoning, name, noulMode);
 
@@ -313,6 +478,259 @@ export function createEmulatedDecisionBackend(
       healthCheck: (): Promise<boolean> => chat.healthCheck!(),
     }),
   };
+}
+
+// ============================================================================
+// Call parameters: output-token limit, deadline, unsupported temperature
+// ============================================================================
+
+function invalidOption(option: string, expected: string, got: unknown): AdapterError {
+  return new AdapterError({
+    code: ErrorCode.INVALID_REQUEST,
+    message: `createEmulatedDecisionBackend: ${option} must be ${expected}, got ${String(got)}`,
+    isRetryable: false,
+  });
+}
+
+/** Floor of the default output-token limit: room for a model that reasons before it answers. */
+const BASE_OUTPUT_TOKENS = 4096;
+/** Added per question when the reply carries a `reasoning` string. */
+const REASONING_OUTPUT_TOKENS = 256;
+
+/**
+ * Default output-token limit for a request: a ceiling on a runaway reply,
+ * not a fit. The JSON itself is small (a key and a value per question), so
+ * each question adds its name and its longest allowed answer at a
+ * conservative two characters per token, plus punctuation.
+ */
+function defaultMaxOutputTokens(
+  questions: IRDecisionRequest['questions'],
+  includeReasoning: boolean
+): number {
+  let tokens = BASE_OUTPUT_TOKENS;
+  for (const [qName, question] of Object.entries(questions)) {
+    const allowed =
+      question.type === 'choice'
+        ? Object.keys(question.criteria)
+        : question.type === 'score'
+          ? scoreTokens(question.criteria)
+          : ['0.123456'];
+    const longest = allowed.reduce((max, text) => Math.max(max, text.length), 0);
+    tokens += 16 + Math.ceil((qName.length + longest) / 2);
+    if (includeReasoning) {
+      tokens += REASONING_OUTPUT_TOKENS;
+    }
+  }
+  return tokens;
+}
+
+/**
+ * Run one chat call under an optional deadline.
+ *
+ * The deadline aborts the signal the backend is given and rejects on its
+ * own, so a backend that ignores its signal is still abandoned. It rejects
+ * with `PROVIDER_TIMEOUT`; the caller's abort rejects with the caller's
+ * reason, so the two can be told apart.
+ */
+async function withDeadline(
+  chat: BackendAdapter & Required<Pick<BackendAdapter, 'execute'>>,
+  chatRequest: IRChatRequest,
+  signal: AbortSignal | undefined,
+  timeoutMs: number | undefined,
+  backend: string
+): Promise<IRChatResponse> {
+  if (timeoutMs === undefined) {
+    return chat.execute(chatRequest, signal);
+  }
+  signal?.throwIfAborted();
+
+  const controller = new AbortController();
+  let timeoutError: ProviderError | undefined;
+  let onCallerAbort: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const interrupted = new Promise<never>((_, reject) => {
+    onCallerAbort = (): void => {
+      reject(abortReason(signal!));
+      controller.abort(signal!.reason);
+    };
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
+    timer = setTimeout(() => {
+      const cause = new DOMException(
+        `Emulated decision chat call exceeded ${timeoutMs} ms`,
+        'TimeoutError'
+      );
+      timeoutError = new ProviderError({
+        code: ErrorCode.PROVIDER_TIMEOUT,
+        message: `Emulated decision timed out: the chat call did not finish within ${timeoutMs} ms (timeoutMs)`,
+        isRetryable: true,
+        provenance: { backend },
+        cause,
+      });
+      reject(timeoutError);
+      controller.abort(cause);
+    }, timeoutMs);
+  });
+  // Whichever settles second is dropped; neither may surface as unhandled.
+  interrupted.catch(() => undefined);
+  try {
+    // Inside the try: a backend that throws synchronously must still release
+    // the timer and the caller-signal listener.
+    const call = chat.execute(chatRequest, controller.signal);
+    call.catch(() => undefined);
+    return await Promise.race([call, interrupted]);
+  } catch (error) {
+    // A backend that rejects synchronously on abort can win the race with
+    // its own error; what ended the call is still the deadline or the caller.
+    if (timeoutError) {
+      throw timeoutError;
+    }
+    if (signal?.aborted) {
+      throw abortReason(signal);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    if (onCallerAbort) {
+      signal?.removeEventListener('abort', onCallerAbort);
+    }
+  }
+}
+
+function abortReason(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  return reason instanceof Error
+    ? reason
+    : new DOMException('Emulated decision was aborted', 'AbortError');
+}
+
+/**
+ * Whether a chat backend's error says the request was refused because of
+ * its `temperature` parameter.
+ *
+ * Read from what the repo's errors carry, in order of reliability:
+ *
+ * 1. It must be a refusal of the request: HTTP 400 or 422 (`statusCode`),
+ *    or, with no status at all, a validation-class code (`INVALID_REQUEST`,
+ *    `INVALID_PARAMETERS`, `UNSUPPORTED_FEATURE`). Anything else (auth, rate
+ *    limit, 5xx, network) is never retried here.
+ * 2. The provider's structured body names the parameter: `error.param` (or
+ *    `param`) is `temperature` in `details.responseBody`, as OpenAI-shaped
+ *    APIs return; or a `validationDetails` entry's `field` is.
+ * 3. Otherwise the provider's own message (`providerMessage`, else
+ *    `message`) mentions `temperature` together with wording for "not
+ *    accepted". Providers with no machine-readable field leave only this.
+ *
+ * Properties are read by name rather than with `instanceof`: an error built
+ * against another copy of the errors package would fail that check.
+ */
+export function isUnsupportedTemperatureError(error: unknown): boolean {
+  return refusesParameter(error, TEMPERATURE_FIELD, TEMPERATURE_MENTION);
+}
+
+/**
+ * {@link isUnsupportedTemperatureError} for the output-token limit
+ * (`max_tokens`, `max_completion_tokens`, `max_output_tokens`).
+ */
+function isUnsupportedMaxTokensError(error: unknown): boolean {
+  return refusesParameter(error, MAX_TOKENS_FIELD, MAX_TOKENS_MENTION);
+}
+
+type DroppableParam = 'temperature' | 'maxTokens';
+const DROPPABLE_PARAMS: readonly DroppableParam[] = ['temperature', 'maxTokens'];
+const REFUSES: Record<DroppableParam, (error: unknown) => boolean> = {
+  temperature: isUnsupportedTemperatureError,
+  maxTokens: isUnsupportedMaxTokensError,
+};
+
+const TEMPERATURE_FIELD = /^(?:parameters\.)?temperature$/i;
+const TEMPERATURE_MENTION = /\btemperature\b/i;
+const MAX_TOKENS_FIELD =
+  /^(?:parameters\.)?(?:max_?tokens|max_completion_tokens|max_output_tokens|maxOutputTokens)$/i;
+const MAX_TOKENS_MENTION =
+  /\b(?:max_tokens|max_completion_tokens|max_output_tokens|maxTokens|maxOutputTokens)\b/i;
+
+const REFUSAL_WORDING =
+  /unsupported|not supported|does(?:n't| not) support|deprecated|not (?:allowed|permitted|available)|unknown|unrecognized|unexpected|only the default/i;
+
+/**
+ * The provider objects to the parameter's VALUE, not to the parameter:
+ * out of range, too large. Such an error is the caller's to see; retrying
+ * without the parameter would hide a setting they chose.
+ */
+const VALUE_REJECTION_WORDING =
+  /\b(?:between|at most|at least|no more than|no less than|less than|greater than|too (?:large|high|big|small|low)|exceeds?|out of range|must be (?:<|>|\d)|maximum|minimum)\b/i;
+const VALUE_REJECTION_CODE = /above_max|below_min|out_of_range/i;
+
+function refusesParameter(error: unknown, field: RegExp, mention: RegExp): boolean {
+  if (!isRecord(error) && !(error instanceof Error)) {
+    return false;
+  }
+  const e = error as unknown as Record<string, unknown>;
+  const details = isRecord(e.details) ? e.details : {};
+  const httpContext = isRecord(e.httpContext) ? e.httpContext : {};
+
+  const status = [e.statusCode, details.statusCode, httpContext.statusCode].find(
+    (s): s is number => typeof s === 'number'
+  );
+  const refused =
+    status !== undefined
+      ? status === 400 || status === 422
+      : e.code === ErrorCode.INVALID_REQUEST ||
+        e.code === ErrorCode.INVALID_PARAMETERS ||
+        e.code === ErrorCode.UNSUPPORTED_FEATURE;
+  if (!refused) {
+    return false;
+  }
+
+  const bodies = [details.responseBody, httpContext.responseBody].map(parseBody);
+  const inners = bodies.map((body) => (isRecord(body?.error) ? body.error : body));
+  const text = [e.providerMessage, e.message].find(
+    (m): m is string => typeof m === 'string' && m.length > 0
+  );
+
+  // The provider says the value is out of range: not an unsupported parameter.
+  const messages = [text, ...inners.map((i) => i?.message)].filter(
+    (m): m is string => typeof m === 'string'
+  );
+  const codes = inners.map((i) => i?.code).filter((c): c is string => typeof c === 'string');
+  if (
+    codes.some((c) => VALUE_REJECTION_CODE.test(c)) ||
+    messages.some(
+      (m) => mention.test(m) && VALUE_REJECTION_WORDING.test(m) && !REFUSAL_WORDING.test(m)
+    )
+  ) {
+    return false;
+  }
+
+  if (inners.some((inner) => inner && isNamedField(inner.param, field))) {
+    return true;
+  }
+  if (
+    Array.isArray(e.validationDetails) &&
+    e.validationDetails.some((d) => isRecord(d) && isNamedField(d.field, field))
+  ) {
+    return true;
+  }
+  return text !== undefined && mention.test(text) && REFUSAL_WORDING.test(text);
+}
+
+function isNamedField(value: unknown, field: RegExp): boolean {
+  return typeof value === 'string' && field.test(value.trim());
+}
+
+function parseBody(raw: unknown): Record<string, unknown> | undefined {
+  if (isRecord(raw)) {
+    return raw;
+  }
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return isRecord(parsed) ? parsed : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 // ============================================================================
@@ -499,7 +917,14 @@ function parseAnswers(
 ): ParsedAnswers {
   const parsed = extractJSON(replyText(reply));
   if (!isRecord(parsed)) {
-    throw fail(backend, 'Emulated decision reply was not parseable as a JSON object');
+    throw fail(
+      backend,
+      reply.finishReason === 'length'
+        ? `Emulated decision reply was cut off by the output-token limit${
+            reply.usage ? ` after ${reply.usage.completionTokens} tokens` : ''
+          } before it was a complete JSON object; raise maxOutputTokens (a model that reasons before answering spends that limit on its reasoning too)`
+        : 'Emulated decision reply was not parseable as a JSON object'
+    );
   }
   // Tolerate a model that returns the answers object bare, without the wrapper.
   const raw = isRecord(parsed.answers) ? parsed.answers : parsed;

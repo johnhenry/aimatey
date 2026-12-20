@@ -98,8 +98,64 @@ const { answers } = await bridge.decide(ticketText, {
 ```
 
 Options: `model`, `concurrency` (chat calls in flight, default 4), `includeReasoning`, `noul`
-(`'probability'`, the default, or `'boolean'`), `name`,
-`systemPrompt`. Questions become a JSON schema (`choice` -> enum of keys, `score` -> enum of level
+(`'probability'`, the default, or `'boolean'`), `temperature`, `maxOutputTokens`, `timeoutMs`,
+`name`, `systemPrompt`.
+
+The chat call's parameters:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `temperature` | `0` | Sampling temperature. `null` sends none. |
+| `maxOutputTokens` | sized from the questions | Output-token limit (`parameters.maxTokens`). `null` sends none. |
+| `timeoutMs` | no deadline | Deadline for each chat call. `null` is the same as leaving it out. |
+
+- **`temperature`.** Some models accept only their default temperature and answer a request that
+  sets one with a 400. The parameter is left out, with a `parameter-unsupported` warning on the
+  response, when the chat backend declares `capabilities.supportsTemperature: false`, or when the
+  backend rejects a call with an error that identifies `temperature` as the problem. In the second
+  case that call is retried once without it and the model is remembered for the life of the
+  adapter, so only the first decision pays for the extra call. The error is recognised from an HTTP
+  400 / 422 whose body names the parameter (`error.param: "temperature"`, as OpenAI-shaped APIs
+  return), or failing that whose provider message says `temperature` is unsupported;
+  `isUnsupportedTemperatureError(error)` is the check, exported for reuse. Pass `temperature: null`
+  when you already know the model takes none, and no call is wasted. An error about the
+  temperature's *value* (out of range, "must be between 0 and 2") is not a refusal of the parameter
+  and is never retried: it reaches the caller.
+- **`maxOutputTokens`.** The default is a ceiling on a runaway reply, not a tight fit: 4096 tokens,
+  plus the longest allowed answer to each question, plus 256 per question with `includeReasoning`.
+  The headroom is there because a model that reasons before answering spends the same limit on its
+  reasoning. A reply that the limit cuts off before it is complete JSON rejects with a
+  `ProviderError` that names `maxOutputTokens`. A chat backend that refuses the limit itself
+  (`max_tokens` is not supported with this model) gets the same treatment as `temperature`: the call
+  is retried once without it, with a `parameter-unsupported` warning, and the model is remembered.
+  An error about the limit's *value* (too large) is not retried.
+- **`timeoutMs`.** When the deadline passes the chat call's signal is aborted and `decide()` rejects
+  with a `ProviderError` whose `code` is `PROVIDER_TIMEOUT` (retryable), even if the backend ignores
+  its signal. Your own abort signal still works and is kept apart: it rejects with your abort reason
+  (an `AbortError`), never with `PROVIDER_TIMEOUT`. Time spent queued behind `concurrency` does not
+  count. There is no deadline by default: a fair one differs by orders of magnitude between a hosted
+  model and a local one that is still loading, and the token limit already bounds a reply.
+
+```typescript
+const backend = createEmulatedDecisionBackend(chatBackend, {
+  model: 'gpt-6-luna',
+  temperature: null, // this model takes only its default
+  maxOutputTokens: 2000,
+  timeoutMs: 15_000,
+});
+
+try {
+  await backend.decide(request, controller.signal);
+} catch (error) {
+  if (error.code === 'PROVIDER_TIMEOUT') {
+    // the deadline passed
+  } else if (error.name === 'AbortError') {
+    // controller.abort() was called
+  }
+}
+```
+
+Questions become a JSON schema (`choice` -> enum of keys, `score` -> enum of level
 labels, `noul` -> number, or boolean with `noul: 'boolean'`; the number has no `minimum` /
 `maximum` because several providers' strict structured output rejects them, so the range is
 checked when the reply is read). If the chat backend lacks native structured output a JSON-only
