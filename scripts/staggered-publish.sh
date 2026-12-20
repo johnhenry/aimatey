@@ -220,6 +220,14 @@ publish_batch "Tool Protocols" \
 wait_between "$DELAY_BETWEEN_BATCHES"
 
 # ============================================================================
+# BATCH 6e: Interactions (no workspace dependencies)
+# ============================================================================
+publish_batch "Interactions" \
+  "@johnhenry/aimatey-interactions"
+
+wait_between "$DELAY_BETWEEN_BATCHES"
+
+# ============================================================================
 # BATCH 7: HTTP (depends on core, middleware)
 # ============================================================================
 publish_batch "HTTP Adapters" \

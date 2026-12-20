@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- New package `interactions` (`@johnhenry/aimatey-interactions`): a deterministic interaction engine
+  with no model calls and no dependencies. Agents choose from a declared catalog of interactions
+  with bounded parameters; a validator checks each proposal and an append-only event log replays to
+  the same world byte for byte. Includes an availability resolver shaped for `choice` / `score`
+  decision questions, a belief store kept apart from authoritative facts, and a village fixture.
+  See `packages/interactions/readme.md`
 - New package `aimatey-models` (`@johnhenry/aimatey-models`): a data-only model catalog (status with dates
   and successor, recommended defaults, capabilities, context limits, pricing with `pricingAsOf`) with
   `mergeLiveModels`, `successorOf` and `isDeprecated`, a generator, staleness checks, and a weekly

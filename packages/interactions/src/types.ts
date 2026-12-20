@@ -1,0 +1,474 @@
+/**
+ * Types for the interaction engine.
+ *
+ * Two kinds of data live here and they must not be confused:
+ *
+ * - **Definitions** ({@link VocabularySpec}, {@link InteractionSpec}): written
+ *   by the developer, held in code, may contain prose (`description`, labels)
+ *   and functions. They are never persisted.
+ * - **Persisted data** ({@link World}, {@link InteractionEvent},
+ *   {@link Belief}, {@link Effect}): what the event log and the belief store
+ *   hold. Their shapes admit only numbers, booleans and {@link Id}s drawn
+ *   from the declared vocabulary. There is deliberately no `unknown`, no
+ *   nested free-form object and no text field anywhere in them; the runtime
+ *   re-checks every string against the vocabulary at the persistence
+ *   boundary (see `checkEvent` / `checkWorld`).
+ *
+ * @module
+ */
+
+// ============================================================================
+// Scalars
+// ============================================================================
+
+/**
+ * An identifier declared in a {@link Vocabulary} (or built from declared
+ * ones, such as a fact key or a `told_by:<agentId>` source). Lower-case
+ * letters, digits and underscores, starting with a letter, 48 characters
+ * at most.
+ */
+export type Id = string;
+
+/** The only values a fact, a parameter or a metadata entry can hold. */
+export type Scalar = number | boolean | Id;
+
+/** Kinds of entity. `agent` always exists; the rest are declared. */
+export type EntityKind = Id;
+
+// ============================================================================
+// Vocabulary (definition; not persisted)
+// ============================================================================
+
+/** The set of values an attribute, parameter or metadata entry may take. */
+export type ValueDomain =
+  | {
+      readonly kind: 'number';
+      readonly min: number;
+      readonly max: number;
+      /** Reject non-integers. Default `false`. */
+      readonly integer?: boolean;
+    }
+  | { readonly kind: 'boolean' }
+  | { readonly kind: 'enum'; readonly values: readonly Id[] }
+  /** Any declared entity of the given kind. */
+  | { readonly kind: 'entity'; readonly entityKind: EntityKind };
+
+/**
+ * A fact attribute: `attr(subject)` or, with `object`, `attr(subject, object)`.
+ * A fact that was never set reads as `default`.
+ */
+export interface AttributeSpec {
+  readonly subject: EntityKind;
+  readonly object?: EntityKind;
+  readonly value: ValueDomain;
+  readonly default: Scalar;
+}
+
+/** A claim agents can hold beliefs about. */
+export interface ClaimSpec {
+  /** Kind of entity the claim is about. */
+  readonly subject: EntityKind;
+  /** Developer-facing text; never persisted. */
+  readonly description?: string;
+}
+
+/**
+ * Metadata callers may attach to an event. `digest` is a lower-case hex
+ * string of 8 to 128 characters (a context hash, say); a model identifier
+ * is an `enum` of the identifiers the caller declares.
+ */
+export type MetadataSpec =
+  | { readonly kind: 'enum'; readonly values: readonly Id[] }
+  | { readonly kind: 'number' }
+  | { readonly kind: 'boolean' }
+  | { readonly kind: 'digest' };
+
+export interface AgentSpec {
+  readonly role: Id;
+}
+
+/** What {@link defineVocabulary} takes. */
+export interface VocabularySpec {
+  readonly roles: readonly Id[];
+  readonly agents: Readonly<Record<Id, AgentSpec>>;
+  /** Non-agent entities by kind, e.g. `{ item: ['bread'], place: ['square'] }`. */
+  readonly entities?: Readonly<Record<EntityKind, readonly Id[]>>;
+  readonly attributes?: Readonly<Record<Id, AttributeSpec>>;
+  readonly claims?: Readonly<Record<Id, ClaimSpec>>;
+  /**
+   * Belief sources besides `told_by:<agentId>`, which always exists.
+   * Default `['witnessed', 'player_statement']`.
+   */
+  readonly sources?: readonly Id[];
+  readonly metadata?: Readonly<Record<Id, MetadataSpec>>;
+  /** Display labels for ids, used when building menus. Never persisted. */
+  readonly labels?: Readonly<Record<Id, string>>;
+}
+
+/** A validated, frozen vocabulary. Build one with {@link defineVocabulary}. */
+export interface Vocabulary {
+  readonly roles: readonly Id[];
+  readonly agents: Readonly<Record<Id, AgentSpec>>;
+  /** Every entity kind, `agent` included, with its ids in declaration order. */
+  readonly entities: Readonly<Record<EntityKind, readonly Id[]>>;
+  readonly attributes: Readonly<Record<Id, AttributeSpec>>;
+  readonly claims: Readonly<Record<Id, ClaimSpec>>;
+  readonly sources: readonly Id[];
+  readonly metadata: Readonly<Record<Id, MetadataSpec>>;
+  readonly labels: Readonly<Record<Id, string>>;
+}
+
+// ============================================================================
+// World and beliefs (persisted)
+// ============================================================================
+
+/**
+ * Where a belief came from: a declared source (`witnessed`,
+ * `player_statement`, ...) or `told_by:<agentId>`.
+ */
+export type BeliefSource = Id;
+
+/**
+ * One thing one agent believes. Beliefs are kept per source, so the same
+ * agent can hold "the elder told me X" and "I saw not-X" at once.
+ */
+export interface Belief {
+  readonly claim: Id;
+  readonly subject: Id;
+  /** `true`: the agent believes the claim holds; `false`: that it does not. */
+  readonly holds: boolean;
+  readonly source: BeliefSource;
+  /** 0..1 */
+  readonly confidence: number;
+  /** Virtual time the belief was last written. */
+  readonly at: number;
+}
+
+/**
+ * The whole simulation state. `facts` is authoritative; `beliefs` is what
+ * agents think, and nothing in the engine ever copies one into the other
+ * except through an interaction's declared effects.
+ */
+export interface World {
+  /** Sequence number of the last event applied (0 before any). */
+  readonly seq: number;
+  /** Virtual time of the last event applied. */
+  readonly time: number;
+  /** Fact key (`attr/subject` or `attr/subject/object`) to value. */
+  readonly facts: Readonly<Record<string, Scalar>>;
+  /** Agent id, then belief key (`claim/subject/source`), to belief. */
+  readonly beliefs: Readonly<Record<Id, Readonly<Record<string, Belief>>>>;
+}
+
+/** A fact given to {@link createWorld}. */
+export interface FactInput {
+  readonly attr: Id;
+  readonly subject: Id;
+  readonly object?: Id;
+  readonly value: Scalar;
+}
+
+/** A belief given to {@link createWorld}. */
+export interface BeliefInput {
+  readonly agent: Id;
+  readonly claim: Id;
+  readonly subject: Id;
+  /** Default `true`. */
+  readonly holds?: boolean;
+  readonly source: BeliefSource;
+  readonly confidence: number;
+}
+
+// ============================================================================
+// Effects (persisted inside events)
+// ============================================================================
+
+/** The primitive state changes an interaction can produce. */
+export type Effect =
+  | {
+      readonly op: 'set';
+      readonly attr: Id;
+      readonly subject: Id;
+      readonly object?: Id;
+      readonly value: Scalar;
+    }
+  | {
+      readonly op: 'add';
+      readonly attr: Id;
+      readonly subject: Id;
+      readonly object?: Id;
+      readonly delta: number;
+    }
+  | {
+      readonly op: 'believe';
+      readonly agent: Id;
+      readonly claim: Id;
+      readonly subject: Id;
+      readonly holds: boolean;
+      readonly source: BeliefSource;
+      readonly confidence: number;
+    }
+  | {
+      readonly op: 'forget';
+      readonly agent: Id;
+      readonly claim: Id;
+      readonly subject: Id;
+      /** Omit to drop the belief from every source. */
+      readonly source?: BeliefSource;
+    };
+
+// ============================================================================
+// Interactions (definition; not persisted)
+// ============================================================================
+
+/** A parameter value: an enumerated id or a number. Never free text. */
+export type ParamValue = Id | number;
+
+export type Params = Readonly<Record<Id, ParamValue>>;
+
+/** Read access to the world for predicates, narrowing functions and effects. */
+export interface InteractionContext {
+  readonly world: World;
+  readonly vocabulary: Vocabulary;
+  readonly actor: Id;
+  /** The actor's declared role. */
+  readonly role: Id;
+  /**
+   * Parameters chosen so far. Complete in `constraints` and `effects`;
+   * possibly partial in `narrow`; empty in `preconditions`.
+   */
+  readonly params: Params;
+  /** Authoritative fact (its default when unset). */
+  fact(attr: Id, subject: Id, object?: Id): Scalar;
+  /** Numeric fact; throws if the attribute is not numeric. */
+  num(attr: Id, subject: Id, object?: Id): number;
+  /** Boolean fact; throws if the attribute is not boolean. */
+  flag(attr: Id, subject: Id, object?: Id): boolean;
+  /** The actor's own view of a claim. Other agents' beliefs are not visible. */
+  belief(claim: Id, subject: Id): BeliefAssessment;
+  /** A parameter as an id; throws if it is absent or numeric. */
+  id(param: Id): Id;
+  /** A parameter as a number; throws if it is absent or an id. */
+  number(param: Id): number;
+}
+
+/** A named pure predicate. `code` is the rejection detail when it fails. */
+export interface Predicate {
+  readonly code: Id;
+  readonly test: (ctx: InteractionContext) => boolean;
+}
+
+/**
+ * A bounded parameter. `narrow` may only shrink the declared domain: values
+ * it returns that are outside the declaration are discarded.
+ */
+export type ParamSpec =
+  | {
+      readonly kind: 'enum';
+      readonly values: readonly Id[];
+      readonly description?: string;
+      readonly narrow?: (ctx: InteractionContext) => readonly Id[];
+    }
+  | {
+      readonly kind: 'entity';
+      readonly entityKind: EntityKind;
+      readonly description?: string;
+      readonly narrow?: (ctx: InteractionContext) => readonly Id[];
+    }
+  | {
+      readonly kind: 'range';
+      readonly min: number;
+      readonly max: number;
+      /** Grid spacing from `min`. Default 1. */
+      readonly step?: number;
+      readonly description?: string;
+      readonly narrow?: (ctx: InteractionContext) => { readonly min: number; readonly max: number };
+    };
+
+export interface InteractionSpec {
+  readonly id: Id;
+  /** Shown to whoever picks from the menu. Never persisted. */
+  readonly description: string;
+  /** Roles allowed to perform it. Omit for any role. */
+  readonly actor?: { readonly roles?: readonly Id[] };
+  /**
+   * Declares an implicit first parameter named `target`: another agent,
+   * optionally restricted by role.
+   */
+  readonly target?: {
+    readonly roles?: readonly Id[];
+    /** Default `false`. */
+    readonly allowSelf?: boolean;
+    readonly description?: string;
+    readonly narrow?: (ctx: InteractionContext) => readonly Id[];
+  };
+  /**
+   * Further parameters, resolved in declaration order: a `narrow` function
+   * sees the values chosen for the parameters before it.
+   */
+  readonly params?: Readonly<Record<Id, ParamSpec>>;
+  /** Gate availability. Evaluated with no parameters. */
+  readonly preconditions?: readonly Predicate[];
+  /** Gate a concrete proposal. Evaluated with every parameter set. */
+  readonly constraints?: readonly Predicate[];
+  /** Pure: the state changes this interaction makes. */
+  readonly effects: (ctx: InteractionContext) => readonly Effect[];
+}
+
+/** A validated set of interactions over one vocabulary. */
+export interface Catalog {
+  readonly vocabulary: Vocabulary;
+  readonly interactions: Readonly<Record<Id, InteractionSpec>>;
+  /** Interaction ids in declaration order. */
+  readonly order: readonly Id[];
+}
+
+// ============================================================================
+// Resolver output
+// ============================================================================
+
+export interface Option {
+  readonly id: Id;
+  readonly label: string;
+}
+
+/**
+ * The legal values of one parameter right now.
+ *
+ * - `enum`: maps to a `choice` question (`options` are its option ids and
+ *   labels).
+ * - `range`: maps to a `score` question (`min..max` on a `step` grid; see
+ *   `toScoreQuestion` for the level list). Empty when `min > max`.
+ *
+ * `final` is `true` when the domain is exact for the choices made so far.
+ * It is `false` for a parameter that sits after one not chosen yet: its
+ * `narrow` function has not run, and the declared domain is shown instead.
+ */
+export type ParamDomain =
+  | {
+      readonly name: Id;
+      readonly kind: 'enum';
+      readonly label: string;
+      readonly options: readonly Option[];
+      readonly final: boolean;
+    }
+  | {
+      readonly name: Id;
+      readonly kind: 'range';
+      readonly label: string;
+      readonly min: number;
+      readonly max: number;
+      readonly step: number;
+      readonly final: boolean;
+    };
+
+export interface AvailableInteraction {
+  readonly id: Id;
+  readonly label: string;
+  /**
+   * Parameters in the order they must be chosen. A later parameter's
+   * domain can depend on an earlier choice: ask `paramDomains` again with
+   * the values chosen so far.
+   */
+  readonly params: readonly ParamDomain[];
+}
+
+/** Everything `actorId` may do in the world as of `seq`. */
+export interface Menu {
+  readonly actorId: Id;
+  /** `world.seq` the menu was computed at; pass it back as `expectSeq`. */
+  readonly seq: number;
+  readonly interactions: readonly AvailableInteraction[];
+}
+
+// ============================================================================
+// Proposals and verdicts
+// ============================================================================
+
+/** What an agent (or anything else) submits. Treated as untrusted input. */
+export interface Proposal {
+  readonly actorId: Id;
+  readonly interactionId: Id;
+  readonly params?: Readonly<Record<string, unknown>>;
+  /**
+   * The `world.seq` the proposer decided against. When given and the
+   * world has moved on, the proposal is rejected as `stale_world`.
+   */
+  readonly expectSeq?: number;
+}
+
+export type RejectionReason =
+  | 'malformed_proposal'
+  | 'unknown_actor'
+  | 'unknown_interaction'
+  | 'stale_world'
+  | 'role_not_allowed'
+  | 'precondition_failed'
+  | 'unknown_param'
+  | 'missing_param'
+  | 'param_out_of_domain'
+  | 'constraint_failed'
+  | 'invalid_effect';
+
+export type Verdict =
+  | { readonly status: 'accepted' }
+  | {
+      readonly status: 'rejected';
+      readonly reason: RejectionReason;
+      /** The predicate code or parameter name involved, when there is one. */
+      readonly detail?: Id;
+    };
+
+/** A verdict plus what the validator worked out on the way. */
+export interface Validation {
+  readonly verdict: Verdict;
+  /** Normalized parameters (in declaration order) when accepted. */
+  readonly params: Params;
+  /** Effects to apply when accepted; empty otherwise. */
+  readonly effects: readonly Effect[];
+}
+
+// ============================================================================
+// Events (persisted)
+// ============================================================================
+
+export type MetadataValue = number | boolean | Id;
+
+export type EventMetadata = Readonly<Record<Id, MetadataValue>>;
+
+/**
+ * One entry of the append-only log. Rejected proposals are logged too, with
+ * no effects; whatever in them was not a declared id or an in-domain value
+ * is dropped (`actor`/`interaction` become `null`, bad parameters are
+ * omitted) so that nothing an agent made up reaches the log.
+ */
+export interface InteractionEvent {
+  readonly seq: number;
+  readonly id: Id;
+  /** Virtual time from the injected clock. */
+  readonly at: number;
+  readonly actor: Id | null;
+  readonly interaction: Id | null;
+  readonly params: Params;
+  readonly verdict: Verdict;
+  readonly effects: readonly Effect[];
+  readonly meta?: EventMetadata;
+}
+
+// ============================================================================
+// Beliefs (derived)
+// ============================================================================
+
+/** How one agent's beliefs about one claim add up. */
+export interface BeliefAssessment {
+  /** Highest confidence among beliefs that the claim holds (0 if none). */
+  readonly support: number;
+  /** Highest confidence among beliefs that it does not (0 if none). */
+  readonly oppose: number;
+  /** `support - oppose`, in -1..1. */
+  readonly net: number;
+  /** Both sides are present. */
+  readonly conflicted: boolean;
+  /** The beliefs considered, in stable (key) order. */
+  readonly beliefs: readonly Belief[];
+}
