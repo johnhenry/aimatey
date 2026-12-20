@@ -49,6 +49,9 @@ export default defineConfig({
 
       // Integration patterns
       '@johnhenry/aimatey-patterns': path.resolve(__dirname, 'packages/patterns/src'),
+
+      // Deterministic interaction engine
+      '@johnhenry/aimatey-interactions': path.resolve(__dirname, 'packages/interactions/src'),
     },
   },
   test: {
