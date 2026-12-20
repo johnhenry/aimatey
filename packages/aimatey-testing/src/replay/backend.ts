@@ -23,7 +23,7 @@ import type {
   IRStreamChunk,
   JsonValue,
 } from '@johnhenry/aimatey-types';
-import { canonicalJson, canonicalize, sha256Hex } from './canonical.js';
+import { canonicalJson, canonicalize, setOwn, sha256Hex } from './canonical.js';
 import type { ReplayKind, ReplayRecording, ReplaySerializedError, ReplayStore } from './store.js';
 import { createMemoryReplayStore } from './store.js';
 
@@ -307,14 +307,28 @@ function buildSecretMatcher(extra: readonly (string | RegExp)[]): (key: string) 
     });
 }
 
-function redactKeys(value: JsonValue, isSecret: (key: string) => boolean): JsonValue {
+function redactKeys(
+  value: JsonValue,
+  isSecret: (key: string) => boolean,
+  namedMap?: string
+): JsonValue {
   if (Array.isArray(value)) {
     return value.map((item) => redactKeys(item, isSecret));
   }
   if (typeof value === 'object' && value !== null) {
     const out: { [key: string]: JsonValue } = {};
     for (const [key, item] of Object.entries(value)) {
-      out[key] = isSecret(key) && item !== null ? REDACTED : redactKeys(item, isSecret);
+      if (key === namedMap && typeof item === 'object' && item !== null && !Array.isArray(item)) {
+        // The keys of this map are names the caller chose (a decision's
+        // question names), not credentials: redact inside each entry only.
+        const named: { [name: string]: JsonValue } = {};
+        for (const [name, entry] of Object.entries(item)) {
+          setOwn(named, name, redactKeys(entry, isSecret));
+        }
+        setOwn(out, key, named);
+        continue;
+      }
+      setOwn(out, key, isSecret(key) && item !== null ? REDACTED : redactKeys(item, isSecret));
     }
     return out;
   }
@@ -414,6 +428,25 @@ function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   );
 }
 
+/** Wait `ms`, rejecting early (with the abort reason) if `signal` aborts. */
+function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      try {
+        signal?.throwIfAborted();
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function serializeError(error: unknown): ReplaySerializedError {
   if (typeof error !== 'object' || error === null) {
     return { name: 'Error', message: String(error) };
@@ -488,15 +521,30 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
   const stats = { replayed: 0, recorded: 0, misses: 0 };
   /** Per hash: how many calls have been claimed so far. */
   const cursors = new Map<string, number>();
-  /** Per hash: the sequence this backend is writing (record / auto). */
-  const sessions = new Map<string, ReplayRecording[]>();
+  /**
+   * Per hash: what this backend is writing (record / auto). `base` is what
+   * the store already held (auto only); `live` holds new recordings by call
+   * index, so the stored order is call order whatever order calls finish in.
+   */
+  const sessions = new Map<
+    string,
+    { readonly base: readonly ReplayRecording[]; readonly live: Map<number, ReplayRecording> }
+  >();
   /** Serializes cursor claims so identical concurrent calls keep call order. */
   let claimTail: Promise<unknown> = Promise.resolve();
   /** Serializes store writes. */
   let writeTail: Promise<unknown> = Promise.resolve();
 
   const clean = (value: unknown, kind: ReplayKind, part: ReplayPart): JsonValue => {
-    const redacted = redactKeys(canonicalize(value), isSecret);
+    const namedMap =
+      kind !== 'decide'
+        ? undefined
+        : part === 'request'
+          ? 'questions'
+          : part === 'response'
+            ? 'answers'
+            : undefined;
+    const redacted = redactKeys(canonicalize(value), isSecret, namedMap);
     return options.redact ? canonicalize(options.redact(redacted, { kind, part })) : redacted;
   };
 
@@ -545,8 +593,10 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
     if (mode === 'record') {
       return undefined;
     }
-    // In auto mode, recordings appended by this backend live in `sessions`.
-    const sequence = sessions.get(call.hash) ?? (await store.get(call.hash)) ?? [];
+    // In auto mode the session's `base` is what the store held when this
+    // backend started writing; recordings it appends are never looked up
+    // again (call indexes only move forward).
+    const sequence = sessions.get(call.hash)?.base ?? (await store.get(call.hash)) ?? [];
     let recording = sequence[call.index];
     if (!recording && mode === 'replay' && onExhausted === 'last') {
       recording = sequence[sequence.length - 1];
@@ -576,17 +626,32 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
 
   const save = (call: Claim, outcome: Omit<ReplayRecording, 'kind' | 'request'>): Promise<void> => {
     const write = writeTail.then(async () => {
-      let sequence = sessions.get(call.hash);
-      if (!sequence) {
-        sequence = mode === 'auto' ? [...((await store.get(call.hash)) ?? [])] : [];
-        sessions.set(call.hash, sequence);
+      let session = sessions.get(call.hash);
+      if (!session) {
+        session = {
+          base: mode === 'auto' ? [...((await store.get(call.hash)) ?? [])] : [],
+          live: new Map(),
+        };
+        sessions.set(call.hash, session);
       }
-      sequence.push({ kind: call.kind, request: call.request, ...outcome });
+      session.live.set(call.index, { kind: call.kind, request: call.request, ...outcome });
       stats.recorded += 1;
-      await store.set(call.hash, sequence);
+      const ordered = [...session.live.entries()].sort(([a], [b]) => a - b).map(([, r]) => r);
+      await store.set(call.hash, [...session.base, ...ordered]);
     });
     writeTail = write.catch(() => undefined);
     return write;
+  };
+
+  /**
+   * A call that went to the wrapped backend but left nothing in the store
+   * (it failed, or was aborted) gives its slot back, so the next identical
+   * call is paired with the recording that will actually sit at that slot.
+   */
+  const release = (call: Claim): void => {
+    if (cursors.get(call.hash) === call.index + 1) {
+      cursors.set(call.hash, call.index);
+    }
   };
 
   const revive = (error: ReplaySerializedError, call: Claim): unknown =>
@@ -620,6 +685,8 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
     } catch (error) {
       if (recordErrors && !isAbort(error, signal)) {
         await save(call, { error: cleanError(error, kind) });
+      } else {
+        release(call);
       }
       throw error;
     }
@@ -640,7 +707,7 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
     if (recording) {
       for (const chunk of recording.chunks ?? []) {
         if (chunkDelay > 0) {
-          await new Promise((resolve) => setTimeout(resolve, chunkDelay));
+          await pause(chunkDelay, signal);
         }
         signal?.throwIfAborted();
         yield copyOut<IRStreamChunk>(chunk);
@@ -656,6 +723,7 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
     }
     const chunks: JsonValue[] = [];
     let settled = false;
+    let saved = false;
     try {
       for await (const chunk of live(request, signal)) {
         const stored = clean(chunk, 'stream', 'chunk');
@@ -664,11 +732,13 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
       }
       settled = true;
       await save(call, { chunks });
+      saved = true;
     } catch (error) {
       if (!settled) {
         settled = true;
         if (recordErrors && !isAbort(error, signal)) {
           await save(call, { chunks, error: cleanError(error, 'stream') });
+          saved = true;
         }
       }
       throw error;
@@ -677,6 +747,10 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
       // that stops at the same point sees the same chunks.
       if (!settled && !signal?.aborted && chunks.length > 0) {
         await save(call, { chunks });
+        saved = true;
+      }
+      if (!saved) {
+        release(call);
       }
     }
   };

@@ -26,6 +26,19 @@ function bytesToBase64(bytes: Uint8Array): string {
   return out;
 }
 
+/**
+ * Assign an own enumerable property. Plain assignment would turn a
+ * `"__proto__"` key into a prototype change and silently drop it.
+ */
+export function setOwn(target: object, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 function isAbortSignal(value: object): boolean {
   return typeof AbortSignal !== 'undefined' && value instanceof AbortSignal;
 }
@@ -109,7 +122,7 @@ function walk(value: unknown, seen: Set<object>): JsonValue | undefined {
     for (const [key, item] of entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
       const converted = walk(item, seen);
       if (converted !== undefined) {
-        out[key] = converted;
+        setOwn(out, key, converted);
       }
     }
     return out;
