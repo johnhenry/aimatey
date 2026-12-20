@@ -2,7 +2,7 @@
 #
 # Staggered Publish Script for aimatey Monorepo
 #
-# Publishes all 26 packages to npm in dependency order with delays
+# Publishes all 28 packages to npm in dependency order with delays
 # to avoid rate limiting.
 #
 # Usage:

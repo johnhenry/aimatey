@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-interactions.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-interactions)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-interactions.svg)](LICENSE)
 
-> **Note:** New in the `@johnhenry` scope; there is no earlier unscoped name. Not published yet.
+> **Note:** New in the `@johnhenry` scope; there is no earlier unscoped name.
 
 A deterministic interaction engine for the [aimatey](https://github.com/johnhenry/aimatey)
 Universal AI Adapter System. Agents (NPCs, say) may only choose from a declared catalog of
@@ -126,6 +126,8 @@ anything else:
 - `{ kind: 'enum', values }`: one of the listed ids.
 - `{ kind: 'entity', entityKind }`: one declared entity of that kind.
 - `{ kind: 'range', min, max, step? }`: a number on the grid `min, min + step, ...` up to `max`.
+  `step` must be at least `1e-9`. A proposed value within float noise of a grid point (`0.1 + 0.2`) is
+  accepted and stored as the grid point (`0.3`).
 
 Each may carry `narrow(ctx)`, which sees the parameters chosen before it and can only shrink the
 declared domain (values it returns from outside the declaration are discarded).
@@ -174,6 +176,7 @@ data; they do not call anything:
 ```typescript
 import { toChoiceQuestion, toParamQuestion, fromScoreAnswer } from '@johnhenry/aimatey-interactions';
 
+// On a fresh engine from the quick start, before the tips above (Wren has 3 coins).
 const menu = engine.available('wren');
 toChoiceQuestion(menu, 'What does Wren do?');
 // { type: 'choice', instructions: 'What does Wren do?', criteria: { tip: 'Give a few coins.' } }
@@ -188,7 +191,7 @@ if (amount.kind === 'range') fromScoreAnswer(amount, 1.4); // 2
 
 A range with more than ten grid points is offered at ten evenly spread levels (`scoreLevels`).
 `toParamQuestion` returns `null` when there is nothing to ask (an empty domain, or a range with one
-legal value). There is no `noul` mapping yet, because there is no boolean parameter kind.
+legal value). There is no boolean question mapping yet, because there is no boolean parameter kind.
 
 ## Verdicts
 
