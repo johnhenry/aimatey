@@ -146,7 +146,7 @@ Almost every provider speaks the same System One request shape, so aimatey has o
 | `TogetherAIBackendAdapter` | chat-completions letter protocol | **Not System One**: one call per question, the model answers a letter A to X; probabilities from `top_logprobs`. `noul` and `score` are emulated, each with a warning | choice native | no | 2 to 24 options |
 | `SystemOneBackendAdapter` | your `baseURL` | any server that speaks System One; pick `dialect`: `'systemone'`, `'openrouter'`, `'vercel-evaluate'`, or `'cloudflare'` | configurable | configurable | configurable |
 | `LayaBackendAdapter` (`@johnhenry/aimatey-native-laya`) | on-device ONNX (`@receptron/laya`) | no network; one session, so concurrency 1 | choice, score, noul | no | about 20 options, 10 levels, 512 state tokens (English) |
-| `createEmulatedDecisionBackend(chat)` (`@johnhenry/aimatey-patterns`) | any chat backend | one structured-output call; no probabilities; `reasoning` optional; `decisionsEmulated: true` | choice, score, noul | if the chat backend is multimodal | the chat model's |
+| `createEmulatedDecisionBackend(chat)` (`@johnhenry/aimatey-patterns`) | any chat backend | one structured-output call; no probabilities; a `noul` value is the model's self-reported probability (`noul: 'boolean'` for a hard 0/1); `reasoning` optional; `decisionsEmulated: true` | choice, score, noul | if the chat backend is multimodal | the chat model's |
 
 The generic adapter covers self-hosted Kev, Strands Decider, `laya[serve]` and Nimble servers, Vercel AI Gateway (`baseURL: 'https://ai-gateway.vercel.sh/typesafe/v1'`), and OpenAI Decisions once its schema is public. OpenAI's Decisions API (invite-only as of 2026-09-29) has a dialect slot only; there is no OpenAI decision frontend or adapter yet.
 
@@ -278,6 +278,27 @@ bridge.useDecision(
   })
 );
 ```
+
+`createEscalatingDecisionBackend(tiers, { policy })` is the backend form, for more than two stages or per-question escalation. Each tier is asked only the questions still open; an answer the policy accepts is final and the rest go on. Because it is a backend, `Bridge.decide()`, `decideBatch()` and `createDecisionGate()` use it unchanged.
+
+```typescript
+import { createEscalatingDecisionBackend, createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
+
+const backend = createEscalatingDecisionBackend(
+  [smallDecisionBackend, createEmulatedDecisionBackend(chatBackend, { model: 'gpt-4o' })],
+  {
+    policy: {
+      choice: { minTopProbability: 0.7, minMargin: 0.2 },
+      score: { minConfidence: 0.3 },
+      noul: { uncertainBand: [0.3, 0.7] },
+    },
+  }
+);
+const res = await new Bridge(frontend, backend).decide(ticket, questions);
+res.metadata.custom.decisionTiers.answeredBy.department; // { tier, backend, model, confident }
+```
+
+The policy has no default numbers. `choice` escalates on a low top probability, a small margin between the top two, or low `confidence`; `score` on a low top probability or `confidence`; `noul` on a value inside `uncertainBand`; `shouldEscalate(context)` has the final say per answer. A threshold the answer carries no signal for escalates unless `whenUnavailable: 'accept'`. `scope: 'request'` sends every question on when any is uncertain. A tier that throws is passed over (`onTierError: 'throw'` rejects instead); an abort always rejects. `metadata.custom.decisionTiers` records which tier answered each question and what each tier that ran was asked, answered and left uncertain; `usage` is the sum over those tiers. The [patterns readme](https://github.com/johnhenry/aimatey/blob/main/packages/patterns/readme.md) has the full reference.
 
 `decisionBands(answer, { act, review })` sorts one answer into `'act'`, `'review'` or `'escalate'`. **Pick the thresholds from your own `calibrationReport()`**, not from defaults: there are deliberately no built-in numbers.
 
