@@ -400,7 +400,8 @@ describe('interactions: validator', () => {
       [{ actorId: 'wren', interactionId: '__proto__' }, 'unknown_interaction'],
       [{ actorId: 'wren', interactionId: 'wait', expectSeq: 3 }, 'stale_world'],
       [{ actorId: 'wren', interactionId: 'bake' }, 'role_not_allowed'],
-      [{ actorId: 'mira', interactionId: 'request_access' }, 'missing_param', 'target'],
+      // No keeper is near enough to ask: nothing could be supplied for `target`.
+      [{ actorId: 'mira', interactionId: 'request_access' }, 'param_out_of_domain', 'target'],
       [
         { actorId: 'tomas', interactionId: 'request_access' },
         'precondition_failed',
