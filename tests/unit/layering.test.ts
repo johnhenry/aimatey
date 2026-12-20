@@ -42,4 +42,8 @@ describe('package layering', () => {
     const deps = dependenciesOf('mcp');
     expect(Object.keys(deps)).toEqual(['@johnhenry/aimatey-types']);
   });
+
+  it('aimatey-interactions has no runtime dependencies (deterministic core, no model code)', () => {
+    expect(Object.keys(dependenciesOf('interactions'))).toEqual([]);
+  });
 });

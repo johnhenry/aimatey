@@ -2,7 +2,7 @@
 #
 # Staggered Publish Script for aimatey Monorepo
 #
-# Publishes all 26 packages to npm in dependency order with delays
+# Publishes all 28 packages to npm in dependency order with delays
 # to avoid rate limiting.
 #
 # Usage:
@@ -216,6 +216,14 @@ wait_between "$DELAY_BETWEEN_BATCHES"
 # ============================================================================
 publish_batch "Tool Protocols" \
   "@johnhenry/aimatey-tool-protocols"
+
+wait_between "$DELAY_BETWEEN_BATCHES"
+
+# ============================================================================
+# BATCH 6e: Interactions (no workspace dependencies)
+# ============================================================================
+publish_batch "Interactions" \
+  "@johnhenry/aimatey-interactions"
 
 wait_between "$DELAY_BETWEEN_BATCHES"
 
