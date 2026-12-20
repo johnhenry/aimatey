@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- New package `simulation` (`@johnhenry/aimatey-simulation`): runs many agents over one
+  `aimatey-interactions` engine. A virtual clock, declarative model-free routines, and a seeded
+  scheduler that hands out model turns through an injected callback within per-tick,
+  per-agent-per-day and total budgets, with a no-starvation ordering. Same seed and same turn
+  behaviour give a byte-identical event log. Calls no model; depends only on `aimatey-interactions`.
+  See `packages/simulation/readme.md`
 - New package `interactions` (`@johnhenry/aimatey-interactions`): a deterministic interaction engine
   with no model calls and no dependencies. Agents choose from a declared catalog of interactions
   with bounded parameters; a validator checks each proposal and an append-only event log replays to
