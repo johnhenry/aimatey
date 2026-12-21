@@ -499,7 +499,7 @@ describe('runTools onAbort', () => {
     await expect(run).rejects.toThrow();
   });
 
-  it("reports aborted, not max-iterations, when the abort lands during the last allowed iteration", async () => {
+  it('reports aborted, not max-iterations, when the abort lands during the last allowed iteration', async () => {
     const controller = new AbortController();
     const abortingTool: ToolDefinition = {
       ...weather,
