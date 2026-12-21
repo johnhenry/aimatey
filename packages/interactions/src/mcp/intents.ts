@@ -48,9 +48,10 @@ export const MCP_RESULT_PARAMS = {
  *
  * - `started`: written just before the call is made. Not final.
  * - `ok`: the tool returned a final result without `isError`.
- * - `failed`: the tool returned `isError`, the client threw, the server
- *   could not be asked what the tool does, or the result was not final (a
- *   task handle or an `input_required` round).
+ * - `failed`: the tool returned `isError`, the client threw, or the result
+ *   was not final (a task handle or an `input_required` round). A server
+ *   that could not be asked what the tool does is not a `failed`: the
+ *   intent stays pending and is retried by the next flush.
  * - `timed_out`: no answer within the timeout.
  * - `aborted`: the caller's `AbortSignal` fired during the call.
  * - `in_doubt`: a `started` mark was found with nothing after it (the host

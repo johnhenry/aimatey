@@ -82,6 +82,20 @@ export interface InteractionMcpOptions {
    */
   readonly observe?: 'own' | 'all';
   /**
+   * With `observe: 'own'`, keep the `events` tool from telling how long the
+   * whole log is. Default `false`, which keeps the exact paging hints.
+   *
+   * On, an answer has no `seq`; `nextAfter` is the `seq` of the last event
+   * returned (the caller's `after` when the page is empty) instead of the
+   * log position scanned up to; and `more` is true only when a further event
+   * the caller may see exists, not when anything at all follows. The caller
+   * still sees the `seq` of each of its own events, so gaps between them
+   * show how many other events there were; and `available`, `param_domains`,
+   * `state` and `propose` still answer with the log's `seq`, because
+   * `expectSeq` needs it. Ignored with `observe: 'all'`.
+   */
+  readonly hideLogLength?: boolean;
+  /**
    * Called for every proposal after the input check and before the engine.
    * Return `false` to refuse; the refusal is a tool error and nothing is
    * logged. A hook that throws refuses.
@@ -227,6 +241,7 @@ export function createInteractionMcpTools(
   const { vocabulary } = catalog;
   const prefix = options.prefix ?? DEFAULT_MCP_PREFIX;
   const observe = options.observe ?? 'own';
+  const hideLogLength = observe === 'own' && options.hideLogLength === true;
   if (!/^[a-z][a-z0-9_]{0,31}$/.test(prefix)) {
     throw new McpSurfaceError('invalid_options', 'prefix must be a short lower-case identifier');
   }
@@ -590,6 +605,27 @@ export function createInteractionMcpTools(
         const page: InteractionEvent[] = [];
         // Events are stored in seq order, 1-based, so `after` is an index.
         let index = Math.min(after, all.length);
+        if (hideLogLength) {
+          // The cursor is the seq of the last event shown, and `more` looks
+          // only for another visible event: neither says how far the log goes.
+          let ahead = false;
+          for (; index < all.length; index += 1) {
+            const event = all[index];
+            if (event && visibleEvent(event)) {
+              if (page.length >= limit) {
+                ahead = true;
+                break;
+              }
+              page.push(event);
+            }
+          }
+          const last = page[page.length - 1];
+          return result({
+            events: page,
+            nextAfter: last ? last.seq : after,
+            more: ahead,
+          });
+        }
         for (; index < all.length && page.length < limit; index += 1) {
           const event = all[index];
           if (event && visibleEvent(event)) {

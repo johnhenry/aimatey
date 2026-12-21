@@ -1,0 +1,5 @@
+---
+'@johnhenry/aimatey-interactions': minor
+---
+
+MCP outbox follow-ups from the review of #305 (#308). A `listTools` that fails no longer records `failed` for every queued intent: nothing is recorded, the intent stays pending, `onProblem` hears `phase: 'list_tools'`, and the new `deferred` list of the flush report names it so the next `flush()` retries. New `beforeCall` option, awaited after `started` is committed and before the call, so a host can make the mark durable; if it throws the call is not made and the intent stays `started` (handled by `inDoubt`). New `hideLogLength` option for `observe: 'own'`, which keeps the event tool's `seq`, `nextAfter` and `more` from revealing the log's length (defaults unchanged). An unknown resource now carries `data: { uri }`, which the v2 SDK keeps on the wire when it encodes -32002 as -32602. The readme documents the durability contract, what `observe: 'own'` reveals, and the deliberate limits (one intent per interaction, a result that does not count still commits, the host calls `flush()`).

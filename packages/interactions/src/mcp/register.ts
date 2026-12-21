@@ -43,7 +43,11 @@ export interface InteractionMcpHandlers {
       mimeType: string;
     }>;
   };
-  /** Throws `McpRequestError` (-32002) for a resource this surface does not have. */
+  /**
+   * Throws `McpRequestError` (-32002, with `data: { uri }`) for a resource
+   * this surface does not have. The v2 SDK sends -32602 on the wire and
+   * keeps the `uri`, which is how its client knows it for what it is.
+   */
   readResource(
     request: { readonly params: { readonly uri: string } },
     extra?: unknown
@@ -88,7 +92,17 @@ export function createInteractionMcpHandlers(
       const uri: unknown = request?.params?.uri;
       const resource = surface.resources.find((candidate) => candidate.uri === uri);
       if (!resource) {
-        return Promise.reject(new McpRequestError(MCP_RESOURCE_NOT_FOUND, 'Resource not found'));
+        // The v2 SDK encodes -32002 as -32602 on the wire. What survives the
+        // trip is `data: { uri }`, which its client reads as "resource not
+        // found" whatever the code. The uri is echoed back to its sender
+        // only, never stored, and cut off at a sane length.
+        return Promise.reject(
+          new McpRequestError(
+            MCP_RESOURCE_NOT_FOUND,
+            'Resource not found',
+            typeof uri === 'string' ? { uri: uri.slice(0, 2048) } : undefined
+          )
+        );
       }
       return resource.read(extra);
     },

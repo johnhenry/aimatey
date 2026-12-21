@@ -84,6 +84,8 @@ export {
 export {
   DEFAULT_MCP_TIMEOUT_MS,
   createMcpOutbox,
+  type McpBeforeCallInput,
+  type McpDeferredRecord,
   type McpDispatchRecord,
   type McpFlushReport,
   type McpNumbersInput,
