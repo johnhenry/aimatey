@@ -128,6 +128,9 @@ export interface McpOutbox {
   flush(options?: { readonly signal?: AbortSignal }): Promise<McpFlushReport>;
 }
 
+/** The longest delay `setTimeout` takes; a longer one fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /** Thrown inside a flush to leave an intent untouched when the signal fired first. */
 class FlushStopped extends Error {}
 
@@ -138,7 +141,7 @@ function nonDestructive(tool: McpToolSchema): boolean {
 }
 
 function isFinal(result: McpCallToolResult | undefined): result is McpCallToolResult {
-  if (result === null || typeof result !== 'object') {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) {
     return false;
   }
   return (
@@ -157,6 +160,9 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
     throw new McpSurfaceError('invalid_intents', 'intents were defined for a different catalog');
   }
   const defaultTimeout = options.timeoutMs ?? DEFAULT_MCP_TIMEOUT_MS;
+  if (!Number.isFinite(defaultTimeout) || defaultTimeout <= 0) {
+    throw new McpSurfaceError('invalid_options', 'timeoutMs must be a positive number');
+  }
   const inDoubt = options.inDoubt ?? 'record';
 
   const problem = (report: McpOutboxProblem) => {
@@ -177,7 +183,7 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
       [MCP_RESULT_PARAMS.outcome]: outcome,
     };
     for (const [name, range] of Object.entries(intents.numbers)) {
-      params[name] = numbers[name] ?? range.min;
+      params[name] = Object.hasOwn(numbers, name) ? (numbers[name] ?? range.min) : range.min;
     }
     const proposed = engine.propose({
       actorId: event.actor,
@@ -246,7 +252,10 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
     };
     const onAbort = () => stop('aborted');
     signal?.addEventListener('abort', onAbort, { once: true });
-    const timer = setTimeout(() => stop('timed_out'), intent.timeoutMs ?? defaultTimeout);
+    const timer = setTimeout(
+      () => stop('timed_out'),
+      Math.min(intent.timeoutMs ?? defaultTimeout, MAX_TIMER_MS)
+    );
     const started = options.now?.();
     const elapsed = () => {
       const ended = options.now?.();

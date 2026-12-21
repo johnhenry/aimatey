@@ -663,7 +663,7 @@ call never reached the engine, and nothing was logged:
 
 | `error` | When |
 | --- | --- |
-| `invalid_input` | The arguments do not fit the tool's input schema. `issues` lists a JSON Pointer and the failing keyword for each, and none of the text that was sent. |
+| `invalid_input` | The arguments do not fit the tool's input schema. `issues` lists a JSON Pointer and the failing keyword for each (the first 20 at most), and none of the text that was sent. |
 | `not_authorized` | The `authorize` hook returned anything but `true`, or threw. |
 | `engine_error` | The engine itself threw (host-supplied `meta` that is not declared, say). Only the code is returned. |
 
@@ -883,8 +883,16 @@ And where it stops:
   cannot read the originating event's other parameters. `maxEvents` (default 1,000,000,000) bounds
   `event`.
 - **The result interaction is `offMenu`, not secret.** Host code that proposes `mcp_result` itself
-  can record an outcome for a call that never happened; the first final outcome for an event
-  stands. The MCP tool surface refuses off-menu interactions unless you list them.
+  can record an outcome for a call that never happened. A result counts only if it names an
+  earlier event that has an intent, names that event's interaction and comes from that event's
+  actor, and the first final outcome for an event stands. The engine cannot see the log, though, so
+  a result that does not count is still a committed event, and its effects still apply. The MCP
+  tool surface refuses off-menu interactions unless you list them.
+- **Make `started` durable before the call.** The outbox proposes `started` and then calls, with
+  nothing in between for you to hook. If the host dies after the call but before that event was
+  written to storage, the next host finds the intent pending and calls again. Pass an engine whose
+  `propose` writes the event to durable storage before it returns (a synchronous append to a file
+  or a database), and the guarantees above hold.
 
 An `McpClientLike` is two methods, `listTools(server?)` and `callTool(name, args, { server, signal })`,
 the same shape `@johnhenry/aimatey-mcp` uses. Over the official client:

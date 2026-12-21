@@ -54,7 +54,13 @@ function pointer(path: string, key: string | number): string {
   return `${path}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
 }
 
+/** Most issues one check reports. A caller's input must not make the answer larger than the input. */
+const MAX_SCHEMA_ISSUES = 20;
+
 function check(schema: JsonSchema, value: unknown, path: string, issues: SchemaIssue[]): void {
+  if (issues.length >= MAX_SCHEMA_ISSUES) {
+    return;
+  }
   if (schema.type !== undefined) {
     const wanted = typeof schema.type === 'string' ? [schema.type] : schema.type;
     if (!wanted.some((type) => matchesType(value, type))) {
@@ -100,6 +106,8 @@ function check(schema: JsonSchema, value: unknown, path: string, issues: SchemaI
   const keys = Object.keys(record);
   if (schema.maxProperties !== undefined && keys.length > schema.maxProperties) {
     issues.push({ path, keyword: 'maxProperties' });
+    // No point in looking at every key of an object that is already too big.
+    return;
   }
   for (const name of schema.required ?? []) {
     if (!Object.hasOwn(record, name) || record[name] === undefined) {
@@ -109,6 +117,9 @@ function check(schema: JsonSchema, value: unknown, path: string, issues: SchemaI
   const properties = schema.properties ?? {};
   const names = schema.propertyNames ? new RegExp(schema.propertyNames.pattern) : undefined;
   for (const key of keys) {
+    if (issues.length >= MAX_SCHEMA_ISSUES) {
+      return;
+    }
     const item = record[key];
     if (item === undefined) {
       continue;

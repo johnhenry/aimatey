@@ -416,7 +416,8 @@ export interface McpOutboxEntry {
  * nothing: replaying or verifying a log never dispatches.
  *
  * A result event counts only if it is accepted, names an event before it
- * that has an intent, and names that event's interaction. The first final
+ * that has an intent, names that event's interaction and has that event's
+ * actor. The first final
  * outcome for an event stands; anything recorded after it is ignored.
  */
 export function mcpOutboxState(
@@ -424,6 +425,7 @@ export function mcpOutboxState(
   events: readonly InteractionEvent[]
 ): readonly McpOutboxEntry[] {
   const entries = new Map<number, McpOutboxEntry>();
+  const actors = new Map<number, Id | null>();
   for (const event of events) {
     if (event.verdict.status !== 'accepted' || event.interaction === null) {
       continue;
@@ -435,7 +437,10 @@ export function mcpOutboxState(
       if (
         !entry ||
         entry.status === 'done' ||
-        entry.interaction !== event.params[MCP_RESULT_PARAMS.intent]
+        entry.interaction !== event.params[MCP_RESULT_PARAMS.intent] ||
+        // Only the originating actor's result counts: its effects act on
+        // that actor, and another agent has no say in how this call went.
+        actors.get(entry.seq) !== event.actor
       ) {
         continue;
       }
@@ -446,6 +451,7 @@ export function mcpOutboxState(
           : { ...entry, status: 'done', outcome, resultSeq: event.seq }
       );
     } else if (Object.hasOwn(intents.intents, event.interaction)) {
+      actors.set(event.seq, event.actor);
       entries.set(event.seq, {
         seq: event.seq,
         eventId: event.id,

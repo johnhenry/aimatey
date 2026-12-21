@@ -8,7 +8,7 @@
  */
 
 export type McpSurfaceErrorCode =
-  /** Bad options to `createInteractionMcpTools`. */
+  /** Bad options to `createInteractionMcpTools` or `createMcpOutbox`. */
   | 'invalid_options'
   /** Bad intent declarations, or a result interaction that does not fit them. */
   | 'invalid_intents'
