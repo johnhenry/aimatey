@@ -60,6 +60,13 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Replaces vitest.workspace.ts (removed in Vitest 4). Projects inherit this config.
+    projects: [
+      { test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] } },
+      { test: { name: 'integration', include: ['tests/integration/**/*.test.ts'] } },
+      { test: { name: 'core', include: ['tests/core/**/*.test.ts'] } },
+      { test: { name: 'http', include: ['tests/http/**/*.test.ts'] } },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
@@ -81,7 +88,6 @@ export default defineConfig({
         branches: 60,
         statements: 30,
       },
-      all: true,
       include: ['packages/*/src/**/*.ts'],
     },
   },
