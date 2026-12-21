@@ -10,6 +10,7 @@ import {
   McpInputRequiredError,
   McpTaskUnresolvedError,
   extractMcpResultText,
+  isMcpTaskResult,
   mcpToolToIRTool,
   mcpToolsToDefinitions,
 } from '@johnhenry/aimatey-mcp';
@@ -100,6 +101,31 @@ describe('task-shaped results', () => {
 
   it('extractMcpResultText throws instead of a TypeError on a bare task handle', () => {
     expect(() => extractMcpResultText({ taskId: 't', status: 'working' })).toThrow(McpTaskUnresolvedError);
+  });
+
+  // The official SDK's result schema defaults a missing `content` to `[]`, so
+  // a handle passed through by a real client (mcp-query on a 2026-07-28
+  // connection) has `content: []`, not a missing `content` (#302).
+  it('treats a handle with an empty content array as a task, not as an empty result', async () => {
+    const handle = { taskId: 't-2', status: 'working', content: [], pollIntervalMs: 25 };
+
+    expect(isMcpTaskResult(handle)).toBe(true);
+    expect(() => extractMcpResultText(handle)).toThrow(McpTaskUnresolvedError);
+
+    const error = await run(clientWith(async () => handle)).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(McpTaskUnresolvedError);
+    expect((error as McpTaskUnresolvedError).taskId).toBe('t-2');
+  });
+
+  it('does not mistake a final result for a task because it carries a taskId and a status', () => {
+    expect(
+      isMcpTaskResult({ taskId: 't', status: 'completed', content: [{ type: 'text', text: 'ok' }] })
+    ).toBe(false);
+    expect(isMcpTaskResult({ taskId: 't', status: 'completed', content: [], structuredContent: 0 })).toBe(
+      false
+    );
+    expect(isMcpTaskResult({ status: 'working', content: [] })).toBe(false);
+    expect(isMcpTaskResult({ content: [] })).toBe(false);
   });
 });
 

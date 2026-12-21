@@ -38,12 +38,28 @@ export function mcpToolToIRTool(tool: McpToolSchema): IRTool {
   };
 }
 
-/** True when a `tools/call` result is a task handle rather than a final result. */
+/**
+ * True when a `tools/call` result is a task handle rather than a final result.
+ *
+ * A handle has a `taskId` and either `resultType: "task"` or a `status` with
+ * no payload. "No payload" includes `content: []`: the official SDK's result
+ * schema defaults a missing `content` to an empty array, so a handle that a
+ * client passes through (as `mcp-query`'s `callTool` does on a 2026-07-28
+ * connection) arrives with `content: []` rather than without `content`.
+ */
 export function isMcpTaskResult(result: McpCallToolResult): boolean {
+  if (typeof result.taskId !== 'string') {
+    return false;
+  }
+  if (result.resultType === 'task') {
+    return true;
+  }
+  if (typeof result.status !== 'string') {
+    return false;
+  }
   return (
-    typeof result.taskId === 'string' &&
-    (result.resultType === 'task' ||
-      (typeof result.status === 'string' && result.content === undefined))
+    result.content === undefined ||
+    (result.content.length === 0 && result.structuredContent === undefined)
   );
 }
 
