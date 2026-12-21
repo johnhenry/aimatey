@@ -596,10 +596,18 @@ describe('createDecisionOpenTelemetryMiddleware', () => {
     mw = await createDecisionOpenTelemetryMiddleware({ exportSpans: false, samplingRate: 1 });
     const proxy = trace.getTracerProvider() as unknown as { getDelegate?: () => unknown };
     const delegate = (typeof proxy.getDelegate === 'function' ? proxy.getDelegate() : proxy) as {
-      addSpanProcessor: (p: SimpleSpanProcessor) => void;
+      addSpanProcessor?: (p: SimpleSpanProcessor) => void;
+      _activeSpanProcessor?: { _spanProcessors: unknown[] };
     };
     exporter = new InMemorySpanExporter();
-    delegate.addSpanProcessor(new SimpleSpanProcessor(exporter));
+    const processor = new SimpleSpanProcessor(exporter);
+    if (typeof delegate.addSpanProcessor === 'function') {
+      delegate.addSpanProcessor(processor); // sdk-trace-base 1.x
+    } else {
+      // sdk-trace-base 2.x removed addSpanProcessor; the middleware owns the provider, so
+      // attach to its active processor list instead.
+      delegate._activeSpanProcessor!._spanProcessors.push(processor);
+    }
   });
 
   beforeEach(() => exporter.reset());

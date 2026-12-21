@@ -29,7 +29,7 @@ let otelAvailable = false;
 let api: any = null;
 let TracerProvider: any = null;
 let OTLPTraceExporter: any = null;
-let Resource: any = null;
+let createResource: ((attributes: Record<string, unknown>) => any) | null = null;
 let SEMRESATTRS_SERVICE_NAME: any = null;
 let SEMRESATTRS_SERVICE_VERSION: any = null;
 let BatchSpanProcessor: any = null;
@@ -61,7 +61,11 @@ async function checkOpenTelemetryAvailability(): Promise<boolean> {
     TracerProvider = sdkTraceBase.BasicTracerProvider;
     BatchSpanProcessor = sdkTraceBase.BatchSpanProcessor;
     OTLPTraceExporter = otlpExporter.OTLPTraceExporter;
-    Resource = resources.Resource;
+    // sdk 2.x replaced the `Resource` class with `resourceFromAttributes`; sdk 1.x only has the class.
+    createResource =
+      typeof resources.resourceFromAttributes === 'function'
+        ? (attributes) => resources.resourceFromAttributes(attributes)
+        : (attributes) => new resources.Resource(attributes);
     SEMRESATTRS_SERVICE_NAME = semanticConventions.SEMRESATTRS_SERVICE_NAME;
     SEMRESATTRS_SERVICE_VERSION = semanticConventions.SEMRESATTRS_SERVICE_VERSION;
 
@@ -262,16 +266,15 @@ async function getOrCreateTracerProvider(config: OpenTelemetryConfig): Promise<a
       } = config;
 
       // Create resource with service information
-      const resource = new Resource({
+      const resource = createResource!({
         [SEMRESATTRS_SERVICE_NAME]: serviceName,
         [SEMRESATTRS_SERVICE_VERSION]: serviceVersion,
         ...resourceAttributes,
       });
 
-      // Create tracer provider
-      const provider = new TracerProvider({
-        resource,
-      });
+      // Span processors go through the constructor: `addSpanProcessor` was removed in sdk 2.x,
+      // and `spanProcessors` is accepted by sdk 1.30+ as well.
+      const spanProcessors: unknown[] = [];
 
       // Add span processor with OTLP exporter if spans should be exported
       if (exportSpans) {
@@ -288,8 +291,14 @@ async function getOrCreateTracerProvider(config: OpenTelemetryConfig): Promise<a
           exportTimeoutMillis: batchSpanProcessorConfig.exportTimeoutMillis,
         };
 
-        provider.addSpanProcessor(new BatchSpanProcessor(exporter, processorConfig));
+        spanProcessors.push(new BatchSpanProcessor(exporter, processorConfig));
       }
+
+      // Create tracer provider
+      const provider = new TracerProvider({
+        resource,
+        spanProcessors,
+      });
 
       // Register the provider
       api.trace.setGlobalTracerProvider(provider);
