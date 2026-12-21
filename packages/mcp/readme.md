@@ -29,28 +29,56 @@ iteration limits, and parallel execution for free.
 
 ## Quick start
 
+With [`mcp-query`](https://github.com/johnhenry/mcp-query) as the client
+(`npm install @johnhenry/mcp-query @modelcontextprotocol/client @modelcontextprotocol/server`). An
+`MCPClient` is a `McpClientLike` as it is: no adapter and no cast.
+
 ```typescript
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend';
 import { runMcpTools } from '@johnhenry/aimatey-mcp';
+import { MCPClient } from '@johnhenry/mcp-query';
+import {
+  StdioClientTransport,
+  StreamableHTTPClientTransport,
+} from '@johnhenry/mcp-query/transports';
 
-// Any client satisfying McpClientLike - e.g. an mcp-query MCPClient already
-// connected to one or more servers.
-declare const mcpClient: import('@johnhenry/aimatey-mcp').McpClientLike;
+// One client, any number of named servers. `transport` is a factory, so the
+// client can rebuild the connection when it reconnects.
+const mcpClient = new MCPClient({
+  servers: {
+    git: {
+      transport: () => new StdioClientTransport({ command: 'uvx', args: ['mcp-server-git'] }),
+    },
+    docs: {
+      transport: () => new StreamableHTTPClientTransport(new URL('https://example.com/mcp')),
+    },
+  },
+});
+await mcpClient.connect();
 
 const bridge = new Bridge(
   new OpenAIFrontendAdapter(),
-  new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY })
+  new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY ?? '' })
 );
 
 const result = await runMcpTools(bridge.runTools, {
   client: mcpClient,
+  server: 'git', // which server's tools the model gets
   prompt: 'What files changed in the last commit?',
 });
 
 console.log(result.text);
+await mcpClient.close();
 ```
+
+This example is compiled by `tests/unit/mcp-query-types.test.ts`, and the same wiring runs against
+real MCP servers in `tests/integration/mcp-query-e2e.test.ts`.
+
+Leave `server` out and the model gets the tools of every server. That works while tool names are
+unique; a name that two servers offer becomes a single tool whose calls `mcp-query` refuses
+(`"add" is offered by multiple servers`), so pass `server` when names can collide.
 
 ## API
 
