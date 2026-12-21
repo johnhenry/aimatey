@@ -215,22 +215,22 @@ describe('beforeCall', () => {
   });
 });
 
-describe('a result for an event that is already resolved still commits (documented limit)', () => {
-  it('the outbox ignores it, but the engine accepted it', async () => {
+describe('a result for an event that is already resolved is refused by the engine', () => {
+  it('it is logged as a rejection and its effects do not apply (see interactions-mcp-once.test.ts)', async () => {
     const { engine, outbox } = setup({
       listTools: () => SAFE,
       callTool: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
     });
     send(engine);
     await outbox.flush();
-    const before = engine.events().length;
+    const before = engine.world().facts;
     const extra = engine.propose({
       actorId: 'ana',
       interactionId: 'mcp_result',
       params: { event: 1, intent: 'send_letter', outcome: 'ok', status: 0 },
     });
-    expect(extra.verdict.status).toBe('accepted');
-    expect(engine.events()).toHaveLength(before + 1);
+    expect(extra.verdict).toMatchObject({ status: 'rejected', reason: 'history_failed' });
+    expect(engine.world().facts).toEqual(before);
     expect(outbox.entries()).toMatchObject([{ status: 'done', outcome: 'ok', resultSeq: 3 }]);
   });
 });

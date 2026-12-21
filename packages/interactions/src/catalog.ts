@@ -12,7 +12,6 @@ import type {
   Id,
   InteractionSpec,
   ParamSpec,
-  Predicate,
   Vocabulary,
 } from './types.js';
 import { AGENT_KIND, isId } from './vocabulary.js';
@@ -60,7 +59,10 @@ function checkRoles(what: string, vocabulary: Vocabulary, roles: readonly Id[] |
   }
 }
 
-function checkPredicates(what: string, predicates: readonly Predicate[] | undefined) {
+function checkPredicates(
+  what: string,
+  predicates: ReadonlyArray<{ readonly code: Id; readonly test: unknown }> | undefined
+) {
   for (const predicate of predicates ?? []) {
     if (!isId(predicate.code)) {
       fail(`${what}: predicate code ${JSON.stringify(predicate.code)} is not a valid id`);
@@ -134,6 +136,7 @@ export function defineCatalog(
     checkRoles(what, vocabulary, spec.target?.roles);
     checkPredicates(what, spec.preconditions);
     checkPredicates(what, spec.constraints);
+    checkPredicates(what, spec.history);
     for (const [name, param] of Object.entries(spec.params ?? {})) {
       if (!isId(name)) {
         fail(`${what}: parameter name ${JSON.stringify(name)} is not a valid id`);

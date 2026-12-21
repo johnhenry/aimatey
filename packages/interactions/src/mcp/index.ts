@@ -66,6 +66,7 @@ export {
   DEFAULT_MCP_MAX_EVENTS,
   DEFAULT_MCP_RESULT_ID,
   MCP_OUTCOMES,
+  MCP_RESULT_GUARDS,
   MCP_RESULT_PARAMS,
   buildMcpArguments,
   defineMcpIntents,

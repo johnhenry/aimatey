@@ -13,10 +13,12 @@ import type {
   Id,
   InteractionContext,
   InteractionSpec,
+  LogView,
   Menu,
   ParamDomain,
   ParamSpec,
   ParamValue,
+  HistoryPredicate,
   Predicate,
   World,
 } from './types.js';
@@ -57,6 +59,40 @@ export function firstFailing(
     }
     if (!ok) {
       return predicate;
+    }
+  }
+  return null;
+}
+
+/**
+ * The first history guard that does not hold, or `null`. Like
+ * {@link firstFailing}, a guard that throws counts as not holding. With no
+ * log to read, the first guard is reported as failing: an interaction that
+ * depends on history is never accepted without it.
+ */
+export function firstFailingHistory(
+  catalog: Catalog,
+  spec: InteractionSpec,
+  ctx: InteractionContext,
+  log: LogView | undefined
+): HistoryPredicate | null {
+  for (const guard of spec.history ?? []) {
+    let ok = false;
+    if (log !== undefined) {
+      try {
+        ok = guard.test(ctx, log) === true;
+      } catch (error) {
+        reportCatalogError(catalog, {
+          interaction: spec.id,
+          actor: ctx.actor,
+          phase: 'history',
+          code: guard.code,
+          error,
+        });
+      }
+    }
+    if (!ok) {
+      return guard;
     }
   }
   return null;

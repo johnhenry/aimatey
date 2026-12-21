@@ -9,7 +9,14 @@ import { interactionOf, paramsOf } from './catalog.js';
 import { InteractionError } from './errors.js';
 import { canonicalParam, domainOf, inParamDomain } from './resolver.js';
 import { deepFreeze, stableStringify } from './serialize.js';
-import type { Catalog, InteractionEvent, RejectionReason } from './types.js';
+import type {
+  Catalog,
+  Id,
+  InteractionEvent,
+  LogView,
+  ParamValue,
+  RejectionReason,
+} from './types.js';
 import { inMetadataDomain, isAgent, isId } from './vocabulary.js';
 import { checkEffect } from './world.js';
 
@@ -25,6 +32,7 @@ export const REJECTION_REASONS: readonly RejectionReason[] = [
   'missing_param',
   'param_out_of_domain',
   'constraint_failed',
+  'history_failed',
   'invalid_effect',
 ];
 
@@ -148,9 +156,11 @@ export function checkEvent(catalog: Catalog, event: unknown): readonly string[] 
       const known =
         spec !== undefined &&
         (paramsOf(spec).some(([name]) => name === detail) ||
-          [...(spec.preconditions ?? []), ...(spec.constraints ?? [])].some(
-            (predicate) => predicate.code === detail
-          ));
+          [
+            ...(spec.preconditions ?? []),
+            ...(spec.constraints ?? []),
+            ...(spec.history ?? []),
+          ].some((predicate) => predicate.code === detail));
       if (!known) {
         problems.push('rejection detail is not a declared parameter or predicate code');
       }
@@ -181,6 +191,67 @@ export function checkEvent(catalog: Catalog, event: unknown): readonly string[] 
   return problems;
 }
 
+const NONE: readonly InteractionEvent[] = Object.freeze([]);
+
+/**
+ * What history guards read: the events so far, indexed so that a lookup by
+ * `seq` or by an accepted event's interaction and parameters does not scan
+ * the log. Events must be added in sequence.
+ */
+export class HistoryIndex implements LogView {
+  private readonly events: InteractionEvent[] = [];
+  private readonly byInteraction = new Map<Id, InteractionEvent[]>();
+  private readonly byParam = new Map<string, InteractionEvent[]>();
+
+  get length(): number {
+    return this.events.length;
+  }
+
+  add(event: InteractionEvent): void {
+    this.events.push(event);
+    if (event.verdict.status !== 'accepted' || event.interaction === null) {
+      return;
+    }
+    const list = this.byInteraction.get(event.interaction) ?? [];
+    list.push(event);
+    this.byInteraction.set(event.interaction, list);
+    for (const [name, value] of Object.entries(event.params)) {
+      const key = HistoryIndex.key(event.interaction, name, value);
+      const keyed = this.byParam.get(key) ?? [];
+      keyed.push(event);
+      this.byParam.set(key, keyed);
+    }
+  }
+
+  event(seq: number): InteractionEvent | undefined {
+    return Number.isInteger(seq) && seq >= 1 ? this.events[seq - 1] : undefined;
+  }
+
+  accepted(
+    interaction: Id,
+    where: Readonly<Record<Id, ParamValue>> = {}
+  ): readonly InteractionEvent[] {
+    const wanted = Object.entries(where);
+    const first = wanted[0];
+    const candidates =
+      first === undefined
+        ? this.byInteraction.get(interaction)
+        : this.byParam.get(HistoryIndex.key(interaction, first[0], first[1]));
+    if (candidates === undefined) {
+      return NONE;
+    }
+    return candidates.filter((event) =>
+      wanted.every(
+        ([name, value]) => Object.hasOwn(event.params, name) && event.params[name] === value
+      )
+    );
+  }
+
+  private static key(interaction: Id, name: Id, value: ParamValue): string {
+    return `${interaction}\u0000${name}\u0000${typeof value}\u0000${String(value)}`;
+  }
+}
+
 /**
  * An append-only list of events. There is no way to remove or rewrite an
  * entry; `append` refuses anything that fails {@link checkEvent}, is out of
@@ -189,6 +260,7 @@ export function checkEvent(catalog: Catalog, event: unknown): readonly string[] 
 export class EventLog {
   private readonly entries: InteractionEvent[] = [];
   private readonly ids = new Set<string>();
+  private readonly index = new HistoryIndex();
 
   constructor(private readonly catalog: Catalog) {}
 
@@ -199,6 +271,11 @@ export class EventLog {
   /** The last event, or `undefined` for an empty log. */
   last(): InteractionEvent | undefined {
     return this.entries[this.entries.length - 1];
+  }
+
+  /** The events so far, for history guards. It grows as events are appended. */
+  history(): LogView {
+    return this.index;
   }
 
   /** A snapshot: later appends do not show up in a list already returned. */
@@ -225,6 +302,7 @@ export class EventLog {
     const stored = deepFreeze(JSON.parse(stableStringify(event)) as InteractionEvent);
     this.entries.push(stored);
     this.ids.add(stored.id);
+    this.index.add(stored);
     return stored;
   }
 

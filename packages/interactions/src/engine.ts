@@ -6,7 +6,7 @@
  */
 
 import { InteractionError } from './errors.js';
-import { EventLog, checkEvent, checkMetadata } from './log.js';
+import { EventLog, HistoryIndex, checkEvent, checkMetadata } from './log.js';
 import { resolveAvailable, resolveParamDomains } from './resolver.js';
 import { deepFreeze, stableStringify } from './serialize.js';
 import type {
@@ -104,14 +104,20 @@ export function verifyLog(
 ): { readonly world: World; readonly mismatches: readonly number[] } {
   let world = initial;
   const mismatches: number[] = [];
+  const history = new HistoryIndex();
   for (const event of events) {
     checkEventOrThrow(catalog, event);
     if (event.verdict.status === 'accepted') {
-      const again = validateProposal(catalog, world, {
-        actorId: event.actor,
-        interactionId: event.interaction,
-        params: event.params,
-      });
+      const again = validateProposal(
+        catalog,
+        world,
+        {
+          actorId: event.actor,
+          interactionId: event.interaction,
+          params: event.params,
+        },
+        history
+      );
       if (
         again.verdict.status !== 'accepted' ||
         stableStringify(again.effects) !== stableStringify(event.effects)
@@ -120,6 +126,7 @@ export function verifyLog(
       }
     }
     world = applyEvent(catalog.vocabulary, world, event);
+    history.add(event);
   }
   return { world, mismatches };
 }
@@ -203,7 +210,7 @@ export function createEngine(options: EngineOptions): Engine {
     available: (actorId) => resolveAvailable(catalog, world, actorId),
     paramDomains: (actorId, interactionId, chosen) =>
       resolveParamDomains(catalog, world, actorId, interactionId, chosen),
-    validate: (proposal) => validateProposal(catalog, world, proposal),
+    validate: (proposal) => validateProposal(catalog, world, proposal, log.history()),
     propose(proposal, meta) {
       if (meta !== undefined) {
         const problem = checkMetadata(catalog, meta);
@@ -224,7 +231,7 @@ export function createEngine(options: EngineOptions): Engine {
         throw new InteractionError('invalid_id', 'id source must return a fresh, valid id');
       }
 
-      const validation = validateProposal(catalog, world, proposal);
+      const validation = validateProposal(catalog, world, proposal, log.history());
       const raw = (proposal ?? {}) as { actorId?: unknown; interactionId?: unknown };
       // Only declared ids are written down; anything else the proposer
       // sent is recorded as "unknown" (null), not copied.

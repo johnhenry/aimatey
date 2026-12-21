@@ -19,10 +19,12 @@ import { interactionOf, paramsOf } from '../catalog.js';
 import type {
   Catalog,
   Effect,
+  HistoryPredicate,
   Id,
   InteractionContext,
   InteractionEvent,
   InteractionSpec,
+  LogView,
   ParamSpec,
 } from '../types.js';
 import { isId } from '../vocabulary.js';
@@ -33,6 +35,25 @@ export const DEFAULT_MCP_RESULT_ID = 'mcp_result';
 
 /** Default upper bound of the result interaction's `event` parameter. */
 export const DEFAULT_MCP_MAX_EVENTS = 1_000_000_000;
+
+/**
+ * The codes of the history guards of a result interaction. They are the
+ * `detail` of a `history_failed` rejection.
+ *
+ * - `result_unknown_event`: `event` is not an accepted event of the
+ *   interaction named by `intent`. That covers a `seq` that does not exist
+ *   (or is not before this result), an event that was rejected, and one
+ *   that committed some other interaction.
+ * - `result_foreign_actor`: the event was committed by a different actor.
+ * - `result_already_recorded`: the event already has a result. `started` is
+ *   recorded at most once and never after a final outcome; a final outcome
+ *   is recorded at most once.
+ */
+export const MCP_RESULT_GUARDS = {
+  unknownEvent: 'result_unknown_event',
+  foreignActor: 'result_foreign_actor',
+  alreadyRecorded: 'result_already_recorded',
+} as const;
 
 /** Parameter names of an interaction built by {@link defineMcpResultInteraction}. */
 export const MCP_RESULT_PARAMS = {
@@ -155,6 +176,43 @@ function fail(message: string): never {
 }
 
 /**
+ * What the log can tell about a result before it commits: the event it
+ * names is an accepted one of the named interaction, by the same actor, and
+ * has no result of this kind yet. Preconditions and constraints see only
+ * the world, so this is what the engine needs history guards for.
+ */
+function resultGuards(resultId: Id): readonly HistoryPredicate[] {
+  const referenced = (ctx: InteractionContext, log: LogView) => {
+    const named = log.event(ctx.number(MCP_RESULT_PARAMS.event));
+    return named?.verdict.status === 'accepted' &&
+      named.interaction === ctx.id(MCP_RESULT_PARAMS.intent)
+      ? named
+      : undefined;
+  };
+  return [
+    {
+      code: MCP_RESULT_GUARDS.unknownEvent,
+      test: (ctx, log) => referenced(ctx, log) !== undefined,
+    },
+    {
+      code: MCP_RESULT_GUARDS.foreignActor,
+      test: (ctx, log) => referenced(ctx, log)?.actor === ctx.actor,
+    },
+    {
+      code: MCP_RESULT_GUARDS.alreadyRecorded,
+      test: (ctx, log) => {
+        const earlier = log.accepted(resultId, {
+          [MCP_RESULT_PARAMS.event]: ctx.number(MCP_RESULT_PARAMS.event),
+        });
+        return ctx.id(MCP_RESULT_PARAMS.outcome) === 'started'
+          ? earlier.length === 0
+          : earlier.every((event) => event.params[MCP_RESULT_PARAMS.outcome] === 'started');
+      },
+    },
+  ];
+}
+
+/**
  * Build the interaction through which the outcome of an outbound call
  * becomes an event. Parameters, in order: `event` (the `seq` of the event
  * that asked for the call), `intent` (that event's interaction), `outcome`
@@ -162,6 +220,11 @@ function fail(message: string): never {
  *
  * It is `offMenu`: nothing that picks from a menu can pick it, and the MCP
  * tool surface does not let a caller propose it unless you list it.
+ *
+ * It also carries three history guards ({@link MCP_RESULT_GUARDS}), so the
+ * engine itself refuses a result for an event that does not exist, was
+ * committed by another actor or is already resolved. Such a result is
+ * logged as a rejection and none of its effects apply.
  */
 export function defineMcpResultInteraction(options: McpResultInteractionOptions): InteractionSpec {
   const id = options.id ?? DEFAULT_MCP_RESULT_ID;
@@ -212,6 +275,7 @@ export function defineMcpResultInteraction(options: McpResultInteractionOptions)
     description: options.description ?? 'Record how an outbound call went.',
     offMenu: true,
     params,
+    history: resultGuards(id),
     effects,
   };
 }

@@ -10,6 +10,7 @@ import {
   canonicalParam,
   domainOf,
   firstFailing,
+  firstFailingHistory,
   inParamDomain,
   isEmpty,
   roleAllowed,
@@ -20,6 +21,7 @@ import type {
   Effect,
   Id,
   InteractionSpec,
+  LogView,
   ParamValue,
   Proposal,
   RejectionReason,
@@ -82,10 +84,20 @@ function declaredParams(
  * preconditions, parameters (unknown names, then each declared parameter in
  * order against its narrowed domain; a parameter with no legal value at all
  * is `param_out_of_domain` even when it was not given, because supplying it
- * would not have helped), constraints, and finally the effects
- * themselves, which are applied to a copy of the world to prove they fit.
+ * would not have helped), constraints, history guards, and finally the
+ * effects themselves, which are applied to a copy of the world to prove they
+ * fit.
+ *
+ * `log` is what the history guards read: the events committed before this
+ * proposal. Leave it out and an interaction that declares `history` is
+ * rejected (`history_failed`); the engine and `verifyLog` always pass it.
  */
-export function validateProposal(catalog: Catalog, world: World, proposal: unknown): Validation {
+export function validateProposal(
+  catalog: Catalog,
+  world: World,
+  proposal: unknown,
+  log?: LogView
+): Validation {
   const { vocabulary } = catalog;
   if (!isPlainObject(proposal)) {
     return rejected('malformed_proposal');
@@ -152,6 +164,10 @@ export function validateProposal(catalog: Catalog, world: World, proposal: unkno
   const failedConstraint = firstFailing(catalog, spec, 'constraint', ctx);
   if (failedConstraint) {
     return rejected('constraint_failed', failedConstraint.code, params);
+  }
+  const failedHistory = firstFailingHistory(catalog, spec, ctx, log);
+  if (failedHistory) {
+    return rejected('history_failed', failedHistory.code, params);
   }
 
   let produced: unknown;
