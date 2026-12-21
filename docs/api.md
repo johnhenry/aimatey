@@ -1240,7 +1240,7 @@ if (result.status !== 'completed') {
 - **`stopWhen`.** A condition receives `{ iteration, step, steps, messages, toolCalls, totalUsage, denials }`, where `toolCalls` is every call so far, each with the `iteration` it was made in. It may be async. It runs after `onStepFinish`, and not after the final answer, because the loop is ending anyway.
 - **`onMaxIterations: 'return'`.** With `maxIterations` below 1 no model call is made, so there is nothing to return and the error is thrown either way.
 - **`onAbort: 'return'`.** An abort before the first iteration completes still rejects, because there is no response to return.
-- **`clock` and `generateId`.** Inject both to make the requests a run builds identical from one run to the next, for example in tests. The clock must return a non-zero number: request validation treats a `timestamp` of `0` as missing and rejects the request.
+- **`clock` and `generateId`.** Inject both to make the requests a run builds identical from one run to the next, for example in tests.
 
 Gating tool calls with a decision model (`gate`, `createDecisionGate`) is covered in the [core package readme](../packages/aimatey-core/readme.md#gating-tool-calls-with-a-decision-model).
 

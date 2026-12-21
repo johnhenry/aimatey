@@ -308,6 +308,12 @@ describe('runTools clock and id source', () => {
     expect(second.result.messages).toEqual(first.result.messages);
   });
 
+  it('accepts a clock that returns 0', async () => {
+    const backend = scriptedBackend([{}]);
+    await makeBridge(backend).runTools({ prompt: 'Go', tools, clock: () => 0 });
+    expect(backend.requests.map((request) => request.metadata.timestamp)).toEqual([0]);
+  });
+
   it('defaults to a UUID and the wall clock', async () => {
     const backend = scriptedBackend([{}]);
     const before = Date.now();
