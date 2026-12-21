@@ -676,10 +676,35 @@ Options:
 | `observe` | `'own'` | `'own'`: `state` shows the facts whose subject is the acting agent and its own beliefs, `events` shows only events whose actor is in `actors`, and there are no resources. `'all'`: every fact, the whole log and the two resources, which include every agent's beliefs. |
 | `authorize` | none | `(proposal) => boolean \| Promise<boolean>`, called for every proposal after the input check and before the engine. `proposal.extra` is what the transport gave the handler (session, auth info). |
 | `interactions` | every on-menu interaction | The interactions that may be proposed. An `offMenu` interaction (a hear interaction, an outbox result) can be proposed over MCP only if it is listed here. |
+| `hideLogLength` | `false` | With `observe: 'own'`, keep the `events` tool from revealing how long the log is. See "What `observe: 'own'` reveals". |
 | `visibleFact` | subject is the actor | With `observe: 'own'`, which facts an agent may read. |
 | `meta` | none | Metadata the host attaches to events proposed through the surface. A caller cannot set metadata. |
 | `prefix` | `interactions` | Tool-name prefix and resource URI scheme. |
 | `proposeAnnotations` | | Override the `propose` tool's annotations. |
+
+**What `observe: 'own'` reveals.** It is a filter, not a seal. A caller acting as the agents in
+`actors` can see:
+
+- facts whose subject is the acting agent (or whatever `visibleFact` allows) and that agent's own
+  beliefs, and no other agent's beliefs;
+- every event whose actor is in `actors`, in full, including its `effects`. An effect of an own
+  event can touch another agent's fact (`give_item` changes the receiver's inventory, say), so
+  those facts show up there even though `state` would not list them;
+- the log's length, through `seq` in every answer (`available`, `param_domains`, `state`,
+  `propose` and `events`), which `expectSeq` needs, and through `nextAfter` and `more` of the
+  `events` tool: `nextAfter` is the log position scanned up to, and `more` is true when anything at
+  all follows, including events the caller may not see;
+- how many events happened between two of its own events, from the gaps in their `seq`.
+
+`hideLogLength: true` closes the `events` tool's part of that: no `seq` in the answer, `nextAfter`
+is the `seq` of the last event it returned (the caller's own `after` when the page is empty), and
+`more` is true only when a further event the caller may see exists. It does not touch the rest of
+the list: the `seq` of the other tools stays, because `expectSeq` is how a caller avoids acting on
+a stale menu, and the gaps between the caller's own events stay. Where the log's length or the
+shape of other agents' activity is itself a secret, use `observe: 'own'` with one actor per
+surface, add `hideLogLength`, and do not hand `effects` that touch other agents to callers who
+should not see them. The defaults are unchanged. `observe: 'all'` hides nothing and ignores
+`hideLogLength`.
 
 Input from an MCP caller is untrusted, and is treated that way twice. First the handler checks the
 arguments against the schema it advertises: unknown keys are refused, `actor` and `interaction`
@@ -737,6 +762,13 @@ tools: `McpServer` installs its own `tools/list` and `tools/call` handlers once 
 any other transport, `createInteractionMcpHandlers(surface)` gives the four handlers as plain
 functions (`listTools`, `callTool`, `listResources`, `readResource`). An unknown tool or resource
 throws `McpRequestError` with the JSON-RPC code MCP uses (`-32602`, `-32002`).
+
+On the wire, what a client sees depends on the SDK. The v2 SDK's current protocol revision encodes
+`-32002` as `-32602` whatever a handler throws, and does not carry the code. What it does carry is
+the error's `data`, so an unknown resource is thrown with `data: { uri }` (the uri that was asked
+for, cut at 2,048 characters, echoed to its sender and never stored), and the SDK's client reads
+that as "resource not found" even though the code is `-32602`. A client built on another SDK or an
+older revision gets `-32002`. An unknown tool is `-32602` everywhere.
 
 ### MCP calls after a commit
 
@@ -830,11 +862,15 @@ committed event, optionally looked up in a `map` of constants), `{ event }` (`id
 every unresolved intent, oldest first and one at a time, and concurrent flushes queue behind each
 other. For each intent it:
 
-1. asks the server about the tool (`listTools`) unless the intent says `allowDestructive: true`;
+1. asks the server about the tool (`listTools`) unless the intent says `allowDestructive: true`.
+   If the server cannot be asked, nothing is recorded: the intent stays pending, `onProblem` hears
+   `phase: 'list_tools'`, and the flush lists it in `deferred` and moves on (one failed listing
+   defers every queued intent for that server). The next `flush()` asks again;
 2. proposes the result interaction with outcome `started`;
-3. calls the tool, with a timeout (30 s by default, `timeoutMs` on the outbox or the intent) and
+3. awaits the optional `beforeCall` hook (below);
+4. calls the tool, with a timeout (30 s by default, `timeoutMs` on the outbox or the intent) and
    the `AbortSignal` passed to `flush({ signal })`;
-4. proposes the result interaction with the final outcome.
+5. proposes the result interaction with the final outcome.
 
 All that is recorded about a call is the outcome, one of an enumerated list, and the declared
 numbers:
@@ -843,11 +879,11 @@ numbers:
 | --- | --- |
 | `started` | Written just before the call. Not final. |
 | `ok` | The tool returned a final result without `isError`. |
-| `failed` | The tool returned `isError`, the client threw, `listTools` failed, or the result was a task handle or an `input_required` round. |
+| `failed` | The tool returned `isError`, the client threw, or the result was a task handle or an `input_required` round. (A `listTools` that fails is not an outcome: the intent stays pending and is retried.) |
 | `timed_out` | No answer within the timeout. The call's signal is aborted. |
 | `aborted` | The signal given to `flush` fired during the call. Intents not started yet stay pending. |
 | `in_doubt` | A `started` mark with nothing after it was found, and the call was not made again. |
-| `blocked` | Not called: the server does not list the tool, or the tool may be destructive and the intent does not allow it. |
+| `blocked` | Not called: the server answered the listing and the tool is not in it, or the tool may be destructive and the intent does not allow it. |
 
 What this guarantees, each with a test in `tests/unit/interactions-mcp-outbox.test.ts`:
 
@@ -888,11 +924,56 @@ And where it stops:
   actor, and the first final outcome for an event stands. The engine cannot see the log, though, so
   a result that does not count is still a committed event, and its effects still apply. The MCP
   tool surface refuses off-menu interactions unless you list them.
-- **Make `started` durable before the call.** The outbox proposes `started` and then calls, with
-  nothing in between for you to hook. If the host dies after the call but before that event was
-  written to storage, the next host finds the intent pending and calls again. Pass an engine whose
-  `propose` writes the event to durable storage before it returns (a synchronous append to a file
-  or a database), and the guarantees above hold.
+- **The durability contract: `started` must be on disk before the call.** The engine keeps the log
+  in memory and has no commit hook, so the outbox cannot know when `started` is durable; the
+  host has to say. If the host dies after the call but before `started` reached storage, the next
+  host finds the intent pending and calls again, and once-only is gone. Either make the engine's
+  `propose` write each event durably before it returns, or pass `beforeCall`: it is awaited after
+  `started` is committed and before the call, so it is the place to flush or fsync your store. If
+  it throws or rejects, the call is not made, `onProblem` hears `phase: 'before_call'`, the flush
+  lists the intent in `deferred`, and the intent stays `started`. A later flush handles it like any
+  `started` intent under `inDoubt`: `'record'` (default) writes `in_doubt` and never calls, so a
+  failing store costs at most one call that did not happen, never a second one that did;
+  `'retry'` runs the hook again and then calls. The outbox cannot tell a failing store from a dead
+  process, and is safe about both. A signal that fires while the hook runs records `aborted`
+  without a call.
+- **A result that does not count still commits.** The outbox ignores a duplicate result, one for an
+  event with no intent, or one from another actor, but the engine is not told, and a proposal it
+  accepts is committed together with its effects. A precondition cannot reject it: preconditions
+  and constraints see the world's facts, never the log, and the facts a result could write to
+  mark an event as resolved would have to be declared per event number, which a vocabulary cannot
+  do. So the guard is access: keep `mcp_result` off the `interactions` list of every MCP surface,
+  and give the result interaction only effects that do no harm when applied twice (an
+  increment is not one).
+- **One intent per interaction.** An interaction declares at most one call, and an event has one
+  result. To make two calls after one commit, split it into two interactions, or let the tool do
+  both. This is a deliberate limit: a result names its event by number, and the first final
+  outcome for an event is the only one that counts.
+- **The host calls `flush()`.** The engine has no commit hook (and will not get one: it stays a
+  pure state machine), so nothing makes a call until the host asks. Flush after each proposal or
+  turn, and on a timer to retry what was deferred:
+
+```typescript
+declare function flushStoreToDisk(): Promise<void>; // your durable store
+
+const durable = createMcpOutbox({
+  engine,
+  intents,
+  client,
+  inDoubt: 'record',
+  beforeCall: async () => {
+    await flushStoreToDisk(); // `started` is on disk before the call goes out
+  },
+  onProblem: ({ seq, phase }) => console.warn(`intent at event ${seq}: ${phase}`),
+});
+
+async function afterTurn(): Promise<void> {
+  const { deferred, remaining } = await durable.flush();
+  if (deferred.length > 0 || remaining > 0) {
+    // The server or the store had a problem. Call this again later, from a timer or the next turn.
+  }
+}
+```
 
 An `McpClientLike` is two methods, `listTools(server?)` and `callTool(name, args, { server, signal })`,
 the same shape `@johnhenry/aimatey-mcp` uses. Over the official client:

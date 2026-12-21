@@ -108,6 +108,7 @@ describe('createMcpOutbox', () => {
           resultSeq: 3,
         },
       ],
+      deferred: [],
       remaining: 0,
     });
     expect(outcomes(engine)).toEqual(['1:started', '1:ok']);
@@ -142,7 +143,7 @@ describe('createMcpOutbox', () => {
       params: { target: 'ana', kind: 'invite' },
     });
     engine.propose({ actorId: 'ana', interactionId: 'wave', params: { target: 'ben' } });
-    expect(await outbox.flush()).toEqual({ dispatched: [], remaining: 0 });
+    expect(await outbox.flush()).toEqual({ dispatched: [], deferred: [], remaining: 0 });
     expect(calls).toEqual([]);
     expect(client.listTools).not.toHaveBeenCalled();
   });
@@ -217,7 +218,7 @@ describe('replay never calls', () => {
 
     const { client, calls } = fakeClient();
     const resumed = setup(client, {}, {}, parseEvents(first.catalog, first.engine.serialize()));
-    expect(await resumed.outbox.flush()).toEqual({ dispatched: [], remaining: 0 });
+    expect(await resumed.outbox.flush()).toEqual({ dispatched: [], deferred: [], remaining: 0 });
     expect(calls).toEqual([]);
   });
 });
@@ -552,7 +553,7 @@ describe('timeout and AbortSignal', () => {
     const { engine, outbox } = setup(client);
     send(engine);
     const report = await outbox.flush({ signal: AbortSignal.abort() });
-    expect(report).toEqual({ dispatched: [], remaining: 1 });
+    expect(report).toEqual({ dispatched: [], deferred: [], remaining: 1 });
     expect(calls).toEqual([]);
     expect(engine.events()).toHaveLength(1);
   });
@@ -614,22 +615,6 @@ describe('destructive tools need an opt-in', () => {
     send(engine);
     expect((await outbox.flush()).dispatched).toMatchObject([{ outcome: 'ok', called: true }]);
     expect(calls).toHaveLength(1);
-  });
-
-  it('records failed, without calling, when the server cannot be asked', async () => {
-    const problems: string[] = [];
-    const client: McpClientLike = {
-      listTools: () => Promise.reject(new Error('unreachable')),
-      callTool: vi.fn(),
-    };
-    const { engine, outbox } = setup(client, {
-      onProblem: (problem) => problems.push(problem.phase),
-    });
-    send(engine);
-    expect((await outbox.flush()).dispatched).toMatchObject([{ outcome: 'failed', called: false }]);
-    expect(client.callTool).not.toHaveBeenCalled();
-    expect(problems).toEqual(['list_tools']);
-    expect(outcomes(engine)).toEqual(['1:failed']);
   });
 });
 

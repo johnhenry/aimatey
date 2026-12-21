@@ -33,11 +33,14 @@ export interface McpOutboxProblem {
   /** `seq` of the event whose intent was being handled. */
   readonly seq: number;
   /**
-   * - `list_tools`: the server could not be asked about the tool.
+   * - `list_tools`: the server could not be asked about the tool. Nothing
+   *   is recorded: the intent stays pending and the next flush asks again.
+   * - `before_call`: the `beforeCall` hook threw or rejected, so the call
+   *   was not made. The intent stays `started`.
    * - `call`: the client threw or rejected.
    * - `numbers`: the `numbers` hook threw, or gave a value outside its range.
    */
-  readonly phase: 'list_tools' | 'call' | 'numbers';
+  readonly phase: 'list_tools' | 'before_call' | 'call' | 'numbers';
   readonly error: unknown;
 }
 
@@ -50,6 +53,12 @@ export interface McpNumbersInput {
   readonly result?: McpCallToolResult;
   /** How long the call took by the outbox's `now`, when a call was made and `now` was given. */
   readonly durationMs?: number;
+}
+
+/** What the `beforeCall` hook is given. */
+export interface McpBeforeCallInput {
+  readonly event: InteractionEvent;
+  readonly intent: McpIntentSpec;
 }
 
 export interface McpOutboxOptions {
@@ -70,6 +79,21 @@ export interface McpOutboxOptions {
    *   (send the event id as an argument and let the server deduplicate).
    */
   readonly inDoubt?: 'record' | 'retry';
+  /**
+   * Awaited after the `started` mark is committed and before the call is
+   * made. This is where a host makes the mark durable (flush or fsync its
+   * store) so that, if the process dies from here on, the next host finds
+   * `started` and does not mistake the intent for one never attempted.
+   *
+   * If it throws or rejects, the call is **not** made, the problem is
+   * reported (`phase: 'before_call'`) and the intent stays `started`:
+   * nothing more is recorded. A later flush then treats it as any `started`
+   * intent, under `inDoubt` (`'record'` writes `in_doubt` without calling;
+   * `'retry'` calls it, after the hook succeeds). The outbox cannot tell
+   * "the store failed" from "the process died", and is safe about both.
+   * It also runs before a retried call (`inDoubt: 'retry'`).
+   */
+  readonly beforeCall?: (input: McpBeforeCallInput) => void | Promise<void>;
   /**
    * Values for the result interaction's numeric fields. Only numbers come
    * back, and each must lie in its declared range: this is the one path
@@ -101,9 +125,30 @@ export interface McpDispatchRecord {
   readonly resultSeq: number;
 }
 
+/** An intent a flush left alone, to be tried again by the next flush. */
+export interface McpDeferredRecord {
+  /** `seq` of the event that asked for the call. */
+  readonly seq: number;
+  readonly eventId: Id;
+  readonly interaction: Id;
+  /**
+   * `list_tools`: the server could not be asked, so nothing was recorded
+   * and the intent is still pending. `before_call`: the `beforeCall` hook
+   * failed, so the call was not made and the intent is still `started`.
+   */
+  readonly reason: 'list_tools' | 'before_call';
+}
+
 export interface McpFlushReport {
   /** The intents this flush resolved, in order. */
   readonly dispatched: readonly McpDispatchRecord[];
+  /**
+   * Intents this flush left unresolved because of a problem it reported
+   * through `onProblem`, not because the signal fired. They count in
+   * `remaining`; the next `flush()` tries them again, so a host that
+   * flushes repeatedly retries them.
+   */
+  readonly deferred: readonly McpDeferredRecord[];
   /** Intents still unresolved (only when the signal aborted the flush). */
   readonly remaining: number;
 }
@@ -121,6 +166,10 @@ export interface McpOutbox {
    *
    * `signal` stops the flush: an intent whose call is in flight is recorded
    * as `aborted`; the ones not started stay pending for the next flush.
+   *
+   * A problem that is not the intent's fault (`listTools` failing, the
+   * `beforeCall` hook failing) records nothing: the intent is listed in
+   * `deferred` and stays unresolved, so a later flush retries it.
    *
    * Rejects with `McpSurfaceError` (`unrecordable`) if the engine refuses a
    * result proposal, which leaves the intent as it was.
@@ -300,7 +349,13 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
     intent: McpIntentSpec,
     signal: AbortSignal | undefined,
     listed: Map<string, Promise<readonly McpToolSchema[]>>
-  ): Promise<McpDispatchRecord> {
+  ): Promise<McpDispatchRecord | McpDeferredRecord> {
+    const deferred = (reason: McpDeferredRecord['reason']): McpDeferredRecord => ({
+      seq: entry.seq,
+      eventId: entry.eventId,
+      interaction: entry.interaction,
+      reason,
+    });
     const done = (outcome: McpFinalOutcome, called: boolean, input?: Partial<McpNumbersInput>) => {
       const numbers = numbersFor({ event, intent, outcome, ...input });
       return {
@@ -328,8 +383,11 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
         }
         tools = await asked;
       } catch (error) {
+        // The server may be down for a moment. Recording `failed` would
+        // drop the intent for good, so nothing is recorded and the next
+        // flush asks again.
         problem({ seq: entry.seq, phase: 'list_tools', error });
-        return done('failed', false);
+        return deferred('list_tools');
       }
       const list: readonly McpToolSchema[] = Array.isArray(tools) ? tools : [];
       const tool = list.find((candidate) => candidate?.name === intent.tool);
@@ -347,6 +405,19 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
       // host finds the mark and knows the call may have gone out.
       record(event, 'started', {});
     }
+    if (options.beforeCall) {
+      try {
+        await options.beforeCall({ event, intent });
+      } catch (error) {
+        // The call was not made and nothing says it was: leave `started`.
+        problem({ seq: entry.seq, phase: 'before_call', error });
+        return deferred('before_call');
+      }
+      if (signal?.aborted) {
+        // The caller gave up while the host was making the mark durable.
+        return done('aborted', false);
+      }
+    }
     const { outcome, result, durationMs } = await call(event, intent, signal);
     return done(outcome, true, {
       ...(result === undefined ? {} : { result }),
@@ -356,6 +427,7 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
 
   async function run(signal: AbortSignal | undefined): Promise<McpFlushReport> {
     const dispatched: McpDispatchRecord[] = [];
+    const deferred: McpDeferredRecord[] = [];
     const listed = new Map<string, Promise<readonly McpToolSchema[]>>();
     const handled = new Set<number>();
     for (;;) {
@@ -382,7 +454,12 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
         );
       }
       try {
-        dispatched.push(await dispatch(entry, event, intent, signal, listed));
+        const handledEntry = await dispatch(entry, event, intent, signal, listed);
+        if ('reason' in handledEntry) {
+          deferred.push(handledEntry);
+        } else {
+          dispatched.push(handledEntry);
+        }
       } catch (error) {
         if (error instanceof FlushStopped) {
           break;
@@ -390,7 +467,7 @@ export function createMcpOutbox(options: McpOutboxOptions): McpOutbox {
         throw error;
       }
     }
-    return { dispatched, remaining: pending().length };
+    return { dispatched, deferred, remaining: pending().length };
   }
 
   let queue: Promise<unknown> = Promise.resolve();

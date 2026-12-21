@@ -38,10 +38,15 @@ export const MCP_RESOURCE_NOT_FOUND = -32002;
  */
 export class McpRequestError extends Error {
   readonly code: number;
+  /** JSON-RPC `error.data`, which the SDKs copy to the wire. */
+  readonly data?: Readonly<Record<string, unknown>>;
 
-  constructor(code: number, message: string) {
+  constructor(code: number, message: string, data?: Readonly<Record<string, unknown>>) {
     super(message);
     this.name = 'McpRequestError';
     this.code = code;
+    if (data !== undefined) {
+      this.data = data;
+    }
   }
 }
