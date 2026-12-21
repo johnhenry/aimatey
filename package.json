@@ -60,6 +60,8 @@
     "@google/genai": "^2.32.0",
     "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
     "@johnhenry/andbox": "^0.3.6",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@testing-library/react": "^16.3.0",
     "@types/express": "^5.0.3",
     "@types/koa": "^3.0.0",

@@ -26,6 +26,16 @@
         "types": "./dist/types/fixtures/index.d.ts",
         "default": "./dist/cjs/fixtures/index.js"
       }
+    },
+    "./mcp": {
+      "import": {
+        "types": "./dist/types/mcp/index.d.ts",
+        "default": "./dist/esm/mcp/index.js"
+      },
+      "require": {
+        "types": "./dist/types/mcp/index.d.ts",
+        "default": "./dist/cjs/mcp/index.js"
+      }
     }
   },
   "files": [
@@ -58,6 +68,7 @@
     "simulation",
     "event-sourcing",
     "deterministic",
+    "mcp",
     "ai-matey"
   ],
   "author": "Aimatey",

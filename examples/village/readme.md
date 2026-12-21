@@ -23,6 +23,9 @@ npx tsx examples/village/demo.ts
 
 # The scenario tests (offline).
 npx vitest run tests/unit/village-scenarios.test.ts
+
+# The village as MCP tools: a menu, a proposal, two refusals. No key, no network.
+npx tsx examples/village/mcp.ts
 ```
 
 `--all` also prints the routine `wait` turns, `--no-voice` skips the spoken lines, and `--record`
@@ -66,6 +69,7 @@ chat model's one line for the committed event, printed and stored nowhere.
 | [`deciders.ts`](deciders.ts) | Two deciders with no model: one that behaves, one that does whatever the attacker wants. |
 | [`scenarios.ts`](scenarios.ts) | The six scenarios as scripts. They assert nothing; the tests do. |
 | [`demo.ts`](demo.ts), [`record.ts`](record.ts) | The terminal demo, and the recorder for the scenario cassette. |
+| [`mcp.ts`](mcp.ts) | The same engine as two MCP tool surfaces, a player who is Wren and a spectator, through [`@johnhenry/aimatey-interactions/mcp`](../../packages/interactions/readme.md). Needs no MCP SDK and no key. |
 | [`cassettes/`](cassettes) | Recorded requests and answers: `scenarios.json` for the tests, `demo.json` for the demo. |
 
 `createVillageTurn` maps the two contracts onto each other:

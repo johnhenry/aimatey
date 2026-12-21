@@ -605,6 +605,304 @@ can still have exactly that.
 Descriptions and labels live in the vocabulary and catalog, in code. They are used to build menus
 and are never written to the log or the world.
 
+## MCP
+
+`@johnhenry/aimatey-interactions/mcp` connects the engine to the
+[Model Context Protocol](https://modelcontextprotocol.io) in both directions:
+
+- **In.** The engine as MCP tools and resources, so an external agent or an MCP client app can
+  drive or watch a world. A proposal that arrives over MCP goes through the same validator as any
+  other.
+- **Out.** An interaction can declare an MCP call that follows its commit. A host-side outbox makes
+  the call and records how it went as a validated event. Effects stay pure, and replaying a log
+  never makes a call.
+
+The subpath has no dependency on an MCP SDK. Servers and clients are described structurally
+(`McpServerLike`, `McpClientLike`), the way `@johnhenry/aimatey-mcp` describes clients.
+
+### The engine as MCP tools
+
+```typescript
+import { createEngine } from '@johnhenry/aimatey-interactions';
+import { createVillageWorld, villageCatalog } from '@johnhenry/aimatey-interactions/fixtures';
+import { createInteractionMcpTools } from '@johnhenry/aimatey-interactions/mcp';
+
+const village = createEngine({ catalog: villageCatalog, initial: createVillageWorld() });
+
+const surface = createInteractionMcpTools(village, {
+  actors: ['wren'], // required: the agents a caller may act as
+  authorize: ({ interactionId }) => interactionId !== 'steal',
+});
+
+// Descriptors are plain data plus a handler; no transport is involved yet.
+const propose = surface.tools.find((tool) => tool.name === 'interactions_propose');
+const answer = await propose?.handler({ actor: 'wren', interaction: 'wait', expectSeq: 0 });
+// answer.structuredContent: { status: 'accepted', seq: 1, eventId: 'evt_1', at: 1, params: {} }
+```
+
+`createInteractionMcpTools(engine, options)` returns `{ tools, resources }`. Each tool has a
+`name`, `title`, `description`, a JSON Schema `inputSchema` and `outputSchema`, MCP `annotations`
+and an async `handler(args, extra)` that returns a `CallToolResult` (`structuredContent`, the same
+data as one `text` block, and `isError`).
+
+| Tool | Input | Answers with |
+| --- | --- | --- |
+| `interactions_available` | `actor` | The menu: `{ actorId, seq, interactions }`, as `engine.available()` returns it. |
+| `interactions_param_domains` | `actor`, `interaction`, `chosen?` | `{ available, seq, params }`: the legal values of each parameter given the ones chosen so far. |
+| `interactions_propose` | `actor`, `interaction`, `params?`, `expectSeq?` | The verdict: `{ status, reason?, detail?, seq, eventId, at, params }`. |
+| `interactions_state` | `actor` | `{ actorId, seq, time, facts, beliefs }`: facts and that agent's own beliefs. |
+| `interactions_events` | `after?`, `limit?` | `{ events, nextAfter, more, seq }`: the log, a page at a time (50 by default, 500 at most). |
+
+Every tool except `propose` is annotated `readOnlyHint: true`. With `observe: 'all'` there are also
+two resources, `interactions://world` (the bytes `serializeWorld` gives) and
+`interactions://events` (the bytes `engine.serialize()` gives, which `parseEvents` reads).
+
+**A rejected proposal is a result, not an error.** `propose` answers `{ status: 'rejected', reason }`
+with `isError: false`, and the rejection is in the log like any other. `isError: true` means the
+call never reached the engine, and nothing was logged:
+
+| `error` | When |
+| --- | --- |
+| `invalid_input` | The arguments do not fit the tool's input schema. `issues` lists a JSON Pointer and the failing keyword for each, and none of the text that was sent. |
+| `not_authorized` | The `authorize` hook returned anything but `true`, or threw. |
+| `engine_error` | The engine itself threw (host-supplied `meta` that is not declared, say). Only the code is returned. |
+
+Options:
+
+| Option | Default | |
+| --- | --- | --- |
+| `actors` | required | The agents a caller may act and read as. There is no wildcard and no default: to allow every agent, list every agent. An empty list gives a surface that can only observe. |
+| `readOnly` | `false` | Leave out the `propose` tool. |
+| `observe` | `'own'` | `'own'`: `state` shows the facts whose subject is the acting agent and its own beliefs, `events` shows only events whose actor is in `actors`, and there are no resources. `'all'`: every fact, the whole log and the two resources, which include every agent's beliefs. |
+| `authorize` | none | `(proposal) => boolean \| Promise<boolean>`, called for every proposal after the input check and before the engine. `proposal.extra` is what the transport gave the handler (session, auth info). |
+| `interactions` | every on-menu interaction | The interactions that may be proposed. An `offMenu` interaction (a hear interaction, an outbox result) can be proposed over MCP only if it is listed here. |
+| `visibleFact` | subject is the actor | With `observe: 'own'`, which facts an agent may read. |
+| `meta` | none | Metadata the host attaches to events proposed through the surface. A caller cannot set metadata. |
+| `prefix` | `interactions` | Tool-name prefix and resource URI scheme. |
+| `proposeAnnotations` | | Override the `propose` tool's annotations. |
+
+Input from an MCP caller is untrusted, and is treated that way twice. First the handler checks the
+arguments against the schema it advertises: unknown keys are refused, `actor` and `interaction`
+must be on the lists above, parameter names and string values must be shaped like ids
+(`[a-z][a-z0-9_]{0,47}`), numbers must be finite, and there are at most 32 parameters. A sentence
+does not get as far as the engine. Then the engine validates the proposal as it does for every
+caller, and writes only declared ids and in-domain values to the log, so an id-shaped string that
+the vocabulary does not declare is dropped there. The tools have no field that holds free text,
+and a caller cannot attach metadata.
+
+### Wiring it to the official SDK
+
+`registerInteractionMcp(server, surface)` registers the four request handlers (`tools/list`,
+`tools/call`, and with resources `resources/list`, `resources/read`) through the low-level
+`setRequestHandler`, which both majors of the official SDK have. With
+`@modelcontextprotocol/server` (v2):
+
+```typescript
+import { Server } from '@modelcontextprotocol/server';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { registerInteractionMcp } from '@johnhenry/aimatey-interactions/mcp';
+
+const server = new Server(
+  { name: 'village', version: '1.0.0' },
+  // Add `resources: {}` when the surface was built with `observe: 'all'`.
+  { capabilities: { tools: {} } }
+);
+registerInteractionMcp(server, surface);
+await server.connect(new StdioServerTransport());
+```
+
+With `@modelcontextprotocol/sdk` (v1), `setRequestHandler` is keyed by request schema instead of
+method name, so pass the schemas:
+
+```typescript
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import {
+  CallToolRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+  ReadResourceRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+
+const v1 = new Server({ name: 'village', version: '1.0.0' }, { capabilities: { tools: {} } });
+registerInteractionMcp(v1, surface, {
+  listTools: ListToolsRequestSchema,
+  callTool: CallToolRequestSchema,
+  listResources: ListResourcesRequestSchema,
+  readResource: ReadResourceRequestSchema,
+});
+```
+
+Use a `Server` of its own for this, or the `.server` of an `McpServer` on which you register no
+tools: `McpServer` installs its own `tools/list` and `tools/call` handlers once it has a tool. For
+any other transport, `createInteractionMcpHandlers(surface)` gives the four handlers as plain
+functions (`listTools`, `callTool`, `listResources`, `readResource`). An unknown tool or resource
+throws `McpRequestError` with the JSON-RPC code MCP uses (`-32602`, `-32002`).
+
+### MCP calls after a commit
+
+An interaction's `effects` are pure and stay pure. What should happen outside the engine is
+declared next to the catalog, as data:
+
+```typescript
+import { createWorld, defineCatalog, defineInteraction, defineVocabulary, replay, verifyLog } from '@johnhenry/aimatey-interactions';
+import {
+  createMcpOutbox,
+  defineMcpIntents,
+  defineMcpResultInteraction,
+  type McpClientLike,
+} from '@johnhenry/aimatey-interactions/mcp';
+
+const vocabulary = defineVocabulary({
+  roles: ['villager'],
+  agents: { ana: { role: 'villager' }, ben: { role: 'villager' } },
+  attributes: {
+    letters_sent: { subject: 'agent', value: { kind: 'number', min: 0, max: 999, integer: true }, default: 0 },
+    letters_delivered: { subject: 'agent', value: { kind: 'number', min: 0, max: 999, integer: true }, default: 0 },
+  },
+});
+
+const catalog = defineCatalog(vocabulary, [
+  defineInteraction({
+    id: 'send_letter',
+    description: 'Send a letter to someone.',
+    target: {},
+    params: { kind: { kind: 'enum', values: ['invite', 'warning'] } },
+    // The effect counts the letter. It does not send it.
+    effects: (ctx) => [{ op: 'add', attr: 'letters_sent', subject: ctx.actor, delta: 1 }],
+  }),
+  // How a call went comes back through this interaction and no other way.
+  defineMcpResultInteraction({
+    intents: ['send_letter'],
+    numbers: { status: { min: 0, max: 599 } },
+    effects: (ctx) =>
+      ctx.id('outcome') === 'ok'
+        ? [{ op: 'add', attr: 'letters_delivered', subject: ctx.actor, delta: 1 }]
+        : [],
+  }),
+]);
+
+// What follows a committed `send_letter`.
+const intents = defineMcpIntents(catalog, {
+  intents: {
+    send_letter: {
+      tool: 'deliver',
+      arguments: {
+        to: { param: 'target' }, // a parameter of the committed event
+        kind: { param: 'kind', map: { invite: 'Invitation', warning: 'Warning' } },
+        priority: { const: 2 }, // a constant written here
+        key: { event: 'id' }, // the event id, as an idempotency key
+      },
+    },
+  },
+});
+
+// Any MCP client: here, a stand-in that answers every call.
+const client: McpClientLike = {
+  listTools: () => [{ name: 'deliver', annotations: { destructiveHint: false } }],
+  callTool: async () => ({ content: [{ type: 'text', text: 'Delivered.' }], structuredContent: { status: 201 } }),
+};
+
+const initial = createWorld(vocabulary);
+const engine = createEngine({ catalog, initial });
+const outbox = createMcpOutbox({
+  engine,
+  intents,
+  client,
+  // The only way anything from the tool's answer reaches the log: declared numbers.
+  numbers: ({ result }) => ({ status: (result?.structuredContent as { status: number }).status }),
+});
+
+engine.propose({ actorId: 'ana', interactionId: 'send_letter', params: { target: 'ben', kind: 'invite' } });
+// Nothing has been called yet. The call happens here:
+const report = await outbox.flush();
+// report.dispatched: [{ seq: 1, eventId: 'evt_1', tool: 'deliver', outcome: 'ok', called: true, resultSeq: 3, ... }]
+// The log now holds three events: send_letter, mcp_result(started), mcp_result(ok, status 201).
+
+replay(catalog, initial, engine.events()); // rebuilds the same world and calls nothing
+verifyLog(catalog, initial, engine.events()).mismatches; // []
+```
+
+An argument has three possible sources and no fourth: `{ param }` (an id or a number from the
+committed event, optionally looked up in a `map` of constants), `{ event }` (`id`, `seq`, `at`,
+`actor` or `interaction`) and `{ const }`. The world holds no free text, so none can be sent.
+
+`createMcpOutbox({ engine, intents, client })` calls nothing until `flush()`. `flush()` resolves
+every unresolved intent, oldest first and one at a time, and concurrent flushes queue behind each
+other. For each intent it:
+
+1. asks the server about the tool (`listTools`) unless the intent says `allowDestructive: true`;
+2. proposes the result interaction with outcome `started`;
+3. calls the tool, with a timeout (30 s by default, `timeoutMs` on the outbox or the intent) and
+   the `AbortSignal` passed to `flush({ signal })`;
+4. proposes the result interaction with the final outcome.
+
+All that is recorded about a call is the outcome, one of an enumerated list, and the declared
+numbers:
+
+| Outcome | Meaning |
+| --- | --- |
+| `started` | Written just before the call. Not final. |
+| `ok` | The tool returned a final result without `isError`. |
+| `failed` | The tool returned `isError`, the client threw, `listTools` failed, or the result was a task handle or an `input_required` round. |
+| `timed_out` | No answer within the timeout. The call's signal is aborted. |
+| `aborted` | The signal given to `flush` fired during the call. Intents not started yet stay pending. |
+| `in_doubt` | A `started` mark with nothing after it was found, and the call was not made again. |
+| `blocked` | Not called: the server does not list the tool, or the tool may be destructive and the intent does not allow it. |
+
+What this guarantees, each with a test in `tests/unit/interactions-mcp-outbox.test.ts`:
+
+- **Replay never calls.** `replay`, `verifyLog`, `parseEvents`, `createEngine({ events })` and
+  `createMcpOutbox` itself make no call. Only `flush()` does.
+- **State is the log.** Which intents are pending or done is computed from the events
+  (`mcpOutboxState(intents, events)`, `outbox.entries()`); there is no second store. A host that
+  stops after a commit and before the call leaves a pending intent, and the next host's `flush()`
+  dispatches it once. An intent with a final outcome is never dispatched again, by any host.
+- **A failure is an outcome.** A failed, timed-out or blocked call is a `mcp_result` event like any
+  other, with whatever effects the catalog gives that outcome. The engine carries on.
+- **No tool text in the log.** The result interaction takes an outcome id and numbers in declared
+  ranges. The `numbers` hook returns numbers only; one that is missing, not a number or out of
+  range is recorded as the field's `min`.
+- **Destructive tools need an opt-in.** Following the MCP spec, a tool is taken to be destructive
+  unless the server annotates it `readOnlyHint: true` or `destructiveHint: false`. Such a tool is
+  called only if the intent sets `allowDestructive: true`.
+
+And where it stops:
+
+- **Exactly once holds for everything except a host that dies during the call itself.** Between
+  the `started` mark and the final outcome the call may or may not have reached the server, and
+  nothing on this side can tell. The default (`inDoubt: 'record'`) does not call again and records
+  `in_doubt`, which is at most once. `inDoubt: 'retry'` calls again, which is at least once; use it
+  with a tool that deduplicates on the event id (`key: { event: 'id' }`).
+- **One writer.** Flushes are serialized inside one outbox. Two processes flushing copies of the
+  same log would both call.
+- **Annotations are the server's word.** `destructiveHint: false` from a server you do not trust
+  proves nothing. List the servers you call.
+- **A result knows its event by number.** The result interaction's parameters are `event` (the
+  `seq` of the originating event), `intent` (its interaction id), `outcome` and your numbers. Its
+  effects can branch on those and act on the actor, which is the originating event's actor; they
+  cannot read the originating event's other parameters. `maxEvents` (default 1,000,000,000) bounds
+  `event`.
+- **The result interaction is `offMenu`, not secret.** Host code that proposes `mcp_result` itself
+  can record an outcome for a call that never happened; the first final outcome for an event
+  stands. The MCP tool surface refuses off-menu interactions unless you list them.
+
+An `McpClientLike` is two methods, `listTools(server?)` and `callTool(name, args, { server, signal })`,
+the same shape `@johnhenry/aimatey-mcp` uses. Over the official client:
+
+```typescript
+import { Client } from '@modelcontextprotocol/client';
+
+const sdk = new Client({ name: 'outbox', version: '1.0.0' });
+const overSdk: McpClientLike = {
+  listTools: async () => (await sdk.listTools()).tools,
+  callTool: (name, args, opts) => sdk.callTool({ name, arguments: args }, { signal: opts?.signal }),
+};
+```
+
+Mistakes in options or declarations throw `McpSurfaceError` with a `code`: `invalid_options`,
+`invalid_intents`, or `unrecordable` (the engine refused a result proposal, so `flush()` stopped;
+if that was the `started` mark, the call was not made).
+
 ## Fixtures
 
 `@johnhenry/aimatey-interactions/fixtures` exports a small village for tests and examples: five

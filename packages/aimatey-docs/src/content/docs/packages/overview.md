@@ -248,6 +248,7 @@ A deterministic interaction engine. Agents choose from a declared catalog of int
 - `replay()`, `verifyLog()`, `parseEvents()` - Rebuild and check a world from its log
 - `takeTurn()`, `assembleContext()`, `defineHearInteraction()` - One agent's model-driven turn over a decider you pass in
 - `./fixtures` - A small village for tests and examples
+- `./mcp` - `createInteractionMcpTools()`, `registerInteractionMcp()`: the engine as MCP tools and resources; `defineMcpIntents()`, `createMcpOutbox()`: MCP calls as post-commit side effects
 
 **Use when:** A model should drive an agent (an NPC, say) without being able to do anything the rules do not allow. Start with the [village guard tutorial](/tutorials/village-guard) or the [Bounded interactions guide](/guides/bounded-interactions).
 

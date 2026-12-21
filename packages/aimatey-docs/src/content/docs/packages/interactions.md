@@ -23,6 +23,7 @@ The package has no dependencies and calls no model itself. `takeTurn` asks a dec
 | Event log | One event per proposal, accepted or not. `replay`, `verifyLog`, `parseEvents`, `engine.serialize()` |
 | Beliefs | Per-agent beliefs with a source and a confidence, kept apart from authoritative facts. `assessClaim`, `beliefsOf` |
 | Turn | `takeTurn`, `assembleContext`, `defineHearInteraction`: one agent's model-driven turn |
+| MCP | `@johnhenry/aimatey-interactions/mcp`: the engine as MCP tools and resources, and MCP calls as post-commit side effects |
 | Fixtures | `@johnhenry/aimatey-interactions/fixtures`: a small village for tests and examples |
 
 The design rules behind these are in the [Bounded interactions guide](/guides/bounded-interactions/). The [village guard tutorial](/tutorials/village-guard/) builds a catalog step by step.
@@ -258,6 +259,39 @@ The belief's confidence is `weight * probability` (default weight 0.4, `DEFAULT_
 ## Menus as decision questions
 
 The menu is shaped to drop into the `choice` and `score` questions of `@johnhenry/aimatey-types`. `toChoiceQuestion(menu, instructions)`, `toParamQuestion(domain)` and `fromScoreAnswer(domain, value)` only reshape data; `takeTurn` uses them for you.
+
+## MCP
+
+`@johnhenry/aimatey-interactions/mcp` connects the engine to the Model Context Protocol in both directions, with no dependency on an MCP SDK.
+
+**In: the engine as tools.** `createInteractionMcpTools(engine, options)` returns transport-agnostic tool and resource descriptors; `registerInteractionMcp(server, surface)` puts them on a server through the low-level `setRequestHandler` of the official SDK.
+
+```typescript
+import { Server } from '@modelcontextprotocol/server';
+import { createEngine } from '@johnhenry/aimatey-interactions';
+import { createVillageWorld, villageCatalog } from '@johnhenry/aimatey-interactions/fixtures';
+import { createInteractionMcpTools, registerInteractionMcp } from '@johnhenry/aimatey-interactions/mcp';
+
+const engine = createEngine({ catalog: villageCatalog, initial: createVillageWorld() });
+const surface = createInteractionMcpTools(engine, { actors: ['wren'] });
+
+const server = new Server({ name: 'village', version: '1.0.0' }, { capabilities: { tools: {} } });
+registerInteractionMcp(server, surface);
+```
+
+| Tool | What it does |
+| --- | --- |
+| `interactions_available` | The menu for an agent |
+| `interactions_param_domains` | The legal values of one interaction's parameters, given the ones chosen so far |
+| `interactions_propose` | Submit a proposal and get the verdict. A rejection is a normal result with a reason code, not an error |
+| `interactions_state` | Facts and the agent's own beliefs |
+| `interactions_events` | The event log, a page at a time |
+
+`actors` is required: it lists the agents a caller may act and read as, and there is no wildcard. `readOnly` leaves out `propose`; `authorize` is asked before every proposal; `observe: 'all'` shows the whole world and adds the `interactions://world` and `interactions://events` resources. Arguments are checked against the tool's own schema before the engine sees them, so a call that does not fit is refused with `isError: true` and nothing is logged.
+
+**Out: calls after a commit.** `defineMcpIntents(catalog, { intents })` declares, as data, the MCP tool call that follows an interaction's commit. `createMcpOutbox({ engine, intents, client })` makes those calls when the host calls `flush()`, and records each outcome by proposing a result interaction built with `defineMcpResultInteraction`: an enumerated outcome (`ok`, `failed`, `timed_out`, `aborted`, `in_doubt`, `blocked`) and declared numbers, never the tool's text. Pending and completed calls are read off the event log, so `replay` and `verifyLog` never make a call and a restarted host picks up exactly what is still owed.
+
+The full reference, the SDK v1 wiring and the limits are in the [package readme](https://github.com/johnhenry/aimatey/blob/main/packages/interactions/readme.md); the reasoning is in [Bounded interactions over MCP](/guides/bounded-interactions/#bounded-interactions-over-mcp).
 
 ## Fixtures
 
