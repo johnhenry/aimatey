@@ -253,7 +253,7 @@ A cassette pins the model's answers. For the whole run to be repeatable, whateve
 - [`takeTurn`](/packages/interactions/#taking-a-turn) assembles its context from the world on every turn, so the same world gives the same request. Set `onDeciderError: 'throw'` in tests; with the default a miss is swallowed and the agent takes its fallback action.
 - A [simulation](/packages/simulation/#reproducibility) with the same seed, the same stimuli and a replayed decider produces the same event log.
 
-The [village example](https://github.com/johnhenry/aimatey/tree/main/examples/village) tests six scenarios this way, and the [village guard tutorial](/tutorials/village-guard/#step-6-record-a-cassette) records a cassette step by step. The full option list is in the [testing package readme](https://github.com/johnhenry/aimatey/blob/main/packages/aimatey-testing/readme.md#recordreplay-backend).
+The [village example](https://github.com/johnhenry/aimatey/tree/main/examples/village) tests six scenarios this way, and the [village guard tutorial](/tutorials/village-guard/#step-6-record-a-cassette) records a cassette step by step. The full option list is in the [testing package readme](https://github.com/johnhenry/aimatey/blob/main/packages/aimatey-testing/readme.md).
 
 ## Testing Patterns
 

@@ -178,7 +178,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 ## Packages Overview
 
-aimatey is built as a monorepo of 24 packages — 23 published to npm under the `@johnhenry` scope. Highlights:
+aimatey is built as a monorepo of 30 packages — 29 published to npm under the `@johnhenry` scope. Highlights:
 
 | Package | Purpose | Status |
 |---------|---------|--------|
@@ -199,10 +199,8 @@ aimatey is built as a monorepo of 24 packages — 23 published to npm under the 
 
 ## Status
 
-- **23 packages published** to npm under the `@johnhenry` scope, all currently
-  at 0.0.0 — the first release cycle under the new names (see the provenance
-  note above).
-- **1522 tests** pass across the monorepo (`npm test`).
+- **29 packages published** to npm under the `@johnhenry` scope.
+- **More than 4,700 tests** pass across the monorepo (`npm test`).
 - Developed in the open in the
   [johnhenry/aimatey monorepo](https://github.com/johnhenry/aimatey).
 

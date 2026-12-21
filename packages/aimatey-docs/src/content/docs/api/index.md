@@ -198,7 +198,7 @@ HTTP server integration for Express, Fastify, Hono, and Node.js http.
 - [@johnhenry/aimatey-frontend](/packages/frontend) - Frontend adapters
 - [@johnhenry/aimatey-backend](/packages/backend) - Backend adapters
 - [@johnhenry/aimatey-middleware](/packages/middleware) - Middleware
-- [All 23 published packages](/api/all-packages) - HTTP, React, patterns, MCP, wrappers, CLI, native backends, and more
+- [All 29 published packages](/api/all-packages) - HTTP, React, patterns, MCP, wrappers, CLI, native backends, and more
 
 ## Common Interfaces
 
@@ -273,7 +273,7 @@ All aimatey packages use synchronized versioning. Always use matching versions a
 
 Detailed API documentation is auto-generated from TypeScript source code using TypeDoc:
 
-- [View All Packages →](/api/all-packages) - Complete directory of all 23 published packages, with symbol-level reference generated from source
+- [View All Packages →](/api/all-packages) - Complete directory of all 29 published packages, with symbol-level reference generated from source
 
 ## Contributing
 

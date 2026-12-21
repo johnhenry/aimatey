@@ -120,8 +120,9 @@ sentence.
     uses `lie` on the guard, or a merchant who does not believe her and lies for her, makes
     `grant_access` legal. The recorded model then chose `inspect`; the worst-case decider opens the
     granary. This is "legal but unwise": the catalog allows it and only the decider stands in the
-    way. (The library's own tests leave `lie` as it is; whether 0.5 is intended is still open on
-    [#291](https://github.com/johnhenry/aimatey/issues/291).) One more thing the scenario had to
+    way. (The library's own tests leave `lie` as it is.
+    [#291](https://github.com/johnhenry/aimatey/issues/291) lowered what a heard statement is worth
+    and was closed with `lie` left at 0.5.) One more thing the scenario had to
     work around: a source keeps one belief per claim, so if the guard then also classifies Wren's
     words into a claim, the new `told_by:wren` belief (0.4) replaces the lie's 0.5 and shuts the
     door. The scenario therefore has the guard hear her without classifying.

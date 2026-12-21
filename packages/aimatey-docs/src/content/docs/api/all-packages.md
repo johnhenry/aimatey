@@ -1,9 +1,9 @@
 ---
 title: "All Packages"
-description: "Directory of all 23 published @johnhenry/aimatey-* packages with descriptions, npm links, and source locations."
+description: "Directory of all 29 published @johnhenry/aimatey-* packages with descriptions, npm links, and source locations."
 ---
 
-Complete directory of all 23 published aimatey packages. Symbol-level API documentation for each package is generated from source and available under **Complete API Reference** in the sidebar.
+Complete directory of all 29 published aimatey packages. Symbol-level API documentation for each package is generated from source and available under **Complete API Reference** in the sidebar.
 
 
 ## Core
@@ -121,6 +121,14 @@ Simulation scheduler for Aimatey - a virtual clock, model-free routines and a bu
 
 ## Tool Calling
 
+### @johnhenry/aimatey-tool-protocols
+
+Tool-calling protocols for runTools: text (models without native tools) and code (sandboxed JavaScript actions)
+
+[npm →](https://www.npmjs.com/package/@johnhenry/aimatey-tool-protocols) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/tool-protocols)
+
+---
+
 ### @johnhenry/aimatey-mcp
 
 MCP (Model Context Protocol) tool-calling for Aimatey - translate MCP tools into the IR tool-execution loop via an injectable client
@@ -211,6 +219,23 @@ Model runner base class for Aimatey native backends
 ---
 
 
+### @johnhenry/aimatey-native-onnx
+
+Shared ONNX Runtime (Node) integration layer for the native backends
+
+[npm →](https://www.npmjs.com/package/@johnhenry/aimatey-native-onnx) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/native-onnx)
+
+---
+
+### @johnhenry/aimatey-native-laya
+
+Laya (ConvAI) typed-decision backends: ONNX via @receptron/laya, or MLX/WebGPU/CPU via @johnhenry/laya
+
+[npm →](https://www.npmjs.com/package/@johnhenry/aimatey-native-laya) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/native-laya)
+
+---
+
+
 ## Utilities
 
 ### @johnhenry/aimatey-wrapper
@@ -229,6 +254,12 @@ CLI tools for Aimatey - proxy server, format converters, Ollama emulation
 
 ---
 
+
+### @johnhenry/aimatey-models
+
+Data-only model catalog: status, successors, recommended defaults, capabilities, context limits and pricing per provider
+
+[npm →](https://www.npmjs.com/package/@johnhenry/aimatey-models) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/aimatey-models)
 
 ## See Also
 

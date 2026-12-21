@@ -3,7 +3,7 @@ title: "Packages Overview"
 description: "Map of the aimatey monorepo: all 23 published @johnhenry/aimatey-* packages, what each one does, and which ones to install."
 ---
 
-aimatey is organized as a monorepo of 24 packages — 23 published to npm under the `@johnhenry` scope, plus the private package that builds this documentation site. This modular approach allows you to install only what you need.
+aimatey is organized as a monorepo of 30 packages — 29 published to npm under the `@johnhenry` scope, plus the private package that builds this documentation site. This modular approach allows you to install only what you need.
 
 ## Package Architecture
 
@@ -423,6 +423,46 @@ Model runner base class shared by the native backends.
 **Install:** `npm install @johnhenry/aimatey-native-model-runner`
 
 **Use when:** Building your own native backend (automatically included by the native backends).
+
+---
+
+### @johnhenry/aimatey-native-onnx
+
+Shared ONNX Runtime (Node) integration layer for the native backends.
+
+**Install:** `npm install @johnhenry/aimatey-native-onnx`
+
+**Use when:** Building a native backend on ONNX Runtime (automatically included by `aimatey-native-laya`).
+
+---
+
+### @johnhenry/aimatey-native-laya
+
+Laya (ConvAI) typed-decision backends: ONNX via `@receptron/laya`, or MLX/WebGPU/CPU via `@johnhenry/laya`.
+
+**Install:** `npm install @johnhenry/aimatey-native-laya`
+
+**Use when:** Answering `choice`, `score` and `noul` decisions on-device.
+
+## Data and Protocol Packages
+
+### @johnhenry/aimatey-tool-protocols
+
+Tool-calling protocols for `runTools`: text (for models without native tools) and code (sandboxed JavaScript actions).
+
+**Install:** `npm install @johnhenry/aimatey-tool-protocols`
+
+**Use when:** Running tools on a model that has no native tool calling, or letting a model act by writing code. See the [tool protocols guide](/guides/tool-protocols/).
+
+---
+
+### @johnhenry/aimatey-models
+
+Data-only model catalog: status, successors, recommended defaults, capabilities, context limits and pricing per provider.
+
+**Install:** `npm install @johnhenry/aimatey-models`
+
+**Use when:** Looking up a model's limits or price, or choosing a current default for a provider.
 
 ## Installation Strategies
 
