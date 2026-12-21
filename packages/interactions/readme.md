@@ -200,6 +200,9 @@ logged like any other. The rules:
   effects and never run a guard, so a log written before a guard existed still replays to the same
   world. `verifyLog` does run them, against the events before each one, so it reports a historical
   event the guard would now refuse (see [Event log and replay](#event-log-and-replay)).
+- **Compatibility.** A log that contains `history_failed` rejections cannot be read by an older
+  version of this package: it throws on the unknown reason code. Hosts that share logs across
+  versions must upgrade their readers before any writer uses history guards.
 - **Proposals are judged one at a time.** The engine is synchronous: two proposals made in the same
   tick are judged one after the other, and the second sees the first.
 
@@ -994,7 +997,10 @@ And where it stops:
   committed something else). `result_foreign_actor`: that event was committed by a different actor.
   `result_already_recorded`: the event already has a result; `started` is recorded at most once and
   never after a final outcome, and a final outcome at most once. The codes are
-  `MCP_RESULT_GUARDS`. If the outbox itself meets a rejection (another writer got a result in first)
+  `MCP_RESULT_GUARDS`. `defineMcpIntents` (and so `createMcpOutbox`) throws `invalid_intents` if the
+  result interaction does not carry all three, so a hand-built or stripped spec cannot lose them.
+  A log holding `history_failed` rejections is unreadable by an older package version (see
+  Compatibility under [History guards](#history-guards)). If the outbox itself meets a rejection (another writer got a result in first)
   its `flush()` rejects with `McpSurfaceError` `unrecordable`.
 - **The durability contract: `started` must be on disk before the call.** The engine keeps the log
   in memory and has no commit hook, so the outbox cannot know when `started` is durable; the

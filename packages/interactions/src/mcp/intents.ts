@@ -364,6 +364,12 @@ export function defineMcpIntents(
   ) {
     fail(`result interaction ${resultId} was not built by defineMcpResultInteraction`);
   }
+  const guarded = new Set((result.history ?? []).map((guard) => guard.code));
+  if (!Object.values(MCP_RESULT_GUARDS).every((code) => guarded.has(code))) {
+    fail(
+      `result interaction ${resultId} lacks the history guards of defineMcpResultInteraction (${Object.values(MCP_RESULT_GUARDS).join(', ')})`
+    );
+  }
   const numbers: Record<Id, Extract<ParamSpec, { kind: 'range' }>> = {};
   for (const [name, param] of Object.entries(declared)) {
     if (Object.values(MCP_RESULT_PARAMS).includes(name as 'event')) {

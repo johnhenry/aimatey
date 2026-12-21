@@ -294,3 +294,55 @@ describe('result paths other than a direct propose', () => {
     expect(JSON.stringify(third)).toContain('result_already_recorded');
   });
 });
+
+import {
+  defineCatalog,
+  defineInteraction,
+  defineVocabulary as defVocab,
+} from '@johnhenry/aimatey-interactions';
+import { McpSurfaceError } from '@johnhenry/aimatey-interactions/mcp';
+
+describe('the guarantee cannot be stripped silently', () => {
+  const rebuild = (history: unknown) => {
+    const { catalog, intents: declared, vocabulary } = courier();
+    const swapped = defineCatalog(
+      vocabulary,
+      catalog.order.map((id) => {
+        const spec = catalog.interactions[id]!;
+        return id === 'mcp_result' ? { ...spec, history: history as never } : spec;
+      })
+    );
+    return () => defineMcpIntents(swapped, declared);
+  };
+  const guards = courier().catalog.interactions['mcp_result']!.history!;
+
+  it('refuses a result interaction with no history, or with only two of the guards', () => {
+    for (const history of [undefined, [], guards.slice(0, 2), guards.slice(1)]) {
+      const run = rebuild(history);
+      expect(run).toThrow(McpSurfaceError);
+      expect(run).toThrow(/history guards/);
+    }
+  });
+
+  it('accepts the three guards in any order', () => {
+    expect(rebuild([...guards].reverse())).not.toThrow();
+    expect(rebuild([guards[1], guards[2], guards[0]])).not.toThrow();
+  });
+});
+
+describe('declaring history', () => {
+  it('rejects two guards with the same code', () => {
+    const vocabulary = defVocab({ roles: ['r'], agents: { ana: { role: 'r' } } });
+    const guard = { code: 'once', test: () => true };
+    expect(() =>
+      defineCatalog(vocabulary, [
+        defineInteraction({
+          id: 'go',
+          description: 'Go.',
+          history: [guard, { ...guard }],
+          effects: () => [],
+        }),
+      ])
+    ).toThrow(/codes repeat/);
+  });
+});

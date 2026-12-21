@@ -137,6 +137,10 @@ export function defineCatalog(
     checkPredicates(what, spec.preconditions);
     checkPredicates(what, spec.constraints);
     checkPredicates(what, spec.history);
+    const codes = (spec.history ?? []).map((guard) => guard.code);
+    if (new Set(codes).size !== codes.length) {
+      fail(`${what}: history guard codes repeat`);
+    }
     for (const [name, param] of Object.entries(spec.params ?? {})) {
       if (!isId(name)) {
         fail(`${what}: parameter name ${JSON.stringify(name)} is not a valid id`);
