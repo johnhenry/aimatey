@@ -252,3 +252,45 @@ describe('replay, parse and resume never run a guard', () => {
     ).toBe('accepted');
   });
 });
+
+import { createMcpOutbox, createInteractionMcpTools } from '@johnhenry/aimatey-interactions/mcp';
+
+describe('result paths other than a direct propose', () => {
+  it('two outboxes on one engine make the call once', async () => {
+    const { catalog, world, engine } = setup();
+    const intents = defineMcpIntents(catalog, courier().intents);
+    const callTool = vi.fn(async () => ({ content: [{ type: 'text', text: 'ok' }] }));
+    const client = {
+      listTools: () => [{ name: 'deliver', annotations: { destructiveHint: false } }],
+      callTool,
+    };
+    void world;
+    send(engine);
+    const a = createMcpOutbox({ engine, intents, client });
+    const b = createMcpOutbox({ engine, intents, client });
+    const settled = await Promise.allSettled([a.flush(), b.flush()]);
+    expect(callTool).toHaveBeenCalledTimes(1);
+    expect(settled.filter((s) => s.status === 'rejected')).toHaveLength(1);
+    expect(a.pending()).toEqual([]);
+  });
+
+  it('the inbound propose tool applies the guards to a listed result interaction', async () => {
+    const { engine } = setup();
+    const surface = createInteractionMcpTools(engine, {
+      actors: ['ana', 'ben'],
+      interactions: ['send_letter', 'mcp_result'],
+    });
+    const propose = surface.tools.find((t) => t.name.endsWith('_propose'))!;
+    await propose.handler(
+      { actor: 'ana', interaction: 'send_letter', params: { target: 'ben', kind: 'invite' } },
+      {}
+    );
+    const params = { event: 1, intent: 'send_letter', outcome: 'ok', status: 200 };
+    const first = await propose.handler({ actor: 'ben', interaction: 'mcp_result', params }, {});
+    expect(JSON.stringify(first)).toContain('result_foreign_actor');
+    const second = await propose.handler({ actor: 'ana', interaction: 'mcp_result', params }, {});
+    expect(JSON.stringify(second)).toContain('accepted');
+    const third = await propose.handler({ actor: 'ana', interaction: 'mcp_result', params }, {});
+    expect(JSON.stringify(third)).toContain('result_already_recorded');
+  });
+});
