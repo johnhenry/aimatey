@@ -32,6 +32,12 @@ export interface McpToolSchema {
   readonly title?: string;
   /** Behavioral hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`, ...). */
   readonly annotations?: Readonly<Record<string, unknown>>;
+  /**
+   * Which server offers this tool. Multi-server clients (`mcp-query`'s
+   * `listTools()` with no server) tag every tool with it; when two servers
+   * offer the same name, the tag is how the tool is told apart and called.
+   */
+  readonly server?: string;
 }
 
 /**

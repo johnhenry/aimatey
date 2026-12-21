@@ -76,9 +76,16 @@ await mcpClient.close();
 This example is compiled by `tests/unit/mcp-query-types.test.ts`, and the same wiring runs against
 real MCP servers in `tests/integration/mcp-query-e2e.test.ts`.
 
-Leave `server` out and the model gets the tools of every server. That works while tool names are
-unique; a name that two servers offer becomes a single tool whose calls `mcp-query` refuses
-(`"add" is offered by multiple servers`), so pass `server` when names can collide.
+Leave `server` out and the model gets the tools of every server. A tool name that only one server
+offers stays as it is. A name that two or more servers offer is exposed once per server as
+`<server>__<tool>` (`calc__add`, `jobs__add`), and each is called on its own server, under the
+original tool name. The model-facing name uses `__` rather than `.` because OpenAI and Anthropic
+accept only `[A-Za-z0-9_-]` (up to 64 characters) in a tool name; the client never sees it, since the
+call carries the tool's `server` tag instead. Characters outside that set in a server name become
+`_`, and if a qualified name still clashes with another tool's name (a server called `a__b`, a real
+tool called `calc__add`), a suffix `_2`, `_3`, ... is added; a real tool's own name always wins. Names
+are decided over the whole listing, so `toolFilter` does not change them. Pass `server` and nothing is
+renamed.
 
 ## API
 
@@ -91,14 +98,16 @@ unique; a name that two servers offer becomes a single tool whose calls `mcp-que
 | `runMcpTools(runTools, options)` | Run `bridge.runTools()` (or any compatible `runTools` function) against an MCP client's tools |
 
 `mcpToolsToDefinitions` and `runMcpTools` both accept:
-- `server?: string` — which server to list/call tools against, for multi-server clients
+- `server?: string` — which server to list/call tools against, for multi-server clients. Without it, colliding names are qualified (see above)
 - `toolFilter?: (tool: McpToolSchema) => boolean` — only include matching tools
 - `signal?: AbortSignal` — forwarded to `callTool` (and, with `preferTasks`, used to cancel the task)
 - `preferTasks?: boolean` — route calls through the client's optional `callToolTask(...).result()`
 
 An MCP tool's `title`, `annotations` (e.g. `destructiveHint`) and `outputSchema` are kept on the
-IR tool under `metadata.mcp`, and `toolFilter` receives the full MCP schema, so you can gate
-destructive tools: `toolFilter: (t) => t.annotations?.destructiveHint !== true`.
+IR tool under `metadata.mcp`, and `toolFilter` receives the full MCP schema (original name, plus
+`server` for a multi-server client), so you can gate destructive tools:
+`toolFilter: (t) => t.annotations?.destructiveHint !== true`. A qualified tool's `metadata.mcp` also
+records the original `name` and its `server`.
 
 ## Using your own tools object
 

@@ -325,18 +325,54 @@ describe('mcpToolsToDefinitions over a real MCPClient', () => {
     expect(Object.keys(definitions).sort()).toEqual(['add', 'echo', 'slow']);
   });
 
-  it('with no server, lists every server and routes a uniquely named tool', async () => {
+  it('with no server, keeps unique names plain and qualifies a name two servers share', async () => {
     const definitions = await mcpToolsToDefinitions(client);
 
-    // `add` is offered by both servers and collapses to one entry
-    expect(Object.keys(definitions).sort()).toEqual(['add', 'echo', 'report', 'slow', 'wipe']);
+    // `add` is offered by both servers: each is exposed under its own qualified name
+    expect(Object.keys(definitions).sort()).toEqual([
+      'calc__add',
+      'echo',
+      'jobs__add',
+      'report',
+      'slow',
+      'wipe',
+    ]);
+    expect(definitions.calc__add?.metadata).toMatchObject({
+      mcp: { name: 'add', server: 'calc', title: 'Add' },
+    });
 
     const ctx = { toolCallId: 'c1', messages: [] };
     await expect(definitions.echo?.execute({ text: 'hi' }, ctx)).resolves.toBe('echo: hi');
-    // The client refuses to guess between two servers; that reaches the loop as a tool error
-    await expect(definitions.add?.execute({ a: 1, b: 2 }, ctx)).rejects.toThrow(
-      /offered by multiple servers/
-    );
+    // Each qualified tool reaches its own server, under its original name
+    await expect(definitions.jobs__add?.execute({ a: 1, b: 2 }, ctx)).resolves.toBe('queued 1+2');
+    await expect(definitions.calc__add?.execute({ a: 1, b: 2 }, ctx)).resolves.toEqual({ sum: 3 });
+    expect(jobs.callLog).toEqual([{ name: 'add', args: { a: 1, b: 2 } }]);
+    expect(calc.calls).toEqual(['echo', 'add']);
+  });
+
+  it('runs a qualified tool through the loop when no server is given', async () => {
+    const backend = scriptedBackend([
+      callsTool('t1', 'jobs__add', { a: 4, b: 5 }),
+      answers('queued it'),
+    ]);
+
+    const result = await runMcpTools(makeBridge(backend).runTools, {
+      client,
+      prompt: 'Queue 4 + 5',
+    });
+
+    expect(result.status).toBe('completed');
+    expect(resultText(toolResults(result.messages)[0])).toBe('queued 4+5');
+    expect(jobs.callLog).toEqual([{ name: 'add', args: { a: 4, b: 5 } }]);
+    expect(calc.calls).toEqual([]);
+    expect(offered(backend.requests[0])).toEqual([
+      'calc__add',
+      'echo',
+      'jobs__add',
+      'report',
+      'slow',
+      'wipe',
+    ]);
   });
 });
 
