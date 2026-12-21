@@ -413,7 +413,7 @@ export function intersectCapabilities(backends: readonly BackendAdapter[]): {
     decisionTypes: types,
     decisionImages: backends.every((b) => b.metadata.capabilities.decisionImages === true),
     ...(Object.keys(limits).length > 0 && {
-      decisionLimits: limits as NonNullable<AdapterMetadata['capabilities']['decisionLimits']>,
+      decisionLimits: limits,
     }),
   };
 }

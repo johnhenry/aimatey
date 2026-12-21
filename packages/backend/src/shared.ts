@@ -499,7 +499,7 @@ export class ToolCallAssembler {
         name: call.name,
         inputDelta,
         index: call.index,
-      } as IRStreamChunk);
+      });
     }
     return chunks;
   }

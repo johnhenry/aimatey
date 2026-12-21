@@ -155,7 +155,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
    */
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setInput((e.target as HTMLInputElement | HTMLTextAreaElement).value);
+      setInput(e.target.value);
     },
     []
   );

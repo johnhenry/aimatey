@@ -153,7 +153,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
                     // Incomplete JSON, try to parse what we can
                     const repaired = tryRepairJson(jsonBuffer);
                     if (repaired) {
-                      setObject(repaired as Partial<T>);
+                      setObject(repaired);
                     }
                   }
                 } else if (parsed.delta) {
@@ -166,7 +166,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
                     // Incomplete JSON
                     const repaired = tryRepairJson(jsonBuffer);
                     if (repaired) {
-                      setObject(repaired as Partial<T>);
+                      setObject(repaired);
                     }
                   }
                 }
@@ -182,7 +182,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
         if (jsonBuffer) {
           try {
             finalObject = JSON.parse(jsonBuffer) as T;
-            setObject(finalObject as Partial<T>);
+            setObject(finalObject);
           } catch {
             // Keep partial object
           }

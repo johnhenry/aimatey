@@ -220,7 +220,7 @@ export class Bridge<
     let enrichedRequest: IRChatRequest;
     try {
       // Step 1: Convert frontend request to IR
-      irRequest = await this.requireChatFrontend().toIR(request as any);
+      irRequest = await this.requireChatFrontend().toIR(request);
 
       // Step 2: Ensure metadata has requestId and timestamp
       enrichedRequest = this.enrichRequest(irRequest, options);
@@ -248,7 +248,7 @@ export class Bridge<
       timestamp: Date.now(),
       requestId: enrichedRequest.metadata.requestId,
       request: enrichedRequest,
-    } as RequestEvent);
+    });
 
     const maxAttempts = (this.config.retries ?? 0) + 1;
     let lastError: Error | undefined;
@@ -308,7 +308,7 @@ export class Bridge<
           request: enrichedRequest,
           response: enrichedResponse,
           durationMs,
-        } as RequestEvent);
+        });
 
         return frontendResponse as InferFrontendResponse<TFrontend>;
       } catch (error) {
@@ -360,7 +360,7 @@ export class Bridge<
       request: enrichedRequest,
       error: lastError,
       durationMs: Date.now() - startTime,
-    } as RequestEvent);
+    });
 
     // Re-throw adapter errors, wrap others
     // lastError is guaranteed to be defined here (we only reach this point if all retries failed)
@@ -400,7 +400,7 @@ export class Bridge<
     let enrichedRequest: IRChatRequest;
     try {
       // Step 1: Convert frontend request to IR
-      irRequest = await this.requireChatFrontend().toIR(request as any);
+      irRequest = await this.requireChatFrontend().toIR(request);
 
       // Step 2: Ensure streaming is enabled
       const streamingRequest: IRChatRequest = {
@@ -432,7 +432,7 @@ export class Bridge<
       timestamp: Date.now(),
       requestId: enrichedRequest.metadata.requestId,
       request: enrichedRequest,
-    } as StreamEvent);
+    });
 
     try {
       // Step 4: Validate IR request
@@ -502,7 +502,7 @@ export class Bridge<
         request: enrichedRequest,
         chunkSequence,
         durationMs,
-      } as StreamEvent);
+      });
     } catch (error) {
       // Track failure
       this._failedRequests++;
@@ -517,7 +517,7 @@ export class Bridge<
         request: enrichedRequest,
         error: error instanceof Error ? error : new Error(String(error)),
         durationMs: Date.now() - startTime,
-      } as StreamEvent);
+      });
 
       // Re-throw adapter errors, wrap others
       if (error instanceof AdapterError) {

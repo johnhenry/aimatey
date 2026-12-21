@@ -471,7 +471,7 @@ function serializeError(error: unknown): ReplaySerializedError {
     ...((typeof code === 'string' || typeof code === 'number') && { code }),
     ...(isRecord(safeDetails) &&
       Object.keys(safeDetails).length > 0 && {
-        details: safeDetails as { [key: string]: JsonValue },
+        details: safeDetails,
       }),
   };
 }

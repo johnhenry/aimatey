@@ -13,7 +13,6 @@ import type {
   IRChatResponse,
   IRChatStream,
   IRMessage,
-  JSONSchema,
   MessageContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
@@ -419,7 +418,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         tools: request.tools?.map((tool) => ({
           name: tool.name,
           description: tool.description ?? '',
-          parameters: tool.input_schema as unknown as JSONSchema,
+          parameters: tool.input_schema,
         })),
         toolChoice: this.convertToolChoiceToIR(request.tool_choice),
         stream: request.stream ?? false,

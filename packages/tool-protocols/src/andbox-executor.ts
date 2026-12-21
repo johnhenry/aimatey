@@ -34,7 +34,7 @@ export const DEFAULT_CODE_LIMITS: Required<Omit<CodeLimits, 'stackBytes'>> & Cod
 
 async function loadAndbox(): Promise<AndboxLike> {
   try {
-    return (await import('@johnhenry/andbox')) as unknown as AndboxLike;
+    return await import('@johnhenry/andbox');
   } catch (error) {
     throw new Error(
       'andboxExecutor needs the optional peer @johnhenry/andbox (>=0.0.8) and its wasm engine: ' +

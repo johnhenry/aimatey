@@ -388,7 +388,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -430,7 +430,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           sequence: sequence++,
           finishReason: 'stop',
           message: { role: 'assistant', content: contentBuffer },
-        } as IRStreamChunk;
+        };
       } finally {
         reader.releaseLock();
       }
@@ -443,7 +443,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

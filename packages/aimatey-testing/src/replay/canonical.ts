@@ -83,7 +83,7 @@ function walk(value: unknown, seen: Set<object>): JsonValue | undefined {
       break;
   }
 
-  const object = value as object;
+  const object = value;
   if (isAbortSignal(object)) {
     return undefined;
   }

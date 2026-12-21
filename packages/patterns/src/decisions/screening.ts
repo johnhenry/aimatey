@@ -171,7 +171,7 @@ export function createStateScreening(options: StateScreeningOptions = {}): Decis
         questions: Object.fromEntries(
           Object.entries(request.questions).map(([name, q]) => [
             name,
-            { ...q, instructions: `${preamble} ${q.instructions}` } as IRDecisionQuestion,
+            { ...q, instructions: `${preamble} ${q.instructions}` },
           ])
         ),
       };

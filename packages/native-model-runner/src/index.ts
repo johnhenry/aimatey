@@ -179,7 +179,7 @@ export abstract class GenericModelRunnerBackend extends EventEmitter implements 
       uptime: this.startTime ? Date.now() - this.startTime : undefined,
       requestCount: this.requestCount,
       restartCount: this.restartCount,
-      memory: this.process ? (process.memoryUsage() as any) : undefined,
+      memory: this.process ? process.memoryUsage() : undefined,
     };
   }
 
@@ -288,7 +288,7 @@ export abstract class GenericModelRunnerBackend extends EventEmitter implements 
           code: 'EXECUTION_ERROR',
           message: error instanceof Error ? error.message : String(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

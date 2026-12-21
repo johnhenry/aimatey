@@ -29,7 +29,6 @@ import type {
   IRChatResponse,
   IRChatStream,
   IRMessage,
-  IRStreamChunk,
   IRWarning,
 } from '@johnhenry/aimatey-types';
 import { AdapterError, ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -413,7 +412,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
             locality: 'in-process',
           },
         },
-      } as IRStreamChunk;
+      };
 
       let buffer = '';
 
@@ -453,7 +452,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
                 sequence: sequence++,
                 delta: item.text,
                 role: 'assistant',
-              } as IRStreamChunk;
+              };
             }
           }
         }
@@ -469,7 +468,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
         sequence: sequence++,
         finishReason: 'stop',
         message,
-      } as IRStreamChunk;
+      };
     } catch (error) {
       conversation?.cancel();
       yield {
@@ -479,7 +478,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
           code: error instanceof AdapterError ? error.code : 'PROVIDER_ERROR',
           message: error instanceof Error ? error.message : String(error),
         },
-      } as IRStreamChunk;
+      };
     } finally {
       removeAbortListener();
     }
@@ -676,7 +675,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
       const length = Number(response.headers.get('content-length'));
       total = Number.isFinite(length) && length > 0 ? length : undefined;
     } else {
-      body = model.stream() as ReadableStream<Uint8Array>;
+      body = model.stream();
       total = model.size;
     }
 

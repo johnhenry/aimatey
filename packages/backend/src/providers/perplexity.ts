@@ -392,7 +392,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -482,7 +482,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

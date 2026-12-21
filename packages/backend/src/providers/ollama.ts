@@ -40,7 +40,6 @@ import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils
 import {
   buildStaticResult,
   applyModelFilter,
-  type ModelCapabilityFilter,
   type StreamedToolCall,
   buildStreamDoneMessage,
   streamErrorDetails,
@@ -412,7 +411,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           },
           warnings: this.withToolChoiceWarnings(request),
         },
-      } as IRStreamChunk;
+      };
 
       // Ollama delivers each tool call whole (arguments is a finished object),
       // so every call becomes a single `tool_use` chunk carrying the complete
@@ -478,7 +477,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                   name: toolCall.name,
                   inputDelta: toolCall.args,
                   index,
-                } as IRStreamChunk;
+                };
               }
 
               if (chunk.done) {
@@ -496,7 +495,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                         }
                       : undefined,
                   message,
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse Ollama JSONL chunk:', line, parseError);
@@ -525,7 +524,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -865,7 +864,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       };
 
       // 5. Apply filter if requested
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     } catch {
       // 6. Return empty list if Ollama not running or error
       // No fallback models for Ollama since it's dynamic/local
@@ -875,7 +874,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         fetchedAt: Date.now(),
         isComplete: true,
       };
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     }
   }
 

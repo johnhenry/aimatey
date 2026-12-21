@@ -277,7 +277,7 @@ export function filterUnsupportedParameters(
     filtered.custom = parameters.custom;
   }
 
-  return filtered as IRParameters;
+  return filtered;
 }
 
 /**
@@ -306,7 +306,7 @@ export function applyParameterDefaults(
  * @returns Merged parameters
  */
 export function mergeParameters(...parameterSets: Array<IRParameters | undefined>): IRParameters {
-  const merged: IRParameters = {} as IRParameters;
+  const merged: IRParameters = {};
 
   for (const params of parameterSets) {
     if (!params) {
@@ -378,7 +378,7 @@ export function sanitizeParameters(parameters: IRParameters | undefined): IRPara
     sanitized.seed = Math.floor(parameters.seed);
   }
 
-  return sanitized as IRParameters;
+  return sanitized;
 }
 
 /**
@@ -630,5 +630,5 @@ export function filterUnsupportedParametersWithWarnings(
     filtered.custom = parameters.custom;
   }
 
-  return { value: filtered as IRParameters, warnings };
+  return { value: filtered, warnings };
 }

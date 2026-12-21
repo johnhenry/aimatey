@@ -260,7 +260,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       openrouterRequest.route = request.parameters.custom.route as 'fallback';
     }
     if (request.parameters?.custom?.provider) {
-      openrouterRequest.provider = request.parameters.custom.provider as any;
+      openrouterRequest.provider = request.parameters.custom.provider;
     }
     if (request.parameters?.custom?.transforms) {
       openrouterRequest.transforms = request.parameters.custom.transforms as string[];
@@ -457,7 +457,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           finishReason: finishReason ?? (toolAssembler.size > 0 ? 'tool_calls' : 'stop'),
           usage,
           message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
-        } as IRStreamChunk;
+        };
       };
 
       yield {
@@ -471,7 +471,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -564,7 +564,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

@@ -49,7 +49,6 @@ import {
   buildStreamDoneMessage,
   executeOpenAICompatibleEmbed,
   safeParseJSON,
-  type ModelCapabilityFilter,
   type StreamedToolCall,
   streamErrorDetails,
 } from '../shared.js';
@@ -479,7 +478,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           finishReason,
           usage,
           message: buildStreamDoneMessage(contentBuffer, [...toolCallsByIndex.values()]),
-        } as IRStreamChunk;
+        };
       };
 
       // Terminal error chunk; retryable only where StreamError says so
@@ -487,16 +486,15 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         code: (typeof ErrorCode)[keyof typeof ErrorCode],
         message: string,
         details: Record<string, unknown> = {}
-      ): IRStreamChunk =>
-        ({
-          type: 'error',
-          sequence: sequence++,
-          error: {
-            code,
-            message,
-            details: { ...details, retryable: code === ErrorCode.STREAM_INTERRUPTED },
-          },
-        }) as IRStreamChunk;
+      ): IRStreamChunk => ({
+        type: 'error',
+        sequence: sequence++,
+        error: {
+          code,
+          message,
+          details: { ...details, retryable: code === ErrorCode.STREAM_INTERRUPTED },
+        },
+      });
 
       // Yield start chunk
       yield {
@@ -511,7 +509,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             servedBy: servedByForBaseURL(this.baseURL),
           },
         },
-      } as IRStreamChunk;
+      };
 
       // Read stream
       const reader = response.body.getReader();
@@ -665,7 +663,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                       name: toolCall.name,
                       inputDelta,
                       index: toolCall.index,
-                    } as IRStreamChunk;
+                    };
                   }
                 }
 
@@ -721,7 +719,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -801,7 +799,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       if (this.config.cacheModels !== false && !options?.forceRefresh) {
         const cached = this.modelCache.get(this.metadata.name);
         if (cached) {
-          return applyModelFilter(cached, options?.filter as ModelCapabilityFilter);
+          return applyModelFilter(cached, options?.filter);
         }
       }
 
@@ -845,7 +843,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       }
 
       // 7. Apply filter if requested
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     } catch (error) {
       // If we have a cached result, return it as fallback
       if (!options?.forceRefresh) {
@@ -1071,7 +1069,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     if (typeof message.content === 'string') {
       return [
         {
-          role: message.role as 'system' | 'user' | 'assistant' | 'tool',
+          role: message.role,
           content: message.content,
           name: message.name,
         },
@@ -1177,7 +1175,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           : '';
 
       messages.push({
-        role: message.role as 'system' | 'user' | 'assistant' | 'tool',
+        role: message.role,
         content,
         name: message.name,
         tool_calls:

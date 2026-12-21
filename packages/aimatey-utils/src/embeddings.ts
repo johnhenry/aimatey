@@ -13,7 +13,6 @@ import type {
   IRCapabilities,
   IREmbedRequest,
   IREmbedResponse,
-  IRMetadata,
 } from '@johnhenry/aimatey-types';
 
 // ============================================================================
@@ -200,7 +199,7 @@ export function openaiEmbedRequestToIR(body: OpenAIEmbedWireRequest): IREmbedReq
       requestId: crypto.randomUUID(),
       timestamp: Date.now(),
       provenance: { frontend: 'openai-embed' },
-    } as IRMetadata,
+    },
   };
 }
 

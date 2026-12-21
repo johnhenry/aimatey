@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { JSONSchema, ToolDefinition } from '@johnhenry/aimatey-types';
+import type { ToolDefinition } from '@johnhenry/aimatey-types';
 import { nameMcpTools } from './naming.js';
 import { assertFinalMcpResult, extractMcpResultText, mcpToolToIRTool } from './convert.js';
 import type { McpCallToolResult, McpClientLike, McpToolSchema } from './types.js';
@@ -124,7 +124,7 @@ export async function mcpToolsToDefinitions(
       description: irTool.description,
       parameters: irTool.parameters,
       ...(metadata && { metadata }),
-      ...(tool.outputSchema && { outputSchema: tool.outputSchema as unknown as JSONSchema }),
+      ...(tool.outputSchema && { outputSchema: tool.outputSchema }),
       execute: async (input) => {
         const callOpts = { server: callServer, signal };
         const result =

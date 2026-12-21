@@ -381,7 +381,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -448,7 +448,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
                   sequence: sequence++,
                   finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
                   message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse SSE chunk:', data, parseError);
@@ -467,7 +467,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

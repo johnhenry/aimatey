@@ -44,7 +44,6 @@ import {
   DEFAULT_GEMINI_MODELS,
   ToolCallAssembler,
   safeParseJSON,
-  type ModelCapabilityFilter,
   streamErrorDetails,
 } from '../shared.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -344,7 +343,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -464,7 +463,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                       }
                     : undefined,
                   message,
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse Gemini SSE chunk:', data, parseError);
@@ -483,7 +482,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -520,7 +519,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       if (this.config.cacheModels !== false && !options?.forceRefresh) {
         const cached = this.modelCache.get(this.metadata.name);
         if (cached) {
-          return applyModelFilter(cached, options?.filter as ModelCapabilityFilter);
+          return applyModelFilter(cached, options?.filter);
         }
       }
 
@@ -564,7 +563,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       }
 
       // 7. Apply filter if requested
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     } catch {
       // 8. Fallback to cached result on error
       if (!options?.forceRefresh) {
@@ -581,7 +580,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         fetchedAt: Date.now(),
         isComplete: true,
       };
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     }
   }
 

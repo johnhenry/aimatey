@@ -282,8 +282,8 @@ export function isGeminiStreamError(event: unknown): event is GeminiStreamError 
     typeof event === 'object' &&
     event !== null &&
     'error' in event &&
-    typeof (event as { error: unknown }).error === 'object' &&
-    (event as { error: unknown }).error !== null
+    typeof event.error === 'object' &&
+    event.error !== null
   );
 }
 
@@ -489,13 +489,13 @@ export class GeminiFrontendAdapter implements FrontendAdapter<
             blocks.push({
               type: blockKind(mediaType),
               source: { type: 'base64', mediaType, data: str(inline.data) },
-            } as MessageContent);
+            });
           } else if (file) {
             const mediaType = field<string>(file, 'mimeType', 'mime_type');
             blocks.push({
               type: blockKind(mediaType),
               source: { type: 'url', url: str(field(file, 'fileUri', 'file_uri')) },
-            } as MessageContent);
+            });
           } else if (call) {
             const name = str(call.name);
             const nativeId = typeof call.id === 'string' && call.id ? call.id : undefined;
@@ -662,7 +662,7 @@ export class GeminiFrontendAdapter implements FrontendAdapter<
           : {}),
         parameters: Object.fromEntries(
           Object.entries(parameters).filter(([, v]) => v !== undefined)
-        ) as IRChatRequest['parameters'],
+        ),
         stream: request.stream ?? false,
         metadata: {
           requestId: 'gemini-' + crypto.randomUUID(),

@@ -417,7 +417,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -476,7 +476,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
                   sequence: sequence++,
                   finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
                   message: { role: 'assistant', content: contentBuffer },
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse SSE chunk:', data, parseError);
@@ -495,7 +495,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

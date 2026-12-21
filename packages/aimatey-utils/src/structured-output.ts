@@ -1637,7 +1637,7 @@ function payloadKey(value: unknown): string {
       return node.map(walk);
     }
     const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(node as Record<string, unknown>).sort()) {
+    for (const key of Object.keys(node).sort()) {
       sorted[key] = walk((node as Record<string, unknown>)[key]);
     }
     return sorted;

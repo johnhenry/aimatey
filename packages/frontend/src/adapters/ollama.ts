@@ -255,9 +255,7 @@ function ollamaParameters(
     presencePenalty: o.presence_penalty,
     custom: o.repeat_penalty !== undefined ? { repeatPenalty: o.repeat_penalty } : undefined,
   };
-  return Object.fromEntries(
-    Object.entries(parameters).filter(([, v]) => v !== undefined)
-  ) as IRChatRequest['parameters'];
+  return Object.fromEntries(Object.entries(parameters).filter(([, v]) => v !== undefined));
 }
 
 function doneReason(finishReason: IRChatResponse['finishReason']): string {
@@ -379,7 +377,7 @@ export class OllamaFrontendAdapter implements FrontendAdapter<
       const tools: IRTool[] = (request.tools ?? []).map(({ function: f }) => ({
         name: f.name,
         description: f.description ?? '',
-        parameters: (f.parameters ?? { type: 'object', properties: {} }) as unknown as JSONSchema,
+        parameters: f.parameters ?? { type: 'object', properties: {} },
       }));
 
       const responseFormat = ollamaResponseFormat(request.format);
