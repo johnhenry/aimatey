@@ -200,6 +200,8 @@ const NONE: readonly InteractionEvent[] = Object.freeze([]);
  */
 export class HistoryIndex implements LogView {
   private readonly events: InteractionEvent[] = [];
+  /** `seq` of the event before the first one added (a log checked from a checkpoint starts later than 1). */
+  private base = 0;
   private readonly byInteraction = new Map<Id, InteractionEvent[]>();
   private readonly byParam = new Map<string, InteractionEvent[]>();
 
@@ -208,6 +210,9 @@ export class HistoryIndex implements LogView {
   }
 
   add(event: InteractionEvent): void {
+    if (this.events.length === 0) {
+      this.base = event.seq - 1;
+    }
     this.events.push(event);
     if (event.verdict.status !== 'accepted' || event.interaction === null) {
       return;
@@ -224,7 +229,7 @@ export class HistoryIndex implements LogView {
   }
 
   event(seq: number): InteractionEvent | undefined {
-    return Number.isInteger(seq) && seq >= 1 ? this.events[seq - 1] : undefined;
+    return Number.isInteger(seq) && seq > this.base ? this.events[seq - this.base - 1] : undefined;
   }
 
   accepted(
@@ -232,15 +237,22 @@ export class HistoryIndex implements LogView {
     where: Readonly<Record<Id, ParamValue>> = {}
   ): readonly InteractionEvent[] {
     const wanted = Object.entries(where);
-    const first = wanted[0];
-    const candidates =
-      first === undefined
-        ? this.byInteraction.get(interaction)
-        : this.byParam.get(HistoryIndex.key(interaction, first[0], first[1]));
-    if (candidates === undefined) {
-      return NONE;
+    if (wanted.length === 0) {
+      return [...(this.byInteraction.get(interaction) ?? NONE)];
     }
-    return candidates.filter((event) =>
+    // Start from the shortest list among the parameters asked for, so a
+    // guard that names a common value first still does not scan it.
+    let candidates: readonly InteractionEvent[] | undefined;
+    for (const [name, value] of wanted) {
+      const bucket = this.byParam.get(HistoryIndex.key(interaction, name, value));
+      if (bucket === undefined) {
+        return NONE;
+      }
+      if (candidates === undefined || bucket.length < candidates.length) {
+        candidates = bucket;
+      }
+    }
+    return (candidates ?? NONE).filter((event) =>
       wanted.every(
         ([name, value]) => Object.hasOwn(event.params, name) && event.params[name] === value
       )

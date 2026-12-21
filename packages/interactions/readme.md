@@ -186,8 +186,9 @@ interaction, oldest first, whose parameters equal `where`). Guards run after `co
 one rejects the proposal as `history_failed` with the guard's `code` as `detail`, and the rejection is
 logged like any other. The rules:
 
-- **Pure, and fail closed.** A guard that throws counts as failing and is reported to `onError`
-  (`phase: 'history'`).
+- **Pure, synchronous, and fail closed.** A guard that throws counts as failing and is reported to
+  `onError` (`phase: 'history'`). So does one that returns a promise: an async guard is never
+  awaited, and its rejection is swallowed. Anything but `true` counts as failing.
 - **The engine always has the log.** `engine.propose`, `engine.validate` and `verifyLog` pass it.
   Called directly, `validateProposal(catalog, world, proposal)` has none, so an interaction that
   declares `history` is rejected rather than accepted blind; pass a `LogView` as the fourth argument

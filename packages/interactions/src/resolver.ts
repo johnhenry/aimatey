@@ -32,6 +32,41 @@ function tidy(value: number): number {
 }
 
 /**
+ * Whether a predicate's answer is `true`. A promise is not an answer: it
+ * counts as not holding, its rejection is swallowed (it would otherwise be
+ * an unhandled rejection) and the mistake is reported.
+ */
+function holds(
+  catalog: Catalog,
+  spec: InteractionSpec,
+  ctx: InteractionContext,
+  phase: 'precondition' | 'constraint' | 'history',
+  code: Id,
+  answer: unknown
+): boolean {
+  if (
+    answer !== null &&
+    typeof answer === 'object' &&
+    typeof (answer as PromiseLike<unknown>).then === 'function'
+  ) {
+    try {
+      (answer as PromiseLike<unknown>).then(undefined, () => undefined);
+    } catch {
+      // Not a real promise; nothing to settle.
+    }
+    reportCatalogError(catalog, {
+      interaction: spec.id,
+      actor: ctx.actor,
+      phase,
+      code,
+      error: new TypeError('a predicate must answer synchronously with a boolean'),
+    });
+    return false;
+  }
+  return answer === true;
+}
+
+/**
  * The first predicate that does not hold, or `null`. A predicate that
  * throws counts as not holding: the engine fails closed, and the throw is
  * reported to the catalog's `onError` hook.
@@ -46,7 +81,7 @@ export function firstFailing(
   for (const predicate of predicates ?? []) {
     let ok: boolean;
     try {
-      ok = predicate.test(ctx) === true;
+      ok = holds(catalog, spec, ctx, phase, predicate.code, predicate.test(ctx));
     } catch (error) {
       ok = false;
       reportCatalogError(catalog, {
@@ -80,7 +115,7 @@ export function firstFailingHistory(
     let ok = false;
     if (log !== undefined) {
       try {
-        ok = guard.test(ctx, log) === true;
+        ok = holds(catalog, spec, ctx, 'history', guard.code, guard.test(ctx, log));
       } catch (error) {
         reportCatalogError(catalog, {
           interaction: spec.id,

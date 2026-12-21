@@ -285,7 +285,12 @@ export interface Predicate {
  * the proposal itself is not in it. Events are frozen.
  */
 export interface LogView {
-  /** How many events there are. The next event's `seq` is `length + 1`. */
+  /**
+   * How many events there are. The next event's `seq` is `length + 1`,
+   * except when `verifyLog` is given a log that starts after a checkpoint:
+   * then `event(seq)` still takes the real `seq`, and an event before the
+   * checkpoint is `undefined`.
+   */
   readonly length: number;
   /** The event with this `seq`, or `undefined` if there is none. */
   event(seq: number): InteractionEvent | undefined;
@@ -301,6 +306,8 @@ export interface LogView {
  * A named pure predicate that may also read the log. `code` is the
  * rejection detail when it fails. Use it for what the world's facts cannot
  * tell, such as "this has not been done before" (see `InteractionSpec.history`).
+ * It answers synchronously: a promise is not an answer, it counts as failing
+ * and is reported to `onError`.
  */
 export interface HistoryPredicate {
   readonly code: Id;
