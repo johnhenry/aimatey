@@ -43,7 +43,6 @@ import {
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
-  type ModelCapabilityFilter,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
@@ -380,7 +379,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           model,
                         },
                       },
-                    } as IRStreamChunk;
+                    };
                     break;
 
                   case 'content_block_start':
@@ -401,7 +400,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         name: toolCall.name,
                         inputDelta: '',
                         index: toolCall.index,
-                      } as IRStreamChunk;
+                      };
                     }
                     break;
 
@@ -437,7 +436,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           name: toolCall.name,
                           inputDelta: event.delta.partial_json,
                           index: toolCall.index,
-                        } as IRStreamChunk;
+                        };
                       }
                     }
                     break;
@@ -472,7 +471,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       finishReason,
                       usage,
                       message,
-                    } as IRStreamChunk;
+                    };
                     break;
                   }
 
@@ -489,7 +488,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         code: event.error.type,
                         message: event.error.message,
                       },
-                    } as IRStreamChunk;
+                    };
                     break;
                 }
               } catch (parseError) {
@@ -513,7 +512,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -576,7 +575,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     };
 
     // 3. Apply filter if requested
-    return Promise.resolve(applyModelFilter(result, options?.filter as ModelCapabilityFilter));
+    return Promise.resolve(applyModelFilter(result, options?.filter));
   }
 
   // ==========================================================================

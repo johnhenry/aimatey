@@ -379,7 +379,7 @@ function inferFromPatterns(normalizedName: string): Partial<ModelCapabilities> {
     capabilities.latency = { p50: 1000, p95: 2000 };
   }
 
-  return capabilities as Partial<ModelCapabilities>;
+  return capabilities;
 }
 
 /**
@@ -418,7 +418,7 @@ function inferFromMetadata(metadata: Record<string, unknown>): Partial<ModelCapa
     capabilities.maxTokens = metadata.max_tokens;
   }
 
-  return capabilities as Partial<ModelCapabilities>;
+  return capabilities;
 }
 
 /**

@@ -42,7 +42,6 @@ import {
   convertIRMessageToOpenAICompat,
   openAICompatContentToText,
   ToolCallAssembler,
-  type ModelCapabilityFilter,
   type OpenAICompatToolFields,
   estimateTokens,
   streamErrorDetails,
@@ -384,7 +383,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -451,7 +450,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
                   sequence: sequence++,
                   finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
                   message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse SSE chunk:', data, parseError);
@@ -470,7 +469,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -524,7 +523,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
     };
 
     // 3. Apply filter if requested
-    return Promise.resolve(applyModelFilter(result, options?.filter as ModelCapabilityFilter));
+    return Promise.resolve(applyModelFilter(result, options?.filter));
   }
 
   /**

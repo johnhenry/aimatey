@@ -45,7 +45,6 @@ import {
   type OpenAICompatWireMessage,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  type ModelCapabilityFilter,
   estimateTokens,
   streamErrorDetails,
 } from '../shared.js';
@@ -552,7 +551,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -661,7 +660,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         finishReason: mapCohereFinishReason(finishReason),
         ...(mappedUsage && { usage: mappedUsage }),
         message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
-      } as IRStreamChunk;
+      };
 
       // Include citations if present
       if (citations.length > 0) {
@@ -678,7 +677,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -762,7 +761,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       if (this.config.cacheModels !== false && !options?.forceRefresh) {
         const cached = this.modelCache.get(this.metadata.name);
         if (cached) {
-          return applyModelFilter(cached, options?.filter as ModelCapabilityFilter);
+          return applyModelFilter(cached, options?.filter);
         }
       }
 
@@ -805,7 +804,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       }
 
       // 7. Apply filter if requested
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     } catch {
       // 8. Fallback to cached result on error
       if (!options?.forceRefresh) {
@@ -822,7 +821,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         fetchedAt: Date.now(),
         isComplete: true,
       };
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     }
   }
 

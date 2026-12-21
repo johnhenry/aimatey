@@ -154,8 +154,6 @@ export class LMStudioBackendAdapter
  * });
  * ```
  */
-export function createLMStudioAdapter(
-  config: BackendAdapterConfig = {} as BackendAdapterConfig
-): LMStudioBackendAdapter {
+export function createLMStudioAdapter(config: BackendAdapterConfig = {}): LMStudioBackendAdapter {
   return new LMStudioBackendAdapter(config);
 }

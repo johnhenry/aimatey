@@ -346,7 +346,7 @@ export async function* stripAccumulatedFromStream(stream: IRChatStream): IRChatS
   for await (const chunk of stream) {
     if (chunk.type === 'content') {
       const { accumulated: _accumulated, ...deltaOnly } = chunk;
-      yield deltaOnly as StreamContentChunk;
+      yield deltaOnly;
     } else {
       yield chunk;
     }

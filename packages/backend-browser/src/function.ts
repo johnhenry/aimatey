@@ -326,7 +326,7 @@ export class FunctionBackendAdapter<
           message:
             'This function backend does not support streaming. Provide an executeStream function in the config.',
         },
-      } as IRStreamChunk;
+      };
       return;
     }
 

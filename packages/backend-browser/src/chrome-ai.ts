@@ -21,7 +21,6 @@ import type {
   IRChatResponse,
   IRChatStream,
   IRMessage,
-  IRStreamChunk,
   IRWarning,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -295,7 +294,7 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
             locality: 'in-process',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const stream = session.promptStreaming(
         built.promptText,
@@ -321,7 +320,7 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
             sequence: sequence++,
             delta: value,
             role: 'assistant',
-          } as IRStreamChunk;
+          };
         }
 
         yield {
@@ -329,7 +328,7 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
           sequence: sequence++,
           finishReason: 'stop',
           message: { role: 'assistant', content: buffer },
-        } as IRStreamChunk;
+        };
       } finally {
         reader.releaseLock();
       }
@@ -341,7 +340,7 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
           code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
           message: error instanceof Error ? error.message : String(error),
         },
-      } as IRStreamChunk;
+      };
     } finally {
       session?.destroy();
     }

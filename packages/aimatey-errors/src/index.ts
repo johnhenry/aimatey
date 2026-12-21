@@ -172,7 +172,7 @@ export class RateLimitError extends AdapterError {
       cause: options.cause,
       statusCode: options.statusCode,
       providerMessage: options.providerMessage,
-      details: { ...options.rateLimitDetails, ...options.details } as Record<string, unknown>,
+      details: { ...options.rateLimitDetails, ...options.details },
     });
     this.name = 'RateLimitError';
     this.retryAfter = options.rateLimitDetails?.retryAfter;

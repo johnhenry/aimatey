@@ -48,7 +48,6 @@ import {
   ToolCallAssembler,
   type OpenAICompatToolFields,
   estimateTokens,
-  type ModelCapabilityFilter,
   streamErrorDetails,
 } from '../shared.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -250,7 +249,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -319,7 +318,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
                   sequence: sequence++,
                   finishReason: this.mapFinishReason(finishReason),
                   message,
-                } as IRStreamChunk;
+                };
               }
             } catch (parseError) {
               console.warn('Failed to parse Mistral SSE chunk:', data, parseError);
@@ -338,7 +337,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
@@ -372,7 +371,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       if (this.config.cacheModels !== false && !options?.forceRefresh) {
         const cached = this.modelCache.get(this.metadata.name);
         if (cached) {
-          return applyModelFilter(cached, options?.filter as ModelCapabilityFilter);
+          return applyModelFilter(cached, options?.filter);
         }
       }
 
@@ -410,7 +409,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         this.modelCache.set(this.metadata.name, result, this.config.modelsCacheTTL || 3600000);
       }
 
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     } catch {
       if (!options?.forceRefresh) {
         const cached = this.modelCache.get(this.metadata.name);
@@ -425,7 +424,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         fetchedAt: Date.now(),
         isComplete: true,
       };
-      return applyModelFilter(result, options?.filter as ModelCapabilityFilter);
+      return applyModelFilter(result, options?.filter);
     }
   }
 

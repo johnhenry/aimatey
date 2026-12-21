@@ -13,7 +13,6 @@ import type {
   IRChatResponse,
   IRChatStream,
   IRMessage,
-  JSONSchema,
   MessageContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types';
@@ -367,8 +366,8 @@ export function isOpenAIStreamError(event: unknown): event is OpenAIStreamError 
     typeof event === 'object' &&
     event !== null &&
     'error' in event &&
-    typeof (event as { error: unknown }).error === 'object' &&
-    (event as { error: unknown }).error !== null
+    typeof event.error === 'object' &&
+    event.error !== null
   );
 }
 
@@ -450,10 +449,10 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
         tools: request.tools?.map((tool) => ({
           name: tool.function.name,
           description: tool.function.description ?? '',
-          parameters: (tool.function.parameters ?? {
+          parameters: tool.function.parameters ?? {
             type: 'object',
             properties: {},
-          }) as JSONSchema,
+          },
         })),
         toolChoice:
           request.tool_choice === undefined
@@ -495,12 +494,12 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
     if (format?.type === 'json_schema') {
       return {
         type: 'json_schema',
-        schema: (format.json_schema.schema ?? { type: 'object' }) as JSONSchema,
+        schema: format.json_schema.schema ?? { type: 'object' },
         ...(format.json_schema.strict ? { strict: true } : {}),
       };
     }
     if (format?.type === 'json_object') {
-      return { type: 'json_schema', schema: { type: 'object' } as JSONSchema };
+      return { type: 'json_schema', schema: { type: 'object' } };
     }
     return undefined;
   }
@@ -807,7 +806,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               mediaType: `audio/${format}`,
               data: block.input_audio.data,
             },
-          } as MessageContent;
+          };
         } else {
           return {
             type: 'image',
@@ -815,7 +814,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               type: 'url',
               url: block.image_url.url,
             },
-          } as MessageContent;
+          };
         }
       });
     }
@@ -866,7 +865,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
   private convertMessageFromIR(message: IRMessage): OpenAIMessage {
     if (typeof message.content === 'string') {
       return {
-        role: message.role as 'system' | 'user' | 'assistant' | 'tool',
+        role: message.role,
         content: message.content,
         name: message.name,
       };
@@ -943,7 +942,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
     });
 
     return {
-      role: message.role as 'system' | 'user' | 'assistant' | 'tool',
+      role: message.role,
       content,
       name: message.name,
       tool_calls:

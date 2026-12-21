@@ -124,7 +124,7 @@ export function createWebSocketHandler(
       sendMessage({ type: 'start', id });
 
       try {
-        const stream = bridge.chatStream(request as never, { signal: controller.signal });
+        const stream = bridge.chatStream(request, { signal: controller.signal });
         for await (const chunk of stream) {
           if (controller.signal.aborted) {
             break;

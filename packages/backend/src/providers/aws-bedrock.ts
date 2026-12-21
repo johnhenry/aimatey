@@ -619,7 +619,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -707,7 +707,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

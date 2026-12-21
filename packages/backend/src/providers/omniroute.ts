@@ -122,8 +122,6 @@ export class OmniRouteBackendAdapter
  * const adapter = createOmniRouteAdapter({});
  * ```
  */
-export function createOmniRouteAdapter(
-  config: BackendAdapterConfig = {} as BackendAdapterConfig
-): OmniRouteBackendAdapter {
+export function createOmniRouteAdapter(config: BackendAdapterConfig = {}): OmniRouteBackendAdapter {
   return new OmniRouteBackendAdapter(config);
 }

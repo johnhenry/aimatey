@@ -382,7 +382,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
             locality: 'external',
           },
         },
-      } as IRStreamChunk;
+      };
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -480,7 +480,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

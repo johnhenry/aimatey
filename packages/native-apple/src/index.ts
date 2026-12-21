@@ -32,7 +32,6 @@ import type {
   IRChatRequest,
   IRChatResponse,
   IRChatStream,
-  IRStreamChunk,
   IRMessage,
 } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
@@ -376,7 +375,7 @@ export class AppleBackend implements BackendAdapter {
             locality: 'in-process',
           },
         },
-      } as IRStreamChunk;
+      };
 
       // Stream response using @johnhenry/apple-foundation-models streaming API
       const stream = session.streamResponse(prompt, options);
@@ -389,7 +388,7 @@ export class AppleBackend implements BackendAdapter {
           sequence: sequence++,
           delta: chunk,
           role: 'assistant',
-        } as IRStreamChunk;
+        };
       }
 
       // Close session to cleanup
@@ -404,7 +403,7 @@ export class AppleBackend implements BackendAdapter {
           role: 'assistant',
           content: fullContent,
         },
-      } as IRStreamChunk;
+      };
     } catch (error) {
       // Cleanup session if it was created
       if (session) {
@@ -422,7 +421,7 @@ export class AppleBackend implements BackendAdapter {
           code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
           message: error instanceof Error ? error.message : String(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

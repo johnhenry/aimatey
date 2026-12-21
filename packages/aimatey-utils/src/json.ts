@@ -87,7 +87,7 @@ export function findNonJsonValues(value: unknown, root = 'value'): NonJsonValue[
       return;
     }
 
-    const obj = v as object;
+    const obj = v;
     if (ancestors.has(obj)) {
       found.push({ path, reason: 'a circular reference' });
       return;

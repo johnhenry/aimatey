@@ -248,7 +248,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           locality: 'external',
         },
       },
-    } as IRStreamChunk;
+    };
 
     try {
       const hfRequest = this.fromIR(request);
@@ -367,7 +367,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         finishReason: this.mapFinishReason(finishReason),
         ...(usage && { usage }),
         message,
-      } as IRStreamChunk;
+      };
     } catch (error) {
       yield {
         type: 'error',
@@ -377,7 +377,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
-      } as IRStreamChunk;
+      };
     }
   }
 

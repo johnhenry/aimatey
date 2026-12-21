@@ -172,7 +172,7 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
    */
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setInput((e.target as HTMLInputElement | HTMLTextAreaElement).value);
+      setInput(e.target.value);
     },
     []
   );

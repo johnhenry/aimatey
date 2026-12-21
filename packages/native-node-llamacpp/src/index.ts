@@ -297,7 +297,7 @@ export class NodeLlamaCppBackend implements BackendAdapter {
             message: 'No messages in request',
             details: {},
           },
-        } as IRStreamChunk;
+        };
         return;
       }
       const userContent = this.extractTextContent(userMessage.content);
@@ -343,7 +343,7 @@ export class NodeLlamaCppBackend implements BackendAdapter {
           sequence: chunk.sequence,
           delta: chunk.delta,
           role: 'assistant',
-        } as IRStreamChunk;
+        };
       }
 
       // Yield done chunk
@@ -363,7 +363,7 @@ export class NodeLlamaCppBackend implements BackendAdapter {
           completionTokens: outputTokens,
           totalTokens: inputTokens + outputTokens,
         },
-      } as IRStreamChunk;
+      };
     } catch (error) {
       yield {
         type: 'error',
@@ -373,7 +373,7 @@ export class NodeLlamaCppBackend implements BackendAdapter {
           message: `llama.cpp streaming failed: ${error instanceof Error ? error.message : String(error)}`,
           details: {},
         },
-      } as IRStreamChunk;
+      };
     }
   }
 
