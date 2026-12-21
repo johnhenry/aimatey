@@ -10,11 +10,17 @@
  */
 
 import type { JSONSchema, ToolDefinition } from '@johnhenry/aimatey-types';
+import { nameMcpTools } from './naming.js';
 import { assertFinalMcpResult, extractMcpResultText, mcpToolToIRTool } from './convert.js';
 import type { McpCallToolResult, McpClientLike, McpToolSchema } from './types.js';
 
 export interface McpToolsToDefinitionsOptions {
-  /** Which server to list/call tools against (for multi-server clients). */
+  /**
+   * Which server to list/call tools against (for multi-server clients). With
+   * no `server`, a tool name that two or more servers offer is exposed as
+   * `<server>__<tool>` (e.g. `calc__add`, `jobs__add`) and called on its own
+   * server; unique names stay plain. With `server`, names are never changed.
+   */
   readonly server?: string;
 
   /** Abort signal forwarded to `listTools`/`callTool`. */
@@ -22,7 +28,8 @@ export interface McpToolsToDefinitionsOptions {
 
   /**
    * Only include tools for which this returns true. Receives the full MCP
-   * tool schema, including `title` and `annotations` (e.g. `destructiveHint`).
+   * tool schema, including `title`, `annotations` (e.g. `destructiveHint`) and
+   * `server`, under its original name (never the qualified one).
    */
   readonly toolFilter?: (tool: McpToolSchema) => boolean;
 
@@ -89,19 +96,37 @@ export async function mcpToolsToDefinitions(
   const { server, signal, toolFilter, preferTasks } = options;
 
   const tools = await client.listTools(server);
-  const filtered = toolFilter ? tools.filter(toolFilter) : tools;
+
+  // Qualify colliding names only for a listing across servers, and decide over
+  // the whole listing so a name does not depend on what `toolFilter` drops.
+  const named = server === undefined ? nameMcpTools(tools) : undefined;
+  const entries = (
+    named ?? tools.map((tool) => ({ tool, exposedName: tool.name, qualified: false }))
+  ).filter(({ tool }) => !toolFilter || toolFilter(tool));
 
   const definitions: Record<string, ToolDefinition> = {};
 
-  for (const tool of filtered) {
+  for (const { tool, exposedName, qualified } of entries) {
     const irTool = mcpToolToIRTool(tool);
-    definitions[tool.name] = {
+    // A qualified tool is called on the server it was listed under.
+    const callServer = qualified ? tool.server : server;
+    const metadata = qualified
+      ? {
+          ...irTool.metadata,
+          mcp: {
+            ...(irTool.metadata?.mcp as Record<string, unknown> | undefined),
+            name: tool.name,
+            server: tool.server,
+          },
+        }
+      : irTool.metadata;
+    definitions[exposedName] = {
       description: irTool.description,
       parameters: irTool.parameters,
-      ...(irTool.metadata && { metadata: irTool.metadata }),
+      ...(metadata && { metadata }),
       ...(tool.outputSchema && { outputSchema: tool.outputSchema as unknown as JSONSchema }),
       execute: async (input) => {
-        const callOpts = { server, signal };
+        const callOpts = { server: callServer, signal };
         const result =
           preferTasks && client.callToolTask
             ? await awaitTask(await client.callToolTask(tool.name, input, callOpts), signal)
