@@ -144,6 +144,117 @@ const backend = new MockBackendAdapter({
 });
 ```
 
+## Record and replay
+
+A mock answers what you tell it to. A recording answers what the real backend answered. `createReplayBackend` from `@johnhenry/aimatey-testing` wraps any `BackendAdapter`: run a suite once in `record` mode against the real backend, commit the recording (a *cassette*), and from then on run it in `replay` mode, offline, with the wrapped backend never called. It covers `execute` (chat), `executeStream`, `decide` and `embed`.
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { Bridge } from '@johnhenry/aimatey-core';
+import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
+import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser/mock';
+import { ReplayMissError, createReplayBackend } from '@johnhenry/aimatey-testing/replay';
+import { createFileReplayStore } from '@johnhenry/aimatey-testing/replay/file-store';
+
+const RECORD = process.env.RECORD === '1';
+const CASSETTE = new URL('./cassettes/gate.json', import.meta.url).pathname;
+
+// The backend to record from. Only built when recording; a mock stands in for a provider here.
+const realBackend = () => new MockBackendAdapter({ defaultResponse: 'The gate stays shut.' });
+
+function createBridge() {
+  const backend = createReplayBackend({
+    mode: RECORD ? 'record' : 'replay',
+    backend: RECORD ? realBackend() : undefined, // replay needs no backend at all
+    store: createFileReplayStore(CASSETTE),
+  });
+  return { backend, bridge: new Bridge(new OpenAIFrontendAdapter(), backend) };
+}
+
+describe('gate', () => {
+  it('answers from the cassette', async () => {
+    const { backend, bridge } = createBridge();
+
+    const response = await bridge.chat({
+      model: 'mock-model',
+      messages: [{ role: 'user', content: 'Open the gate.' }],
+    });
+
+    expect(JSON.stringify(response)).toContain('The gate stays shut.');
+    expect(backend.stats).toEqual(
+      RECORD ? { replayed: 0, recorded: 1, misses: 0 } : { replayed: 1, recorded: 0, misses: 0 }
+    );
+  });
+
+  it.skipIf(RECORD)('fails on a request that was never recorded', async () => {
+    const { backend, bridge } = createBridge();
+
+    // decide() and direct backend calls reject with the ReplayMissError itself.
+    await expect(
+      bridge.decide('state', { open: { type: 'noul', instructions: 'Should the gate open?' } })
+    ).rejects.toBeInstanceOf(ReplayMissError);
+
+    // chat() wraps backend errors: the miss is the AdapterError's `cause`.
+    const error = await bridge
+      .chat({ model: 'mock-model', messages: [{ role: 'user', content: 'Something else.' }] })
+      .catch((caught: unknown) => caught);
+    expect((error as Error).cause).toBeInstanceOf(ReplayMissError);
+    expect(backend.stats.misses).toBe(2);
+  });
+});
+```
+
+```bash
+RECORD=1 npx vitest run   # calls the backend, writes cassettes/gate.json
+npx vitest run            # replays; no key, no network
+```
+
+Import from the subpaths, as above. The root of `@johnhenry/aimatey-testing` re-exports the same names, but it also exports the Vitest assertion helpers, so it needs `vitest` installed and does not load in a plain script or a browser. `@johnhenry/aimatey-testing/replay` is browser-safe; `@johnhenry/aimatey-testing/replay/file-store` is Node only.
+
+### Modes
+
+| Mode | Behaviour |
+| --- | --- |
+| `replay` (default) | Never calls anything. A request with no recording throws `ReplayMissError`. |
+| `record` | Always calls the wrapped backend and stores the outcome. The first recording made for a request replaces whatever the store held for it, so re-recording leaves nothing stale. |
+| `auto` | Replays when a recording exists, otherwise calls the wrapped backend and appends the result. |
+
+### How a request is matched
+
+A recording is filed under the SHA-256 of the canonical JSON of `{ kind, request }`, where `kind` is `chat`, `stream`, `decide` or `embed`. Object key order never matters; array order does. Before hashing, the `stream` flag and every `metadata` field except `metadata.custom` are removed (`requestId`, `timestamp` and the like), because they change between runs and do not change the answer. Everything else is part of the key: the model, the messages, the parameters, the tools.
+
+So a cassette goes stale when the request changes, and that is the point. Edit a prompt and the next replay run fails with a miss that names the request:
+
+```text
+Replay miss for chat request 59a6455c…: no recording exists for it.
+  request: chat model=mock-model messages=2 last=user:"Open the gate."
+  Record it by running once with mode 'record' (or 'auto').
+```
+
+`ReplayMissError` has `code: 'REPLAY_MISS'` and carries `hash`, `kind`, `index`, `recorded`, the normalized `request` and the one-line `summary`. Where it surfaces depends on the call: `bridge.decide()` and direct backend calls reject with it, while `bridge.chat()` wraps backend errors in an `AdapterError` and the miss is its `cause`.
+
+To key on less, pass `normalize(request, { kind, defaultNormalize })`. `backend.hashRequest(kind, request)` returns the hash a request would be filed under.
+
+Each hash holds a sequence: the Nth identical call made through one backend gets the Nth recording. Running past the end is a miss, unless `onExhausted: 'last'` keeps serving the last one. `backend.reset()` starts the counts over, and `backend.stats` counts `replayed`, `recorded` and `misses`.
+
+### What is stored
+
+- **One JSON file per cassette**, with keys sorted at every level, so a re-record is one reviewable diff and the bytes do not depend on call order. Use one cassette per suite. `createMemoryReplayStore(cassette?)` holds the same format in memory, for browsers.
+- **Responses as recorded**, including their `metadata.requestId` and `timestamp`. In `record` and `auto` mode the caller is handed the stored form, so the JSON of a recording run and of a replay run are the same bytes.
+- **Streams** as their chunk list, replayed in order. No timing is recorded; `streamChunkDelayMs` paces them.
+- **Errors** pass through unrecorded by default. With `recordErrors: true` a thrown error is stored and replayed by throwing a `ReplayedError`. Aborts are never recorded.
+- **Secrets** under keys such as `authorization`, `x-api-key`, `apiKey`, `password` and `cookie` (`DEFAULT_SECRET_KEYS`) are replaced by `"[REDACTED]"` before anything is hashed or stored. Add keys with `secretKeys`, or rewrite any stored value with `redact(value, { kind, part })`. Redaction is by key, not by scanning text: a secret pasted into a message body is content and is recorded. Read a cassette before you commit it.
+
+### Making other things repeatable
+
+A cassette pins the model's answers. For the whole run to be repeatable, whatever builds the request must be deterministic too:
+
+- `bridge.runTools()` stamps each request with an id and a timestamp. They are not part of the replay key, but pass `generateId` and `clock` if your assertions read them.
+- [`takeTurn`](/packages/interactions/#taking-a-turn) assembles its context from the world on every turn, so the same world gives the same request. Set `onDeciderError: 'throw'` in tests; with the default a miss is swallowed and the agent takes its fallback action.
+- A [simulation](/packages/simulation/#reproducibility) with the same seed, the same stimuli and a replayed decider produces the same event log.
+
+The [village example](https://github.com/johnhenry/aimatey/tree/main/examples/village) tests six scenarios this way, and the [village guard tutorial](/tutorials/village-guard/#step-6-record-a-cassette) records a cassette step by step. The full option list is in the [testing package readme](https://github.com/johnhenry/aimatey/blob/main/packages/aimatey-testing/readme.md).
+
 ## Testing Patterns
 
 ### Testing Streaming
@@ -438,4 +549,6 @@ jobs:
 
 ## See Also
 
+- [Record and replay](#record-and-replay)
+- [Testing decision code](/guides/decisions/#testing-decision-code)
 - [Testing Patterns Example](https://github.com/johnhenry/aimatey/tree/main/packages/aimatey-docs/examples/07-advanced-patterns)

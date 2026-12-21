@@ -61,6 +61,23 @@ Create a production-ready HTTP API server with Express and aimatey.
 
 ---
 
+## Interactions
+
+### [Build a Village Guard](/tutorials/village-guard)
+Go from an empty file to a working NPC turn: a guard who can be talked to, but not talked into anything the rules do not allow.
+
+**You'll learn:**
+- Declaring a vocabulary and a catalog of interactions
+- Running a turn with a scripted decider and no model
+- Putting a decision model behind the same turn
+- Recording the model's answers to a cassette and replaying them offline
+
+**Time:** 30 minutes
+
+It stands on its own. The beginner tutorials are not a prerequisite, and every step can be run without an API key. It needs Node.js 26 or newer.
+
+---
+
 ## Intermediate Tutorials
 
 Coming soon! These will cover:

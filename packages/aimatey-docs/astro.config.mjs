@@ -45,6 +45,7 @@ const apiEntryPoints = [
   'react-core', 'react-hooks', 'react-stream', 'react-nextjs',
   'native-apple', 'native-node-llamacpp', 'native-model-runner', 'native-onnx', 'native-laya', 'backend-browser',
   'mcp', 'patterns',
+  'interactions', 'simulation',
 ].map((pkg) => `../${pkg}`);
 
 // 'packages' entryPointStrategy invokes TypeDoc's PackageJsonReader, which
@@ -141,6 +142,7 @@ export default defineConfig({
                 'tutorials/beginner/building-chat-api',
               ],
             },
+            { label: 'Build a Village Guard', slug: 'tutorials/village-guard' },
           ],
         },
         {
@@ -148,6 +150,7 @@ export default defineConfig({
           items: [
             { label: 'IR Format', slug: 'guides/architecture/ir-format' },
             { label: 'Decisions', slug: 'guides/decisions' },
+            { label: 'Bounded Interactions', slug: 'guides/bounded-interactions' },
             { label: 'Tool Protocol Benchmark', slug: 'guides/tool-protocol-benchmark' },
             { label: 'Testing', slug: 'guides/testing' },
           ],
@@ -165,6 +168,8 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'packages/overview' },
             { label: 'All Packages', slug: 'api/all-packages' },
+            { label: 'Interactions', slug: 'packages/interactions' },
+            { label: 'Simulation', slug: 'packages/simulation' },
           ],
         },
         // Per-package generated reference (one page per package, symbol-level
