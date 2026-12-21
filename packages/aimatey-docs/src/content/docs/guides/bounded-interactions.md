@@ -165,6 +165,49 @@ All from the same measurements: 220 hand-written village items, one run each, so
 
 These figures describe one benchmark on one day. They justify a default, not a guarantee, and none of them is what the safety of the world rests on.
 
+## Bounded interactions over MCP
+
+`@johnhenry/aimatey-interactions/mcp` puts the engine on the Model Context Protocol in both directions. Neither direction is a way around the rules above; each is the same rule applied at a new boundary.
+
+### In: an MCP caller is one more proposer
+
+`createInteractionMcpTools` turns an engine into MCP tools: the menu, `propose`, state and the event log. A proposal that arrives over MCP is step 3 of the flow and nothing more. The tool calls `engine.propose()`, so the validator decides and the outcome is an event, accepted or rejected. A rejection is a normal tool result carrying the reason code.
+
+```typescript
+import { createEngine } from '@johnhenry/aimatey-interactions';
+import { createVillageWorld, villageTurnCatalog } from '@johnhenry/aimatey-interactions/fixtures';
+import { createInteractionMcpTools } from '@johnhenry/aimatey-interactions/mcp';
+
+const engine = createEngine({ catalog: villageTurnCatalog, initial: createVillageWorld() });
+
+// A player's client: may act as Wren and nobody else.
+const player = createInteractionMcpTools(engine, {
+  actors: ['wren'],
+  authorize: ({ extra }) => extra !== undefined, // your session check goes here
+});
+
+// A spectator: acts as nobody, reads everything.
+const spectator = createInteractionMcpTools(engine, { actors: [], observe: 'all', readOnly: true });
+```
+
+What an MCP caller adds is a second untrusted party, so the surface is closed by default in the places where a model-facing menu did not need to be:
+
+- **Who it may act as is a list.** `actors` is required and has no wildcard. An `actor` outside it fails the input schema, and nothing is logged.
+- **Input is checked before the engine sees it.** Arguments are validated against the schema the tool advertises: no unknown keys, id-shaped strings, finite numbers. A sentence in a parameter is refused at the door (`invalid_input`), and the refusal names the keyword that failed, not the text. An id-shaped string that passes the schema but is not declared reaches the validator, which rejects it and drops it from the log as it would for any proposer.
+- **Other agents' beliefs stay private.** By default the state tool shows the acting agent's own facts and beliefs and the event tool shows only that agent's events. `observe: 'all'` is for a spectator or the host.
+- **Host-driven interactions are not offered.** A hear interaction is `offMenu` because "start believing something" is the host's to propose after classifying what was said. Over MCP an off-menu interaction can be proposed only if the host lists it in `interactions`. Without that, a caller acting as the guard could write its own hearsay at the ceiling.
+
+### Out: a call is a consequence, and its result is a proposal
+
+A world sometimes has to do something outside itself: send the letter, open the real door. Doing that inside `effects` would break replay, because replaying the log would send the letter again. So `effects` stay pure, and the call is declared beside the catalog as data: `defineMcpIntents` maps an interaction to a tool and to arguments built only from the committed event's ids and numbers and from constants in the declaration.
+
+A host-side outbox (`createMcpOutbox`) makes the call after the commit, when the host calls `flush()`. Two things keep the log replayable and free of text:
+
+- **Pending and done are read off the log.** There is no second store. An accepted event with an intent and no recorded outcome is pending. `replay`, `verifyLog` and `parseEvents` never reach the outbox, so they never call. A host that stops between the commit and the call leaves a pending intent, which the next host dispatches once.
+- **A result comes back only as a validated proposal.** The outbox records how the call went by proposing a result interaction (`defineMcpResultInteraction`): an outcome from a fixed list (`ok`, `failed`, `timed_out`, `aborted`, `in_doubt`, `blocked`) and numbers in declared ranges. The tool's text output has no field to land in. If the catalog wants a failed delivery to change the world, that is an effect of the result interaction, declared like any other.
+
+What it does not do: it cannot make a call exactly once when the host dies during the call itself. A `started` mark is written before the call; a mark with no outcome after it means the call may or may not have gone out. The default records `in_doubt` and does not call again (at most once); `inDoubt: 'retry'` calls again (at least once) and is for tools that deduplicate on the event id. A tool the server does not mark read-only or non-destructive is not called unless the intent sets `allowDestructive: true`, and that mark is the server's own word. The details are in the [package readme](https://github.com/johnhenry/aimatey/blob/main/packages/interactions/readme.md).
+
 ## What the engine does not do
 
 - **It constrains; it does not choose well.** Where the catalog makes an action legal, a bad model takes it. Giving bread to someone who just stole from you is legal in the village fixture.
