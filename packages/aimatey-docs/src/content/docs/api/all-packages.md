@@ -102,6 +102,22 @@ Production integration patterns for Aimatey - complexity routing, parallel aggre
 
 ---
 
+### @johnhenry/aimatey-interactions
+
+Deterministic interaction engine for Aimatey - agents choose from a declared catalog; a validator and an append-only event log own the world state
+
+[Guide →](/packages/interactions) · [npm →](https://www.npmjs.com/package/@johnhenry/aimatey-interactions) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/interactions)
+
+---
+
+### @johnhenry/aimatey-simulation
+
+Simulation scheduler for Aimatey - a virtual clock, model-free routines and a budgeted, seeded scheduler that runs many agents over one interaction engine
+
+[Guide →](/packages/simulation) · [npm →](https://www.npmjs.com/package/@johnhenry/aimatey-simulation) · [Source →](https://github.com/johnhenry/aimatey/tree/main/packages/simulation)
+
+---
+
 
 ## Tool Calling
 

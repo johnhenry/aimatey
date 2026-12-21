@@ -26,6 +26,10 @@ aimatey is organized as a monorepo of 24 packages — 23 published to npm under 
 │   ├── @johnhenry/aimatey-middleware    # 10 middleware types
 │   └── @johnhenry/aimatey-patterns      # Production integration patterns
 │
+├── Agents & Simulation (2)
+│   ├── @johnhenry/aimatey-interactions  # Catalog, validator, event log, takeTurn
+│   └── @johnhenry/aimatey-simulation    # Virtual clock, routines, model-turn budgets
+│
 ├── Tool Calling (1)
 │   └── @johnhenry/aimatey-mcp           # MCP (Model Context Protocol) tools
 │
@@ -129,6 +133,7 @@ Testing utilities and mock adapters.
 - `assertValidChatRequest()`, `assertValidChatResponse()`, `assertValidStreamSequence()` - Assertions
 - `buildChatRequest()`, `extractTextFromResponse()`, `accumulateStreamText()` - Test helpers
 - `generateChatRequest()`, `forAll()`, `SeededRandom` - Property-based testing
+- `createReplayBackend()`, `createMemoryReplayStore()`, `createFileReplayStore()` - Record a backend's answers once and replay them offline (also at the `/replay` and `/replay/file-store` subpaths, which do not need Vitest); see [Record and replay](/guides/testing/#record-and-replay)
 
 A plain mock backend adapter is not here: `MockBackendAdapter` lives in
 `@johnhenry/aimatey-backend-browser`, subpath `./mock`.
@@ -224,8 +229,42 @@ Production integration patterns built on top of core routing and middleware.
 - `createFailoverMiddleware()` - Automatic failover
 - `createCostOptimizer()` - Cost-optimized backend selection
 - `createBatchProcessor()` - Batch request processing
+- `createEmulatedDecisionBackend()` - Answer typed-decision questions with a chat backend
+- `createEscalatingDecisionBackend()` - Ask a cheap decision backend first and send only the uncertain questions to the next one
 
 **Use when:** You want ready-made production patterns (complexity routing, parallel aggregation, failover, cost optimization, batching).
+
+---
+
+### [@johnhenry/aimatey-interactions](/packages/interactions)
+
+A deterministic interaction engine. Agents choose from a declared catalog of interactions; a validator checks every proposal and an append-only event log records the outcome and replays to the same world. No dependencies and no model calls of its own.
+
+**Install:** `npm install @johnhenry/aimatey-interactions`
+
+**Key Exports:**
+- `defineVocabulary()`, `defineCatalog()`, `defineInteraction()` - Declare what can be stored and what can be done
+- `createEngine()` - `available()`, `propose()`, `events()`, `serialize()`
+- `replay()`, `verifyLog()`, `parseEvents()` - Rebuild and check a world from its log
+- `takeTurn()`, `assembleContext()`, `defineHearInteraction()` - One agent's model-driven turn over a decider you pass in
+- `./fixtures` - A small village for tests and examples
+
+**Use when:** A model should drive an agent (an NPC, say) without being able to do anything the rules do not allow. Start with the [village guard tutorial](/tutorials/village-guard) or the [Bounded interactions guide](/guides/bounded-interactions).
+
+---
+
+### [@johnhenry/aimatey-simulation](/packages/simulation)
+
+A scheduler that runs many agents over one interaction engine on a virtual clock.
+
+**Install:** `npm install @johnhenry/aimatey-simulation @johnhenry/aimatey-interactions`
+
+**Key Exports:**
+- `createSimulation()` - `step()`, `run()`, `enqueue()`, `stats()`
+- `createVirtualClock()` - Simulation time; nothing reads the wall clock
+- `checkRoutines()`, `entriesFromIntervals()` - Validate and build routines
+
+**Use when:** Several agents share a world and most of what they do should need no model, with model turns on a budget.
 
 ---
 
@@ -493,6 +532,8 @@ import type {
 - **[Frontend Adapters](/packages/frontend)** - Input formats
 - **[Backend Adapters](/packages/backend)** - AI providers
 - **[Middleware](/packages/middleware)** - Middleware types
+- **[Interactions](/packages/interactions)** - Catalog, validator, event log, `takeTurn`
+- **[Simulation](/packages/simulation)** - Routines and model-turn budgets
 - **HTTP Integration** - Web frameworks (see [Tutorial 04](/tutorials/beginner/building-chat-api))
 - **React Hooks** - React components (see [example](https://github.com/johnhenry/aimatey/tree/main/packages/aimatey-docs/examples/07-advanced-patterns/05-react-integration.ts))
 - **SDK Wrappers** - SDK compatibility (see [examples](https://github.com/johnhenry/aimatey/tree/main/packages/aimatey-docs/examples/06-sdk-wrappers))

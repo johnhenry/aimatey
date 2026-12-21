@@ -20,6 +20,8 @@ Complete API reference for aimatey - Universal AI Adapter System.
   - [Security](#security-middleware)
   - [Cost Tracking](#cost-tracking-middleware)
   - [Validation](#validation-middleware)
+- [Tool Execution Loop](#tool-execution-loop)
+  - [runTools](#runtools)
 - [Structured Output](#structured-output)
   - [generateObject](#generateobject)
   - [streamObject](#streamobject)
@@ -1146,6 +1148,104 @@ bridge.use(createValidationMiddleware({
 
 ---
 
+## Tool Execution Loop
+
+### runTools
+
+`bridge.runTools(options)` runs the agentic loop: execute, run the tools the model asked for, append the results, execute again. It continues until the model answers, a `stopWhen` condition fires, a limit is reached or the signal aborts.
+
+```typescript
+bridge.runTools(options: RunToolsOptions): Promise<RunToolsResult>
+```
+
+```typescript
+const result = await bridge.runTools({
+  prompt: 'What is 12 * 47?',
+  tools: {
+    multiply: {
+      description: 'Multiply two numbers',
+      parameters: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } } },
+      execute: ({ a, b }) => Number(a) * Number(b),
+    },
+  },
+});
+
+result.text; // the final answer
+result.status; // 'completed'
+```
+
+#### Options
+
+Either `prompt` or a non-empty `messages` is required, and so is `tools`.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `prompt` | `string` | | A single user prompt. |
+| `messages` | `IRMessage[]` | | Conversation messages, instead of `prompt`. |
+| `tools` | `Record<string, ToolDefinition>` | required | Tools keyed by name: `description`, `parameters` (JSON schema), `execute(input, context)`. |
+| `model` | `string` | | Model id. |
+| `parameters` | `IRParameters` | | Additional request parameters (temperature, maxTokens, ...). |
+| `toolChoice` | `'auto' \| 'required' \| 'none' \| { name }` | | Tool-choice constraint for the first iteration only. |
+| `maxIterations` | `number` | `10` | Maximum model round-trips. |
+| `onMaxIterations` | `'throw' \| 'return'` | `'throw'` | What happens when `maxIterations` is used up without a final answer. `'throw'` rejects with `MAX_TOOL_ITERATIONS_EXCEEDED` and the conversation so far is lost. `'return'` resolves with `status: 'max-iterations'` and everything accumulated. |
+| `stopWhen` | `RunToolsStopCondition \| RunToolsStopCondition[]` | | Stop the loop early. Evaluated after each iteration that ran tools; the first condition that returns true ends the run with `status: 'stop-when'`. |
+| `signal` | `AbortSignal` | | Forwarded to the backend, the gate, tools and protocols. |
+| `onAbort` | `'throw' \| 'return'` | `'throw'` | What happens when `signal` aborts. `'throw'` rejects with the abort error. `'return'` resolves with `status: 'aborted'` and what the completed iterations accumulated. |
+| `clock` | `() => number` | `Date.now` | Time source for `metadata.timestamp` on the requests the loop builds (milliseconds since the epoch). |
+| `generateId` | `() => string` | `crypto.randomUUID` | Id source for `metadata.requestId` on the requests the loop builds; called once per iteration. |
+| `parallelToolCalls` | `boolean` | `true` | Run multiple tool calls from one response concurrently. |
+| `validateArguments` | `boolean` | `true` | Validate arguments against each tool's JSON schema before executing; invalid arguments are fed back to the model as error tool results. |
+| `gate` | `ToolCallGate` | | Asked about every tool call before it runs, after the tool is found and its arguments validate. |
+| `onReview` | `(event) => GateDecision \| void` | | Called when the gate answers `review`; may return a verdict to settle it. |
+| `maxDenials` | `number` | unlimited | End the loop with `status: 'max-denials'` after this many gated calls were stopped. |
+| `onStepFinish` | `(step) => void` | | Called after each iteration completes. |
+| `protocol` | `string \| ToolProtocol` | `'native'` | How the model is asked to act and how its reply is read. `'text'`, `'code'` and `'auto'` come from `@johnhenry/aimatey-tool-protocols`. |
+
+#### How a run ends
+
+`result.status` is the one field that says how the loop ended. `result.text` is empty unless it is `'completed'`; `messages`, `steps`, `totalUsage` and `denials` always hold what was accumulated.
+
+| `status` | Meaning | Needs |
+|----------|---------|-------|
+| `'completed'` | The model gave a final answer. | |
+| `'stop-when'` | A `stopWhen` condition returned true. | `stopWhen` |
+| `'max-iterations'` | `maxIterations` round-trips were used up. | `onMaxIterations: 'return'` |
+| `'max-denials'` | `maxDenials` gated calls were stopped. | `maxDenials` |
+| `'aborted'` | `signal` aborted after at least one completed iteration. | `onAbort: 'return'` |
+
+By default the iteration limit rejects with `MAX_TOOL_ITERATIONS_EXCEEDED` and an abort rejects with the abort error. Opt in to get the conversation back instead:
+
+```typescript
+let n = 0;
+const result = await bridge.runTools({
+  prompt,
+  tools,
+  maxIterations: 8,
+  onMaxIterations: 'return', // status 'max-iterations' instead of a throw
+  signal,
+  onAbort: 'return', // status 'aborted' instead of a throw
+  stopWhen: [
+    ({ totalUsage }) => totalUsage.totalTokens > 50_000,
+    ({ toolCalls }) => toolCalls.some((call) => call.name === 'submit'),
+  ],
+  clock: () => 1_750_000_000_000, // metadata.timestamp on each request
+  generateId: () => `req-${++n}`, // metadata.requestId on each request
+});
+
+if (result.status !== 'completed') {
+  // result.text is empty; result.messages is the conversation so far
+}
+```
+
+- **`stopWhen`.** A condition receives `{ iteration, step, steps, messages, toolCalls, totalUsage, denials }`, where `toolCalls` is every call so far, each with the `iteration` it was made in. It may be async. It runs after `onStepFinish`, and not after the final answer, because the loop is ending anyway.
+- **`onMaxIterations: 'return'`.** With `maxIterations` below 1 no model call is made, so there is nothing to return and the error is thrown either way.
+- **`onAbort: 'return'`.** An abort before the first iteration completes still rejects, because there is no response to return.
+- **`clock` and `generateId`.** Inject both to make the requests a run builds identical from one run to the next, for example in tests. The clock must return a non-zero number: request validation treats a `timestamp` of `0` as missing and rejects the request.
+
+Gating tool calls with a decision model (`gate`, `createDecisionGate`) is covered in the [core package readme](../packages/aimatey-core/readme.md#gating-tool-calls-with-a-decision-model).
+
+---
+
 ## Structured Output
 
 aimatey provides built-in support for generating structured, type-safe outputs using Zod schemas. This enables you to extract validated data from LLM responses with full TypeScript type inference.
@@ -2176,13 +2276,15 @@ instead. Every published package is scoped under `@johnhenry/`; the old unscoped
 | `@johnhenry/aimatey-types` | `.` |
 | `@johnhenry/aimatey-errors` | `.` |
 | `@johnhenry/aimatey-utils` | `.` |
-| `@johnhenry/aimatey-testing` | `.` |
+| `@johnhenry/aimatey-testing` | `.`, `/decisions`, `/replay`, `/replay/file-store` |
 | `@johnhenry/aimatey-frontend` | `.`, `/openai`, `/anthropic`, `/gemini`, `/generic`, `/mistral`, `/ollama`, `/chrome-ai` |
 | `@johnhenry/aimatey-backend` | `.`, `/openai`, `/anthropic`, `/gemini`, `/mistral`, `/cohere`, `/groq`, `/ollama`, `/ai21`, `/anyscale`, `/aws-bedrock`, `/azure-openai`, `/cerebras`, `/cloudflare`, `/deepinfra`, `/deepseek`, `/fireworks`, `/huggingface`, `/lmstudio`, `/nvidia`, `/openrouter`, `/perplexity`, `/replicate`, `/together-ai`, `/xai`, `/inception`, `/moonshot`, `/sambanova`, `/github-models`, `/dashscope`, `/omniroute`, `/shared` |
 | `@johnhenry/aimatey-backend-browser` | `.`, `/chrome-ai`, `/function`, `/mock` |
 | `@johnhenry/aimatey-middleware` | `.`, `/caching`, `/retry`, `/logging`, `/security`, `/validation`, `/conversation-history`, `/cost-tracking`, `/opentelemetry`, `/telemetry`, `/transform`, `/embeddings` |
 | `@johnhenry/aimatey-patterns` | `.` |
 | `@johnhenry/aimatey-mcp` | `.` |
+| `@johnhenry/aimatey-interactions` | `.`, `/fixtures` |
+| `@johnhenry/aimatey-simulation` | `.` |
 | `@johnhenry/aimatey-http` | `.`, `/express`, `/fastify`, `/hono`, `/koa`, `/node`, `/deno`, `/websocket` |
 | `@johnhenry/aimatey-http-core` | `.` |
 | `@johnhenry/aimatey-wrapper` | `.`, `/openai`, `/anthropic`, `/ir`, `/chrome-ai`, `/chat`, `/anymethod` |

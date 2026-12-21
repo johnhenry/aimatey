@@ -12,7 +12,7 @@ Explore **35+ runnable examples** demonstrating every feature of aimatey, organi
 - **⭐ Beginner** → [01. Basics](#01-basics) | [02. Providers](#02-providers)
 - **⭐⭐ Intermediate** → [03. Middleware](#03-middleware) | [04. Routing](#04-routing) | [05. HTTP Servers](#05-http-servers) | [06. SDK Wrappers](#06-sdk-wrappers)
 - **⭐⭐⭐ Advanced** → [07. Advanced Patterns](#07-advanced-patterns) | [08. Observability](#08-observability)
-- **🎯 Specialized** → [09. React](#09-react) | [10. CLI Tools](#10-cli-tools) | [11. Typed Decisions](#11-typed-decisions)
+- **🎯 Specialized** → [09. React](#09-react) | [10. CLI Tools](#10-cli-tools) | [11. Typed Decisions](#11-typed-decisions) | [12. Interactions and Simulation](#12-interactions-and-simulation)
 
 ### By Feature
 
@@ -220,6 +220,27 @@ Decision models answer typed questions instead of generating text. See the [Deci
 | [decisions/bench](https://github.com/johnhenry/aimatey/tree/main/examples/decisions/bench) | Benchmark harness: accuracy, Brier, ECE, latency and cost per backend | calibrationReport, nameInvariance, neutral keys |
 | [laya/triage-demo.ts](https://github.com/johnhenry/aimatey/tree/main/examples/laya/triage-demo.ts) | Support-ticket triage on Laya, on-device | Bridge.decide, native-laya |
 | [laya/gui-demo](https://github.com/johnhenry/aimatey/tree/main/examples/laya/gui-demo) | The same triage behind a server and a browser dashboard | decideBatch, dynamic questions |
+
+---
+
+### 12. Interactions and Simulation
+
+**Complexity:** ⭐⭐⭐ Advanced
+**Requires:** Node.js 26 or newer. No API key: the demo and the tests replay recorded model answers. A live run needs `OPENAI_API_KEY`.
+
+Agents that act only through a declared catalog of interactions, with a validator and an event log owning the state. See the [Bounded interactions guide](/guides/bounded-interactions/) and the [village guard tutorial](/tutorials/village-guard/).
+
+| Example | Description | Key Concepts |
+|---------|-------------|--------------|
+| [village](https://github.com/johnhenry/aimatey/tree/main/examples/village) | Five villagers on one interaction engine, run by the simulation scheduler. They follow routines with no model; whoever is spoken to takes one budgeted model turn. Six adversarial scenarios (impersonation, rumor, conflicting beliefs, remembered betrayal, manipulation via a third party, injection) run offline on recorded answers | takeTurn, createSimulation, routines and budgets, createReplayBackend, createEscalatingDecisionBackend |
+
+```bash
+# One day in the village, replayed from the committed recording
+npx tsx examples/village/demo.ts --replay
+
+# The scenario tests (offline)
+npx vitest run tests/unit/village-scenarios.test.ts
+```
 
 ## 🚀 Running Examples
 
