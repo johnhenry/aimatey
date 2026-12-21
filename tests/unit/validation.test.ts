@@ -57,22 +57,22 @@ describe('validateMessageContent', () => {
   });
 
   it('should accept valid content block arrays', () => {
-    expect(() => validateMessageContent([
-      { type: 'text', text: 'Hello' },
-    ])).not.toThrow();
+    expect(() => validateMessageContent([{ type: 'text', text: 'Hello' }])).not.toThrow();
 
-    expect(() => validateMessageContent([
-      { type: 'text', text: 'Hello' },
-      { type: 'image', source: { type: 'base64', data: 'abc' } },
-    ])).not.toThrow();
+    expect(() =>
+      validateMessageContent([
+        { type: 'text', text: 'Hello' },
+        { type: 'image', source: { type: 'base64', data: 'abc' } },
+      ])
+    ).not.toThrow();
 
-    expect(() => validateMessageContent([
-      { type: 'tool_use', id: '123', name: 'test', input: {} },
-    ])).not.toThrow();
+    expect(() =>
+      validateMessageContent([{ type: 'tool_use', id: '123', name: 'test', input: {} }])
+    ).not.toThrow();
 
-    expect(() => validateMessageContent([
-      { type: 'tool_result', toolUseId: '123', content: 'result' },
-    ])).not.toThrow();
+    expect(() =>
+      validateMessageContent([{ type: 'tool_result', toolUseId: '123', content: 'result' }])
+    ).not.toThrow();
   });
 
   it('should reject empty content arrays', () => {
@@ -142,7 +142,9 @@ describe('validateMessage', () => {
 
   it('should reject messages with invalid role', () => {
     expect(() => validateMessage({ role: 'invalid', content: 'Hello' })).toThrow(ValidationError);
-    expect(() => validateMessage({ role: 'invalid', content: 'Hello' })).toThrow('Invalid message role');
+    expect(() => validateMessage({ role: 'invalid', content: 'Hello' })).toThrow(
+      'Invalid message role'
+    );
   });
 
   it('should reject messages without content', () => {
@@ -331,11 +333,13 @@ describe('validateTopP', () => {
 
 describe('validateParameters', () => {
   it('should accept valid parameters', () => {
-    expect(() => validateParameters({
-      temperature: 0.7,
-      maxTokens: 1000,
-      topP: 0.9,
-    })).not.toThrow();
+    expect(() =>
+      validateParameters({
+        temperature: 0.7,
+        maxTokens: 1000,
+        topP: 0.9,
+      })
+    ).not.toThrow();
   });
 
   it('should accept empty parameters', () => {
@@ -449,6 +453,24 @@ describe('validateIRChatRequest', () => {
     };
     expect(() => validateIRChatRequest(request)).toThrow(ValidationError);
     expect(() => validateIRChatRequest(request)).toThrow('missing requestId');
+  });
+
+  it('should accept a timestamp of 0', () => {
+    const request = {
+      messages: [{ role: 'user', content: 'Hello' }],
+      metadata: { requestId: '123', timestamp: 0 },
+    };
+
+    expect(() => validateIRChatRequest(request)).not.toThrow();
+  });
+
+  it('should reject a non-finite timestamp', () => {
+    const request = {
+      messages: [{ role: 'user', content: 'Hello' }],
+      metadata: { requestId: '123', timestamp: Number.NaN },
+    };
+
+    expect(() => validateIRChatRequest(request)).toThrow('missing timestamp');
   });
 
   it('should reject requests without timestamp', () => {

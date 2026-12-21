@@ -570,14 +570,16 @@ export function validateIRChatRequest(
     });
   }
 
-  if (!req.metadata.timestamp) {
+  // 0 is a valid timestamp (an injected clock may return it); only a missing or
+  // non-finite value is rejected.
+  if (typeof req.metadata.timestamp !== 'number' || !Number.isFinite(req.metadata.timestamp)) {
     throw new ValidationError({
       code: ErrorCodeEnum.INVALID_REQUEST,
       message: 'Request metadata missing timestamp',
       validationDetails: [
         {
           field: 'metadata.timestamp',
-          value: undefined,
+          value: req.metadata.timestamp,
           reason: 'Timestamp is required',
           expected: 'number',
         },
