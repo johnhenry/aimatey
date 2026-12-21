@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-simulation",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Simulation scheduler for Aimatey - a virtual clock, model-free routines and a budgeted, seeded scheduler that runs many agents over one interaction engine",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -37,7 +37,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@johnhenry/aimatey-interactions": "^0.2.0"
+    "@johnhenry/aimatey-interactions": "^0.3.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
