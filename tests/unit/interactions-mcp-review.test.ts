@@ -141,22 +141,39 @@ describe('outbox timeouts', () => {
 });
 
 describe('result recording', () => {
-  it('a result recorded by another agent does not resolve the intent', () => {
-    const { catalog, world, intents: declared } = courier();
+  it('a result recorded by another agent is refused, and an old log that has one ignores it', () => {
+    const { catalog, world, intents: declared, vocabulary } = courier();
     const intents = defineMcpIntents(catalog, declared);
-    const engine = createEngine({ catalog, initial: world });
-    engine.propose({
-      actorId: 'ana',
-      interactionId: 'send_letter',
-      params: { target: 'ben', kind: 'invite' },
-    });
-    const forged = engine.propose({
+    const forged = {
       actorId: 'ben',
       interactionId: 'mcp_result',
       params: { event: 1, intent: 'send_letter', outcome: 'ok', status: 200 },
+    };
+    const send = {
+      actorId: 'ana',
+      interactionId: 'send_letter',
+      params: { target: 'ben', kind: 'invite' },
+    };
+    const engine = createEngine({ catalog, initial: world });
+    engine.propose(send);
+    expect(engine.propose(forged).verdict).toMatchObject({
+      status: 'rejected',
+      reason: 'history_failed',
     });
-    expect(forged.verdict.status).toBe('accepted');
     expect(mcpOutboxState(intents, engine.events())[0]?.status).toBe('pending');
+
+    // A log written before the engine could refuse it: the state still ignores it.
+    const legacy = defineCatalog(
+      vocabulary,
+      catalog.order.map((id) => {
+        const { history: _history, ...rest } = catalog.interactions[id]!;
+        return rest;
+      })
+    );
+    const old = createEngine({ catalog: legacy, initial: world });
+    old.propose(send);
+    expect(old.propose(forged).verdict.status).toBe('accepted');
+    expect(mcpOutboxState(intents, old.events())[0]?.status).toBe('pending');
   });
 
   it('a numeric field named like an Object.prototype member is recorded', async () => {

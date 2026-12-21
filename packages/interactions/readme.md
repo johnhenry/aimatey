@@ -119,6 +119,7 @@ An `InteractionSpec` has:
 | `offMenu` | `true` keeps it off every menu: the resolver never lists it, code that names it can still propose it. For interactions the host drives, such as [recording what was said](#claims-what-was-said-becomes-a-belief-not-text). |
 | `preconditions` | Pure predicates over the world and the actor's beliefs, evaluated with no parameters. They decide whether the interaction is on the menu. |
 | `constraints` | Pure predicates evaluated with every parameter set. They can reject a particular combination. |
+| `history` | Pure guards that also read the event log, checked after `constraints`. For what facts cannot say, such as "this was not done before" (see [History guards](#history-guards)). |
 | `effects` | A pure function returning the state changes (`set`, `add`, `believe`, `forget`). |
 
 Parameters are one of three bounded kinds. There is no free-text kind, and `defineCatalog` rejects
@@ -150,6 +151,60 @@ const catalog = defineCatalog(vocabulary, interactions, {
 `phase` is `precondition`, `constraint`, `narrow` or `effects`. The hook is called each time a
 function throws, so one fault can be reported more than once (when the menu is resolved and again
 when a proposal is validated). It cannot change the outcome, and anything it throws is ignored.
+
+### History guards
+
+Preconditions and constraints see the world's facts, never the log. That is the right default, but
+some rules are about what already happened: a result may be recorded once per event, a request may
+only answer an earlier one. A world cannot hold that without a declared fact per event number, so
+an interaction can declare `history` guards instead:
+
+```typescript
+const settle = defineInteraction({
+  id: 'settle',
+  description: 'Settle an earlier request.',
+  offMenu: true,
+  params: { request: { kind: 'range', min: 1, max: 1_000_000, step: 1 } },
+  history: [
+    {
+      code: 'known_request',
+      // `log` holds the events before this proposal.
+      test: (ctx, log) => log.event(ctx.number('request'))?.interaction === 'ask',
+    },
+    {
+      code: 'settled_once',
+      test: (ctx, log) => log.accepted('settle', { request: ctx.number('request') }).length === 0,
+    },
+  ],
+  effects: () => [],
+});
+```
+
+A guard is `{ code, test(ctx, log) }`. `ctx` is the usual context with every parameter set; `log` is
+a `LogView`: `length`, `event(seq)` and `accepted(interaction, where?)` (the accepted events of an
+interaction, oldest first, whose parameters equal `where`). Guards run after `constraints`; a failing
+one rejects the proposal as `history_failed` with the guard's `code` as `detail`, and the rejection is
+logged like any other. The rules:
+
+- **Pure, synchronous, and fail closed.** A guard that throws counts as failing and is reported to
+  `onError` (`phase: 'history'`). So does one that returns a promise: an async guard is never
+  awaited, and its rejection is swallowed. Anything but `true` counts as failing.
+- **The engine always has the log.** `engine.propose`, `engine.validate` and `verifyLog` pass it.
+  Called directly, `validateProposal(catalog, world, proposal)` has none, so an interaction that
+  declares `history` is rejected rather than accepted blind; pass a `LogView` as the fourth argument
+  to judge it.
+- **Not on the menu.** The resolver does not know the parameters yet, so guards are checked on
+  proposals only. Pair a guarded interaction with `offMenu: true`, or expect the menu to list it
+  and the proposal to be refused.
+- **Replay does not judge.** `replay`, `createEngine({ events })` and `parseEvents` apply recorded
+  effects and never run a guard, so a log written before a guard existed still replays to the same
+  world. `verifyLog` does run them, against the events before each one, so it reports a historical
+  event the guard would now refuse (see [Event log and replay](#event-log-and-replay)).
+- **Compatibility.** A log that contains `history_failed` rejections cannot be read by an older
+  version of this package: it throws on the unknown reason code. Hosts that share logs across
+  versions must upgrade their readers before any writer uses history guards.
+- **Proposals are judged one at a time.** The engine is synchronous: two proposals made in the same
+  tick are judged one after the other, and the second sees the first.
 
 ## Resolver output
 
@@ -480,7 +535,9 @@ predicate code) when there is one:
 
 `malformed_proposal`, `unknown_actor`, `unknown_interaction`, `stale_world`, `role_not_allowed`,
 `precondition_failed`, `unknown_param`, `missing_param`, `param_out_of_domain`,
-`constraint_failed`, `invalid_effect`.
+`constraint_failed`, `history_failed`, `invalid_effect`.
+
+`history_failed` means a [history guard](#history-guards) did not hold; its `detail` is the guard's code.
 
 A parameter that has no legal value at all (a `target` nobody is near enough to be) is
 `param_out_of_domain` even when the proposal did not give it: the interaction is off the actor's
@@ -516,7 +573,10 @@ interface InteractionEvent {
   `engine.serialize()` use `stableStringify` (sorted keys, no whitespace), so equal state is equal
   bytes.
 - **`verifyLog(catalog, initial, events)`** re-runs the validator on every accepted event and
-  returns the sequence numbers whose recorded effects are not what the catalog produces.
+  returns the sequence numbers whose recorded effects are not what the catalog produces. History
+  guards see the events before each one, so an event that an older version accepted and the
+  catalog's guards now refuse (a duplicate result, say) is reported as a mismatch, while `replay`
+  still rebuilds the world that log recorded.
 - **`parseEvents(catalog, text)`** checks every event as it loads and throws on a log that was
   edited or corrupted, instead of loading part of it.
 - **Resume** with `createEngine({ catalog, initial, events })`.
@@ -852,6 +912,15 @@ const report = await outbox.flush();
 
 replay(catalog, initial, engine.events()); // rebuilds the same world and calls nothing
 verifyLog(catalog, initial, engine.events()).mismatches; // []
+
+// A second result for the same event is refused by the engine itself: it is logged as a
+// rejection and none of its effects apply.
+const again = engine.propose({
+  actorId: 'ana',
+  interactionId: 'mcp_result',
+  params: { event: 1, intent: 'send_letter', outcome: 'failed', status: 500 },
+});
+again.verdict; // { status: 'rejected', reason: 'history_failed', detail: 'result_already_recorded' }
 ```
 
 An argument has three possible sources and no fourth: `{ param }` (an id or a number from the
@@ -918,12 +987,21 @@ And where it stops:
   effects can branch on those and act on the actor, which is the originating event's actor; they
   cannot read the originating event's other parameters. `maxEvents` (default 1,000,000,000) bounds
   `event`.
-- **The result interaction is `offMenu`, not secret.** Host code that proposes `mcp_result` itself
-  can record an outcome for a call that never happened. A result counts only if it names an
-  earlier event that has an intent, names that event's interaction and comes from that event's
-  actor, and the first final outcome for an event stands. The engine cannot see the log, though, so
-  a result that does not count is still a committed event, and its effects still apply. The MCP
-  tool surface refuses off-menu interactions unless you list them.
+- **The result interaction is `offMenu`, not secret, and guards itself.** Host code that proposes
+  `mcp_result` itself can record an outcome for a call that never happened, so keep it off the
+  `interactions` list of every MCP surface (the tool surface refuses off-menu interactions unless
+  you list them). What the log can decide, the engine decides: `defineMcpResultInteraction` adds
+  three [history guards](#history-guards), and a proposal that fails one is logged as a rejection
+  (`history_failed`) with no effects. `result_unknown_event`: `event` is not an accepted event of
+  the interaction `intent` names (it does not exist, is not before the result, was rejected, or
+  committed something else). `result_foreign_actor`: that event was committed by a different actor.
+  `result_already_recorded`: the event already has a result; `started` is recorded at most once and
+  never after a final outcome, and a final outcome at most once. The codes are
+  `MCP_RESULT_GUARDS`. `defineMcpIntents` (and so `createMcpOutbox`) throws `invalid_intents` if the
+  result interaction does not carry all three, so a hand-built or stripped spec cannot lose them.
+  A log holding `history_failed` rejections is unreadable by an older package version (see
+  Compatibility under [History guards](#history-guards)). If the outbox itself meets a rejection (another writer got a result in first)
+  its `flush()` rejects with `McpSurfaceError` `unrecordable`.
 - **The durability contract: `started` must be on disk before the call.** The engine keeps the log
   in memory and has no commit hook, so the outbox cannot know when `started` is durable; the
   host has to say. If the host dies after the call but before `started` reached storage, the next
@@ -937,14 +1015,16 @@ And where it stops:
   `'retry'` runs the hook again and then calls. The outbox cannot tell a failing store from a dead
   process, and is safe about both. A signal that fires while the hook runs records `aborted`
   without a call.
-- **A result that does not count still commits.** The outbox ignores a duplicate result, one for an
-  event with no intent, or one from another actor, but the engine is not told, and a proposal it
-  accepts is committed together with its effects. A precondition cannot reject it: preconditions
-  and constraints see the world's facts, never the log, and the facts a result could write to
-  mark an event as resolved would have to be declared per event number, which a vocabulary cannot
-  do. So the guard is access: keep `mcp_result` off the `interactions` list of every MCP surface,
-  and give the result interaction only effects that do no harm when applied twice (an
-  increment is not one).
+- **What the engine cannot decide.** The guards check the log, not the world outside it. They cannot
+  tell that `started` was written but never made durable, that a call really happened, or that
+  the originating actor is the right one to be told. The result interaction knows which
+  interactions it lists, not which ones `defineMcpIntents` gave a call, so a result for an event of a
+  listed interaction without a declared call is accepted once.
+- **Logs from before the guards.** A log written by an older version may hold a duplicate, foreign or
+  dangling result as an accepted event. It still loads and replays to the world it recorded, and
+  `mcpOutboxState` still reads it the old way (only the originating actor's first final outcome
+  counts), but `verifyLog` lists those events as mismatches. Nothing rewrites the log; new proposals
+  on a resumed engine are judged by the new rules.
 - **One intent per interaction.** An interaction declares at most one call, and an event has one
   result. To make two calls after one commit, split it into two interactions, or let the tool do
   both. This is a deliberate limit: a result names its event by number, and the first final

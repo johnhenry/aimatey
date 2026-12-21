@@ -130,6 +130,7 @@ An `InteractionSpec` has:
 | `offMenu` | `true` keeps it off every menu: the resolver never lists it, code that names it can still propose it. |
 | `preconditions` | Pure predicates evaluated with no parameters. They decide whether the interaction is on the menu. |
 | `constraints` | Pure predicates evaluated with every parameter set. They can reject a particular combination. |
+| `history` | Pure guards that also read the event log, checked after `constraints`: `{ code, test(ctx, log) }`, where `log.event(seq)` and `log.accepted(interaction, where?)` list earlier events. For what facts cannot say, such as "this was not done before". A failing guard rejects the proposal as `history_failed`. |
 | `effects` | A pure function returning the state changes (`set`, `add`, `believe`, `forget`). |
 
 Parameters are one of three bounded kinds. There is no free-text kind:
@@ -146,7 +147,7 @@ Predicates, `narrow` and `effects` receive an `InteractionContext`: `world`, `ac
 
 A rejection carries one of these reason codes, and a `detail` (the parameter name or predicate code) when there is one:
 
-`malformed_proposal`, `unknown_actor`, `unknown_interaction`, `stale_world`, `role_not_allowed`, `precondition_failed`, `unknown_param`, `missing_param`, `param_out_of_domain`, `constraint_failed`, `invalid_effect`.
+`malformed_proposal`, `unknown_actor`, `unknown_interaction`, `stale_world`, `role_not_allowed`, `precondition_failed`, `unknown_param`, `missing_param`, `param_out_of_domain`, `constraint_failed`, `history_failed`, `invalid_effect`.
 
 Pass the menu's `seq` back as `expectSeq` on a proposal; if the world moved on in between, it is rejected as `stale_world`.
 
@@ -154,7 +155,7 @@ Pass the menu's `seq` back as `expectSeq` on a proposal; if the world moved on i
 
 - **No wall clock, no randomness.** Time comes from the `clock` option of `createEngine` (default: a step clock, `1, 2, 3, ...`) and ids from `ids`. `createSeededRandom(seed)` is there for simulations that want repeatable randomness.
 - **`replay(catalog, initial, events)`** applies recorded effects and runs no interaction code, so a log still replays after the catalog's logic changes.
-- **`verifyLog(catalog, initial, events)`** re-runs the validator on every accepted event and returns `{ world, mismatches }`.
+- **`verifyLog(catalog, initial, events)`** re-runs the validator on every accepted event and returns `{ world, mismatches }`. History guards see the events before each one, so an event an older version accepted and a guard now refuses is a mismatch; `replay` still rebuilds the world that log recorded.
 - **`parseEvents(catalog, text)`** checks every event as it loads and throws on a log that was edited or corrupted.
 - **Resume** with `createEngine({ catalog, initial, events })`.
 
@@ -289,7 +290,7 @@ registerInteractionMcp(server, surface);
 
 `actors` is required: it lists the agents a caller may act and read as, and there is no wildcard. `readOnly` leaves out `propose`; `authorize` is asked before every proposal; `observe: 'own'` is a filter, not a seal (the log's length leaks through `seq`, `nextAfter` and `more`; `hideLogLength: true` closes the event tool's part); `observe: 'all'` shows the whole world and adds the `interactions://world` and `interactions://events` resources. Arguments are checked against the tool's own schema before the engine sees them, so a call that does not fit is refused with `isError: true` and nothing is logged.
 
-**Out: calls after a commit.** `defineMcpIntents(catalog, { intents })` declares, as data, the MCP tool call that follows an interaction's commit. `createMcpOutbox({ engine, intents, client })` makes those calls when the host calls `flush()`, and records each outcome by proposing a result interaction built with `defineMcpResultInteraction`: an enumerated outcome (`ok`, `failed`, `timed_out`, `aborted`, `in_doubt`, `blocked`) and declared numbers, never the tool's text. Pass `beforeCall` to flush your store after `started` is committed and before the call (once-only needs `started` durable); if it throws, no call is made. A `listTools` that fails records nothing: the intent stays pending and appears in the flush report's `deferred` list for the next flush. Pending and completed calls are read off the event log, so `replay` and `verifyLog` never make a call and a restarted host picks up exactly what is still owed.
+**Out: calls after a commit.** `defineMcpIntents(catalog, { intents })` declares, as data, the MCP tool call that follows an interaction's commit. `createMcpOutbox({ engine, intents, client })` makes those calls when the host calls `flush()`, and records each outcome by proposing a result interaction built with `defineMcpResultInteraction`: an enumerated outcome (`ok`, `failed`, `timed_out`, `aborted`, `in_doubt`, `blocked`) and declared numbers, never the tool's text. Pass `beforeCall` to flush your store after `started` is committed and before the call (once-only needs `started` durable); if it throws, no call is made. A `listTools` that fails records nothing: the intent stays pending and appears in the flush report's `deferred` list for the next flush. The engine itself refuses a result that does not count: `defineMcpResultInteraction` adds history guards, so a second result for an event, one from another actor, or one for an event that does not exist or has no such intent is logged as a rejection (`history_failed`, `result_already_recorded`, `result_foreign_actor`, `result_unknown_event`) and none of its effects apply. Pending and completed calls are read off the event log, so `replay` and `verifyLog` never make a call and a restarted host picks up exactly what is still owed.
 
 The full reference, the SDK v1 wiring and the limits are in the [package readme](https://github.com/johnhenry/aimatey/blob/main/packages/interactions/readme.md); the reasoning is in [Bounded interactions over MCP](/guides/bounded-interactions/#bounded-interactions-over-mcp).
 

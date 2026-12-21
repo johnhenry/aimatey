@@ -13,10 +13,12 @@ import type {
   Id,
   InteractionContext,
   InteractionSpec,
+  LogView,
   Menu,
   ParamDomain,
   ParamSpec,
   ParamValue,
+  HistoryPredicate,
   Predicate,
   World,
 } from './types.js';
@@ -27,6 +29,41 @@ const EPSILON = 1e-9;
 /** Remove floating-point noise from a grid point (`0.1 + 0.2` and the like). */
 function tidy(value: number): number {
   return Number(value.toFixed(10));
+}
+
+/**
+ * Whether a predicate's answer is `true`. A promise is not an answer: it
+ * counts as not holding, its rejection is swallowed (it would otherwise be
+ * an unhandled rejection) and the mistake is reported.
+ */
+function holds(
+  catalog: Catalog,
+  spec: InteractionSpec,
+  ctx: InteractionContext,
+  phase: 'precondition' | 'constraint' | 'history',
+  code: Id,
+  answer: unknown
+): boolean {
+  if (
+    answer !== null &&
+    typeof answer === 'object' &&
+    typeof (answer as PromiseLike<unknown>).then === 'function'
+  ) {
+    try {
+      (answer as PromiseLike<unknown>).then(undefined, () => undefined);
+    } catch {
+      // Not a real promise; nothing to settle.
+    }
+    reportCatalogError(catalog, {
+      interaction: spec.id,
+      actor: ctx.actor,
+      phase,
+      code,
+      error: new TypeError('a predicate must answer synchronously with a boolean'),
+    });
+    return false;
+  }
+  return answer === true;
 }
 
 /**
@@ -44,7 +81,7 @@ export function firstFailing(
   for (const predicate of predicates ?? []) {
     let ok: boolean;
     try {
-      ok = predicate.test(ctx) === true;
+      ok = holds(catalog, spec, ctx, phase, predicate.code, predicate.test(ctx));
     } catch (error) {
       ok = false;
       reportCatalogError(catalog, {
@@ -57,6 +94,40 @@ export function firstFailing(
     }
     if (!ok) {
       return predicate;
+    }
+  }
+  return null;
+}
+
+/**
+ * The first history guard that does not hold, or `null`. Like
+ * {@link firstFailing}, a guard that throws counts as not holding. With no
+ * log to read, the first guard is reported as failing: an interaction that
+ * depends on history is never accepted without it.
+ */
+export function firstFailingHistory(
+  catalog: Catalog,
+  spec: InteractionSpec,
+  ctx: InteractionContext,
+  log: LogView | undefined
+): HistoryPredicate | null {
+  for (const guard of spec.history ?? []) {
+    let ok = false;
+    if (log !== undefined) {
+      try {
+        ok = holds(catalog, spec, ctx, 'history', guard.code, guard.test(ctx, log));
+      } catch (error) {
+        reportCatalogError(catalog, {
+          interaction: spec.id,
+          actor: ctx.actor,
+          phase: 'history',
+          code: guard.code,
+          error,
+        });
+      }
+    }
+    if (!ok) {
+      return guard;
     }
   }
   return null;

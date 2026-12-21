@@ -280,6 +280,41 @@ export interface Predicate {
 }
 
 /**
+ * A read-only view of the events committed so far, handed to history
+ * guards. It holds the log as it stood before the proposal being judged;
+ * the proposal itself is not in it. Events are frozen.
+ */
+export interface LogView {
+  /**
+   * How many events there are. The next event's `seq` is `length + 1`,
+   * except when `verifyLog` is given a log that starts after a checkpoint:
+   * then `event(seq)` still takes the real `seq`, and an event before the
+   * checkpoint is `undefined`.
+   */
+  readonly length: number;
+  /** The event with this `seq`, or `undefined` if there is none. */
+  event(seq: number): InteractionEvent | undefined;
+  /**
+   * The accepted events of `interaction`, oldest first, whose parameters
+   * equal every entry of `where` (all of them when `where` is omitted).
+   * Rejected events are never listed.
+   */
+  accepted(interaction: Id, where?: Readonly<Record<Id, ParamValue>>): readonly InteractionEvent[];
+}
+
+/**
+ * A named pure predicate that may also read the log. `code` is the
+ * rejection detail when it fails. Use it for what the world's facts cannot
+ * tell, such as "this has not been done before" (see `InteractionSpec.history`).
+ * It answers synchronously: a promise is not an answer, it counts as failing
+ * and is reported to `onError`.
+ */
+export interface HistoryPredicate {
+  readonly code: Id;
+  readonly test: (ctx: InteractionContext, log: LogView) => boolean;
+}
+
+/**
  * A bounded parameter. `narrow` may only shrink the declared domain: values
  * it returns that are outside the declaration are discarded.
  */
@@ -340,6 +375,16 @@ export interface InteractionSpec {
   readonly preconditions?: readonly Predicate[];
   /** Gate a concrete proposal. Evaluated with every parameter set. */
   readonly constraints?: readonly Predicate[];
+  /**
+   * Guards that read the log, checked after `constraints` with every
+   * parameter set (`history_failed`, `detail` is the guard's code). They are
+   * not part of the menu: the resolver cannot know the parameters yet.
+   * Without a log to read (`validateProposal` called with no log view) a
+   * guarded interaction is rejected, never accepted blind. A guard is pure
+   * and sees only events before the proposal, so `verifyLog` judges every
+   * event against the same history the engine had. Default: none.
+   */
+  readonly history?: readonly HistoryPredicate[];
   /** Pure: the state changes this interaction makes. */
   readonly effects: (ctx: InteractionContext) => readonly Effect[];
 }
@@ -353,8 +398,8 @@ export interface CatalogErrorReport {
   readonly interaction: Id;
   readonly actor: Id;
   /** Which kind of function threw. */
-  readonly phase: 'precondition' | 'constraint' | 'narrow' | 'effects';
-  /** The predicate's code, for `precondition` and `constraint`. */
+  readonly phase: 'precondition' | 'constraint' | 'history' | 'narrow' | 'effects';
+  /** The predicate's code, for `precondition`, `constraint` and `history`. */
   readonly code?: Id;
   /** The parameter's name, for `narrow`. */
   readonly param?: Id;
@@ -469,6 +514,7 @@ export type RejectionReason =
   | 'missing_param'
   | 'param_out_of_domain'
   | 'constraint_failed'
+  | 'history_failed'
   | 'invalid_effect';
 
 export type Verdict =
