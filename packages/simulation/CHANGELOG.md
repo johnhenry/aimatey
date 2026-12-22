@@ -1,5 +1,13 @@
 # @johnhenry/aimatey-simulation
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [2841d3a]
+- Updated dependencies [c99a22b]
+  - @johnhenry/aimatey-interactions@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-interactions",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Deterministic interaction engine for Aimatey - agents choose from a declared catalog; a validator and an append-only event log own the world state",
   "type": "module",
   "main": "./dist/cjs/index.js",
