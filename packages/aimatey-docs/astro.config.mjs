@@ -88,7 +88,6 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'aimatey',
-      tagline: 'Universal AI Adapter System — write once, run anywhere.',
       logo: {
         src: './src/assets/logo.svg',
       },
