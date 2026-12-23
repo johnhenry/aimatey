@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OpenRouter) to their current-generation flagships
 
 ### Fixed
+- `native-laya`: the `@receptron/laya` peer range accepts 0.2.x (`^0.1.2 || ^0.2.0`). With the old
+  range, `npm install` beside `@receptron/laya@0.2.0` stopped with a peer conflict (#284)
+- `aimatey-utils`: the model registry prices `o3-mini` and `claude-opus-4-6`, which had no entry and
+  returned no price (#194)
 - CJS packaging: every package now writes a `dist/cjs/package.json` marker
   (`{"type":"commonjs"}`) after build, fixing `require()` resolution that broke under
   each package's root `"type":"module"`
