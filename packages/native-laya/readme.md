@@ -76,6 +76,13 @@ await backend.close();
   `parameters.model` that differs from `subfolder`, and
   `parameters.custom.task`/`lang`, are reported as `parameter-unsupported`
   warnings on `response.metadata.warnings` rather than ignored silently.
+- A nested JSON state is read poorly by Laya (answers collapse to the middle
+  of the scale), so it gets a `request-advisory` warning; the state is still
+  sent as given. The 512 tokens (1024 on `multilingual`) are shared by a
+  question's instructions, its options and the state, and `@receptron/laya`
+  cuts options and instructions down to fit without saying so. A question
+  that is clearly over, estimated from character count, gets a
+  `token-limit-exceeded` warning that names it.
 - Laya's per-answer `rl_agent` sub-object is kept under
   `response.raw.rl_agent`, keyed by question. Convai measured its
   `act_probability` as uninformative, so treat it as diagnostic.

@@ -143,6 +143,34 @@ export interface LayaBackendConfig extends OnnxRuntimeConfig {
 }
 
 // ============================================================================
+// State checks
+// ============================================================================
+
+/** True when `value` is an object or array that holds another object or array. */
+function isNested(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).some((child) => typeof child === 'object' && child !== null)
+  );
+}
+
+/** Length of `value` as the text Laya is given; 0 when absent or unserializable. */
+function serializedLength(value: unknown): number {
+  if (value === undefined || value === null) {
+    return 0;
+  }
+  if (typeof value === 'string') {
+    return value.length;
+  }
+  try {
+    return JSON.stringify(value)?.length ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+// ============================================================================
 // Laya Backend Adapter
 // ============================================================================
 
@@ -256,7 +284,10 @@ export class LayaBackendAdapter implements BackendAdapter {
         }
       }
 
-      const warnings = this.unsupportedParameterWarnings(request);
+      const warnings = [
+        ...this.unsupportedParameterWarnings(request),
+        ...this.stateWarnings(request),
+      ];
 
       return {
         provider: 'laya',
@@ -332,6 +363,60 @@ export class LayaBackendAdapter implements BackendAdapter {
           source,
         });
       }
+    }
+
+    return warnings;
+  }
+
+  /**
+   * Two things `@receptron/laya` does with a request without saying so
+   * (#284), reported here the same way the laya-js backend reports them:
+   *
+   * - An object state is sent as JSON text. The model reads nested JSON
+   *   poorly: in the #273 spike every `noul` came back 0.50 and every
+   *   `score` mid-scale, where the same content as prose gave real answers.
+   *   Nothing is rewritten; the caller is told.
+   * - The instructions, the options and the state of a question share one
+   *   token budget (512; 1024 for the multilingual checkpoint), and the
+   *   library cuts options and instructions down to fit. The session does
+   *   not expose its tokenizer, so this is a length estimate that
+   *   under-counts and only fires when a question is clearly over.
+   */
+  private stateWarnings(request: IRDecisionRequest): IRWarning[] {
+    const warnings: IRWarning[] = [];
+    const source = this.metadata.name;
+
+    if (isNested(request.state)) {
+      warnings.push({
+        category: 'request-advisory',
+        severity: 'warning',
+        message:
+          'The state is nested JSON. @receptron/laya sends it as JSON text, which Laya reads poorly: ' +
+          'answers can collapse to the middle of the scale. Pass flat text or a flat object of short values.',
+        field: 'state',
+        source,
+      });
+    }
+
+    const budget = this.config.subfolder === 'multilingual' ? 1024 : 512;
+    const stateLength = serializedLength(request.state);
+    const over = Object.entries(request.questions).filter(([, question]) => {
+      const length =
+        stateLength + serializedLength(question.instructions) + serializedLength(question.criteria);
+      // About 4 characters a token for English text, fewer for JSON.
+      return length / 4 > budget;
+    });
+    if (over.length > 0) {
+      warnings.push({
+        category: 'token-limit-exceeded',
+        severity: 'warning',
+        message:
+          `The state, instructions and options of ${over.map(([name]) => `'${name}'`).join(', ')} look longer than the ` +
+          `${budget}-token budget they share. @receptron/laya cuts options and instructions down to fit, ` +
+          'so the answer may not reflect all of them. Shorten the state or the options.',
+        field: 'state',
+        source,
+      });
     }
 
     return warnings;
