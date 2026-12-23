@@ -227,6 +227,7 @@ export interface StreamEvent extends BridgeEvent {
     | typeof BridgeEventType.STREAM_COMPLETE
     | typeof BridgeEventType.STREAM_ERROR;
   readonly request: IRChatRequest;
+  readonly response?: IRChatResponse;
   readonly chunkSequence?: number;
   readonly error?: Error;
   readonly durationMs?: number;
@@ -240,6 +241,9 @@ export interface BackendEvent extends BridgeEvent {
   readonly backend: string;
   readonly previousBackend?: string;
   readonly reason?: string;
+  readonly request?: IRChatRequest;
+  readonly response?: IRChatResponse;
+  readonly error?: Error;
 }
 
 /**
@@ -250,6 +254,9 @@ export interface MiddlewareEvent extends BridgeEvent {
   readonly middlewareName: string;
   readonly durationMs: number;
   readonly phase: 'request' | 'response';
+  readonly request?: IRChatRequest;
+  readonly response?: IRChatResponse;
+  readonly error?: Error;
 }
 
 /**

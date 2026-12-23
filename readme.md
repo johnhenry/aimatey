@@ -23,7 +23,7 @@ Provider-agnostic interface for AI APIs. Write once, run anywhere.
 | I want to... | Start with |
 |---|---|
 | Call any provider through one interface | [`aimatey-core`](./packages/aimatey-core) (`@johnhenry/aimatey-core`) -- `Bridge`, `Router`, `MiddlewareStack`; everything else builds on it |
-| Get started with the least setup | [`aimatey`](./packages/aimatey) (`@johnhenry/aimatey`) -- the umbrella package that re-exports the common pieces |
+| Get started with the least setup | [`aimatey-core`](./packages/aimatey-core), [`aimatey-frontend`](./packages/frontend) and [`aimatey-backend`](./packages/backend) -- the umbrella package [`@johnhenry/aimatey`](./packages/aimatey) re-exports none of them (it exports only `VERSION`) |
 | Add a specific provider's backend | [`backend`](./packages/backend) (`@johnhenry/aimatey-backend`) -- all 30 server-side provider adapters, or its subpath imports |
 | Run in the browser | [`backend-browser`](./packages/backend-browser) (`@johnhenry/aimatey-backend-browser`) -- the browser-safe adapter subset (Chrome AI, LiteRT-LM, mock/function) |
 | Accept a client's request format (OpenAI/Anthropic/Gemini/...) | [`frontend`](./packages/frontend) (`@johnhenry/aimatey-frontend`) |

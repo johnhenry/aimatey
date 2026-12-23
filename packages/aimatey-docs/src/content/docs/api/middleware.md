@@ -275,6 +275,10 @@ Retryability is decided by `shouldRetry`, not by lists of error names or status
 codes. `createRetryPredicate(['rate_limit', 'network', 'server'])` builds one
 from the shipped `isRateLimitError` / `isNetworkError` / `isServerError` helpers.
 
+On a streaming request, a failure that arrives before any content (the stream
+throws, or sends an `error` chunk) is retried like any other. Once content has
+reached the caller the stream cannot be restarted, so it is not retried.
+
 **Returns:** `Middleware`
 
 **Example:**
@@ -593,7 +597,14 @@ bridge.use(validation);
 
 #### `createConversationHistoryMiddleware(config)`
 
-Maintains a single in-process conversation history across requests.
+Maintains an in-process conversation history across requests. There is **one
+history per middleware instance** by default, so two users of the same bridge see
+each other's messages. When one instance serves more than one conversation, set
+`getSessionKey`, for example
+`getSessionKey: (context) => context.request.metadata.custom?.sessionId as string`,
+and pass the same key to the manager's methods. A request for which it returns
+`undefined` uses the default history. Call `manager.clear(key)` when a session
+ends; histories are not evicted.
 
 **Parameters:** `config: ConversationHistoryConfig`
 
@@ -616,6 +627,9 @@ interface ConversationHistoryConfig {
 
   /** Decide which messages are kept */
   messageFilter?: (message: IRMessage) => boolean;
+
+  /** Which conversation a request belongs to (default: one shared history) */
+  getSessionKey?: (context: MiddlewareContext) => string | undefined;
 }
 ```
 

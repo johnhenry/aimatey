@@ -115,6 +115,31 @@ function calculateDelay(
 }
 
 /**
+ * Copy of `error` with `details` replaced. The copy keeps the prototype and
+ * every own property, including the non-enumerable `message`, `stack` and
+ * `cause` that spreading an Error drops.
+ */
+function withDetails(error: AdapterError, details: Record<string, unknown>): AdapterError {
+  const copy = Object.create(
+    Object.getPrototypeOf(error) as object,
+    Object.getOwnPropertyDescriptors(error)
+  ) as AdapterError;
+  // `stack` is an accessor bound to the original object; copy its value.
+  Object.defineProperty(copy, 'stack', {
+    value: error.stack,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(copy, 'details', {
+    value: details,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+  return copy;
+}
+
+/**
  * Sleep for specified duration.
  */
 function sleep(ms: number): Promise<void> {
@@ -192,13 +217,10 @@ export async function runWithRetry<T extends { readonly metadata: IRMetadata }>(
       if (!willRetry) {
         // No more retries - add metadata and throw
         if (error instanceof AdapterError && !rethrowAsIs?.(error)) {
-          throw new AdapterError({
-            ...error,
-            details: {
-              ...error.details,
-              retryAttempts: attempt,
-              retrySuccess: false,
-            },
+          throw withDetails(error, {
+            ...error.details,
+            retryAttempts: attempt,
+            retrySuccess: false,
           });
         }
 
@@ -259,8 +281,20 @@ export async function runWithRetry<T extends { readonly metadata: IRMetadata }>(
  * ```
  */
 export function createRetryMiddleware(config: RetryConfig = {}): Middleware {
+  const shouldRetry = config.shouldRetry ?? defaultShouldRetry;
+
   return (context: MiddlewareContext, next: MiddlewareNext): Promise<IRChatResponse> =>
-    runWithRetry(() => next(), config, { signal: context.signal });
+    runWithRetry(
+      () => next(),
+      {
+        ...config,
+        // Set by the core stream adapter once content has reached the
+        // consumer: the stream cannot be restarted, so do not try.
+        shouldRetry: (error, attempt) =>
+          context.state?.streamDelivered !== true && shouldRetry(error, attempt),
+      },
+      { signal: context.signal }
+    );
 }
 
 // ============================================================================

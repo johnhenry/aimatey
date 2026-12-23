@@ -37,7 +37,7 @@ async function loadAndbox(): Promise<AndboxLike> {
     return await import('@johnhenry/andbox');
   } catch (error) {
     throw new Error(
-      'andboxExecutor needs the optional peer @johnhenry/andbox (>=0.0.8) and its wasm engine: ' +
+      'andboxExecutor needs the optional peer @johnhenry/andbox (>=0.1.0) and its wasm engine: ' +
         'npm install @johnhenry/andbox && npm install --save-exact quickjs-emscripten-core@0.32.0 ' +
         `@jitl/quickjs-ng-wasmfile-release-sync@0.32.0 (${error instanceof Error ? error.message : String(error)})`,
       { cause: error }
