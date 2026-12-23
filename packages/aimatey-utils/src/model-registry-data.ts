@@ -279,6 +279,22 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     qualityScore: 96,
   },
   {
+    // Had no entry, and `o3` is too short to be a fallback prefix, so this
+    // id was not priced at all (#194). Price as in the aimatey-models catalog
+    // (pricingAsOf 2026-10-20), where its status is `legacy`, not deprecated.
+    // The catalog has no limits for it; context window and output limit are
+    // the o-series values of `o3` and `o4-mini` below, which is also what
+    // name-based capability inference returned for this id before.
+    // `vision` is left unset: the catalog's `true` was not re-checked here.
+    id: 'o3-mini',
+    provider: 'openai',
+    family: 'o-series',
+    contextWindow: 200000,
+    maxOutputTokens: 100000,
+    pricing: { inputPer1M: 1.1, outputPer1M: 4.4, cachedInputPer1M: 0.55 },
+    capabilities: { streaming: true, tools: true, json: true },
+  },
+  {
     id: 'o4-mini',
     provider: 'openai',
     family: 'o-series',
@@ -502,6 +518,20 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 1400, p95: 2900 },
     qualityScore: 98,
+  },
+  {
+    // Had no entry and no shorter id to fall back to, so this id was not
+    // priced at all (#194). Price and limits as in the aimatey-models
+    // catalog (pricingAsOf 2026-10-20), where its status is `legacy`
+    // (retirement not sooner than 2027-02-05), not deprecated.
+    id: 'claude-opus-4-6',
+    provider: 'anthropic',
+    family: 'claude-4',
+    aliases: ['claude-opus-4.6'],
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 5.0, outputPer1M: 25.0, cachedInputPer1M: 0.5 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
     id: 'claude-opus-4-5-20251101',

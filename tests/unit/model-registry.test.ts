@@ -391,3 +391,30 @@ describe('small OpenAI variants have their own price (#194)', () => {
     expect(getModelEntry('gpt-5.4-mini-2026-03-17')?.id).toBe('gpt-5.4-mini');
   });
 });
+
+// #194: these two had no entry and nothing to fall back to, so cost tracking
+// could not price them
+describe('o3-mini and claude-opus-4-6 are priced (#194)', () => {
+  it('o3-mini has its own price, not that of o3 or o4-mini', () => {
+    expect(getModelEntry('o3-mini')?.id).toBe('o3-mini');
+    expect(getModelPricingInfo('o3-mini')).toEqual({
+      inputPer1M: 1.1,
+      outputPer1M: 4.4,
+      cachedInputPer1M: 0.55,
+    });
+    expect(getModelEntry('o3')?.id).toBe('o3');
+    expect(getModelEntry('o3-mini')?.deprecated).toBeUndefined();
+  });
+
+  it('claude-opus-4-6 is priced, under either spelling', () => {
+    const pricing = { inputPer1M: 5.0, outputPer1M: 25.0, cachedInputPer1M: 0.5 };
+    expect(getModelPricingInfo('claude-opus-4-6')).toEqual(pricing);
+    expect(getModelPricingInfo('claude-opus-4.6')).toEqual(pricing);
+    expect(getModelEntry('claude-opus-4-6')?.contextWindow).toBe(1000000);
+  });
+
+  it('a dated snapshot resolves to the same entry', () => {
+    expect(getModelEntry('o3-mini-2025-01-31')?.id).toBe('o3-mini');
+    expect(getModelEntry('claude-opus-4-6-20260205')?.id).toBe('claude-opus-4-6');
+  });
+});

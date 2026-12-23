@@ -53,7 +53,7 @@
   },
   "peerDependencies": {
     "@johnhenry/laya": "^0.3.2",
-    "@receptron/laya": "^0.1.2"
+    "@receptron/laya": "^0.1.2 || ^0.2.0"
   },
   "peerDependenciesMeta": {
     "@johnhenry/laya": {

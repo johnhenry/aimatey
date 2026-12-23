@@ -18,7 +18,8 @@ WebGPU or CPU, including in a browser. See
 ## Requirements
 
 - Node.js 18+ (this package: Node 26+)
-- The optional native binding: `npm install @receptron/laya`
+- The optional native binding: `npm install @receptron/laya` (0.1.2 or
+  0.2.x; the adapter has been run against both)
 - ~1.7GB of ONNX weights, downloaded from HuggingFace on first use and cached
   locally (`cacheDir`, or `@receptron/laya`'s own `LAYA_CACHE` default)
 
@@ -87,7 +88,9 @@ await backend.close();
   `response.raw.rl_agent`, keyed by question. Convai measured its
   `act_probability` as uninformative, so treat it as diagnostic.
 - Laya reports no `confidence` for `noul` answers; the adapter derives
-  `max(p, 1 - p)`.
+  `max(p, 1 - p)`. `@receptron/laya` 0.2.0 adds an `answer_confidence`
+  (`max(p)`) to every answer; it has no IR field and is left in
+  `response.raw.answers`.
 
 ## laya-js backend (MLX / WebGPU / CPU)
 
