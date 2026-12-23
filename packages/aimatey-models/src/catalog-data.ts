@@ -19,6 +19,70 @@ export const CATALOG: ModelCatalog = {
         "best": "claude-opus-5-5"
       },
       "models": {
+        "claude-fable-5-2": {
+          "id": "claude-fable-5-2",
+          "name": "Claude Fable 5.2",
+          "family": "claude-fable",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.2
+          },
+          "pricingAsOf": "2026-12-23",
+          "retiresNoSoonerThan": "2027-11-09",
+          "notes": "For demanding reasoning and long-horizon agentic work.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "claude-opus-5-6": {
+          "id": "claude-opus-5-6",
+          "name": "Claude Opus 5.6",
+          "family": "claude-opus",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          },
+          "pricingAsOf": "2026-12-23",
+          "retiresNoSoonerThan": "2027-12-21",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "claude-sonnet-5-6": {
+          "id": "claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6",
+          "family": "claude-sonnet",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          },
+          "pricingAsOf": "2026-12-23",
+          "retiresNoSoonerThan": "2027-12-21",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
         "claude-fable-5-1": {
           "id": "claude-fable-5-1",
           "name": "Claude Fable 5.1",
@@ -2409,7 +2473,11 @@ export const CATALOG: ModelCatalog = {
     },
     "github-models": {
       "label": "GitHub Models",
-      "notes": "Not verified in this pass; models come from the live list (needs a token).",
+      "verifiedOn": "2026-12-23",
+      "sources": [
+        "https://docs.github.com/en/github-models"
+      ],
+      "notes": "Retired: GitHub's documentation states that GitHub Models was fully retired on 2026-07-30 (playground, model catalog, inference API and bring-your-own-key). There is no model list or limit to curate; GitHub points to Azure AI Foundry and GitHub Copilot instead.",
       "recommended": {},
       "models": {}
     },

@@ -18,13 +18,20 @@ import type {
   ToolProtocolOutcome,
   ToolProtocolResult,
 } from '@johnhenry/aimatey-types';
-import { buildCodePrompt } from './code-api.js';
+import { buildCodePrompt, buildOnDemandCodePrompt, describeTool, searchTools } from './code-api.js';
 
 export {
   generateToolsInterface,
   schemaToTs,
   buildCodePrompt,
   buildLegacyCodePrompt,
+  buildOnDemandCodePrompt,
+  toolSignature,
+  searchTools,
+  describeTool,
+  TOOL_SEARCH_DEFAULT_LIMIT,
+  TOOL_SEARCH_MAX_LIMIT,
+  type ToolSearchHit,
 } from './code-api.js';
 export { andboxExecutor, type AndboxExecutorOptions } from './andbox-executor.js';
 
@@ -82,9 +89,49 @@ export interface CodeProtocolOptions {
    * Pass `buildLegacyCodePrompt` to reproduce the original prompt.
    */
   systemPrompt?: (tools: Readonly<Record<string, ToolDefinition>>) => string;
+  /**
+   * When a tool call made by the snippet failed, end the feedback message with
+   * a line that tells the model to correct the call in a new code block
+   * instead of answering in plain text (which ends the loop). `true` uses
+   * {@link DEFAULT_RETRY_HINT}; a string is used as the line. The line is kept
+   * when the rest of the message is truncated. Experimental: whether it helps
+   * is not measured yet (#252).
+   * @default false
+   */
+  retryHint?: boolean | string;
+  /**
+   * Load tools on demand: when `runTools` gets MORE tools than this number,
+   * the system prompt no longer lists them. It declares `tools.search(query)`
+   * and `tools.describe(name)` instead ({@link buildOnDemandCodePrompt}), and
+   * the snippet calls the tools it found as usual, through the same
+   * validation and gate. The two lookups are answered by the protocol: they
+   * do not reach `gate`, are not recorded as tool calls, and do count toward
+   * the executor's `maxToolCalls`. In this mode `systemPrompt` is not used.
+   * If a tool of yours is named `search` or `describe`, on-demand mode is
+   * not entered and the full interface is listed. Experimental: whether it
+   * helps a model is not measured yet (#246).
+   * @default undefined (always list every tool)
+   */
+  onDemandThreshold?: number;
+}
+
+/** The names on-demand mode adds to `tools`. */
+const ON_DEMAND_NAMES = ['search', 'describe'] as const;
+
+function textArg(input: unknown, key: string): string {
+  const value =
+    typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[key] : input;
+  if (typeof value !== 'string') {
+    throw new TypeError(`tools.${key === 'query' ? 'search' : 'describe'} needs a string ${key}`);
+  }
+  return value;
 }
 
 const DEFAULT_MAX_LOG_CHARS = 4000;
+
+/** The line `retryHint: true` adds after a failed tool call. */
+export const DEFAULT_RETRY_HINT =
+  'A tool call in your code failed. If the error shows how to fix the call (for example a wrongly formatted argument), reply with ONE new code block that makes the corrected call. Do not ask the user for something the error message already tells you.';
 
 /** First js/javascript/ts fenced block (or an untagged one); tolerates a missing closing fence. */
 export function extractCodeBlock(text: string): string | undefined {
@@ -135,12 +182,26 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
   const { executor, limits } = options;
   const systemPrompt = options.systemPrompt ?? buildCodePrompt;
   const maxLogChars = options.maxLogChars ?? DEFAULT_MAX_LOG_CHARS;
+  const retryHint =
+    options.retryHint === true
+      ? DEFAULT_RETRY_HINT
+      : options.retryHint === false
+        ? undefined
+        : options.retryHint;
+
+  const threshold = options.onDemandThreshold;
+  const onDemand = (tools: Readonly<Record<string, ToolDefinition>>): boolean =>
+    threshold !== undefined &&
+    Object.keys(tools).length > threshold &&
+    !ON_DEMAND_NAMES.some((name) => Object.hasOwn(tools, name));
 
   return {
     name: 'code',
 
     prepare(request: IRChatRequest, context: ToolProtocolContext): IRChatRequest {
-      const prompt = systemPrompt(context.tools);
+      const prompt = onDemand(context.tools)
+        ? buildOnDemandCodePrompt(context.tools)
+        : systemPrompt(context.tools);
       const messages: IRMessage[] = [...request.messages];
       const first = messages[0];
       if (first?.role === 'system' && typeof first.content === 'string') {
@@ -162,7 +223,29 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
 
       const calls: ToolProtocolCall[] = [];
       const results: ToolProtocolResult[] = [];
+      const lookups = onDemand(context.tools);
       const callTool = async (name: string, input: unknown): Promise<unknown> => {
+        if (lookups && name === 'search') {
+          const limit =
+            typeof input === 'object' && input !== null
+              ? (input as { limit?: unknown }).limit
+              : undefined;
+          return searchTools(
+            context.tools,
+            textArg(input, 'query'),
+            typeof limit === 'number' ? limit : undefined
+          );
+        }
+        if (lookups && name === 'describe') {
+          const wanted = textArg(input, 'name');
+          const definition = Object.hasOwn(context.tools, wanted)
+            ? context.tools[wanted]
+            : undefined;
+          if (!definition) {
+            throw new Error(`Unknown tool: ${wanted}. Find tools with tools.search(query).`);
+          }
+          return describeTool(wanted, definition);
+        }
         const call: ToolProtocolCall = {
           id: `code-${context.iteration}-${calls.length + 1}`,
           name,
@@ -186,7 +269,9 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
       try {
         run = await executor.run(code, {
           callTool,
-          toolNames: Object.keys(context.tools),
+          toolNames: lookups
+            ? [...Object.keys(context.tools), ...ON_DEMAND_NAMES]
+            : Object.keys(context.tools),
           ...(limits && { limits }),
           ...(context.signal && { signal: context.signal }),
         });
@@ -224,14 +309,16 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         parts.push('The code ran and produced no output and no return value.');
       }
 
+      let feedback = truncate(parts.join('\n\n'), maxLogChars);
+      if (retryHint && results.some((r) => r.isError)) {
+        feedback += `\n\n${retryHint}`;
+      }
+
       return {
         kind: 'continue',
         calls,
         results,
-        messages: [
-          response.message,
-          { role: 'user', content: truncate(parts.join('\n\n'), maxLogChars) },
-        ],
+        messages: [response.message, { role: 'user', content: feedback }],
       };
     },
   };
