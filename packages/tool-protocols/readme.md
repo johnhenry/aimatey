@@ -69,6 +69,15 @@ Without them `andboxExecutor()` fails on first use with andbox's `ERR_ANDBOX_ENG
 - A fresh sandbox per snippet: nothing persists between steps.
 - `retryHint: true` (off by default, experimental) ends the feedback message with one line asking for a corrected call in a new code block whenever a tool call in the snippet failed. It is there to compare against the plain message for models that answer a tool error by asking the user (#252); pass a string to use your own line.
 
+### Large tool sets: `onDemandThreshold` (experimental)
+
+By default every tool is written into the system prompt as a typed `declare const tools` block, which gets long with hundreds of tools (an MCP server, for example). Pass `onDemandThreshold: n` to `codeProtocol` and, when `runTools` gets more than `n` tools, the prompt lists none of them. The snippet gets two extra functions instead:
+
+- `tools.search(query)` or `tools.search({ query, limit })`: keyword match over tool names and descriptions, best first, 8 hits unless you pass a limit (at most 25). Each hit is `{ name, description, signature }`.
+- `tools.describe(name)`: the same record for one exact name; an unknown name throws.
+
+The snippet then calls what it found as `tools.<name>(input)`, through the same validation and `gate` as before. The two lookups are answered by the protocol itself: they do not reach `gate`, do not appear in `RunToolsStep.toolCalls`, and do count toward the executor's `maxToolCalls`. The prompt is `buildOnDemandCodePrompt(tools)` (the `systemPrompt` option is not used in this mode), and `searchTools(tools, query, limit)` is exported if you want the same ranking elsewhere. If one of your own tools is named `search` or `describe`, on-demand mode is not entered and the full interface is listed. The default (no threshold) is unchanged. Whether a model does better this way has not been measured yet; see johnhenry/aimatey#246.
+
 ### Security model (read this)
 
 `andboxExecutor` uses andbox's `mode: 'wasm'` only. The snippet runs in QuickJS-ng compiled to WebAssembly, inside a worker thread (Node) or Worker (browser). The engine has no `fetch`, timers, `process`, `require` or imports; its only way out is the tool bridge. Fuel, memory, stack and a wall-clock deadline are enforced, so an infinite loop or allocation bomb ends the snippet and the loop carries on.
