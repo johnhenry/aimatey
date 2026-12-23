@@ -358,3 +358,36 @@ describe('queries', () => {
     expect(gpt4?.pricing?.inputPer1M).toBe(30.0);
   });
 });
+
+// #194: a smaller sibling without its own entry fell through the prefix
+// match and was priced as the larger model
+describe('small OpenAI variants have their own price (#194)', () => {
+  it('gpt-4.1-nano is not priced as gpt-4.1', () => {
+    expect(getModelEntry('gpt-4.1-nano')?.id).toBe('gpt-4.1-nano');
+    expect(getModelPricingInfo('gpt-4.1-nano')).toEqual({
+      inputPer1M: 0.1,
+      outputPer1M: 0.4,
+      cachedInputPer1M: 0.025,
+    });
+    expect(getModelPricingInfo('gpt-4.1')).toMatchObject({ inputPer1M: 2.0, outputPer1M: 8.0 });
+  });
+
+  it('gpt-5.4-mini and gpt-5.4-nano are not priced as gpt-5.4', () => {
+    expect(getModelPricingInfo('gpt-5.4-mini')).toEqual({
+      inputPer1M: 0.75,
+      outputPer1M: 4.5,
+      cachedInputPer1M: 0.075,
+    });
+    expect(getModelPricingInfo('gpt-5.4-nano')).toEqual({
+      inputPer1M: 0.2,
+      outputPer1M: 1.25,
+      cachedInputPer1M: 0.02,
+    });
+    expect(getModelPricingInfo('gpt-5.4')).toMatchObject({ inputPer1M: 2.5, outputPer1M: 15.0 });
+  });
+
+  it('a dated snapshot of a small variant resolves to that variant', () => {
+    expect(getModelEntry('gpt-4.1-nano-2025-04-14')?.id).toBe('gpt-4.1-nano');
+    expect(getModelEntry('gpt-5.4-mini-2026-03-17')?.id).toBe('gpt-5.4-mini');
+  });
+});

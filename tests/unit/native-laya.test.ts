@@ -257,3 +257,79 @@ describe('LayaBackendAdapter.decide', () => {
     expect(matching.metadata.warnings ?? []).toEqual([]);
   });
 });
+
+// #284: what @receptron/laya does with a state without saying so
+describe('LayaBackendAdapter.decide state warnings (#284)', () => {
+  const noulAnswer = () => wireResponse({ urgency: { type: 'noul', noul: 0.5 } });
+  const noulQuestions = { urgency: { type: 'noul', instructions: 'Urgent?' } } as const;
+
+  it('warns that a nested-JSON state is read poorly', async () => {
+    const backend = makeBackend(noulAnswer);
+    const response = await backend.decide({
+      ...makeRequest(),
+      state: { npc: { role: 'guard', beliefs: [{ claim: 'the gate is shut' }] } },
+      questions: noulQuestions,
+    });
+    expect(response.metadata.warnings).toEqual([
+      expect.objectContaining({
+        category: 'request-advisory',
+        field: 'state',
+        source: 'laya-backend',
+        message: expect.stringMatching(/nested JSON/),
+      }),
+    ]);
+  });
+
+  it('does not warn for a string state or a flat object of short values', async () => {
+    const backend = makeBackend(noulAnswer);
+    const prose = await backend.decide({
+      ...makeRequest(),
+      state: 'The guard says the gate is shut.',
+      questions: noulQuestions,
+    });
+    expect(prose.metadata.warnings).toBeUndefined();
+    const flat = await backend.decide({ ...makeRequest(), questions: noulQuestions });
+    expect(flat.metadata.warnings).toBeUndefined();
+  });
+
+  it('warns, naming the question, when state, instructions and options clearly exceed the shared 512-token budget', async () => {
+    const backend = makeBackend(() =>
+      wireResponse({
+        urgency: { type: 'noul', noul: 0.5 },
+        pick: { type: 'choice', choice: 'a', probabilities: { a: 1 }, confidence: 1 },
+      })
+    );
+    const criteria = Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => [`option_${i}`, 'x'.repeat(120)])
+    );
+    const response = await backend.decide({
+      ...makeRequest(),
+      state: 'A short state.',
+      questions: {
+        ...noulQuestions,
+        pick: { type: 'choice', instructions: 'Pick one.', criteria },
+      },
+    });
+    const warning = response.metadata.warnings?.find((w) => w.category === 'token-limit-exceeded');
+    expect(warning).toMatchObject({ severity: 'warning', source: 'laya-backend' });
+    expect(warning?.message).toMatch(/'pick'/);
+    expect(warning?.message).not.toMatch(/'urgency'/);
+    expect(warning?.message).toMatch(/512-token/);
+  });
+
+  it('uses the 1024-token budget of the multilingual checkpoint', async () => {
+    const state = 'word '.repeat(600); // 3000 characters: over 512 tokens, under 1024
+    const english = await makeBackend(noulAnswer).decide({
+      ...makeRequest(),
+      state,
+      questions: noulQuestions,
+    });
+    expect(english.metadata.warnings?.map((w) => w.category)).toEqual(['token-limit-exceeded']);
+    const multilingual = await makeBackend(noulAnswer, { subfolder: 'multilingual' }).decide({
+      ...makeRequest(),
+      state,
+      questions: noulQuestions,
+    });
+    expect(multilingual.metadata.warnings).toBeUndefined();
+  });
+});
