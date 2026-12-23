@@ -39,8 +39,9 @@ import type {
   IRUsage,
   IRWarning,
   StreamDoneChunk,
+  StreamErrorChunk,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, MiddlewareError } from '@johnhenry/aimatey-errors';
+import { AdapterError, ErrorCode, MiddlewareError } from '@johnhenry/aimatey-errors';
 import {
   accumulateChunk,
   accumulatorToMessage,
@@ -208,14 +209,14 @@ async function* replayResponseAsStream(response: IRChatResponse): IRChatStream {
  *   surface while the consumer is iterating the stream, not from the
  *   `executeStream()` call itself. Errors thrown *before* `next()` propagate
  *   from `executeStream()` exactly as they do from `execute()`.
- * - **A stream cannot be restarted.** Calling `next()` a second time after a
- *   stream has been handed to the consumer throws a `MiddlewareError`; a
- *   partially delivered stream cannot be retried. This is the one place where
- *   a second `next()` is refused rather than served - everywhere else it
- *   re-runs the remainder of the chain (see
- *   {@link MiddlewareStack.execute}). Retry middleware still retries failures
- *   raised *by* `next()` itself, before any chunk is delivered, and such a
- *   retry re-runs the whole downstream chain.
+ * - **A delivered stream cannot be restarted.** A stream that fails before
+ *   delivering anything but its `start` chunk (it throws, or sends an `error`
+ *   chunk) rejects `next()`, and calling `next()` again re-runs the whole
+ *   downstream chain, so retry middleware works. Once content has been
+ *   delivered, or while the stream has not failed, a second `next()` throws a
+ *   `MiddlewareError`. This is the one place where a second `next()` is refused
+ *   rather than served - everywhere else it re-runs the remainder of the chain
+ *   (see {@link MiddlewareStack.execute}).
  * - **A consumer that abandons the stream** (breaks out of the loop, aborts)
  *   still runs the response phase, with a partial response whose
  *   `finishReason` is `cancelled`.
@@ -232,15 +233,23 @@ export function adaptMiddlewareToStreaming(middleware: Middleware): StreamingMid
     next: StreamingMiddlewareNext
   ): Promise<IRChatStream> {
     const streamDeferred = createDeferred<IRChatStream>();
-    const responseDeferred = createDeferred<IRChatResponse>();
-
-    // The middleware may abandon the response promise (short-circuit, or a
-    // consumer that never drains the stream). Mark it handled up front so a
-    // later rejection can never surface as an unhandled rejection; every real
-    // consumer still observes the rejection through its own `await`.
-    void responseDeferred.promise.catch(() => undefined);
+    const attempts: StreamAttempts = { response: createResponseDeferred() };
 
     const adaptedNext: MiddlewareNext = async (): Promise<IRChatResponse> => {
+      const retry = attempts.retry;
+      if (retry) {
+        // The previous attempt failed before delivering anything: run the
+        // rest of the chain again and hand the new stream to the consumer.
+        const stream = await next().catch((error: unknown) => {
+          attempts.failure = { error };
+          throw error;
+        });
+        attempts.retry = undefined;
+        attempts.failure = undefined;
+        attempts.response = createResponseDeferred();
+        retry.resolve(stream);
+        return attempts.response.promise;
+      }
       if (streamDeferred.settled) {
         throw new MiddlewareError({
           message:
@@ -251,7 +260,7 @@ export function adaptMiddlewareToStreaming(middleware: Middleware): StreamingMid
       }
       const stream = await next();
       streamDeferred.resolve(stream);
-      return responseDeferred.promise;
+      return attempts.response.promise;
     };
 
     // Never awaited directly - awaiting the middleware here would deadlock,
@@ -272,18 +281,59 @@ export function adaptMiddlewareToStreaming(middleware: Middleware): StreamingMid
 
     const source = await streamDeferred.promise;
 
-    return passThroughStream(source, context, responseDeferred, outcome);
+    return passThroughStream(source, context, attempts, outcome);
   };
+}
+
+/** State shared between an adapted middleware's `next()` and its stream. */
+interface StreamAttempts {
+  /** Settles the `next()` call whose stream is being delivered. */
+  response: Deferred<IRChatResponse>;
+  /** Set while another `next()` call may replace a stream that failed. */
+  retry?: Deferred<IRChatStream>;
+  /** Why the latest `next()` retry produced no stream. */
+  failure?: { readonly error: unknown };
+}
+
+function createResponseDeferred(): Deferred<IRChatResponse> {
+  const deferred = createDeferred<IRChatResponse>();
+  // The middleware may abandon the response promise (short-circuit, or a
+  // consumer that never drains the stream). Mark it handled up front so a
+  // later rejection can never surface as an unhandled rejection; every real
+  // consumer still observes the rejection through its own `await`.
+  void deferred.promise.catch(() => undefined);
+  return deferred;
+}
+
+/** The error an IR `error` chunk stands for. */
+function errorFromChunk(chunk: StreamErrorChunk): AdapterError {
+  const { code, message, details } = chunk.error;
+  const known = Object.values(ErrorCode) as string[];
+  const errorCode = [details?.errorCode, code].find(
+    (value): value is ErrorCode => typeof value === 'string' && known.includes(value)
+  );
+  return new AdapterError({
+    code: errorCode ?? ErrorCode.PROVIDER_ERROR,
+    message,
+    isRetryable: details?.retryable === true,
+    details,
+    provenance: {},
+  });
 }
 
 /**
  * Pass chunks straight through while accumulating them, then run the
  * middleware's response phase against the assembled response.
+ *
+ * A source that fails (throws, or sends an `error` chunk) before any chunk but
+ * `start` has been delivered rejects the pending `next()`. If the middleware
+ * answers by calling `next()` again, delivery continues from the new stream;
+ * otherwise the failure is delivered as it arrived.
  */
 async function* passThroughStream(
-  source: IRChatStream,
+  firstSource: IRChatStream,
   context: StreamingMiddlewareContext,
-  responseDeferred: Deferred<IRChatResponse>,
+  attempts: StreamAttempts,
   outcome: Promise<Outcome<IRChatResponse>>
 ): IRChatStream {
   let accumulator = createStreamAccumulator();
@@ -291,6 +341,30 @@ async function* passThroughStream(
   let doneChunk: StreamDoneChunk | undefined;
   let usage: IRUsage | undefined;
   let completed = false;
+  let source = firstSource;
+  // Whether the consumer has been given a `start` chunk, and anything else.
+  let started = false;
+  let delivered = false;
+  // An `error` chunk that already rejected `next()` and is still to be sent.
+  let undeliveredError: StreamErrorChunk | undefined;
+
+  const reset = (): void => {
+    accumulator = createStreamAccumulator();
+    startMetadata = undefined;
+    doneChunk = undefined;
+    usage = undefined;
+  };
+
+  // Reject the pending `next()` and wait to see whether the middleware calls it
+  // again (returns the new stream) or finishes (returns undefined).
+  const awaitRetry = async (error: unknown): Promise<IRChatStream | undefined> => {
+    const retry = createDeferred<IRChatStream>();
+    attempts.retry = retry;
+    attempts.response.reject(error);
+    const next = await Promise.race([retry.promise, outcome.then(() => undefined)]);
+    attempts.retry = undefined;
+    return next;
+  };
 
   const capture = (chunk: IRStreamChunk): void => {
     accumulator = accumulateChunk(accumulator, chunk);
@@ -345,27 +419,72 @@ async function* passThroughStream(
   let responsePhaseError: { readonly reason: unknown } | undefined;
 
   try {
-    for await (const chunk of source) {
-      capture(chunk);
-      yield chunk;
+    for (;;) {
+      let replacement: IRChatStream | undefined;
+      try {
+        for await (const chunk of source) {
+          if (chunk.type === 'error' && !delivered && !responsePhaseStarted) {
+            replacement = await awaitRetry(errorFromChunk(chunk));
+            if (replacement) {
+              break;
+            }
+            responsePhaseStarted = true;
+            undeliveredError = chunk;
+            break;
+          }
+          if (chunk.type === 'start') {
+            if (started && !delivered && startMetadata === undefined) {
+              // A retried stream's `start`: the consumer already has one.
+              capture(chunk);
+              continue;
+            }
+            started = true;
+          } else if (!delivered) {
+            delivered = true;
+            if (context.state) {
+              context.state.streamDelivered = true;
+            }
+          }
+          capture(chunk);
+          yield chunk;
+        }
+      } catch (error) {
+        if (delivered) {
+          throw error;
+        }
+        replacement = await awaitRetry(error);
+        if (!replacement) {
+          responsePhaseStarted = true;
+          throw attempts.failure ? attempts.failure.error : error;
+        }
+      }
+      if (!replacement) {
+        break;
+      }
+      source = replacement;
+      reset();
     }
 
-    // Normal completion: hand the middleware the assembled response and let its
-    // response phase finish before the stream ends.
-    completed = true;
-    const assembled = assemble();
-    responsePhaseStarted = true;
-    responseDeferred.resolve(assembled);
-    const finished = await outcome;
-    if (finished.status === 'rejected') {
-      responsePhaseError = { reason: finished.reason };
+    if (undeliveredError) {
+      yield undeliveredError;
+    } else {
+      // Normal completion: hand the middleware the assembled response and let
+      // its response phase finish before the stream ends.
+      completed = true;
+      const assembled = assemble();
+      responsePhaseStarted = true;
+      attempts.response.resolve(assembled);
+      const finished = await outcome;
+      if (finished.status === 'rejected') {
+        responsePhaseError = { reason: finished.reason };
+      }
     }
   } catch (error) {
     // The stream itself failed. Let the middleware observe the failure, then
     // rethrow it - a response-phase failure never displaces the real cause.
     if (!responsePhaseStarted) {
       responsePhaseStarted = true;
-      responseDeferred.reject(error);
+      attempts.response.reject(error);
       await outcome;
     }
     throw error;
@@ -375,7 +494,7 @@ async function* passThroughStream(
     // response; an error it raises has nowhere to go and is dropped.
     if (!responsePhaseStarted) {
       responsePhaseStarted = true;
-      responseDeferred.resolve(assemble());
+      attempts.response.resolve(assemble());
       await outcome;
     }
   }

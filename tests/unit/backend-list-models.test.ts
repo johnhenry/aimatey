@@ -375,6 +375,45 @@ describe('AI21BackendAdapter.listModels', () => {
 describe('AnthropicBackendAdapter.listModels', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    new AnthropicBackendAdapter({ apiKey: 'test' }).invalidateModelCache();
+    mockFetchError(new Error('offline'));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('fetches every page of /v1/models (#205)', async () => {
+    const fetchMock = mockFetchMultiple(
+      {
+        data: [{ type: 'model', id: 'claude-x', display_name: 'X', max_tokens: 1000 }],
+        has_more: true,
+        last_id: 'claude-x',
+      },
+      { data: [{ type: 'model', id: 'claude-y', display_name: 'Y' }], has_more: false }
+    );
+    const adapter = new AnthropicBackendAdapter({ apiKey: 'k' });
+    const result = await adapter.listModels({ forceRefresh: true });
+
+    expect(result.source).toBe('remote');
+    expect(result.models.map((m) => m.id)).toEqual(['claude-x', 'claude-y']);
+    expect(result.models[0].name).toBe('X');
+    expect(result.models[0].capabilities?.maxTokens).toBe(1000);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.anthropic.com/v1/models?limit=1000');
+    expect(fetchMock.mock.calls[1][0]).toContain('after_id=claude-x');
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({
+      'x-api-key': 'k',
+      'anthropic-version': '2023-06-01',
+    });
+
+    // Cached: no third request.
+    expect((await adapter.listModels()).source).toBe('remote');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws on forceRefresh when the API cannot be read', async () => {
+    const adapter = new AnthropicBackendAdapter({ apiKey: 'k' });
+    await expect(adapter.listModels({ forceRefresh: true })).rejects.toThrow('offline');
   });
 
   it('should return updated DEFAULT_ANTHROPIC_MODELS', async () => {

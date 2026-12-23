@@ -62,4 +62,5 @@
 //   aimatey-wrapper/openai    - OpenAI SDK compatibility
 //   aimatey-wrapper/anthropic - Anthropic SDK compatibility
 
-export const VERSION = '0.2.0';
+// Kept equal to package.json by scripts/sync-version-constants.mjs.
+export const VERSION: string = '0.1.0';

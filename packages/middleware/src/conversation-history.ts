@@ -2,7 +2,8 @@
  * Conversation History Middleware
  *
  * Manages conversation history across requests with configurable trimming strategies.
- * Maintains a global conversation history that can be accessed and modified by requests.
+ * One history is shared by every request through an instance, unless
+ * `getSessionKey` separates them.
  *
  * @module
  */
@@ -62,49 +63,63 @@ export interface ConversationHistoryConfig {
    * @default (msg) => true (include all messages)
    */
   messageFilter?: (message: IRMessage) => boolean;
+
+  /**
+   * Which conversation a request belongs to. Each key gets its own history,
+   * seeded with `initialHistory`. Without this option, or when it returns
+   * `undefined`, the request uses the one default history, so set it (and
+   * always return a key) when one instance serves more than one user.
+   *
+   * Histories are kept until `manager.clear(key)`.
+   */
+  getSessionKey?: (context: MiddlewareContext) => string | undefined;
 }
 
 /**
  * Conversation history manager for accessing and manipulating history.
+ *
+ * Every method takes an optional session key (see
+ * {@link ConversationHistoryConfig.getSessionKey}); without one it acts on the
+ * default history.
  */
 export interface ConversationHistoryManager {
   /**
    * Get the current conversation history.
    */
-  getHistory(): readonly IRMessage[];
+  getHistory(sessionKey?: string): readonly IRMessage[];
 
   /**
    * Add a message to the history.
    * @param message Message to add
    */
-  addMessage(message: IRMessage): void;
+  addMessage(message: IRMessage, sessionKey?: string): void;
 
   /**
    * Add multiple messages to the history.
    * @param messages Messages to add
    */
-  addMessages(messages: IRMessage[]): void;
+  addMessages(messages: IRMessage[], sessionKey?: string): void;
 
   /**
    * Clear the conversation history.
    */
-  clear(): void;
+  clear(sessionKey?: string): void;
 
   /**
    * Set the conversation history to a specific state.
    * @param history New history state
    */
-  setHistory(history: IRMessage[]): void;
+  setHistory(history: IRMessage[], sessionKey?: string): void;
 
   /**
    * Get the number of message pairs in history (excluding system messages).
    */
-  getPairCount(): number;
+  getPairCount(sessionKey?: string): number;
 
   /**
    * Manually trigger history trimming based on config.
    */
-  trim(): void;
+  trim(sessionKey?: string): void;
 }
 
 // ============================================================================
@@ -114,8 +129,9 @@ export interface ConversationHistoryManager {
 /**
  * Create conversation history middleware.
  *
- * Maintains a global conversation history across requests. Automatically prepends
- * history to requests and appends responses to history after completion.
+ * Maintains a conversation history across requests. Automatically prepends
+ * history to requests and appends responses to history after completion. By
+ * default there is one history per instance; see `getSessionKey`.
  *
  * @param config Conversation history configuration
  * @returns Conversation history middleware and manager
@@ -135,6 +151,16 @@ export interface ConversationHistoryManager {
  *
  * // Clear history when needed
  * manager.clear();
+ * ```
+ *
+ * @example One history per session
+ * ```typescript
+ * const { middleware, manager } = createConversationHistoryMiddleware({
+ *   getSessionKey: (context) => context.request.metadata.custom?.sessionId as string,
+ * });
+ *
+ * // When a session ends
+ * manager.clear('session-1');
  * ```
  *
  * @example With Initial System Message
@@ -177,46 +203,58 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
     messageFilter = () => true,
   } = config;
 
-  // Internal conversation history state
-  let history: IRMessage[] = [...initialHistory];
+  // Internal conversation history state. `undefined` is the default history.
+  const histories = new Map<string | undefined, IRMessage[]>([[undefined, [...initialHistory]]]);
+  const read = (key: string | undefined): IRMessage[] => histories.get(key) ?? [...initialHistory];
+  const writable = (key: string | undefined): IRMessage[] => {
+    const history = read(key);
+    histories.set(key, history);
+    return history;
+  };
 
   // Create manager for external access
   const manager: ConversationHistoryManager = {
-    getHistory: () => [...history],
+    getHistory: (key) => [...read(key)],
 
-    addMessage: (message: IRMessage) => {
+    addMessage: (message, key) => {
       if (messageFilter(message)) {
-        history.push(message);
-        manager.trim();
+        writable(key).push(message);
+        manager.trim(key);
       }
     },
 
-    addMessages: (messages: IRMessage[]) => {
+    addMessages: (messages, key) => {
+      const history = writable(key);
       for (const message of messages) {
         if (messageFilter(message)) {
           history.push(message);
         }
       }
-      manager.trim();
+      manager.trim(key);
     },
 
-    clear: () => {
-      history = [];
+    clear: (key) => {
+      if (key === undefined) {
+        histories.set(undefined, []);
+      } else {
+        histories.delete(key);
+      }
     },
 
-    setHistory: (newHistory: IRMessage[]) => {
-      history = [...newHistory];
-      manager.trim();
+    setHistory: (newHistory, key) => {
+      histories.set(key, [...newHistory]);
+      manager.trim(key);
     },
 
-    getPairCount: () => {
-      const nonSystemMessages = history.filter((m) => m.role !== 'system');
+    getPairCount: (key) => {
+      const nonSystemMessages = read(key).filter((m) => m.role !== 'system');
       return Math.floor(nonSystemMessages.length / 2);
     },
 
-    trim: () => {
+    trim: (key) => {
+      const history = read(key);
       if (shouldTrimHistory(history, maxHistorySize, strategy)) {
-        history = trimHistory(history, maxHistorySize, strategy);
+        histories.set(key, trimHistory(history, maxHistorySize, strategy));
       }
     },
   };
@@ -227,10 +265,11 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
     next: MiddlewareNext
   ): Promise<IRChatResponse> => {
     let request = context.request;
+    const sessionKey = config.getSessionKey?.(context);
 
     // Prepend history to request if enabled
     if (prependHistory && maxHistorySize !== 0) {
-      const currentHistory = manager.getHistory();
+      const currentHistory = manager.getHistory(sessionKey);
 
       // Merge history with request messages
       // Filter out duplicate system messages from request if history already has them
@@ -267,7 +306,7 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
 
       // Find messages that aren't already in history
       for (const msg of newUserMessages) {
-        const alreadyInHistory = history.some(
+        const alreadyInHistory = read(sessionKey).some(
           (h) =>
             h.role === msg.role &&
             h.content === msg.content &&
@@ -275,13 +314,13 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
         );
 
         if (!alreadyInHistory) {
-          manager.addMessage(msg);
+          manager.addMessage(msg, sessionKey);
         }
       }
 
       // Add assistant response to history
       if (response.message) {
-        manager.addMessage(response.message);
+        manager.addMessage(response.message, sessionKey);
       }
     }
 

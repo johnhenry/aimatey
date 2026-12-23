@@ -15,13 +15,33 @@
  * @module cli/main
  */
 
+import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+/**
+ * The version in this package's package.json. Located from the script being
+ * run (`dist/<format>/main.js`), since `import.meta` is not available in the
+ * CommonJS build and a hardcoded string goes stale on every release.
+ */
+function readVersion(): string {
+  try {
+    const script = realpathSync(process.argv[1] ?? '');
+    const manifest = JSON.parse(
+      readFileSync(join(dirname(script), '..', '..', 'package.json'), 'utf8')
+    ) as { version?: string };
+    return manifest.version ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 // ============================================================================
 // Help Text
 // ============================================================================
 
 function showHelp(): void {
   console.log(`
-Aimatey CLI v0.0.0
+Aimatey CLI v${readVersion()}
 Universal AI Adapter System - Provider-agnostic interface for AI APIs
 
 USAGE:
@@ -84,7 +104,7 @@ Run 'ai-matey <command> --help' for more information on a specific command.
 }
 
 function showVersion(): void {
-  console.log('ai-matey version 0.0.0');
+  console.log(`ai-matey version ${readVersion()}`);
 }
 
 // ============================================================================

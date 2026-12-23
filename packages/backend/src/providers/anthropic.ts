@@ -21,7 +21,7 @@ import type {
   FinishReason,
   MessageContent,
 } from '@johnhenry/aimatey-types';
-import type { ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
+import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
   NetworkError,
@@ -37,7 +37,7 @@ import {
   requireResolvedContent,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
-import { getModelPricingInfo } from '@johnhenry/aimatey-utils';
+import { getModelCache, getModelPricingInfo } from '@johnhenry/aimatey-utils';
 import {
   estimateTokens,
   buildStaticResult,
@@ -179,6 +179,24 @@ export type AnthropicStreamEvent =
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
 
+/** One entry of `GET /v1/models`. */
+interface AnthropicModelInfo {
+  id: string;
+  display_name?: string;
+  max_input_tokens?: number | null;
+  max_tokens?: number | null;
+  capabilities?: {
+    image_input?: { supported: boolean };
+    structured_outputs?: { supported: boolean };
+  } | null;
+}
+
+interface AnthropicModelsResponse {
+  data: AnthropicModelInfo[];
+  has_more?: boolean;
+  last_id?: string | null;
+}
+
 // ============================================================================
 // Anthropic Backend Adapter
 // ============================================================================
@@ -193,9 +211,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   readonly metadata: AdapterMetadata;
   private readonly config: ApiKeyBackendAdapterConfig;
   private readonly baseURL: string;
+  private readonly modelCache: ReturnType<typeof getModelCache>;
 
   constructor(config: ApiKeyBackendAdapterConfig) {
     this.config = config;
+    this.modelCache = getModelCache(config.modelsCacheScope || 'global');
     this.baseURL = config.baseURL || 'https://api.anthropic.com/v1';
     this.metadata = {
       name: 'anthropic-backend',
@@ -554,28 +574,125 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * List available Anthropic models.
+   * List available Claude models.
    *
-   * Since Anthropic doesn't have a public models endpoint, this uses:
+   * Sources, in order:
    * 1. Static config (config.models) - if provided
-   * 2. Default model list - built-in list of Claude models
+   * 2. Cache (if enabled and not expired)
+   * 3. Remote API (`GET /v1/models`, all pages)
+   *
+   * If the API cannot be read, the built-in list of Claude models is returned
+   * with `source: 'static'`. With `forceRefresh`, the failure is thrown instead.
    */
-  listModels(options?: ListModelsOptions): Promise<ListModelsResult> {
-    // 1. Check static config first
+  async listModels(options?: ListModelsOptions): Promise<ListModelsResult> {
     if (this.config.models) {
-      return Promise.resolve(buildStaticResult(this.config.models, 'anthropic'));
+      return buildStaticResult(this.config.models, 'anthropic');
     }
 
-    // 2. Use default Anthropic models
-    const result: ListModelsResult = {
-      models: [...DEFAULT_ANTHROPIC_MODELS],
-      source: 'static',
-      fetchedAt: Date.now(),
-      isComplete: true,
-    };
+    const useCache = this.config.cacheModels !== false;
+    if (useCache && !options?.forceRefresh) {
+      const cached = this.modelCache.get(this.metadata.name);
+      if (cached) {
+        return applyModelFilter(cached, options?.filter);
+      }
+    }
 
-    // 3. Apply filter if requested
-    return Promise.resolve(applyModelFilter(result, options?.filter));
+    try {
+      const result: ListModelsResult = {
+        models: await this.fetchModels(),
+        source: 'remote',
+        fetchedAt: Date.now(),
+        isComplete: true,
+      };
+
+      if (useCache) {
+        this.modelCache.set(this.metadata.name, result, this.config.modelsCacheTTL || 3600000);
+      }
+
+      return applyModelFilter(result, options?.filter);
+    } catch (error) {
+      if (options?.forceRefresh) {
+        throw error;
+      }
+      return applyModelFilter(
+        {
+          models: [...DEFAULT_ANTHROPIC_MODELS],
+          source: 'static',
+          fetchedAt: Date.now(),
+          isComplete: true,
+        },
+        options?.filter
+      );
+    }
+  }
+
+  /**
+   * Forget the cached model list, so the next listModels() call fetches again.
+   */
+  invalidateModelCache(): AnthropicBackendAdapter {
+    this.modelCache.invalidate(this.metadata.name);
+    return this;
+  }
+
+  /** Read every page of `GET /v1/models`. */
+  private async fetchModels(): Promise<AIModel[]> {
+    const endpoint = this.config.modelsEndpoint || `${this.baseURL}/models`;
+    const models: AIModel[] = [];
+    let afterId: string | undefined;
+
+    do {
+      const url = new URL(endpoint);
+      url.searchParams.set('limit', '1000');
+      if (afterId) {
+        url.searchParams.set('after_id', afterId);
+      }
+
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: this.getHeaders(),
+        signal: AbortSignal.timeout(this.config.timeout || 30000),
+      });
+
+      if (!response.ok) {
+        throw createErrorFromHttpResponse(
+          response.status,
+          response.statusText,
+          await response.text(),
+          { backend: this.metadata.name },
+          response.headers
+        );
+      }
+
+      const page = (await response.json()) as AnthropicModelsResponse;
+      models.push(...page.data.map((model) => this.transformModel(model)));
+      afterId = page.has_more && page.last_id ? page.last_id : undefined;
+    } while (afterId);
+
+    return models;
+  }
+
+  private transformModel(model: AnthropicModelInfo): AIModel {
+    const known = DEFAULT_ANTHROPIC_MODELS.find((entry) => entry.id === model.id);
+    const vision = model.capabilities?.image_input?.supported;
+    const json = model.capabilities?.structured_outputs?.supported;
+
+    return {
+      id: model.id,
+      name: model.display_name || model.id,
+      ownedBy: 'anthropic',
+      ...(known?.description && { description: known.description }),
+      capabilities: {
+        supportsStreaming: true,
+        supportsVision: true,
+        supportsTools: true,
+        supportsJSON: true,
+        ...known?.capabilities,
+        ...(model.max_tokens && { maxTokens: model.max_tokens }),
+        ...(model.max_input_tokens && { contextWindow: model.max_input_tokens }),
+        ...(vision !== undefined && { supportsVision: vision }),
+        ...(json !== undefined && { supportsJSON: json }),
+      },
+    };
   }
 
   // ==========================================================================

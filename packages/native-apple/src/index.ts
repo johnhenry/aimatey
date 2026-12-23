@@ -67,8 +67,10 @@ async function loadAppleAI() {
     }
 
     try {
-      // @ts-expect-error - Optional peer dependency, may not be installed
-      appleAI = await import('@johnhenry/apple-foundation-models');
+      // Non-literal specifier: the optional peer may or may not be installed,
+      // and the package must type-check and build either way.
+      const specifier: string = '@johnhenry/apple-foundation-models';
+      appleAI = await import(specifier);
     } catch (error) {
       throw new AdapterError({
         code: ErrorCode.PROVIDER_ERROR,

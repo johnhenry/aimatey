@@ -182,8 +182,22 @@ export class Bridge<
    * @param frontend Frontend adapter
    * @param backend Backend adapter
    * @param config Bridge configuration
+   * @throws {ValidationError} If `config` is an array. Middleware is not a
+   *   constructor argument; register it with {@link use}.
    */
   constructor(frontend: TFrontend, backend: BackendAdapter, config: Partial<BridgeConfig> = {}) {
+    if (Array.isArray(config)) {
+      throw new ValidationError({
+        code: ErrorCode.INVALID_REQUEST,
+        message:
+          'Bridge config must be an object, not an array. ' +
+          'To add middleware, call bridge.use(middleware).',
+        validationDetails: [
+          { field: 'config', value: 'array', reason: 'config is an array', expected: 'object' },
+        ],
+        provenance: {},
+      });
+    }
     this.frontend = frontend;
     this.backend = backend;
     this.config = {
