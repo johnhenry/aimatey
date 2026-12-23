@@ -46,6 +46,27 @@ describe('shipped catalog', () => {
     expect(recommendedModel('anthropic', 'fast')?.id).toBe('claude-haiku-5-5');
   });
 
+  it('has the Anthropic models released after 5.5 / 5.1, at the published prices (#265)', () => {
+    // Read from https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-23.
+    const expected = {
+      'claude-fable-5-2': { inputPer1M: 8, outputPer1M: 40, cachedInputPer1M: 0.2 },
+      'claude-opus-5-6': { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
+      'claude-sonnet-5-6': { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.1 },
+    };
+    for (const [id, pricing] of Object.entries(expected)) {
+      const model = getModel('anthropic', id);
+      expect(model, id).toBeDefined();
+      expect(model?.status).toBe('current');
+      expect(model?.pricing).toEqual(pricing);
+      expect(model?.pricingAsOf).toBe('2026-12-23');
+      expect(model?.contextWindow).toBe(1000000);
+      expect(model?.maxOutputTokens).toBe(128000);
+      expect(model?.capabilities?.tools).toBe(true);
+    }
+    // Adding them does not move the recommended models (an owner decision, see #265).
+    expect(recommendedModel('anthropic', 'best')?.id).toBe('claude-opus-5-5');
+  });
+
   it('passes its own staleness and completeness checks', () => {
     const { errors } = checkCatalog(CATALOG, { now: NOW });
     expect(errors).toEqual([]);
