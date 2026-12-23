@@ -10,6 +10,7 @@ import type { BackendAdapter, IRChatRequest, IRChatResponse } from '@johnhenry/a
 import {
   codeProtocol,
   registerCodeProtocol,
+  DEFAULT_RETRY_HINT,
   generateToolsInterface,
   buildCodePrompt,
   buildLegacyCodePrompt,
@@ -297,6 +298,70 @@ describe('code protocol (fake executor)', () => {
     const fb = JSON.stringify(b.requests[1].messages.at(-1));
     expect(fb).toContain('TypeError');
     expect(fb).toContain('bad thing');
+  });
+
+  describe('retryHint (#252)', () => {
+    const lastUser = (b: { requests: IRChatRequest[] }, n: number) =>
+      String(b.requests[n].messages.at(-1)?.content);
+
+    it('is off by default: a failed tool call adds no hint', async () => {
+      const b = backend([fence('await tools.boom({})'), 'sorry']);
+      await bridgeOf(b).runTools({
+        prompt: 'p',
+        tools,
+        protocol: codeProtocol({ executor: fakeExecutor() }),
+      });
+      expect(lastUser(b, 1)).toContain('kaboom');
+      expect(lastUser(b, 1)).not.toContain(DEFAULT_RETRY_HINT);
+    });
+
+    it('adds the hint after an uncaught tool failure, and after a caught one', async () => {
+      for (const code of [
+        'await tools.boom({})',
+        'try { await tools.boom({}) } catch (e) { console.log(e.message) }',
+      ]) {
+        const b = backend([fence(code), 'sorry']);
+        await bridgeOf(b).runTools({
+          prompt: 'p',
+          tools,
+          protocol: codeProtocol({ executor: fakeExecutor(), retryHint: true }),
+        });
+        const fb = lastUser(b, 1);
+        expect(fb).toContain('kaboom');
+        expect(fb.endsWith(DEFAULT_RETRY_HINT)).toBe(true);
+      }
+    });
+
+    it('does not add the hint when no tool call failed', async () => {
+      for (const code of ['console.log(await tools.add({ a: 1, b: 2 }))', 'throw new Error("x")']) {
+        const b = backend([fence(code), 'ok']);
+        await bridgeOf(b).runTools({
+          prompt: 'p',
+          tools,
+          protocol: codeProtocol({ executor: fakeExecutor(), retryHint: true }),
+        });
+        expect(lastUser(b, 1)).not.toContain(DEFAULT_RETRY_HINT);
+      }
+    });
+
+    it('accepts custom text and survives truncation of the output', async () => {
+      const b = backend([
+        fence('console.log("x".repeat(500)); await tools.boom({})'),
+        'sorry',
+      ]);
+      await bridgeOf(b).runTools({
+        prompt: 'p',
+        tools,
+        protocol: codeProtocol({
+          executor: fakeExecutor(),
+          maxLogChars: 100,
+          retryHint: 'Fix the call and try again.',
+        }),
+      });
+      const fb = lastUser(b, 1);
+      expect(fb).toMatch(/\[truncated \d+ chars\]/);
+      expect(fb.endsWith('Fix the call and try again.')).toBe(true);
+    });
   });
 
   it('error feedback counts against maxIterations', async () => {

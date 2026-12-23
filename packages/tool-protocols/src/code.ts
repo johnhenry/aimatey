@@ -82,9 +82,23 @@ export interface CodeProtocolOptions {
    * Pass `buildLegacyCodePrompt` to reproduce the original prompt.
    */
   systemPrompt?: (tools: Readonly<Record<string, ToolDefinition>>) => string;
+  /**
+   * When a tool call made by the snippet failed, end the feedback message with
+   * a line that tells the model to correct the call in a new code block
+   * instead of answering in plain text (which ends the loop). `true` uses
+   * {@link DEFAULT_RETRY_HINT}; a string is used as the line. The line is kept
+   * when the rest of the message is truncated. Experimental: whether it helps
+   * is not measured yet (#252).
+   * @default false
+   */
+  retryHint?: boolean | string;
 }
 
 const DEFAULT_MAX_LOG_CHARS = 4000;
+
+/** The line `retryHint: true` adds after a failed tool call. */
+export const DEFAULT_RETRY_HINT =
+  'A tool call in your code failed. If the error shows how to fix the call (for example a wrongly formatted argument), reply with ONE new code block that makes the corrected call. Do not ask the user for something the error message already tells you.';
 
 /** First js/javascript/ts fenced block (or an untagged one); tolerates a missing closing fence. */
 export function extractCodeBlock(text: string): string | undefined {
@@ -135,6 +149,12 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
   const { executor, limits } = options;
   const systemPrompt = options.systemPrompt ?? buildCodePrompt;
   const maxLogChars = options.maxLogChars ?? DEFAULT_MAX_LOG_CHARS;
+  const retryHint =
+    options.retryHint === true
+      ? DEFAULT_RETRY_HINT
+      : options.retryHint === false
+        ? undefined
+        : options.retryHint;
 
   return {
     name: 'code',
@@ -224,14 +244,16 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         parts.push('The code ran and produced no output and no return value.');
       }
 
+      let feedback = truncate(parts.join('\n\n'), maxLogChars);
+      if (retryHint && results.some((r) => r.isError)) {
+        feedback += `\n\n${retryHint}`;
+      }
+
       return {
         kind: 'continue',
         calls,
         results,
-        messages: [
-          response.message,
-          { role: 'user', content: truncate(parts.join('\n\n'), maxLogChars) },
-        ],
+        messages: [response.message, { role: 'user', content: feedback }],
       };
     },
   };
