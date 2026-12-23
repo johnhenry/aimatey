@@ -133,6 +133,30 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
+    // Limits and price as in the aimatey-models catalog (pricingAsOf 2026-10-20). Without its
+    // own entry this id fell through the prefix match to `gpt-5.4` and was
+    // priced at 2.50 / 15.00 (#194).
+    id: 'gpt-5.4-mini',
+    provider: 'openai',
+    family: 'gpt-5',
+    contextWindow: 400000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 0.75, outputPer1M: 4.5, cachedInputPer1M: 0.075 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    // Limits and price as in the aimatey-models catalog (pricingAsOf 2026-10-20, status
+    // deprecated there). Same prefix fall-through as `gpt-5.4-mini` (#194).
+    id: 'gpt-5.4-nano',
+    provider: 'openai',
+    family: 'gpt-5',
+    deprecated: true,
+    contextWindow: 400000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 0.2, outputPer1M: 1.25, cachedInputPer1M: 0.02 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
     id: 'gpt-5.2',
     provider: 'openai',
     family: 'gpt-5',
@@ -224,6 +248,20 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 700, p95: 1500 },
     qualityScore: 85,
+  },
+  {
+    // Price as in the aimatey-models catalog (pricingAsOf 2026-10-20).
+    // Without its own entry this id fell through the prefix match to
+    // `gpt-4.1` and was priced at 2.00 / 8.00, twenty times too high (#194).
+    // maxOutputTokens is left out: the catalog's value for this id is not
+    // one the family shares and was not re-checked here.
+    id: 'gpt-4.1-nano',
+    provider: 'openai',
+    family: 'gpt-4',
+    releaseDate: '2025-04-14',
+    contextWindow: 1047576,
+    pricing: { inputPer1M: 0.1, outputPer1M: 0.4, cachedInputPer1M: 0.025 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
     id: 'o3',
