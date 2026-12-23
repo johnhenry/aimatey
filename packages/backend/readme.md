@@ -48,7 +48,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 ### Aggregators
 - **OpenRouter** - Multi-provider routing and fallback
 - **Perplexity** - Search-augmented models
-- **GitHub Models** - Free access to OpenAI, Meta, DeepSeek, Mistral & Microsoft models via any GitHub account
+- **GitHub Models** - Retired by GitHub on 2026-07-30 (see [GitHub Models](https://docs.github.com/en/github-models)); the adapter is kept for compatibility and will not reach a live service
 
 ### Specialized
 - **Replicate** - ML model deployment

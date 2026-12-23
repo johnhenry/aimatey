@@ -514,7 +514,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Inception Labs (Mercury)
 - Moonshot AI (Kimi)
 - SambaNova
-- GitHub Models (free via any GitHub account)
+- GitHub Models (retired by GitHub on 2026-07-30; the adapter is kept for compatibility)
 - Alibaba Cloud Model Studio / DashScope (Qwen)
 - OmniRoute (self-hosted gateway, 290+ providers, no API key required by default)
 

@@ -2473,7 +2473,11 @@ export const CATALOG: ModelCatalog = {
     },
     "github-models": {
       "label": "GitHub Models",
-      "notes": "Not verified in this pass; models come from the live list (needs a token).",
+      "verifiedOn": "2026-12-23",
+      "sources": [
+        "https://docs.github.com/en/github-models"
+      ],
+      "notes": "Retired: GitHub's documentation states that GitHub Models was fully retired on 2026-07-30 (playground, model catalog, inference API and bring-your-own-key). There is no model list or limit to curate; GitHub points to Azure AI Foundry and GitHub Copilot instead.",
       "recommended": {},
       "models": {}
     },

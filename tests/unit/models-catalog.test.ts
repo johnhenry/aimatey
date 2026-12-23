@@ -67,6 +67,16 @@ describe('shipped catalog', () => {
     expect(recommendedModel('anthropic', 'best')?.id).toBe('claude-opus-5-5');
   });
 
+  it('says that GitHub Models is retired instead of pointing at a live list (#203)', () => {
+    const provider = getProvider('github-models');
+    expect(provider?.notes).toMatch(/retired on 2026-07-30/);
+    expect(provider?.notes).not.toMatch(/live list/);
+    expect(provider?.verifiedOn).toBe('2026-12-23');
+    expect(provider?.sources).toEqual(['https://docs.github.com/en/github-models']);
+    expect(Object.keys(provider?.models ?? {})).toEqual([]);
+    expect(provider?.recommended).toEqual({});
+  });
+
   it('passes its own staleness and completeness checks', () => {
     const { errors } = checkCatalog(CATALOG, { now: NOW });
     expect(errors).toEqual([]);
