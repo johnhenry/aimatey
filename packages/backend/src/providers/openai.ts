@@ -51,6 +51,9 @@ import {
   safeParseJSON,
   type StreamedToolCall,
   streamErrorDetails,
+  readOpenAICompatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 
 // ============================================================================
@@ -481,21 +484,6 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         };
       };
 
-      // Terminal error chunk; retryable only where StreamError says so
-      const streamFailure = (
-        code: (typeof ErrorCode)[keyof typeof ErrorCode],
-        message: string,
-        details: Record<string, unknown> = {}
-      ): IRStreamChunk => ({
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code,
-          message,
-          details: { ...details, retryable: code === ErrorCode.STREAM_INTERRUPTED },
-        },
-      });
-
       // Yield start chunk
       yield {
         type: 'start',
@@ -511,203 +499,129 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         },
       };
 
-      // Read stream
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-
-          let lines: string[];
-          const streamEnded = done;
-          if (done) {
-            // Flush a final line that arrived without a trailing newline so a
-            // bare `data: [DONE]` is not mistaken for a truncated stream.
-            buffer += decoder.decode();
-            lines = buffer.trim() ? [buffer] : [];
-            buffer = '';
-          } else {
-            buffer += decoder.decode(value, { stream: true });
-            lines = buffer.split('\n');
-            buffer = lines.pop() || '';
-          }
-
-          for (const line of lines) {
-            // Skip empty lines
-            if (!line.trim()) {
-              continue;
-            }
-
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6).trim();
-
-              if (data === '[DONE]') {
-                // Stream complete - yield the done chunk (deferred until here
-                // so the trailing include_usage chunk can be folded in)
-                if (!doneYielded) {
-                  yield buildDoneChunk();
-                }
-                continue;
-              }
-
-              let chunk: OpenAIStreamChunk & { error?: unknown };
-              try {
-                chunk = JSON.parse(data);
-              } catch (parseError) {
-                // A garbled frame means the content can no longer be trusted
-                // to be complete: fail the stream instead of skipping it.
-                yield streamFailure(
-                  ErrorCode.STREAM_PARSE_ERROR,
-                  `Failed to parse SSE chunk from ${this.metadata.name}: ${
-                    parseError instanceof Error ? parseError.message : String(parseError)
-                  }`,
-                  { data: data.slice(0, 200) }
-                );
-                return;
-              }
-
-              // In-stream error event: `data: {"error":{"message":...}}`
-              if (chunk && typeof chunk === 'object' && chunk.error) {
-                const err = chunk.error as Record<string, unknown> | string;
-                const details: Record<string, unknown> =
-                  typeof err === 'object' ? { type: err.type, code: err.code } : {};
-                const message =
-                  typeof err === 'string'
-                    ? err
-                    : typeof err.message === 'string'
-                      ? err.message
-                      : JSON.stringify(err);
-                yield streamFailure(
-                  ErrorCode.PROVIDER_ERROR,
-                  `${this.metadata.name} stream error: ${message}`,
-                  details
-                );
-                return;
-              }
-
-              try {
-                // Final usage chunk (stream_options.include_usage) has empty choices
-                if (chunk.usage) {
-                  usage = {
-                    promptTokens: chunk.usage.prompt_tokens,
-                    completionTokens: chunk.usage.completion_tokens,
-                    totalTokens: chunk.usage.total_tokens,
-                  };
-                }
-
-                // Validate chunk structure
-                if (!chunk.choices || chunk.choices.length === 0) {
-                  if (!chunk.usage) {
-                    console.warn('Invalid chunk structure: no choices', chunk);
-                  }
-                  continue;
-                }
-
-                const choice = chunk.choices[0];
-                if (!choice) {
-                  continue;
-                }
-
-                // Content delta
-                if (choice.delta.content) {
-                  contentBuffer += choice.delta.content;
-
-                  // Build content chunk with optional accumulated field
-                  const contentChunk: IRStreamChunk = {
-                    type: 'content',
-                    sequence: sequence++,
-                    delta: choice.delta.content,
-                    role: 'assistant',
-                  };
-
-                  // Add accumulated field if configured
-                  if (includeBoth) {
-                    (contentChunk as any).accumulated = contentBuffer;
-                  }
-
-                  yield contentChunk;
-                }
-
-                // Tool call deltas: accumulate by index and re-emit as IR chunks
-                if (choice.delta.tool_calls) {
-                  for (const toolCallDelta of choice.delta.tool_calls) {
-                    let toolCall = toolCallsByIndex.get(toolCallDelta.index);
-
-                    if (!toolCall) {
-                      toolCall = {
-                        id: toolCallDelta.id ?? `call_${toolCallDelta.index}`,
-                        name: toolCallDelta.function?.name ?? '',
-                        args: '',
-                        index: toolCallDelta.index,
-                      };
-                      toolCallsByIndex.set(toolCallDelta.index, toolCall);
-                    } else {
-                      // id/name only arrive on the first delta; backfill if late
-                      if (toolCallDelta.id) {
-                        toolCall.id = toolCallDelta.id;
-                      }
-                      if (toolCallDelta.function?.name) {
-                        toolCall.name = toolCallDelta.function.name;
-                      }
-                    }
-
-                    const inputDelta = toolCallDelta.function?.arguments ?? '';
-                    toolCall.args += inputDelta;
-
-                    yield {
-                      type: 'tool_use',
-                      sequence: sequence++,
-                      id: toolCall.id,
-                      name: toolCall.name,
-                      inputDelta,
-                      index: toolCall.index,
-                    };
-                  }
-                }
-
-                // Finish reason: record it; the done chunk is yielded at [DONE]
-                // (or stream end) so trailing usage data can be included
-                if (choice.finish_reason && !finishReasonReceived) {
-                  finishReasonReceived = this.mapFinishReason(choice.finish_reason);
-                }
-              } catch (processError) {
-                // Chunk was valid JSON but unusable; keep streaming
-                console.warn('Failed to process SSE chunk:', data, processError);
-                continue;
-              }
-            } else if (line.startsWith('event:')) {
-              // OpenAI doesn't typically use event: lines, but handle them
-              const eventType = line.slice(6).trim();
-              if (eventType === 'error') {
-                // Error event type
-                console.warn('Error event type detected');
-              }
-            }
-          }
-
-          if (streamEnded) {
-            break;
-          }
-        }
-
-        // Stream ended without a [DONE] sentinel. A finish_reason means the
-        // model completed (some compatible servers omit the sentinel); with
-        // neither, the connection was cut short and the output is incomplete.
-        if (!doneYielded) {
-          if (finishReasonReceived) {
+      // Read stream. Frame parsing, in-stream error events and malformed
+      // frames are handled by the shared reader (#195, #197).
+      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          // Stream complete - yield the done chunk (deferred until here
+          // so the trailing include_usage chunk can be folded in)
+          if (!doneYielded) {
             yield buildDoneChunk();
-          } else {
-            yield streamFailure(
-              ErrorCode.STREAM_INTERRUPTED,
-              `${this.metadata.name} stream ended before completion (no finish_reason or [DONE])`,
-              { partialLength: contentBuffer.length }
-            );
           }
+          continue;
         }
-      } finally {
-        reader.releaseLock();
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
+          return;
+        }
+
+        const chunk = event.value as OpenAIStreamChunk;
+        const data = event.raw;
+
+        try {
+          // Final usage chunk (stream_options.include_usage) has empty choices
+          if (chunk.usage) {
+            usage = {
+              promptTokens: chunk.usage.prompt_tokens,
+              completionTokens: chunk.usage.completion_tokens,
+              totalTokens: chunk.usage.total_tokens,
+            };
+          }
+
+          // Validate chunk structure
+          if (!chunk.choices || chunk.choices.length === 0) {
+            if (!chunk.usage) {
+              console.warn('Invalid chunk structure: no choices', chunk);
+            }
+            continue;
+          }
+
+          const choice = chunk.choices[0];
+          if (!choice) {
+            continue;
+          }
+
+          // Content delta
+          if (choice.delta.content) {
+            contentBuffer += choice.delta.content;
+
+            // Build content chunk with optional accumulated field
+            const contentChunk: IRStreamChunk = {
+              type: 'content',
+              sequence: sequence++,
+              delta: choice.delta.content,
+              role: 'assistant',
+            };
+
+            // Add accumulated field if configured
+            if (includeBoth) {
+              (contentChunk as any).accumulated = contentBuffer;
+            }
+
+            yield contentChunk;
+          }
+
+          // Tool call deltas: accumulate by index and re-emit as IR chunks
+          if (choice.delta.tool_calls) {
+            for (const toolCallDelta of choice.delta.tool_calls) {
+              let toolCall = toolCallsByIndex.get(toolCallDelta.index);
+
+              if (!toolCall) {
+                toolCall = {
+                  id: toolCallDelta.id ?? `call_${toolCallDelta.index}`,
+                  name: toolCallDelta.function?.name ?? '',
+                  args: '',
+                  index: toolCallDelta.index,
+                };
+                toolCallsByIndex.set(toolCallDelta.index, toolCall);
+              } else {
+                // id/name only arrive on the first delta; backfill if late
+                if (toolCallDelta.id) {
+                  toolCall.id = toolCallDelta.id;
+                }
+                if (toolCallDelta.function?.name) {
+                  toolCall.name = toolCallDelta.function.name;
+                }
+              }
+
+              const inputDelta = toolCallDelta.function?.arguments ?? '';
+              toolCall.args += inputDelta;
+
+              yield {
+                type: 'tool_use',
+                sequence: sequence++,
+                id: toolCall.id,
+                name: toolCall.name,
+                inputDelta,
+                index: toolCall.index,
+              };
+            }
+          }
+
+          // Finish reason: record it; the done chunk is yielded at [DONE]
+          // (or stream end) so trailing usage data can be included
+          if (choice.finish_reason && !finishReasonReceived) {
+            finishReasonReceived = this.mapFinishReason(choice.finish_reason);
+          }
+        } catch (processError) {
+          // Chunk was valid JSON but unusable; keep streaming
+          console.warn('Failed to process SSE chunk:', data, processError);
+          continue;
+        }
+      }
+
+      // Stream ended without a [DONE] sentinel. A finish_reason means the
+      // model completed (some compatible servers omit the sentinel); with
+      // neither, the connection was cut short and the output is incomplete.
+      if (!doneYielded) {
+        if (finishReasonReceived) {
+          yield buildDoneChunk();
+        } else {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
+        }
       }
     } catch (error) {
       // Yield error chunk

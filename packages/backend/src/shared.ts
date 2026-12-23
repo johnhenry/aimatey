@@ -1199,3 +1199,166 @@ export function streamErrorDetails(error: unknown): Record<string, unknown> | un
       error.retryAfter !== undefined && { retryAfter: error.retryAfter }),
   };
 }
+
+// ============================================================================
+// OpenAI-compatible SSE reading
+// ============================================================================
+
+/** A terminal failure found while reading an OpenAI-style SSE body. */
+export interface OpenAICompatSSEFailure {
+  readonly type: 'failure';
+  readonly code: (typeof ErrorCode)[keyof typeof ErrorCode];
+  readonly message: string;
+  readonly details: Record<string, unknown>;
+}
+
+/** One event from {@link readOpenAICompatSSE}. */
+export type OpenAICompatSSEEvent =
+  /** A `data:` line that parsed as JSON and is not an error event. */
+  | { readonly type: 'data'; readonly value: unknown; readonly raw: string }
+  /** The `data: [DONE]` sentinel. */
+  | { readonly type: 'done' }
+  | OpenAICompatSSEFailure;
+
+/**
+ * Read an OpenAI-style `text/event-stream` body (`data: {json}` lines ended by
+ * `data: [DONE]`) and yield one event per data line.
+ *
+ * It does the three things every adapter with its own copy of this loop has to
+ * get right (#195, #197):
+ * - a `data:` line that is not JSON yields a `failure` with
+ *   `STREAM_PARSE_ERROR` and ends the read, because the content can no longer
+ *   be trusted to be complete;
+ * - an in-stream error event (`data: {"error": ...}`) yields a `failure` with
+ *   `PROVIDER_ERROR` and the provider's message, and ends the read;
+ * - a final line without a trailing newline is still delivered, so a bare
+ *   `data: [DONE]` at the end of the body is seen.
+ *
+ * It does not decide whether a body that simply ends was complete: only the
+ * caller knows if it saw a finish reason. After the loop, a caller that got
+ * neither `done` nor a finish reason should report
+ * {@link streamInterruptedFailure}.
+ *
+ * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
+ * The reader lock is released when the generator finishes or is closed early.
+ */
+export async function* readOpenAICompatSSE(
+  body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
+  backendName: string
+): AsyncGenerator<OpenAICompatSSEEvent, void, undefined> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      let lines: string[];
+      if (done) {
+        buffer += decoder.decode();
+        lines = buffer.trim() ? [buffer] : [];
+        buffer = '';
+      } else {
+        buffer += decoder.decode(value, { stream: true });
+        lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+      }
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) {
+          continue;
+        }
+        const data = line.slice(5).trim();
+        if (!data) {
+          continue;
+        }
+        if (data === '[DONE]') {
+          yield { type: 'done' };
+          continue;
+        }
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(data);
+        } catch (parseError) {
+          yield {
+            type: 'failure',
+            code: ErrorCode.STREAM_PARSE_ERROR,
+            message: `Failed to parse SSE chunk from ${backendName}: ${
+              parseError instanceof Error ? parseError.message : String(parseError)
+            }`,
+            details: { data: data.slice(0, 200) },
+          };
+          return;
+        }
+
+        const err =
+          parsed && typeof parsed === 'object'
+            ? ((parsed as { error?: unknown }).error as
+                | Record<string, unknown>
+                | string
+                | undefined)
+            : undefined;
+        if (err) {
+          const message =
+            typeof err === 'string'
+              ? err
+              : typeof err.message === 'string'
+                ? err.message
+                : JSON.stringify(err);
+          yield {
+            type: 'failure',
+            code: ErrorCode.PROVIDER_ERROR,
+            message: `${backendName} stream error: ${message}`,
+            details: typeof err === 'object' ? { type: err.type, code: err.code } : {},
+          };
+          return;
+        }
+
+        yield { type: 'data', value: parsed, raw: data };
+      }
+
+      if (done) {
+        return;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * The failure for a body that ended with neither a finish reason nor `[DONE]`:
+ * the connection was cut short and the output is incomplete.
+ */
+export function streamInterruptedFailure(
+  backendName: string,
+  partialLength: number
+): OpenAICompatSSEFailure {
+  return {
+    type: 'failure',
+    code: ErrorCode.STREAM_INTERRUPTED,
+    message: `${backendName} stream ended before completion (no finish_reason or [DONE])`,
+    details: { partialLength },
+  };
+}
+
+/**
+ * The terminal `error` stream chunk for a failure. `details.retryable` is true
+ * only for `STREAM_INTERRUPTED`, matching `StreamError`.
+ */
+export function streamFailureChunk(
+  failure: Pick<OpenAICompatSSEFailure, 'code' | 'message' | 'details'>,
+  sequence: number
+): IRStreamChunk {
+  return {
+    type: 'error',
+    sequence,
+    error: {
+      code: failure.code,
+      message: failure.message,
+      details: { ...failure.details, retryable: failure.code === ErrorCode.STREAM_INTERRUPTED },
+    },
+  };
+}
