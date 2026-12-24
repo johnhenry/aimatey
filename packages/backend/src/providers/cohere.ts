@@ -47,6 +47,9 @@ import {
   buildResponseFormatFallbackWarning,
   estimateTokens,
   streamErrorDetails,
+  readOpenAICompatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 
 // ============================================================================
@@ -553,28 +556,23 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         },
       };
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
+      // Frame parsing, in-stream error events and malformed frames are handled
+      // by the shared reader, so a failed or cut-off stream ends in an `error`
+      // chunk instead of looking complete (#197).
+      // Cohere sends typed events; the JSON of each `data:` line carries the `type`,
+      // and `message-end`, not a finish_reason, marks the answer complete.
+      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          continue;
+        }
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
+          return;
+        }
 
-      const handleLine = function* (line: string): Generator<IRStreamChunk> {
-        // SSE frames are `event: <type>` + `data: <json>`; the JSON also carries `type`.
-        if (!line.startsWith('data:')) {
-          return;
-        }
-        const payload = line.slice(5).trim();
-        if (!payload || payload === '[DONE]') {
-          return;
-        }
-        let event: CohereStreamEvent;
-        try {
-          event = JSON.parse(payload) as CohereStreamEvent;
-        } catch (parseError) {
-          console.warn('Failed to parse Cohere stream chunk:', line, parseError);
-          return;
-        }
-        const message = event.delta?.message;
-        switch (event.type) {
+        const frame = event.value as CohereStreamEvent;
+        const message = frame.delta?.message;
+        switch (frame.type) {
           case 'content-delta': {
             const text = message?.content?.text;
             if (text) {
@@ -599,7 +597,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
               yield* toolAssembler.ingest(
                 [
                   {
-                    index: event.index ?? 0,
+                    index: frame.index ?? 0,
                     id: call.id,
                     function: { name: call.function?.name, arguments: call.function?.arguments },
                   },
@@ -615,42 +613,22 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
             }
             break;
           case 'message-end':
-            finishReason = event.delta?.finish_reason ?? 'COMPLETE';
-            usage = event.delta?.usage;
+            finishReason = frame.delta?.finish_reason ?? 'COMPLETE';
+            usage = frame.delta?.usage;
             break;
           default:
             // message-start, content-start/-end, tool-plan-delta, tool-call-end, citation-end
             break;
         }
-      };
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            yield* handleLine(line.trim());
-          }
-        }
-        if (buffer.trim()) {
-          yield* handleLine(buffer.trim());
-        }
-      } finally {
-        reader.releaseLock();
       }
 
+      // The body ended without message-end: the connection was cut short.
       if (finishReason === undefined) {
-        throw new StreamError({
-          code: ErrorCode.STREAM_ERROR,
-          message: 'Cohere stream ended before message-end arrived',
-          provenance: { backend: this.metadata.name },
-        });
+        yield streamFailureChunk(
+          streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+          sequence++
+        );
+        return;
       }
 
       const mappedUsage = mapCohereUsage(usage);
