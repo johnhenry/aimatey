@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and an `onError` hook for catalog functions that throw. A turn takes several perceptions, can be
   listen-only, and reports `modelAttempted` apart from `modelUsed`; one heard statement cannot reach
   a 0.5 gate (default claim weight 0.4, #291). Still no dependencies
+- `tool-protocols`: optional `fuelUsed` on `CodeRunResult`, reported by `andboxExecutor` (#253)
 - New package `aimatey-models` (`@johnhenry/aimatey-models`): a data-only model catalog (status with dates
   and successor, recommended defaults, capabilities, context limits, pricing with `pricingAsOf`) with
   `mergeLiveModels`, `successorOf` and `isDeprecated`, a generator, staleness checks, and a weekly

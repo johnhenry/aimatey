@@ -201,6 +201,22 @@ return {t, x, y};`
     expect(lastFeedback(b)).toMatch(/SyntaxError|error/i);
   });
 
+  it('reports the fuel a snippet used, on success and on failure', async () => {
+    const executor = andboxExecutor();
+    const options = { callTool: () => Promise.resolve(null), toolNames: [] };
+    const short = await executor.run('return 1', options);
+    expect(short.fuelUsed).toBeLessThanOrEqual(1);
+    const busy = 'let n = 0; for (let i = 0; i < 1e6; i++) n += i;';
+    const long = await executor.run(`${busy} return n`, options);
+    expect(long.fuelUsed).toBeGreaterThan(short.fuelUsed!);
+    const threw = await executor.run(`${busy} throw new Error('late')`, options);
+    expect(threw.error?.message).toBe('late');
+    expect(threw.fuelUsed).toBeGreaterThan(0);
+    const out = await executor.run('while (true) {}', { ...options, limits: { fuel: 5 } });
+    expect(out.error?.name).toBe('FuelExhaustedError');
+    expect(out.fuelUsed).toBeGreaterThanOrEqual(5);
+  }, 20_000);
+
   it('caps tool calls per snippet', async () => {
     const { b } = await run(
       [

@@ -68,6 +68,13 @@ export interface CodeRunResult {
   /** Set when the snippet called `final(answer)`. */
   final?: { answer: unknown };
   error?: { name: string; message: string; code?: string };
+  /**
+   * How much of `limits.fuel` the snippet used, in the executor's own unit.
+   * Set on failed snippets too. Absent when the executor does not measure
+   * it, or was stopped before it could report. The protocol does not read it
+   * and does not show it to the model.
+   */
+  fuelUsed?: number;
 }
 
 /**

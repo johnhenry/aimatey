@@ -30,7 +30,34 @@ npx tsx examples/tools/bench/run.ts --report examples/tools/bench/results/qwen2.
 Flags: `--model` (repeatable), `--repeats N` (tasks 1-3), `--heavy-repeats N` (tasks 4-5),
 `--timeout-s` per run (default 300), `--max-iterations` (default 8), `--temperature` (default 0.3),
 `--tasks t1,t2`, `--protocols native,text,code`, `--arms D,A,B,C` (`code` ablation: A = no outputSchema + legacy prompt, B = outputSchema + legacy, C = no outputSchema + prompt v2, D = both; implies `--protocols code`), `--resume` (skip runs already in `--out`),
-`--markdown <file>` with `--report`, `--base-url`, `--hardware`.
+`--markdown <file>` with `--report`, `--base-url`, `--hardware`, `--seed N` (repeat *n* sends
+seed N + n - 1, the same for every protocol; backends that ignore seeds ignore it).
+Arm H is arm D plus `codeProtocol({ retryHint: true })` (#252).
+
+`--resume` refuses a results file recorded with another provider, temperature, seed, timeout,
+iteration limit or (hosted) output limit.
+
+## Hosted models
+
+`--provider openai` uses the OpenAI backend. It spends money, so it needs a cap:
+
+```bash
+# OPENAI_API_KEY must be in the environment; it is never written to the results
+npx tsx examples/tools/bench/run.ts --provider openai --model gpt-5.4-mini --max-usd 5 \
+  --repeats 10 --heavy-repeats 10 --seed 1 --out examples/tools/bench/results/gpt-5.4-mini.json
+```
+
+- Before each model call the guard books the most it can cost: one token per UTF-8 byte of the
+  request, plus the full `--max-output-tokens` (default 2000, sent with every call), at the price in
+  the model registry. If that could pass `--max-usd`, the call is not made and the benchmark stops.
+- Afterwards the booking is replaced by the reported usage at list price. Cached input is not
+  discounted, so the figure can be above the invoice. A call that fails, times out or reports no
+  usage keeps its full booking.
+- The ledger (`<out>.spend.json`, or `--spend-ledger <file>`) is written before and after every call
+  and continued by the next run. Point several runs at one ledger to share one cap. Do not run two
+  processes on the same ledger at once.
+- A model without its own price in the registry is refused. An API error stops the benchmark
+  instead of being recorded as a failed run; fix it and use `--resume`.
 
 The results file is rewritten after every run, so an interrupted run loses at most one run
 and `--resume` continues it. A failed, wrong or timed-out run is recorded, never fatal.
@@ -40,9 +67,9 @@ and `--resume` continues it. A failed, wrong or timed-out run is recorded, never
 success (checker), steps (loop iterations), model calls (backend requests), tool calls (what
 the fake tools received), prompt and completion tokens (from the backend's usage, or a
 chars/4 estimate flagged `tokensEstimated`), wall time, and for `code` the snippet count, time
-inside the sandbox executor and snippet errors. Fuel consumed is not exposed by the executor
-interface, so it is not recorded. Cost is `$0` for local models and not computed.
+inside the sandbox executor, snippet errors and fuel (`CodeRunResult.fuelUsed`: andbox counts about
+one per 10,000 VM operations, so a short snippet reads about 1). Also the seed, the machine's load
+average when the run started, and for hosted models the cost.
 
-Hosted backends are untested here: the harness only constructs an Ollama backend.
 Unit tests for the pure parts (checkers, runner with a scripted backend, aggregation) are in
-`tests/unit/tool-bench.test.ts`.
+`tests/unit/tool-bench.test.ts`; the spend guard's are in `tests/unit/tool-bench-spend.test.ts`.

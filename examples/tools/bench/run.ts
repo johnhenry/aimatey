@@ -1,24 +1,31 @@
 /**
  * Tool-protocol benchmark CLI (#241): every task x protocol x model against
- * a local Ollama model, results written incrementally.
+ * a local Ollama model, or a hosted OpenAI model under a spend cap (#253).
+ * Results are written incrementally.
  *
  *   npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --repeats 2 \
  *     --out examples/tools/bench/results/qwen2.5-3b.json
  *   npx tsx examples/tools/bench/run.ts --report examples/tools/bench/results/qwen2.5-3b.json
  *
  * `--resume` skips runs already present in --out, so an interrupted run can continue.
+ * `--provider openai` reads OPENAI_API_KEY from the environment and needs `--max-usd`.
  * Needs the optional peers for `code` (@johnhenry/andbox and its pinned engine).
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname } from 'node:path';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { OllamaBackendAdapter } from '@johnhenry/aimatey-backend/ollama';
+import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
+import { getModelEntry } from '@johnhenry/aimatey-utils';
+import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { codeProtocol, andboxExecutor, textProtocol, buildLegacyCodePrompt } from '@johnhenry/aimatey-tool-protocols';
 import { parseArgs, type BenchArgs } from './args.js';
 import { toMarkdown } from './aggregate.js';
 import { instrumentBackend, instrumentExecutor, runOne, type Arm, type RunnerDeps, type RunRecord } from './runner.js';
+import { guardBackend, SpendGuard, type Ledger } from './spend.js';
 import { TASKS } from './tasks.js';
 
 export interface ResultsFile {
@@ -32,6 +39,11 @@ export interface ResultsFile {
     timeoutMs: number;
     maxIterations: number;
     temperature: number;
+    provider?: string;
+    seed?: number;
+    maxOutputTokens?: number;
+    capUsd?: number;
+    spend?: Ledger;
     complete: boolean;
   };
   runs: RunRecord[];
@@ -46,11 +58,41 @@ function save(file: string, data: ResultsFile): void {
   renameSync(tmp, file);
 }
 
-function makeDeps(args: BenchArgs): RunnerDeps {
-  const base = new OllamaBackendAdapter({ baseURL: args.baseURL ?? 'http://localhost:11434' });
+function makeGuard(args: BenchArgs): SpendGuard | undefined {
+  if (args.provider === 'ollama') {
+    return undefined;
+  }
+  const model = args.models[0];
+  const entry = getModelEntry(model);
+  // The registry falls back to a prefix match, which could price a model as its cheaper relative.
+  if (entry?.id !== model || !entry.pricing) {
+    throw new Error(`no price for '${model}' in the model registry; cannot enforce --max-usd`);
+  }
+  return new SpendGuard({
+    capUsd: args.maxUsd ?? 0,
+    price: entry.pricing,
+    maxOutputTokens: args.maxOutputTokens,
+    ledgerFile: args.spendLedger ?? `${args.out}.spend.json`,
+  });
+}
+
+function makeBackend(args: BenchArgs): BackendAdapter {
+  if (args.provider === 'ollama') {
+    return new OllamaBackendAdapter({ baseURL: args.baseURL ?? 'http://localhost:11434' });
+  }
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error('--provider openai needs OPENAI_API_KEY in the environment');
+  }
+  return new OpenAIBackendAdapter({ apiKey, ...(args.baseURL && { baseURL: args.baseURL }) });
+}
+
+function makeDeps(args: BenchArgs, guard: SpendGuard | undefined): RunnerDeps {
+  const base = makeBackend(args);
   return {
     runTools(protocol, options, probe, arm) {
-      const bridge = new Bridge(new OpenAIFrontendAdapter(), instrumentBackend(base, probe));
+      const paid = guard ? guardBackend(base, guard, (usd) => (probe.costUsd += usd)) : base;
+      const bridge = new Bridge(new OpenAIFrontendAdapter(), instrumentBackend(paid, probe));
       const withProtocol =
         protocol === 'native'
           ? options
@@ -62,6 +104,7 @@ function makeDeps(args: BenchArgs): RunnerDeps {
                   : codeProtocol({
                       executor: instrumentExecutor(andboxExecutor(), probe),
                       ...(arm?.prompt === 'legacy' && { systemPrompt: buildLegacyCodePrompt }),
+                      ...(arm?.retryHint && { retryHint: true }),
                     }),
             };
       return bridge.runTools(withProtocol);
@@ -98,14 +141,38 @@ async function main(): Promise<void> {
             timeoutMs: args.timeoutMs,
             maxIterations: args.maxIterations,
             temperature: args.temperature,
+            provider: args.provider,
+            ...(args.seed !== undefined && { seed: args.seed }),
+            ...(args.provider !== 'ollama' && { maxOutputTokens: args.maxOutputTokens, capUsd: args.maxUsd }),
             complete: false,
           },
           runs: [],
         };
+  if (data.runs.length > 0) {
+    // Runs under different settings must not end up in one cell.
+    const same: [string, unknown, unknown][] = [
+      ['--temperature', data.meta.temperature, args.temperature],
+      ['--max-iterations', data.meta.maxIterations, args.maxIterations],
+      ['--timeout-s', data.meta.timeoutMs, args.timeoutMs],
+      ['--seed', data.meta.seed, args.seed],
+      ['--provider', data.meta.provider ?? 'ollama', args.provider],
+      ...(args.provider === 'ollama'
+        ? []
+        : [['--max-output-tokens', data.meta.maxOutputTokens, args.maxOutputTokens] as [string, unknown, unknown]]),
+    ];
+    for (const [flag, was, now] of same) {
+      if (was !== now) {
+        throw new Error(`${args.out} was recorded with ${flag} ${String(was)}, not ${String(now)}; use another --out`);
+      }
+    }
+  }
   data.meta.complete = false;
+  data.meta.repeats = Math.max(data.meta.repeats, args.repeats);
+  data.meta.heavyRepeats = Math.max(data.meta.heavyRepeats, args.heavyRepeats);
   data.meta.models = [...new Set([...data.meta.models, ...args.models])];
   const done = new Set(data.runs.map((r) => `${r.model}|${r.task}|${r.protocol}|${r.arm ?? ''}|${r.repeat}`));
-  const deps = makeDeps(args);
+  const guard = makeGuard(args);
+  const deps = makeDeps(args, guard);
 
   const armList: (Arm | undefined)[] = args.arms ?? [undefined];
   const plan: { model: string; task: (typeof TASKS)[number]; protocol: BenchArgs['protocols'][number]; repeat: number; arm?: Arm }[] = [];
@@ -129,12 +196,26 @@ async function main(): Promise<void> {
   let n = 0;
   for (const p of plan) {
     n += 1;
-    const rec = await runOne(p.task, p.protocol, p.model, p.repeat, deps, {
+    const load1 = Number((loadavg()[0] ?? 0).toFixed(2));
+    const result = await runOne(p.task, p.protocol, p.model, p.repeat, deps, {
       timeoutMs: args.timeoutMs,
       maxIterations: args.maxIterations,
       temperature: args.temperature,
+      ...(args.seed !== undefined && { seed: args.seed + p.repeat - 1 }),
       ...(p.arm && { arm: p.arm }),
     });
+    const rec: RunRecord = { ...result, load1 };
+    if (guard) {
+      data.meta.spend = { ...guard.ledger };
+      // A refused call or an API error (bad key, rate limit) says nothing about the protocol: stop,
+      // and leave the run unrecorded so --resume does it again.
+      if (guard.tripped || (rec.backendErrors && !rec.timedOut)) {
+        save(args.out, data);
+        console.error(`stopped at ${p.task.id} ${p.protocol} #${p.repeat}: ${rec.error ?? 'backend error'}`);
+        process.exitCode = 2;
+        return;
+      }
+    }
     data.runs.push(rec);
     data.meta.updatedAt = new Date().toISOString();
     save(args.out, data);
@@ -146,6 +227,9 @@ async function main(): Promise<void> {
   }
   data.meta.complete = true;
   save(args.out, data);
+  if (guard) {
+    console.log(`booked $${guard.ledger.spentUsd.toFixed(4)} of $${String(args.maxUsd)} in ${guard.ledger.calls} calls`);
+  }
   console.log('\n' + toMarkdown(data.runs, taskNames));
 }
 

@@ -13,6 +13,7 @@ interface AndboxLike {
   createSandbox(options: Record<string, unknown>): Promise<{
     evaluate(code: string, opts?: Record<string, unknown>): Promise<unknown>;
     dispose(): void | Promise<void>;
+    stats?(): { fuelUsed?: number; peakMemoryBytes?: number };
   }>;
 }
 
@@ -85,6 +86,18 @@ export function toJsonSafe(value: unknown): unknown {
   }
 }
 
+/**
+ * Fuel used by the sandbox's one `evaluate()`, or `undefined` when the engine
+ * sent no figures (stopped from outside, or an andbox without them). andbox
+ * leaves both figures at 0 in that case; the heap peak is above 0 once the
+ * engine has reported. The unit is interrupt polls, about one per 10,000 VM
+ * operations, so most short snippets read 1.
+ */
+function readFuel(sandbox: Awaited<ReturnType<AndboxLike['createSandbox']>>): number | undefined {
+  const stats = sandbox.stats?.();
+  return stats?.peakMemoryBytes ? stats.fuelUsed : undefined;
+}
+
 // Written as one line so the user's code keeps its own line numbers.
 function prelude(toolNames: string[]): string {
   return (
@@ -139,12 +152,20 @@ export function andboxExecutor(options: AndboxExecutorOptions = {}): CodeExecuto
           ...(run.signal && { signal: run.signal }),
           timeoutMs: limits.deadlineMs + 1000,
         });
-        return { logs, ...(result !== undefined && { result }), ...(final && { final }) };
+        const fuelUsed = readFuel(sandbox);
+        return {
+          logs,
+          ...(result !== undefined && { result }),
+          ...(final && { final }),
+          ...(fuelUsed !== undefined && { fuelUsed }),
+        };
       } catch (error) {
         const e = error as { name?: string; message?: string; code?: string };
+        const fuelUsed = readFuel(sandbox);
         return {
           logs,
           ...(final && { final }),
+          ...(fuelUsed !== undefined && { fuelUsed }),
           error: {
             name: e?.name ?? 'Error',
             message: e?.message ?? String(error),

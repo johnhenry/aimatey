@@ -20,6 +20,15 @@ export interface BenchArgs {
   markdown?: string;
   baseURL?: string;
   hardware?: string;
+  provider: 'ollama' | 'openai';
+  /** Sampling seed of repeat 1; repeat n uses seed + n - 1, the same for every protocol. */
+  seed?: number;
+  /** Hard cap in US dollars. Required for a hosted provider. */
+  maxUsd?: number;
+  /** Output limit per model call. Always sent to a hosted provider. */
+  maxOutputTokens: number;
+  /** Spend ledger file; defaults to `<out>.spend.json`. */
+  spendLedger?: string;
 }
 
 export function parseArgs(argv: readonly string[]): BenchArgs {
@@ -33,6 +42,8 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     protocols: [...PROTOCOLS],
     out: 'examples/tools/bench/results/results.json',
     resume: false,
+    provider: 'ollama',
+    maxOutputTokens: 2000,
   };
   const need = (i: number, flag: string): string => {
     const v = argv[i + 1];
@@ -87,8 +98,31 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
       case '--markdown': args.markdown = need(i++, flag); break;
       case '--base-url': args.baseURL = need(i++, flag); break;
       case '--hardware': args.hardware = need(i++, flag); break;
+      case '--provider': {
+        const p = need(i++, flag);
+        if (p !== 'ollama' && p !== 'openai') {
+          throw new Error(`unknown provider '${p}' (expected ollama, openai)`);
+        }
+        args.provider = p;
+        break;
+      }
+      case '--seed': args.seed = num(need(i++, flag), flag); break;
+      case '--max-usd': args.maxUsd = num(need(i++, flag), flag); break;
+      case '--max-output-tokens': args.maxOutputTokens = num(need(i++, flag), flag); break;
+      case '--spend-ledger': args.spendLedger = need(i++, flag); break;
       default:
         throw new Error(`unknown flag '${flag}'`);
+    }
+  }
+  if (args.seed !== undefined && !Number.isInteger(args.seed)) {
+    throw new Error('--seed needs a whole number');
+  }
+  if (!args.report && args.provider === 'openai') {
+    if (!args.maxUsd) {
+      throw new Error('--provider openai spends money: set a cap with --max-usd');
+    }
+    if (args.models.length !== 1) {
+      throw new Error('--provider openai needs exactly one --model');
     }
   }
   if (!args.report && args.models.length === 0) {

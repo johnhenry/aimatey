@@ -59,7 +59,7 @@ npm install @johnhenry/andbox
 npm install --save-exact quickjs-emscripten-core@0.32.0 @jitl/quickjs-ng-wasmfile-release-sync@0.32.0
 ```
 
-Without them `andboxExecutor()` fails on first use with andbox's `ERR_ANDBOX_ENGINE_MISSING` / an install message. Bring your own sandbox by implementing `CodeExecutor` (`run(code, { callTool, toolNames, limits, signal }) => { logs, result, final, error }`); the interface has no sandbox dependency.
+Without them `andboxExecutor()` fails on first use with andbox's `ERR_ANDBOX_ENGINE_MISSING` / an install message. Bring your own sandbox by implementing `CodeExecutor` (`run(code, { callTool, toolNames, limits, signal }) => { logs, result, final, error, fuelUsed }`); the interface has no sandbox dependency. `fuelUsed` is optional: how much of `limits.fuel` the snippet used, in the executor's own unit. `andboxExecutor` reports andbox's count (about one per 10,000 VM operations), also for a snippet that failed, and leaves it out when the sandbox was stopped before it could report.
 
 ### What the loop guarantees
 

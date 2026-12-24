@@ -221,6 +221,30 @@ describe('runOne with a scripted fake runTools', () => {
     expect(rec).toMatchObject({ promptTokens: 100, completionTokens: 20, tokensEstimated: true });
   });
 
+  it('passes the seed with the temperature and records it', async () => {
+    let parameters: unknown;
+    const deps: RunnerDeps = {
+      runTools(_p, o) {
+        parameters = o.parameters;
+        return Promise.resolve(fakeResult('58'));
+      },
+    };
+    const out = await runOne(task('t1-single'), 'text', 'm', 2, deps, { ...opts, temperature: 0.3, seed: 11 });
+    expect(parameters).toEqual({ temperature: 0.3, seed: 11 });
+    expect(out.seed).toBe(11);
+  });
+
+  it('records fuel only when every snippet reported it', async () => {
+    const deps = (reports: number): RunnerDeps => ({
+      runTools(_p, _o, probe) {
+        Object.assign(probe, { codeSnippets: 2, fuelUsed: 4, fuelReports: reports });
+        return Promise.resolve(fakeResult('58'));
+      },
+    });
+    expect((await runOne(task('t1-single'), 'code', 'm', 1, deps(2), opts)).fuelUsed).toBe(4);
+    expect((await runOne(task('t1-single'), 'code', 'm', 1, deps(1), opts)).fuelUsed).toBeUndefined();
+  });
+
   it('records code snippet stats only for the code protocol', async () => {
     const deps: RunnerDeps = {
       runTools(_p, _o, probe) {
@@ -236,12 +260,13 @@ describe('runOne with a scripted fake runTools', () => {
 });
 
 describe('arms', () => {
-  it('defines the four ablation arms', () => {
-    expect(ARMS.map((a) => [a.id, a.outputSchema, a.prompt])).toEqual([
-      ['A', false, 'legacy'],
-      ['B', true, 'legacy'],
-      ['C', false, 'v2'],
-      ['D', true, 'v2'],
+  it('defines the four ablation arms and the retry-hint arm', () => {
+    expect(ARMS.map((a) => [a.id, a.outputSchema, a.prompt, a.retryHint ?? false])).toEqual([
+      ['A', false, 'legacy', false],
+      ['B', true, 'legacy', false],
+      ['C', false, 'v2', false],
+      ['D', true, 'v2', false],
+      ['H', true, 'v2', true],
     ]);
   });
   it('runOne builds tools per arm and records the arm', async () => {
@@ -368,6 +393,20 @@ describe('aggregate and table', () => {
     expect(md).toMatch(/\| 120\* \|/); // code cell flagged
   });
 
+  it('adds fuel and cost columns only when a run has the figure', () => {
+    expect(toMarkdown(runs)).not.toMatch(/fuel|cost \$/);
+    const md = toMarkdown([
+      rec({ costUsd: 0.001 }),
+      rec({ protocol: 'code', codeMs: 100, fuelUsed: 0, costUsd: 0.002 }),
+      rec({ protocol: 'code', repeat: 2, codeMs: 100, fuelUsed: 3, costUsd: 0.002 }),
+    ]);
+    expect(md).toContain('| timeouts | fuel | cost $ |');
+    expect(md).toMatch(/\| native \|.*\| 0 \| - \| 0\.0010 \|/);
+    expect(md).toMatch(/\| code \|.*\| 0 \| 1\.5 \| 0\.0040 \|/);
+    const [head, rule] = md.split('\n').slice(2, 4);
+    expect(rule.split('|').length).toBe(head.split('|').length);
+  });
+
   it('handles an empty results list', () => {
     expect(aggregate([])).toEqual([]);
     expect(() => toMarkdown([])).not.toThrow();
@@ -382,6 +421,20 @@ describe('parseArgs', () => {
   it('parses flags', () => {
     const a = parseArgs(['--model', 'a', '--model', 'b', '--repeats', '3', '--timeout-s', '10', '--protocols', 'native,code', '--tasks', 't1,t2', '--resume']);
     expect(a).toMatchObject({ models: ['a', 'b'], repeats: 3, timeoutMs: 10_000, protocols: ['native', 'code'], tasks: ['t1', 't2'], resume: true });
+  });
+  it('a hosted provider needs a cap and exactly one model', () => {
+    expect(() => parseArgs(['--provider', 'openai', '--model', 'm'])).toThrow(/--max-usd/);
+    expect(() => parseArgs(['--provider', 'openai', '--model', 'm', '--max-usd', '0'])).toThrow(/--max-usd/);
+    expect(() => parseArgs(['--provider', 'openai', '--max-usd', '1'])).toThrow(/one --model/);
+    expect(() => parseArgs(['--provider', 'other'])).toThrow(/unknown provider/);
+    expect(parseArgs(['--provider', 'openai', '--model', 'm', '--max-usd', '5'])).toMatchObject({
+      provider: 'openai', maxUsd: 5, maxOutputTokens: 2000,
+    });
+  });
+  it('--seed takes a whole number', () => {
+    expect(parseArgs(['--seed', '7']).seed).toBe(7);
+    expect(parseArgs([]).seed).toBeUndefined();
+    expect(() => parseArgs(['--seed', '1.5'])).toThrow(/whole number/);
   });
   it('rejects unknown flags and protocols', () => {
     expect(() => parseArgs(['--nope'])).toThrow(/unknown flag/);
