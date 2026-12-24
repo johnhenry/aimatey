@@ -435,7 +435,7 @@ describe('prefix fallback and size variants (#194)', () => {
     expect(getModelEntry('gpt-4o-2099-01-01')?.id).toBe('gpt-4o');
     expect(getModelEntry('gpt-4o-mini-2099-01-01')?.id).toBe('gpt-4o-mini');
     expect(getModelEntry('gpt-5.4-nano-2099-01-01')?.id).toBe('gpt-5.4-nano');
-    expect(getModelEntry('gpt-4o-minimal')?.id).toBe('gpt-4o');
+    expect(getModelEntry('gpt-4.1-literal')?.id).toBe('gpt-4.1');
   });
 
   it('gpt-4o has the price it is billed at today', () => {
