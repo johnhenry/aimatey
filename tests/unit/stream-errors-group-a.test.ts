@@ -1,0 +1,90 @@
+/**
+ * In-stream failures on the adapters with an OpenAI-style body and streamed
+ * tool calls (#197 group A).
+ */
+
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  AI21BackendAdapter,
+  CerebrasBackendAdapter,
+  DashScopeBackendAdapter,
+  DeepInfraBackendAdapter,
+  FireworksAIBackendAdapter,
+  MistralBackendAdapter,
+} from '@johnhenry/aimatey-backend';
+import { describeStreamFailures, openAIFrames, runStream } from './stream-failure-suite.js';
+
+const { content, finish } = openAIFrames;
+const config = { apiKey: 'k' };
+
+const adapters = {
+  AI21: () => new AI21BackendAdapter(config),
+  Cerebras: () => new CerebrasBackendAdapter(config),
+  DashScope: () => new DashScopeBackendAdapter(config),
+  DeepInfra: () => new DeepInfraBackendAdapter(config),
+  Fireworks: () => new FireworksAIBackendAdapter(config),
+  Mistral: () => new MistralBackendAdapter(config),
+};
+
+for (const [name, create] of Object.entries(adapters)) describeStreamFailures(name, create);
+
+describe('what these adapters add to the stream is kept (#197)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(Object.entries(adapters))('%s: tool calls are still assembled', async (_, create) => {
+    const call = (args: string, id = '') =>
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  ...(id && { id }),
+                  function: { ...(id && { name: 'f' }), arguments: args },
+                },
+              ],
+            },
+          },
+        ],
+      })}\n\n`;
+    const { chunks } = await runStream(create(), [
+      call('{"a"', 'call_1'),
+      call(':1}'),
+      finish.replace('"stop"', '"tool_calls"'),
+      'data: [DONE]\n\n',
+    ]);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'tool_use', 'tool_use', 'done']);
+    const done = chunks.at(-1)!;
+    if (done.type === 'done') {
+      expect(done.finishReason).toBe('tool_calls');
+      expect(done.message?.content).toContainEqual({
+        type: 'tool_use',
+        id: 'call_1',
+        name: 'f',
+        input: { a: 1 },
+      });
+    }
+  });
+
+  it('Cerebras: time_info stays on the done chunk', async () => {
+    const time = { completion_time: 1, prompt_time: 2, total_time: 3 };
+    const { chunks } = await runStream(adapters.Cerebras(), [
+      content('Hi'),
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], time_info: time })}\n\n`,
+    ]);
+    expect(chunks.at(-1)).toMatchObject({ type: 'done', cerebras_timing: time });
+  });
+
+  it('Fireworks: usage stays on the done chunk', async () => {
+    const { chunks } = await runStream(adapters.Fireworks(), [
+      content('Hi'),
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}\n\n',
+    ]);
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'done',
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+    });
+  });
+});
