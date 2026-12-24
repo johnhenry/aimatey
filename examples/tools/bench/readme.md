@@ -37,6 +37,11 @@ Arm H is arm D plus `codeProtocol({ retryHint: true })` (#252).
 `--resume` refuses a results file recorded with another provider, temperature, seed, timeout,
 iteration limit or (hosted) output limit.
 
+Node's `fetch` gives up when a reply takes more than 300 s to start, whatever `--timeout-s` says;
+such a run is recorded as `fetch failed`. On a slow CPU the large-result task (t4) can hit that. To
+lift it, preload a module that calls undici's
+`setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0 }))` with `node --import`.
+
 ## Hosted models
 
 `--provider openai` uses the OpenAI backend. It spends money, so it needs a cap:
