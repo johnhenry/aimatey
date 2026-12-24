@@ -359,7 +359,7 @@ describe('code protocol (fake executor)', () => {
         }),
       });
       const fb = lastUser(b, 1);
-      expect(fb).toMatch(/\[truncated \d+ chars\]/);
+      expect(fb).toMatch(/\n\[truncated: only the first 100 of \d+ characters are shown/);
       expect(fb.endsWith('Fix the call and try again.')).toBe(true);
     });
   });
@@ -402,9 +402,32 @@ describe('code protocol (fake executor)', () => {
       tools,
       protocol: codeProtocol({ executor: fakeExecutor(), maxLogChars: 100 }),
     });
-    const fb = JSON.stringify(b.requests[1].messages.at(-1));
-    expect(fb).toMatch(/\[truncated \d+ chars\]/);
-    expect(fb.length).toBeLessThan(400);
+    const fb = b.requests[1].messages.at(-1)?.content as string;
+    // "Output:\n" (8) and 500 characters; the limit applies to the output, the notice comes on top.
+    const [shown, notice] = fb.split('\n[truncated: ');
+    expect(shown).toHaveLength(100);
+    expect(notice).toMatch(/^only the first 100 of 508 characters are shown/);
+    expect(notice.length).toBeLessThan(500);
+  });
+
+  it('the truncation notice says what to do, and the part it suggests fits uncut (#335)', async () => {
+    const b = backend([
+      fence('console.log("x".repeat(5000))'),
+      fence('console.log("y".repeat(3600))'),
+      'ok',
+    ]);
+    await bridgeOf(b).runTools({
+      prompt: 'p',
+      tools,
+      protocol: codeProtocol({ executor: fakeExecutor() }),
+    });
+    const first = b.requests[1].messages.at(-1)?.content as string;
+    expect(first).toContain('only the first 4000 of 5008 characters');
+    expect(first).toContain('NOT the complete output');
+    expect(first).toContain('filters, searches or computes over the whole result');
+    expect(first).toContain('text.slice(3600, 7200)');
+    // A part of the suggested length comes back whole, without a notice.
+    expect(b.requests[2].messages.at(-1)?.content).toBe(`Output:\n${'y'.repeat(3600)}`);
   });
 
   it('registerCodeProtocol makes protocol: "code" resolvable', async () => {

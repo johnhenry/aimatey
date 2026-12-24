@@ -88,7 +88,11 @@ export interface CodeExecutor {
 
 export interface CodeProtocolOptions {
   executor: CodeExecutor;
-  /** Truncate the feedback message to this many characters. @default 4000 */
+  /**
+   * Truncate the feedback message to this many characters. A notice after the
+   * cut tells the model that the output is incomplete and to compute in code or
+   * print the text in parts; it is not counted in the limit. @default 4000
+   */
   maxLogChars?: number;
   limits?: CodeLimits;
   /**
@@ -175,11 +179,22 @@ function show(value: unknown): string {
   }
 }
 
+/**
+ * Cut `text` to `max` characters. The notice says that the rest is missing
+ * and what to do about it: with a bare "[truncated N chars]" a model tends to
+ * print a whole result and then answer from the visible part (#335).
+ */
 function truncate(text: string, max: number): string {
   if (text.length <= max) {
     return text;
   }
-  return `${text.slice(0, max)}\n[truncated ${text.length - max} chars]`;
+  // A little less than `max`, so that a printed part and its label fit uncut.
+  const part = Math.floor(max * 0.9);
+  return (
+    `${text.slice(0, max)}\n[truncated: only the first ${max} of ${text.length} characters are shown, so this is NOT the complete output. ` +
+    'Do not answer as if it were. Reply with a new code block that filters, searches or computes over the whole result and prints only what you need. ' +
+    `To read a long text, print it in parts, for example text.slice(${part}, ${2 * part}).]`
+  );
 }
 
 /**
