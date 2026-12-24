@@ -109,7 +109,11 @@ describe('2026-07 provider refresh', () => {
     // 2026-09-03 refresh block below. Context window is unchanged.
     expect(flash?.capabilities?.vision).toBe(false);
     expect(flash?.contextWindow).toBe(1000000);
-    expect(flash?.pricing).toEqual({ inputPer1M: 0.44, outputPer1M: 1.32, cachedInputPer1M: 0.014 });
+    expect(flash?.pricing).toEqual({
+      inputPer1M: 0.44,
+      outputPer1M: 1.32,
+      cachedInputPer1M: 0.014,
+    });
 
     expect(getModelEntry('deepseek-v4-pro')?.pricing?.inputPer1M).toBe(1.32);
   });
@@ -328,7 +332,7 @@ describe('seed data invariants', () => {
       const { inputPer1M, cachedInputPer1M } = entry.pricing ?? {};
       if (cachedInputPer1M === undefined || inputPer1M === undefined) continue;
       expect(cachedInputPer1M, `${entry.id} caches dearer than it reads`).toBeLessThanOrEqual(
-        inputPer1M,
+        inputPer1M
       );
     }
   });
