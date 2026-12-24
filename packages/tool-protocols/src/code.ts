@@ -101,8 +101,9 @@ export interface CodeProtocolOptions {
    * a line that tells the model to correct the call in a new code block
    * instead of answering in plain text (which ends the loop). `true` uses
    * {@link DEFAULT_RETRY_HINT}; a string is used as the line. The line is kept
-   * when the rest of the message is truncated. Experimental: whether it helps
-   * is not measured yet (#252).
+   * when the rest of the message is truncated. Experimental: with a 3B model it
+   * led to a corrected call in 10 of 10 runs but to no extra right answers,
+   * at about 5 times the tokens (#252).
    * @default false
    */
   retryHint?: boolean | string;

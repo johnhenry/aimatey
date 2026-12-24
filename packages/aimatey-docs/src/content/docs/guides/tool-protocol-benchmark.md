@@ -129,6 +129,25 @@ Model calls, tokens (some estimated, characters / 4) and wall seconds are means 
 
 With 3 repeats per cell, one 3B model and an unseeded temperature, a difference of one or two runs is noise. What is reasonably supported: the original `code` result was depressed by untyped results (B and D beat A and C on fan-out, the task most about types), and that the prompt rules did not help on their own. What is not supported: that `code` now beats `native` or `text` (the baselines have 1 to 2 repeats, 8 runs each, and were not re-run in full), or that v2 specifically is better than the legacy prompt once results are typed (D 9/15 vs B 7/15 is two runs). The remaining failures (error recovery, the 3-call chain) are about the model not retrying after an error and not reliably chaining and reading values, which this prompt does not fix. A larger or code-tuned model, and 10 or more repeats, remain the real test.
 
+## Error recovery with `retryHint` (issue #252)
+
+`codeProtocol({ retryHint: true })` ends the feedback after a failed tool call with a line that asks for a corrected call in a new code block. This run measures it on the error recovery task alone.
+
+`qwen2.5:3b`, local Ollama, CPU only (Intel N150, 4 cores), temperature 0.3, 8 loop iterations, 10 repeats per arm (40 runs). Repeat *n* used seed *n* in every arm. The first pass had a 360 s limit; the 7 runs that hit it (4 with the hint, 1 in each other arm) were redone with the same seed and a 900 s limit, because the machine was busy with other work (load average 4 to 27 on 4 cores). No run in the table timed out.
+
+| arm | success | runs that made a valid call | model calls | tool calls | tokens | wall s |
+|---|---|---|---|---|---|---|
+| `native` | 0/10 | 0/10 | 2.0 | 1.0 | 477 | 61 |
+| `text` | 0/10 | 0/10 | 2.0 | 1.0 | 519 | 69 |
+| `code` | 0/10 | 0/10 | 2.0 | 1.0 | 941 | 62 |
+| `code` with `retryHint` | 0/10 | 10/10 | 6.1 | 5.7 | 4535 | 175 |
+
+- **The hint does what it says.** Without it, all 30 runs made one bad call and then asked the user for the right id. With it, all 10 runs went on to make a call the tool accepted.
+- **It does not finish the task.** In two traced runs the corrected snippet was `await tools.get_balance({ accountId: 'ACC-1042' });` with no `console.log` and no `return`. The model was told "The code ran and produced no output and no return value", took that for another failure, and tried made-up ids such as `ACC-1234`. Six of the 10 runs used up all 8 iterations; the other four gave up and asked the user.
+- **It costs more**: about 5 times the tokens and 3 times the model calls, for no extra success.
+
+So `retryHint` stays off by default. What blocks this task now is the message for a snippet that ran but showed nothing; changing that message has not been tried. Raw runs are in `examples/tools/bench/results/qwen2.5-3b-t5-retry-hint.json`.
+
 ## Limitations
 
 - Sample size: 1 to 2 runs per cell, one 3B model and a partial 0.8B model. No confidence intervals can be drawn.
