@@ -317,18 +317,16 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'openai',
     family: 'gpt-4',
     releaseDate: '2024-05-13',
-    // UNRESOLVED CONVENTION, deliberately left as-is: $5/$15 was the launch
-    // price of the gpt-4o-2024-05-13 snapshot this entry's releaseDate names,
-    // but the floating `gpt-4o` alias bills $2.50 input / $1.25 cached /
-    // $10.00 output today. The header does not say whether a deprecated entry
-    // prices its dated snapshot or the id as currently billed. Same question
-    // governs gpt-4-turbo, gpt-4 and gpt-3.5-turbo. Filed as a follow-up.
+    // Priced as the floating id bills today, not at the $5/$15 launch price of
+    // the gpt-4o-2024-05-13 snapshot, which OpenAI has shut down (#194; read
+    // on OpenAI's pricing page, 2026-12-23). gpt-4-turbo, gpt-4 and
+    // gpt-3.5-turbo below are shut down too and keep OpenAI's last list price.
     // `deprecated` here also means "superseded", not "has a shutdown date":
     // OpenAI announces no API shutdown for gpt-4o or gpt-4o-mini.
     deprecated: true,
     contextWindow: 128000,
     maxOutputTokens: 4096,
-    pricing: { inputPer1M: 5.0, outputPer1M: 15.0 },
+    pricing: { inputPer1M: 2.5, outputPer1M: 10.0, cachedInputPer1M: 1.25 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 1200, p95: 2500 },
     qualityScore: 96,

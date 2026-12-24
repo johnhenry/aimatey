@@ -58,8 +58,8 @@ describe('getModelPricing', () => {
     const pricing = getModelPricing('gpt-4o');
 
     expect(pricing).not.toBeNull();
-    expect(pricing?.input).toBe(0.005);
-    expect(pricing?.output).toBe(0.015);
+    expect(pricing?.input).toBe(0.0025);
+    expect(pricing?.output).toBe(0.01);
   });
 
   it('should return pricing for gpt-4o-mini', () => {

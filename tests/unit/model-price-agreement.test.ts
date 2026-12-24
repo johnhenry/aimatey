@@ -14,9 +14,6 @@ const RATES = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
 
 /** Deliberate differences: `provider/model rate` -> why. Remove an entry once the lists agree. */
 const ALLOWED: Record<string, string> = {
-  'openai/gpt-4o inputPer1M': 'registry has the launch price of gpt-4o-2024-05-13; see #194',
-  'openai/gpt-4o outputPer1M': 'registry has the launch price of gpt-4o-2024-05-13; see #194',
-  'openai/gpt-4o cachedInputPer1M': 'the launch price had no cached rate; see #194',
   'gemini/gemini-3.5-flash-lite cachedInputPer1M':
     "left out of the registry: two reads of Google's pricing page disagreed on whether it exists",
 };
