@@ -221,7 +221,7 @@ Import from the subpaths, as above. The root of `@johnhenry/aimatey-testing` re-
 
 ### How a request is matched
 
-A recording is filed under the SHA-256 of the canonical JSON of `{ kind, request }`, where `kind` is `chat`, `stream`, `decide` or `embed`. Object key order never matters; array order does. Before hashing, the `stream` flag and every `metadata` field except `metadata.custom` are removed (`requestId`, `timestamp` and the like), because they change between runs and do not change the answer. Everything else is part of the key: the model, the messages, the parameters, the tools.
+A recording is filed under the SHA-256 of the canonical JSON of `{ kind, request }`, where `kind` is `chat`, `stream`, `decide` or `embed`. Object key order never matters; array order does. Before hashing, the `stream` flag and every `metadata` field except `metadata.custom` are removed (`requestId`, `timestamp` and the like), because they change between runs and do not change the answer. The `trust` label of a chat message is removed too, because no adapter sends it. Everything else is part of the key: the model, the messages, the parameters, the tools.
 
 So a cassette goes stale when the request changes, and that is the point. Edit a prompt and the next replay run fails with a miss that names the request:
 

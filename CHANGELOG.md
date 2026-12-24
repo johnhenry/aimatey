@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `native-laya`: opt-in `stateFormat: 'prose'` and `onOverBudget: 'reject'` on both Laya backends, and
   `stateToProse`. The defaults are unchanged. Prose makes Laya follow planted instructions more
   often; see `packages/native-laya/readme.md` (#284)
+- `aimatey-types`: optional `trust` label on `IRMessage` (`'user' | 'tool' | 'third-party'`). The
+  `text` and `code` tool protocols set `'tool'` on the messages they send back. No adapter sends the
+  label to a provider (#275)
 
 ### Deprecated
 - `backend`: `GitHubModelsBackendAdapter` and its `github-models` subpath. GitHub retired GitHub Models

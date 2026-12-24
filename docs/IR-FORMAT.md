@@ -247,6 +247,7 @@ interface IRMessage {
   readonly role: MessageRole;
   readonly content: string | readonly MessageContent[];
   readonly name?: string;
+  readonly trust?: 'user' | 'tool' | 'third-party'; // where the text came from; never sent to a provider
   readonly metadata?: Record<string, unknown>;
 }
 ```
