@@ -48,9 +48,23 @@ describe('shipped catalog', () => {
   });
 
   it('recommends the Claude 5 family for Anthropic', () => {
-    expect(recommendedModel('anthropic', 'default')?.id).toBe('claude-sonnet-5-5');
-    expect(recommendedModel('anthropic', 'best')?.id).toBe('claude-opus-5-5');
+    expect(recommendedModel('anthropic', 'default')?.id).toBe('claude-sonnet-5-6');
+    expect(recommendedModel('anthropic', 'best')?.id).toBe('claude-opus-5-6');
     expect(recommendedModel('anthropic', 'fast')?.id).toBe('claude-haiku-5-5');
+  });
+
+  it('marks the models Anthropic lists as legacy, with their successors (#265)', () => {
+    // Read from each model's page under https://platform.claude.com/docs/en/models/ on 2026-12-23.
+    const successors = {
+      'claude-sonnet-5-5': 'claude-sonnet-5-6',
+      'claude-opus-5-5': 'claude-opus-5-6',
+      'claude-fable-5-1': 'claude-fable-5-2',
+    };
+    for (const [id, successor] of Object.entries(successors)) {
+      expect(getModel('anthropic', id), id).toMatchObject({ status: 'legacy', successor });
+      expect(isDeprecated(id), id).toBe(false); // still served
+    }
+    expect(getModel('anthropic', 'claude-fable-5-1')?.notes).not.toMatch(/most capable/i);
   });
 
   it('has the Anthropic models released after 5.5 / 5.1, at the published prices (#265)', () => {
@@ -70,8 +84,6 @@ describe('shipped catalog', () => {
       expect(model?.maxOutputTokens).toBe(128000);
       expect(model?.capabilities?.tools).toBe(true);
     }
-    // Adding them does not move the recommended models (an owner decision, see #265).
-    expect(recommendedModel('anthropic', 'best')?.id).toBe('claude-opus-5-5');
   });
 
   it('says that GitHub Models is retired instead of pointing at a live list (#203)', () => {
@@ -99,9 +111,10 @@ describe('shipped catalog', () => {
 
 describe('helpers', () => {
   it('successorOf follows the chain to a current model', () => {
-    expect(successorOf('claude-opus-4-1-20250805')).toBe('claude-opus-5-5');
+    expect(successorOf('claude-opus-4-1-20250805')).toBe('claude-opus-5-6');
     expect(successorOf('gpt-4o-mini')).toBe('gpt-6-luna');
-    expect(successorOf('claude-sonnet-5-5')).toBeUndefined();
+    expect(successorOf('claude-sonnet-5-5')).toBe('claude-sonnet-5-6');
+    expect(successorOf('claude-sonnet-5-6')).toBeUndefined();
     expect(successorOf('no-such-model')).toBeUndefined();
   });
 
@@ -113,7 +126,7 @@ describe('helpers', () => {
   it('isDeprecated is true for deprecated and retired, false for current/legacy/unknown', () => {
     expect(isDeprecated('claude-sonnet-4-5-20250929')).toBe(true);
     expect(isDeprecated('claude-3-haiku-20240307')).toBe(true);
-    expect(isDeprecated('claude-sonnet-5-5')).toBe(false);
+    expect(isDeprecated('claude-sonnet-5-6')).toBe(false);
     expect(isDeprecated('claude-sonnet-4-6')).toBe(false); // legacy, still served
     expect(isDeprecated('not-in-catalog')).toBe(false);
   });
@@ -140,19 +153,19 @@ describe('mergeLiveModels', () => {
   });
 
   it('live is authoritative for availability', () => {
-    const out = mergeLiveModels(entries, live(['claude-sonnet-5-5', 'claude-opus-5-5']), {
+    const out = mergeLiveModels(entries, live(['claude-sonnet-5-6', 'claude-opus-5-6']), {
       recommended: rec,
     });
-    expect(out.map((m) => m.id)).toEqual(['claude-sonnet-5-5', 'claude-opus-5-5']);
+    expect(out.map((m) => m.id)).toEqual(['claude-sonnet-5-6', 'claude-opus-5-6']);
     expect(out.every((m) => m.available)).toBe(true);
   });
 
   it('catalog supplies metadata and recommended roles; default sorts first', () => {
-    const out = mergeLiveModels(entries, live(['claude-opus-5-5', 'claude-sonnet-5-5']), {
+    const out = mergeLiveModels(entries, live(['claude-opus-5-6', 'claude-sonnet-5-6']), {
       recommended: rec,
     });
     expect(out[0]).toMatchObject({
-      id: 'claude-sonnet-5-5',
+      id: 'claude-sonnet-5-6',
       recommended: ['default'],
       status: 'current',
       inCatalog: true,
