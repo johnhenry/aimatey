@@ -26,6 +26,10 @@ export interface Cell {
   /** Any run in the cell used estimated tokens. */
   readonly tokensEstimated: boolean;
   readonly timeouts: number;
+  /** Mean fuel per run over the runs that recorded it, else null. */
+  readonly meanFuel: number | null;
+  /** Summed cost in dollars (hosted models), else null. */
+  readonly costUsd: number | null;
 }
 
 const mean = (xs: number[]): number => (xs.length === 0 ? NaN : xs.reduce((a, b) => a + b, 0) / xs.length);
@@ -45,6 +49,8 @@ export function aggregate(runs: readonly RunRecord[]): Cell[] {
   for (const g of groups.values()) {
     const first = g[0];
     const code = g.filter((r) => r.codeMs !== undefined);
+    const fuel = g.filter((r) => r.fuelUsed !== undefined);
+    const paid = g.filter((r) => r.costUsd !== undefined);
     cells.push({
       task: first.task,
       protocol: first.protocol,
@@ -61,6 +67,8 @@ export function aggregate(runs: readonly RunRecord[]): Cell[] {
       meanCodeMs: code.length ? mean(code.map((r) => r.codeMs ?? 0)) : null,
       tokensEstimated: g.some((r) => r.tokensEstimated),
       timeouts: g.filter((r) => r.timedOut).length,
+      meanFuel: fuel.length ? mean(fuel.map((r) => r.fuelUsed ?? 0)) : null,
+      costUsd: paid.length ? paid.reduce((a, r) => a + (r.costUsd ?? 0), 0) : null,
     });
   }
   const order = (p: string): number => PROTOCOLS.indexOf(p as (typeof PROTOCOLS)[number]);
@@ -73,15 +81,25 @@ const f1 = (x: number): string => (Number.isNaN(x) ? 'n/a' : x.toFixed(1));
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const secs = (ms: number): string => (Number.isNaN(ms) ? 'n/a' : (ms / 1000).toFixed(1));
 
-function row(c: Cell, label: string): string {
-  const tokens = Number.isNaN(c.meanTokens) ? 'n/a' : `${Math.round(c.meanTokens)}${c.tokensEstimated ? '*' : ''}`;
-  const code = c.meanCodeMs === null ? '-' : secs(c.meanCodeMs);
-  return `| ${label} | ${c.arm ? `${c.protocol} (arm ${c.arm})` : c.protocol} | ${c.runs} | ${pct(c.successRate)} (${c.successes}/${c.runs}) | ${f1(c.meanSteps)} | ${f1(c.meanModelCalls)} | ${f1(c.meanToolCalls)} | ${tokens} | ${secs(c.meanWallMs)} | ${code} | ${c.timeouts} |`;
+/** Columns that only appear when some run in the report has the figure. */
+interface Extra {
+  readonly fuel: boolean;
+  readonly cost: boolean;
 }
 
-const HEADER =
-  '| task | protocol | runs | success | steps | model calls | tool calls | tokens | wall s | code exec s | timeouts |\n' +
-  '|---|---|---|---|---|---|---|---|---|---|---|';
+function row(c: Cell, label: string, extra: Extra): string {
+  const more =
+    (extra.fuel ? ` ${c.meanFuel === null ? '-' : f1(c.meanFuel)} |` : '') +
+    (extra.cost ? ` ${c.costUsd === null ? '-' : c.costUsd.toFixed(4)} |` : '');
+  const tokens = Number.isNaN(c.meanTokens) ? 'n/a' : `${Math.round(c.meanTokens)}${c.tokensEstimated ? '*' : ''}`;
+  const code = c.meanCodeMs === null ? '-' : secs(c.meanCodeMs);
+  return `| ${label} | ${c.arm ? `${c.protocol} (arm ${c.arm})` : c.protocol} | ${c.runs} | ${pct(c.successRate)} (${c.successes}/${c.runs}) | ${f1(c.meanSteps)} | ${f1(c.meanModelCalls)} | ${f1(c.meanToolCalls)} | ${tokens} | ${secs(c.meanWallMs)} | ${code} | ${c.timeouts} |${more}`;
+}
+
+const header = (extra: Extra): string =>
+  '| task | protocol | runs | success | steps | model calls | tool calls | tokens | wall s | code exec s | timeouts |' +
+  `${extra.fuel ? ' fuel |' : ''}${extra.cost ? ' cost $ |' : ''}\n` +
+  `|---|---|---|---|---|---|---|---|---|---|---|${extra.fuel ? '---|' : ''}${extra.cost ? '---|' : ''}`;
 
 /** Overall per-protocol cells (all tasks pooled) for one model. */
 export function pooled(runs: readonly RunRecord[], model: string): Cell[] {
@@ -93,13 +111,17 @@ export function toMarkdown(runs: readonly RunRecord[], taskNames: Record<string,
   const models = [...new Set(runs.map((r) => r.model))];
   const cells = aggregate(runs);
   const out: string[] = [];
+  const extra: Extra = {
+    fuel: cells.some((c) => c.meanFuel !== null),
+    cost: cells.some((c) => c.costUsd !== null),
+  };
   for (const model of models) {
-    out.push(`### ${model}`, '', HEADER);
+    out.push(`### ${model}`, '', header(extra));
     for (const c of cells.filter((x) => x.model === model)) {
-      out.push(row(c, taskNames[c.task] ?? c.task));
+      out.push(row(c, taskNames[c.task] ?? c.task, extra));
     }
     for (const c of pooled(runs, model)) {
-      out.push(row(c, '**all tasks**'));
+      out.push(row(c, '**all tasks**', extra));
     }
     out.push('');
   }
@@ -110,5 +132,11 @@ export function toMarkdown(runs: readonly RunRecord[], taskNames: Record<string,
     'Means are over all runs in the cell, failures included. "steps" is loop iterations, "model calls" is backend requests, ' +
       '"code exec s" is mean time inside the sandbox executor per run (tool time included).'
   );
+  if (extra.fuel) {
+    out.push('', '"fuel" is mean interrupt polls per run, about one per 10,000 VM operations, so a short snippet reads about 1.');
+  }
+  if (extra.cost) {
+    out.push('', '"cost $" is the sum over the runs in the row, at list price with no discount for cached input.');
+  }
   return out.join('\n');
 }

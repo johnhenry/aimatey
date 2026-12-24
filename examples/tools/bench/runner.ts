@@ -11,18 +11,21 @@ import type { BenchTask } from './tasks.js';
 
 /**
  * Ablation arms for the `code` protocol (#251): whether the tools declare an
- * `outputSchema`, and which system prompt the model gets.
+ * `outputSchema`, and which system prompt the model gets. H is D (the
+ * defaults) plus `retryHint: true` (#252).
  */
 export interface Arm {
-  readonly id: 'A' | 'B' | 'C' | 'D';
+  readonly id: 'A' | 'B' | 'C' | 'D' | 'H';
   readonly outputSchema: boolean;
   readonly prompt: 'legacy' | 'v2';
+  readonly retryHint?: boolean;
 }
 export const ARMS: readonly Arm[] = [
   { id: 'A', outputSchema: false, prompt: 'legacy' },
   { id: 'B', outputSchema: true, prompt: 'legacy' },
   { id: 'C', outputSchema: false, prompt: 'v2' },
   { id: 'D', outputSchema: true, prompt: 'v2' },
+  { id: 'H', outputSchema: true, prompt: 'v2', retryHint: true },
 ];
 
 export const PROTOCOLS = ['native', 'text', 'code'] as const;
@@ -41,6 +44,16 @@ export interface Probe {
   codeSnippets: number;
   codeMs: number;
   codeErrors: number;
+  /** Fuel summed over the snippets whose executor reported it. */
+  fuelUsed: number;
+  /** Snippets that reported fuel. */
+  fuelReports: number;
+  /** Model calls the backend rejected. */
+  backendErrors: number;
+  /** Dollars booked for this run's model calls (hosted models only). */
+  costUsd: number;
+  /** Model id the backend says it served. */
+  servedModel?: string;
 }
 
 export const newProbe = (): Probe => ({
@@ -53,6 +66,10 @@ export const newProbe = (): Probe => ({
   codeSnippets: 0,
   codeMs: 0,
   codeErrors: 0,
+  fuelUsed: 0,
+  fuelReports: 0,
+  backendErrors: 0,
+  costUsd: 0,
 });
 
 export interface RunRecord {
@@ -78,6 +95,17 @@ export interface RunRecord {
   readonly codeSnippets?: number;
   readonly codeMs?: number;
   readonly codeErrors?: number;
+  /** `code` only: fuel used by all snippets; absent when any snippet did not report it. */
+  readonly fuelUsed?: number;
+  /** Seed sent with the request, when one was set. */
+  readonly seed?: number;
+  /** Hosted models only: cost at list price. */
+  readonly costUsd?: number;
+  readonly servedModel?: string;
+  /** Model calls the backend rejected (network errors, HTTP errors). */
+  readonly backendErrors?: number;
+  /** 1-minute load average of the machine when the run started. */
+  readonly load1?: number;
   readonly timedOut: boolean;
   readonly error?: string;
   /** The model's final answer (truncated), for auditing the checker. */
@@ -93,11 +121,14 @@ export interface RunOptions {
   readonly timeoutMs: number;
   readonly maxIterations: number;
   readonly temperature?: number;
+  readonly seed?: number;
   /** Ablation arm: controls the tools' outputSchema and (via deps) the code prompt. */
   readonly arm?: Arm;
 }
 
 const ANSWER_LIMIT = 400;
+/** How long a timed-out run may take to stop after its abort. */
+const ABORT_GRACE_MS = 1000;
 
 export async function runOne(
   task: BenchTask,
@@ -123,9 +154,10 @@ export async function runOne(
       reject(new Error(`timed out after ${opts.timeoutMs} ms`));
     }, opts.timeoutMs);
   });
+  let run: Promise<RunToolsResult> | undefined;
   try {
     result = await Promise.race([
-      deps.runTools(
+      (run = deps.runTools(
         protocol,
         {
           prompt: task.prompt,
@@ -133,11 +165,16 @@ export async function runOne(
           model,
           maxIterations: opts.maxIterations,
           signal: controller.signal,
-          ...(opts.temperature !== undefined && { parameters: { temperature: opts.temperature } }),
+          ...((opts.temperature !== undefined || opts.seed !== undefined) && {
+            parameters: {
+              ...(opts.temperature !== undefined && { temperature: opts.temperature }),
+              ...(opts.seed !== undefined && { seed: opts.seed }),
+            },
+          }),
         },
         probe,
         opts.arm
-      ),
+      )),
       timeout,
     ]);
   } catch (e) {
@@ -146,6 +183,15 @@ export async function runOne(
     clearTimeout(timer);
   }
   const wallMs = Date.now() - started;
+  if (timedOut && run) {
+    // Let the aborted call finish first: its cost belongs to this record, and it must not overlap the next run.
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      run.catch(() => undefined),
+      new Promise((resolve) => (grace = setTimeout(resolve, ABORT_GRACE_MS))),
+    ]);
+    clearTimeout(grace);
+  }
 
   const answer = result?.text ?? '';
   let success = false;
@@ -181,7 +227,12 @@ export async function runOne(
       codeSnippets: probe.codeSnippets,
       codeMs: probe.codeMs,
       codeErrors: probe.codeErrors,
+      ...(probe.codeSnippets > 0 && probe.fuelReports === probe.codeSnippets && { fuelUsed: probe.fuelUsed }),
     }),
+    ...(opts.seed !== undefined && { seed: opts.seed }),
+    ...(probe.costUsd > 0 && { costUsd: probe.costUsd }),
+    ...(probe.servedModel && { servedModel: probe.servedModel }),
+    ...(probe.backendErrors > 0 && { backendErrors: probe.backendErrors }),
     timedOut,
     ...(error !== undefined && { error }),
     ...(answer && { answer: answer.slice(0, ANSWER_LIMIT) }),
@@ -207,7 +258,14 @@ export function instrumentBackend(backend: BackendAdapter, probe: Probe): Backen
         return async (request: IRChatRequest, ...rest: unknown[]): Promise<IRChatResponse> => {
           probe.modelCalls += 1;
           probe.promptChars += charsOf(request.messages) + charsOf(request.tools);
-          const response = await (target.execute as (...a: unknown[]) => Promise<IRChatResponse>)(request, ...rest);
+          let response: IRChatResponse;
+          try {
+            response = await (target.execute as (...a: unknown[]) => Promise<IRChatResponse>)(request, ...rest);
+          } catch (e) {
+            probe.backendErrors += 1;
+            throw e;
+          }
+          probe.servedModel = response.metadata.provenance?.servedModel ?? probe.servedModel;
           probe.completionChars += charsOf(response.message.content);
           const usage = response.usage;
           if (usage && (usage.promptTokens > 0 || usage.completionTokens > 0)) {
@@ -225,10 +283,12 @@ export function instrumentBackend(backend: BackendAdapter, probe: Probe): Backen
 }
 
 /**
- * Wrap a code executor to count snippets, executor time and snippet errors.
- * Fuel consumed is not reported by the executor interface, so it is not recorded.
+ * Wrap a code executor to count snippets, executor time, snippet errors and
+ * the fuel the executor reports.
  */
-export function instrumentExecutor<E extends { run(code: string, options: any): Promise<{ error?: unknown }> }>(
+export function instrumentExecutor<
+  E extends { run(code: string, options: any): Promise<{ error?: unknown; fuelUsed?: number }> },
+>(
   executor: E,
   probe: Probe
 ): E {
@@ -241,6 +301,10 @@ export function instrumentExecutor<E extends { run(code: string, options: any): 
         const out = await executor.run(code, options);
         if (out.error) {
           probe.codeErrors += 1;
+        }
+        if (out.fuelUsed !== undefined) {
+          probe.fuelUsed += out.fuelUsed;
+          probe.fuelReports += 1;
         }
         return out;
       } finally {

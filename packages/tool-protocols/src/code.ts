@@ -68,6 +68,13 @@ export interface CodeRunResult {
   /** Set when the snippet called `final(answer)`. */
   final?: { answer: unknown };
   error?: { name: string; message: string; code?: string };
+  /**
+   * How much of `limits.fuel` the snippet used, in the executor's own unit.
+   * Set on failed snippets too. Absent when the executor does not measure
+   * it, or was stopped before it could report. The protocol does not read it
+   * and does not show it to the model.
+   */
+  fuelUsed?: number;
 }
 
 /**
@@ -94,8 +101,9 @@ export interface CodeProtocolOptions {
    * a line that tells the model to correct the call in a new code block
    * instead of answering in plain text (which ends the loop). `true` uses
    * {@link DEFAULT_RETRY_HINT}; a string is used as the line. The line is kept
-   * when the rest of the message is truncated. Experimental: whether it helps
-   * is not measured yet (#252).
+   * when the rest of the message is truncated. Experimental: with a 3B model it
+   * led to a corrected call in 10 of 10 runs but to no extra right answers,
+   * at about 5 times the tokens (#252).
    * @default false
    */
   retryHint?: boolean | string;
