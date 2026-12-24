@@ -109,7 +109,11 @@ describe('2026-07 provider refresh', () => {
     // 2026-09-03 refresh block below. Context window is unchanged.
     expect(flash?.capabilities?.vision).toBe(false);
     expect(flash?.contextWindow).toBe(1000000);
-    expect(flash?.pricing).toEqual({ inputPer1M: 0.44, outputPer1M: 1.32, cachedInputPer1M: 0.014 });
+    expect(flash?.pricing).toEqual({
+      inputPer1M: 0.44,
+      outputPer1M: 1.32,
+      cachedInputPer1M: 0.014,
+    });
 
     expect(getModelEntry('deepseek-v4-pro')?.pricing?.inputPer1M).toBe(1.32);
   });
@@ -328,7 +332,7 @@ describe('seed data invariants', () => {
       const { inputPer1M, cachedInputPer1M } = entry.pricing ?? {};
       if (cachedInputPer1M === undefined || inputPer1M === undefined) continue;
       expect(cachedInputPer1M, `${entry.id} caches dearer than it reads`).toBeLessThanOrEqual(
-        inputPer1M,
+        inputPer1M
       );
     }
   });
@@ -416,5 +420,33 @@ describe('o3-mini and claude-opus-4-6 are priced (#194)', () => {
   it('a dated snapshot resolves to the same entry', () => {
     expect(getModelEntry('o3-mini-2025-01-31')?.id).toBe('o3-mini');
     expect(getModelEntry('claude-opus-4-6-20260205')?.id).toBe('claude-opus-4-6');
+  });
+});
+
+describe('prefix fallback and size variants (#194)', () => {
+  it.each([
+    'gpt-4.1-lite',
+    'gpt-5.5-mini',
+    'gpt-5.5-nano-2027-01-01',
+    'claude-sonnet-4-5-mini',
+    'gemini-3.6-flash-lite',
+  ])('%s has no entry and is not matched to a larger sibling', (id) => {
+    expect(getModelEntry(id)).toBeNull();
+    expect(getModelPricingInfo(id)).toBeNull();
+  });
+
+  it('still matches snapshots, including those of a small model with its own entry', () => {
+    expect(getModelEntry('gpt-4o-2099-01-01')?.id).toBe('gpt-4o');
+    expect(getModelEntry('gpt-4o-mini-2099-01-01')?.id).toBe('gpt-4o-mini');
+    expect(getModelEntry('gpt-5.4-nano-2099-01-01')?.id).toBe('gpt-5.4-nano');
+    expect(getModelEntry('gpt-4.1-literal')?.id).toBe('gpt-4.1');
+  });
+
+  it('gpt-4o has the price it is billed at today', () => {
+    expect(getModelPricingInfo('gpt-4o')).toEqual({
+      inputPer1M: 2.5,
+      outputPer1M: 10,
+      cachedInputPer1M: 1.25,
+    });
   });
 });

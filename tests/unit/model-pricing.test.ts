@@ -58,8 +58,8 @@ describe('getModelPricing', () => {
     const pricing = getModelPricing('gpt-4o');
 
     expect(pricing).not.toBeNull();
-    expect(pricing?.input).toBe(0.005);
-    expect(pricing?.output).toBe(0.015);
+    expect(pricing?.input).toBe(0.0025);
+    expect(pricing?.output).toBe(0.01);
   });
 
   it('should return pricing for gpt-4o-mini', () => {
@@ -322,12 +322,12 @@ describe('setPricingOverride', () => {
     const originalPricing = getModelPricing('gpt-4');
     expect(originalPricing?.input).toBe(0.03);
 
-    setPricingOverride('gpt-4', { input: 0.05, output: 0.10 });
+    setPricingOverride('gpt-4', { input: 0.05, output: 0.1 });
 
     const overriddenPricing = getPricingWithOverrides('gpt-4');
 
     expect(overriddenPricing?.input).toBe(0.05);
-    expect(overriddenPricing?.output).toBe(0.10);
+    expect(overriddenPricing?.output).toBe(0.1);
   });
 
   it('should allow updating an override', () => {
@@ -399,11 +399,11 @@ describe('clearAllPricingOverrides', () => {
 
 describe('getPricingWithOverrides', () => {
   it('should return override when set', () => {
-    setPricingOverride('gpt-4', { input: 0.05, output: 0.10 });
+    setPricingOverride('gpt-4', { input: 0.05, output: 0.1 });
 
     const pricing = getPricingWithOverrides('gpt-4');
 
-    expect(pricing).toEqual({ input: 0.05, output: 0.10 });
+    expect(pricing).toEqual({ input: 0.05, output: 0.1 });
   });
 
   it('should return database pricing when no override', () => {

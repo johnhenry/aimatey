@@ -33,6 +33,13 @@ import { MODEL_REGISTRY_SEED } from './model-registry-data.js';
 /** Minimum prefix length considered meaningful for fallback matching. */
 const MIN_PREFIX_LENGTH = 6;
 
+/**
+ * A smaller size in the part of an id that a known id does not cover. Such a
+ * model is not a snapshot of its larger sibling and costs less, so the prefix
+ * fallback does not match it (#194).
+ */
+const SIZE_VARIANT = /-(?:mini|nano|lite)(?![a-z0-9])/i;
+
 /** User-registered entries; always take precedence over the seed. */
 const userEntries = new Map<string, ModelRegistryEntry>();
 
@@ -84,6 +91,10 @@ export function registerModels(entries: readonly ModelRegistryEntry[]): void {
 /**
  * Look up a model entry by id, alias, or longest-prefix fallback.
  *
+ * The fallback covers new dated snapshots of a known model. It never matches a
+ * `-mini`, `-nano` or `-lite` model to its larger sibling: without an entry of
+ * its own, such a model returns null.
+ *
  * @param modelId - Model identifier (canonical id, alias, or unknown variant)
  * @returns The best matching entry, or null when nothing plausibly matches
  */
@@ -105,7 +116,11 @@ export function getModelEntry(modelId: string): ModelRegistryEntry | null {
   let bestLength = MIN_PREFIX_LENGTH - 1;
 
   const consider = (key: string, entry: ModelRegistryEntry): void => {
-    if (key.length > bestLength && modelId.startsWith(key)) {
+    if (
+      key.length > bestLength &&
+      modelId.startsWith(key) &&
+      !SIZE_VARIANT.test(modelId.slice(key.length))
+    ) {
       best = entry;
       bestLength = key.length;
     }
