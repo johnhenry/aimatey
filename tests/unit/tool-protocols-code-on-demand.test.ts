@@ -263,6 +263,61 @@ describe('code protocol on-demand tools (#246)', () => {
   });
 });
 
+describe('on-demand mode with tool names that are not identifiers (#246)', () => {
+  const RULE = 'await tools["mail.send-now"]({...})';
+
+  it('adds the bracket rule only when a name needs it', () => {
+    const plain = fixture();
+    expect(buildOnDemandCodePrompt(plain)).not.toContain(RULE);
+
+    const dotted = { ...plain, 'github.list-issues': plain.git_list };
+    const prompt = buildOnDemandCodePrompt(dotted);
+    expect(prompt).toContain(RULE);
+    // One line, and still no tool of the caller's in the prompt.
+    expect(prompt).not.toContain('github.list-issues');
+    expect(
+      prompt
+        .split('\n')
+        .filter((line) => !line.includes(RULE))
+        .join('\n')
+    ).toBe(buildOnDemandCodePrompt(plain).replace('200 tools', '201 tools'));
+  });
+
+  it('a snippet finds such a tool and calls it with brackets, through the gate', async () => {
+    const calls: string[] = [];
+    const gated: string[] = [];
+    const tools = fixture(calls);
+    tools['github.list-issues'] = {
+      description: 'Open issues of a repository',
+      parameters: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
+      execute: ({ repo }: Record<string, unknown>) => {
+        calls.push(`github:${String(repo)}`);
+        return [];
+      },
+    } as ToolDefinition;
+    const b = backend([
+      fence("console.log(await tools.search('open issues repository'))"),
+      fence('console.log(await tools["github.list-issues"]({ repo: \'a/b\' }))'),
+      'None open.',
+    ]);
+    const r = await bridgeOf(b).runTools({
+      prompt: 'p',
+      tools,
+      protocol: codeProtocol({ executor: fakeExecutor(), onDemandThreshold: 50 }),
+      gate: (call) => {
+        gated.push(call.name);
+        return { action: 'allow' };
+      },
+    });
+    expect(system(b)).toContain(RULE);
+    const hits = JSON.parse(feedback(b, 1).replace(/^Output:\n/, '')) as { signature: string }[];
+    expect(hits[0].signature).toMatch(/"github\.list-issues"\(input: \{/);
+    expect(gated).toEqual(['github.list-issues']);
+    expect(calls).toEqual(['github:a/b']);
+    expect(r.steps[1].toolResults[0].isError).toBeFalsy();
+  });
+});
+
 describe('searchTools', () => {
   const tools = fixture();
 

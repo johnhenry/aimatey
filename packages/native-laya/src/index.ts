@@ -56,6 +56,9 @@ import type {
 } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
 import { toOnnxProviderError, type OnnxRuntimeConfig } from '@johnhenry/aimatey-native-onnx';
+import { formatState, overBudgetError, type LayaStateOptions } from './state.js';
+
+export { stateToProse, type LayaStateOptions } from './state.js';
 
 // ============================================================================
 // Laya-native wire types, verified against a real, live @receptron/laya
@@ -129,7 +132,7 @@ async function loadLaya(): Promise<any> {
 // Configuration
 // ============================================================================
 
-export interface LayaBackendConfig extends OnnxRuntimeConfig {
+export interface LayaBackendConfig extends OnnxRuntimeConfig, LayaStateOptions {
   /** Local directory holding an already-downloaded ONNX bundle; skips the HF download. */
   readonly modelDir?: string;
   /** HuggingFace repo holding the ONNX bundle. Defaults to Laya's own published repo. */
@@ -169,6 +172,8 @@ function serializedLength(value: unknown): number {
     return 0;
   }
 }
+
+const quoted = (names: readonly string[]): string => names.map((name) => `'${name}'`).join(', ');
 
 // ============================================================================
 // Laya Backend Adapter
@@ -256,10 +261,24 @@ export class LayaBackendAdapter implements BackendAdapter {
   async decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
     try {
       signal?.throwIfAborted();
+      const source = this.metadata.name;
+      const formatted = formatState(request.state, this.config.stateFormat, source);
+      const sent = { ...request, state: formatted.state };
+      if (this.config.onOverBudget === 'reject') {
+        // Checked before the load: the estimate does not need the session.
+        const over = this.overBudgetQuestions(sent);
+        if (over.length > 0) {
+          throw overBudgetError(
+            `question(s) ${quoted(over)} and the state look`,
+            this.tokenBudget,
+            source
+          );
+        }
+      }
       await this.initialize();
       signal?.throwIfAborted();
       const response = (await this.instance.systemOne(
-        request.state,
+        sent.state,
         request.questions
       )) as LayaWireResponse;
       signal?.throwIfAborted();
@@ -286,7 +305,8 @@ export class LayaBackendAdapter implements BackendAdapter {
 
       const warnings = [
         ...this.unsupportedParameterWarnings(request),
-        ...this.stateWarnings(request),
+        ...formatted.warnings,
+        ...this.stateWarnings(sent),
       ];
 
       return {
@@ -375,12 +395,14 @@ export class LayaBackendAdapter implements BackendAdapter {
    * - An object state is sent as JSON text. The model reads nested JSON
    *   poorly: in the #273 spike every `noul` came back 0.50 and every
    *   `score` mid-scale, where the same content as prose gave real answers.
-   *   Nothing is rewritten; the caller is told.
+   *   Nothing is rewritten unless `stateFormat` is `'prose'`; the caller is
+   *   told.
    * - The instructions, the options and the state of a question share one
    *   token budget (512; 1024 for the multilingual checkpoint), and the
    *   library cuts options and instructions down to fit. The session does
    *   not expose its tokenizer, so this is a length estimate that
-   *   under-counts and only fires when a question is clearly over.
+   *   under-counts and only fires when a question is clearly over. With
+   *   `onOverBudget: 'reject'` it becomes an error before the model runs.
    */
   private stateWarnings(request: IRDecisionRequest): IRWarning[] {
     const warnings: IRWarning[] = [];
@@ -398,21 +420,14 @@ export class LayaBackendAdapter implements BackendAdapter {
       });
     }
 
-    const budget = this.config.subfolder === 'multilingual' ? 1024 : 512;
-    const stateLength = serializedLength(request.state);
-    const over = Object.entries(request.questions).filter(([, question]) => {
-      const length =
-        stateLength + serializedLength(question.instructions) + serializedLength(question.criteria);
-      // About 4 characters a token for English text, fewer for JSON.
-      return length / 4 > budget;
-    });
+    const over = this.overBudgetQuestions(request);
     if (over.length > 0) {
       warnings.push({
         category: 'token-limit-exceeded',
         severity: 'warning',
         message:
-          `The state, instructions and options of ${over.map(([name]) => `'${name}'`).join(', ')} look longer than the ` +
-          `${budget}-token budget they share. @receptron/laya cuts options and instructions down to fit, ` +
+          `The state, instructions and options of ${quoted(over)} look longer than the ` +
+          `${this.tokenBudget}-token budget they share. @receptron/laya cuts options and instructions down to fit, ` +
           'so the answer may not reflect all of them. Shorten the state or the options.',
         field: 'state',
         source,
@@ -420,6 +435,26 @@ export class LayaBackendAdapter implements BackendAdapter {
     }
 
     return warnings;
+  }
+
+  /** Tokens a question's instructions, its options and the state share. */
+  private get tokenBudget(): number {
+    return this.config.subfolder === 'multilingual' ? 1024 : 512;
+  }
+
+  /** Names of the questions that are clearly over the budget, by length. */
+  private overBudgetQuestions(request: IRDecisionRequest): string[] {
+    const stateLength = serializedLength(request.state);
+    return Object.entries(request.questions)
+      .filter(([, question]) => {
+        const length =
+          stateLength +
+          serializedLength(question.instructions) +
+          serializedLength(question.criteria);
+        // About 4 characters a token for English text, fewer for JSON.
+        return length / 4 > this.tokenBudget;
+      })
+      .map(([name]) => name);
   }
 
   /**

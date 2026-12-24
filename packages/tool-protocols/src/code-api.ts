@@ -9,6 +9,8 @@ import type { ToolDefinition } from '@johnhenry/aimatey-types';
 
 type Schema = Record<string, unknown>;
 
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
 const isObject = (v: unknown): v is Schema => typeof v === 'object' && v !== null;
 
 function literal(value: unknown): string {
@@ -78,7 +80,7 @@ export function schemaToTs(schema: unknown, indent = '', depth = 0): string {
           isObject(prop) && typeof prop.description === 'string'
             ? comment(prop.description, inner)
             : '';
-        const key = /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+        const key = IDENTIFIER.test(name) ? name : JSON.stringify(name);
         return `${doc}${inner}${key}${required.has(name) ? '' : '?'}: ${schemaToTs(prop, inner, depth + 1)};`;
       });
       return `{\n${lines.join('\n')}\n${indent}}`;
@@ -105,7 +107,7 @@ export function toolSignature(name: string, def: ToolDefinition): string {
   const doc = def.description ? comment(def.description, '  ') : '';
   const params = schemaToTs(def.parameters, '  ');
   const optional = params === '{}' || !(def.parameters as Schema | undefined)?.required;
-  const key = /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+  const key = IDENTIFIER.test(name) ? name : JSON.stringify(name);
   const output = def.outputSchema ? schemaToTs(def.outputSchema, '  ') : 'unknown';
   return `${doc}  ${key}(input${optional ? '?' : ''}: ${params}): Promise<${output}>;`;
 }
@@ -184,8 +186,11 @@ export function describeTool(name: string, def: ToolDefinition): ToolSearchHit {
  * the same rules as {@link buildCodePrompt}, but instead of every tool it
  * declares only `tools.search` and `tools.describe`, and the worked example
  * starts with a search. Its length does not depend on the number of tools.
+ * When a tool name is not a JavaScript identifier (MCP names often have dots
+ * or hyphens), one more rule shows how to call it.
  */
 export function buildOnDemandCodePrompt(tools: Readonly<Record<string, ToolDefinition>>): string {
+  const quotedNames = Object.keys(tools).some((name) => !IDENTIFIER.test(name));
   return [
     'You act by writing JavaScript. To use tools, reply with exactly ONE fenced code block. To answer, reply with plain text and no code block.',
     '',
@@ -209,6 +214,11 @@ export function buildOnDemandCodePrompt(tools: Readonly<Record<string, ToolDefin
     '- Plain JavaScript only: no imports, no require, and no fetch, timers (setTimeout) or process in the sandbox.',
     '- Never guess a tool name or its arguments. Search first, read the signature, then call the tool in your NEXT reply.',
     '- Call tools as `await tools.name({...})`. Arguments and results are JSON. Use Promise.all for independent calls.',
+    ...(quotedNames
+      ? [
+          '- A signature that starts with a name in quotes, such as `"mail.send-now"(input: ...)`, is called with brackets: `await tools["mail.send-now"]({...})`.',
+        ]
+      : []),
     '- Never call final() in the same snippet as a tool call whose result you have not seen. console.log the results first, then finish in your NEXT reply.',
     '- final(answer) is optional sugar: its argument is the answer text itself, never a call written inside prose. Plain text is the normal way to answer.',
     '- A tool call can throw (denied, invalid arguments, tool failure); the error comes back to you, so read it and retry if you can.',

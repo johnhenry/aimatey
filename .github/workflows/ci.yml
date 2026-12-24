@@ -137,7 +137,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      # Structural checks only here (generated files match overrides.json, defaults exist and are
+      # Structural checks only here (generated files match overrides.json + live-snapshot.json, defaults exist and are
       # current, successors resolve). The pricingAsOf staleness limit is enforced by the weekly
       # models-refresh workflow, so an overdue refresh never blocks unrelated PRs.
       - run: node packages/aimatey-models/scripts/generate.mjs --check

@@ -45,12 +45,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   GitHub Models (free via any GitHub account), and DashScope / Alibaba Cloud Model Studio (Qwen)
 - Default model bumps across several adapters (OpenAI, Anthropic, Gemini, xAI, Moonshot,
   OpenRouter) to their current-generation flagships
+- `native-laya`: opt-in `stateFormat: 'prose'` and `onOverBudget: 'reject'` on both Laya backends, and
+  `stateToProse`. The defaults are unchanged. Prose makes Laya follow planted instructions more
+  often; see `packages/native-laya/readme.md` (#284)
+
+### Deprecated
+- `backend`: `GitHubModelsBackendAdapter` and its `github-models` subpath. GitHub retired GitHub Models
+  on 2026-07-30; the first request prints a warning and the adapter goes in the next major (#203)
 
 ### Fixed
 - `native-laya`: the `@receptron/laya` peer range accepts 0.2.x (`^0.1.2 || ^0.2.0`). With the old
   range, `npm install` beside `@receptron/laya@0.2.0` stopped with a peer conflict (#284)
 - `aimatey-utils`: the model registry prices `o3-mini` and `claude-opus-4-6`, which had no entry and
   returned no price (#194)
+- `tool-protocols`: the on-demand prompt shows how to call a tool whose name is not a JavaScript
+  identifier (#246)
+- `aimatey-models` (repository only): an offline `npm run generate` replays the last live inputs from
+  `data/live-snapshot.json` instead of dropping them, and `--check` compares exactly (#235)
 - CJS packaging: every package now writes a `dist/cjs/package.json` marker
   (`{"type":"commonjs"}`) after build, fixing `require()` resolution that broke under
   each package's root `"type":"module"`

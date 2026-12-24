@@ -15,8 +15,8 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { LayaBackendAdapter, toIRAnswer } from '@johnhenry/aimatey-native-laya';
-import { ProviderError } from '@johnhenry/aimatey-errors';
+import { LayaBackendAdapter, stateToProse, toIRAnswer } from '@johnhenry/aimatey-native-laya';
+import { ErrorCode, ProviderError, ValidationError } from '@johnhenry/aimatey-errors';
 import type { IRDecisionRequest } from '@johnhenry/aimatey-types';
 
 function makeRequest(): IRDecisionRequest {
@@ -331,5 +331,131 @@ describe('LayaBackendAdapter.decide state warnings (#284)', () => {
       questions: noulQuestions,
     });
     expect(multilingual.metadata.warnings).toBeUndefined();
+  });
+});
+
+// #284: the two opt-in options, and the default they leave alone
+describe('LayaBackendAdapter stateFormat / onOverBudget (#284)', () => {
+  const answer = () => wireResponse({ urgency: { type: 'noul', noul: 0.5 } });
+  const questions = { urgency: { type: 'noul', instructions: 'Urgent?' } } as const;
+  const nested = { npc: { role: 'guard', beliefs: [{ claim: 'the gate is shut' }] } };
+  const sentState = (backend: LayaBackendAdapter) =>
+    (backend as unknown as { instance: { systemOne: ReturnType<typeof vi.fn> } }).instance.systemOne
+      .mock.calls[0]?.[0];
+
+  it('by default, and when the defaults are spelled out, sends the same state object and the same warnings', async () => {
+    const long = { ...nested, log: 'word '.repeat(600) };
+    const request = { ...makeRequest(), state: long, questions };
+    const plain = makeBackend(answer);
+    const spelled = makeBackend(answer, { stateFormat: 'json', onOverBudget: 'warn' });
+    const a = await plain.decide(request);
+    const b = await spelled.decide(request);
+    expect(sentState(plain)).toBe(long);
+    expect(sentState(spelled)).toBe(long);
+    expect(b).toEqual(a);
+    expect(a.metadata.warnings?.map((w) => [w.category, w.severity])).toEqual([
+      ['request-advisory', 'warning'],
+      ['token-limit-exceeded', 'warning'],
+    ]);
+  });
+
+  it("'prose' sends sentences, says so, and drops the nested-JSON advice", async () => {
+    const backend = makeBackend(answer, { stateFormat: 'prose' });
+    const response = await backend.decide({ ...makeRequest(), state: nested, questions });
+    expect(sentState(backend)).toBe('npc role: guard. npc beliefs 1 claim: the gate is shut.');
+    expect(response.metadata.warnings).toEqual([
+      expect.objectContaining({
+        category: 'parameter-normalized',
+        severity: 'info',
+        field: 'state',
+        source: 'laya-backend',
+      }),
+    ]);
+  });
+
+  it("'prose' leaves a string state alone", async () => {
+    const backend = makeBackend(answer, { stateFormat: 'prose' });
+    const response = await backend.decide({ ...makeRequest(), state: '  as is ', questions });
+    expect(sentState(backend)).toBe('  as is ');
+    expect(response.metadata.warnings).toBeUndefined();
+  });
+
+  it("'reject' refuses an over-budget request without running or loading the model", async () => {
+    const backend = makeBackend(answer, { onOverBudget: 'reject' });
+    const request = { ...makeRequest(), state: 'word '.repeat(600), questions };
+    const error = await backend.decide(request).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error).toMatchObject({
+      code: ErrorCode.CONTEXT_LENGTH_EXCEEDED,
+      isRetryable: false,
+      message: expect.stringMatching(/'urgency'.*512-token/),
+    });
+    expect(sentState(backend)).toBeUndefined();
+
+    // No session at all: a load attempt would fail with a different error.
+    await expect(
+      new LayaBackendAdapter({ onOverBudget: 'reject' }).decide(request)
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("'reject' lets a request under the budget through, and uses the multilingual budget", async () => {
+    const short = makeBackend(answer, { onOverBudget: 'reject' });
+    await expect(short.decide({ ...makeRequest(), questions })).resolves.toBeDefined();
+    const multilingual = makeBackend(answer, { onOverBudget: 'reject', subfolder: 'multilingual' });
+    await expect(
+      multilingual.decide({ ...makeRequest(), state: 'word '.repeat(600), questions })
+    ).resolves.toBeDefined();
+  });
+
+  it("measures the state that is sent: prose, when 'prose' is set", async () => {
+    // Over the budget as JSON (keys, quotes, brackets), under it as prose.
+    const json = makeBackend(answer, { onOverBudget: 'reject', stateFormat: 'json' });
+    const prose = makeBackend(answer, { onOverBudget: 'reject', stateFormat: 'prose' });
+    const big = { rows: Array.from({ length: 600 }, () => 'a') };
+    expect(JSON.stringify(big).length).toBeGreaterThan(2048);
+    expect(stateToProse(big).length).toBeLessThan(2048);
+    await expect(json.decide({ ...makeRequest(), state: big, questions })).rejects.toBeInstanceOf(
+      ValidationError
+    );
+    await expect(
+      prose.decide({ ...makeRequest(), state: big, questions })
+    ).resolves.toBeDefined();
+  });
+});
+
+describe('stateToProse', () => {
+  it('writes one sentence per value, with the path in words', () => {
+    expect(
+      stateToProse({
+        npc: { displayName: 'Mara', homeURL: 'none known', trust_level: 40, armed: false, rank: null },
+        goals: ['keep the gate', 'stay awake'],
+        beliefs: [{ claim: 'The gate is shut!', confidence: 0.9 }, 'it is late'],
+      })
+    ).toBe(
+      'npc display name: Mara. npc home URL: none known. npc trust level: 40. npc armed: no. npc rank: none. ' +
+        'goals: keep the gate; stay awake. ' +
+        'beliefs 1 claim: The gate is shut! beliefs 1 confidence: 0.9. beliefs 2: it is late.'
+    );
+  });
+
+  it('says so for empty values and leaves out what JSON leaves out', () => {
+    expect(
+      stateToProse({ a: '', b: [], c: {}, d: undefined, e: () => 1, f: [undefined, 1] })
+    ).toBe('a: empty. b: none. c: none. f: none; 1.');
+    expect(stateToProse({})).toBe('none.');
+  });
+
+  it('uses toJSON, as JSON does, and copies text without escaping it', () => {
+    expect(
+      stateToProse({ at: new Date('2026-12-23T00:00:00Z'), said: 'He said "no".\nThen left' })
+    ).toBe('at: 2026-12-23T00:00:00.000Z. said: He said "no".\nThen left.');
+  });
+
+  it('writes a shared object twice and rejects one that contains itself', () => {
+    const shared = { x: 1 };
+    expect(stateToProse({ a: shared, b: shared })).toBe('a x: 1. b x: 1.');
+    const loop: Record<string, unknown> = { name: 'loop' };
+    loop.self = loop;
+    expect(() => stateToProse(loop)).toThrow(ValidationError);
   });
 });
