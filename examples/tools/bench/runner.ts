@@ -127,6 +127,8 @@ export interface RunOptions {
 }
 
 const ANSWER_LIMIT = 400;
+/** How long a timed-out run may take to stop after its abort. */
+const ABORT_GRACE_MS = 1000;
 
 export async function runOne(
   task: BenchTask,
@@ -152,9 +154,10 @@ export async function runOne(
       reject(new Error(`timed out after ${opts.timeoutMs} ms`));
     }, opts.timeoutMs);
   });
+  let run: Promise<RunToolsResult> | undefined;
   try {
     result = await Promise.race([
-      deps.runTools(
+      (run = deps.runTools(
         protocol,
         {
           prompt: task.prompt,
@@ -171,7 +174,7 @@ export async function runOne(
         },
         probe,
         opts.arm
-      ),
+      )),
       timeout,
     ]);
   } catch (e) {
@@ -180,6 +183,15 @@ export async function runOne(
     clearTimeout(timer);
   }
   const wallMs = Date.now() - started;
+  if (timedOut && run) {
+    // Let the aborted call finish first: its cost belongs to this record, and it must not overlap the next run.
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      run.catch(() => undefined),
+      new Promise((resolve) => (grace = setTimeout(resolve, ABORT_GRACE_MS))),
+    ]);
+    clearTimeout(grace);
+  }
 
   const answer = result?.text ?? '';
   let success = false;

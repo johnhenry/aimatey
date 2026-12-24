@@ -59,8 +59,11 @@ npx tsx examples/tools/bench/run.ts --provider openai --model gpt-5.4-mini --max
   discounted, so the figure can be above the invoice. A call that fails, times out or reports no
   usage keeps its full booking.
 - The ledger (`<out>.spend.json`, or `--spend-ledger <file>`) is written before and after every call
-  and continued by the next run. Point several runs at one ledger to share one cap. Do not run two
-  processes on the same ledger at once.
+  and continued by the next run. Point several runs at one ledger to share one cap, one after the
+  other. If the file is deleted, edited or written by a second process while a run uses it, the run
+  stops at its next call.
+- `--resume` compares the ledger with the spend recorded in the results file, and refuses to go on
+  when the ledger is missing or shows less.
 - A model without its own price in the registry is refused. An API error stops the benchmark
   instead of being recorded as a failed run; fix it and use `--resume`.
 

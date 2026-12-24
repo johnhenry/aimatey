@@ -22,7 +22,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { getModelEntry } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { codeProtocol, andboxExecutor, textProtocol, buildLegacyCodePrompt } from '@johnhenry/aimatey-tool-protocols';
-import { parseArgs, type BenchArgs } from './args.js';
+import { checkApiKey, parseArgs, type BenchArgs } from './args.js';
 import { toMarkdown } from './aggregate.js';
 import { instrumentBackend, instrumentExecutor, runOne, type Arm, type RunnerDeps, type RunRecord } from './runner.js';
 import { guardBackend, SpendGuard, type Ledger } from './spend.js';
@@ -58,7 +58,7 @@ function save(file: string, data: ResultsFile): void {
   renameSync(tmp, file);
 }
 
-function makeGuard(args: BenchArgs): SpendGuard | undefined {
+function makeGuard(args: BenchArgs, recorded?: Ledger): SpendGuard | undefined {
   if (args.provider === 'ollama') {
     return undefined;
   }
@@ -73,6 +73,7 @@ function makeGuard(args: BenchArgs): SpendGuard | undefined {
     price: entry.pricing,
     maxOutputTokens: args.maxOutputTokens,
     ledgerFile: args.spendLedger ?? `${args.out}.spend.json`,
+    ...(recorded && { atLeast: recorded }),
   });
 }
 
@@ -80,10 +81,7 @@ function makeBackend(args: BenchArgs): BackendAdapter {
   if (args.provider === 'ollama') {
     return new OllamaBackendAdapter({ baseURL: args.baseURL ?? 'http://localhost:11434' });
   }
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error('--provider openai needs OPENAI_API_KEY in the environment');
-  }
+  const apiKey = checkApiKey(process.env.OPENAI_API_KEY);
   return new OpenAIBackendAdapter({ apiKey, ...(args.baseURL && { baseURL: args.baseURL }) });
 }
 
@@ -171,7 +169,7 @@ async function main(): Promise<void> {
   data.meta.heavyRepeats = Math.max(data.meta.heavyRepeats, args.heavyRepeats);
   data.meta.models = [...new Set([...data.meta.models, ...args.models])];
   const done = new Set(data.runs.map((r) => `${r.model}|${r.task}|${r.protocol}|${r.arm ?? ''}|${r.repeat}`));
-  const guard = makeGuard(args);
+  const guard = makeGuard(args, data.meta.spend);
   const deps = makeDeps(args, guard);
 
   const armList: (Arm | undefined)[] = args.arms ?? [undefined];

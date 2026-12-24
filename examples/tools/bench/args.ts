@@ -31,6 +31,18 @@ export interface BenchArgs {
   spendLedger?: string;
 }
 
+/** The key as it can be sent, or an error that does not repeat it (`fetch` quotes a malformed header value in its own). */
+export function checkApiKey(value: string | undefined): string {
+  const key = value?.trim();
+  if (!key) {
+    throw new Error('--provider openai needs OPENAI_API_KEY in the environment');
+  }
+  if (/[^\x21-\x7e]/.test(key)) {
+    throw new Error('OPENAI_API_KEY holds a space, line break or non-ASCII character; it cannot be sent');
+  }
+  return key;
+}
+
 export function parseArgs(argv: readonly string[]): BenchArgs {
   const args: BenchArgs = {
     models: [],

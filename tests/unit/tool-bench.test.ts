@@ -16,7 +16,7 @@ import {
 } from '../../examples/tools/bench/tasks';
 import { ARMS, runOne, instrumentBackend, instrumentExecutor, newProbe, type RunRecord, type RunnerDeps } from '../../examples/tools/bench/runner';
 import { aggregate, toMarkdown } from '../../examples/tools/bench/aggregate';
-import { parseArgs } from '../../examples/tools/bench/args';
+import { checkApiKey, parseArgs } from '../../examples/tools/bench/args';
 
 const task = (id: string) => TASKS.find((t) => t.id === id)!;
 
@@ -199,6 +199,23 @@ describe('runOne with a scripted fake runTools', () => {
     expect(rec.success).toBe(false);
     expect(rec.error).toMatch(/timed out/);
     expect(aborted).toBe(true);
+  });
+
+  it('records the cost of the call a timeout cut off', async () => {
+    const deps: RunnerDeps = {
+      runTools: (_p, o, probe) =>
+        new Promise<RunToolsResult>((_, reject) => {
+          o.signal?.addEventListener('abort', () =>
+            setTimeout(() => {
+              probe.costUsd += 0.01;
+              reject(new Error('aborted'));
+            }, 5)
+          );
+        }),
+    };
+    const rec = await runOne(task('t1-single'), 'native', 'm', 1, deps, { ...opts, timeoutMs: 30 });
+    expect(rec).toMatchObject({ timedOut: true, costUsd: 0.01 });
+    expect(rec.error).toMatch(/timed out/);
   });
 
   it('treats a non-completed status as failure even with a right-looking answer', async () => {
@@ -410,6 +427,16 @@ describe('aggregate and table', () => {
   it('handles an empty results list', () => {
     expect(aggregate([])).toEqual([]);
     expect(() => toMarkdown([])).not.toThrow();
+  });
+});
+
+describe('checkApiKey', () => {
+  it('trims a usable key and never repeats a malformed one', () => {
+    expect(checkApiKey(' sk-fake\n')).toBe('sk-fake');
+    expect(() => checkApiKey(undefined)).toThrow(/OPENAI_API_KEY/);
+    for (const bad of ['sk-fake\nsecond', 'sk-fake\u2026', 'sk fake']) {
+      expect(() => checkApiKey(bad)).toThrow(/^OPENAI_API_KEY holds a space, line break or non-ASCII character; it cannot be sent$/);
+    }
   });
 });
 

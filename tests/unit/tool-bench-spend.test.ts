@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendAdapter, IRChatRequest, IRChatResponse } from '@johnhenry/aimatey-types';
@@ -108,6 +108,55 @@ describe('SpendGuard', () => {
     for (const capUsd of [0, -1, NaN, Infinity]) {
       expect(() => new SpendGuard({ capUsd, price, maxOutputTokens: 1 })).toThrow(/positive cap/);
     }
+  });
+
+  it.each([
+    ['no completion tokens', { promptTokens: 20 }],
+    ['zero completion tokens', { promptTokens: 20, completionTokens: 0 }],
+    ['NaN', { promptTokens: 20, completionTokens: NaN }],
+    ['strings', { promptTokens: '20', completionTokens: '5' }],
+    ['a negative count', { promptTokens: 20, completionTokens: -5 }],
+  ])('keeps the booking, and the cap, when the usage is incomplete: %s', async (_name, usage) => {
+    const guard = new SpendGuard({ capUsd: booking * 2.5, price, maxOutputTokens: 100 });
+    const execute = (): Promise<IRChatResponse> =>
+      Promise.resolve({ ...reply(), usage } as unknown as IRChatResponse);
+    await guard.call(request(), execute);
+    await guard.call(request(), execute);
+    expect(guard.ledger.spentUsd).toBeCloseTo(2 * booking, 12);
+    expect(guard.ledger).toMatchObject({ unsettledCalls: 2, promptTokens: 0, completionTokens: 0 });
+    await expect(guard.call(request(), execute)).rejects.toThrow(/spend cap/);
+  });
+
+  it('refuses a missing or reduced ledger when more is known to be spent', async () => {
+    const ledgerFile = file();
+    const options = { capUsd: 1, price, maxOutputTokens: 100, ledgerFile };
+    const first = new SpendGuard(options);
+    await first.call(request(), () => Promise.resolve(reply([20, 5])));
+    const atLeast = { ...first.ledger };
+    expect(new SpendGuard({ ...options, atLeast }).ledger.calls).toBe(1);
+    writeFileSync(ledgerFile, JSON.stringify({ ...atLeast, spentUsd: 0 }));
+    expect(() => new SpendGuard(options)).toThrow(/shows less/);
+    writeFileSync(ledgerFile, JSON.stringify({ ...atLeast, spentUsd: 0, settledUsd: 0 }));
+    expect(() => new SpendGuard({ ...options, atLeast })).toThrow(/shows less/);
+    rmSync(ledgerFile);
+    expect(() => new SpendGuard({ ...options, atLeast })).toThrow(/shows less/);
+  });
+
+  it('stops when the ledger is deleted, or used by a second guard', async () => {
+    const execute = (): Promise<IRChatResponse> => Promise.resolve(reply([20, 5]));
+    const deleted = file();
+    const guard = new SpendGuard({ capUsd: 1, price, maxOutputTokens: 100, ledgerFile: deleted });
+    await guard.call(request(), execute);
+    rmSync(deleted);
+    await expect(guard.call(request(), execute)).rejects.toThrow(/changed by something else/);
+    expect(guard.tripped).toBe(true);
+    expect(guard.ledger.calls).toBe(1);
+
+    const options = { capUsd: 1, price, maxOutputTokens: 100, ledgerFile: file() };
+    const [a, b] = [new SpendGuard(options), new SpendGuard(options)];
+    await a.call(request(), execute);
+    await expect(b.call(request(), execute)).rejects.toThrow(/changed by something else/);
+    expect(read(options.ledgerFile).calls).toBe(1);
   });
 
   it('bounds prompt tokens by bytes, not characters', () => {
