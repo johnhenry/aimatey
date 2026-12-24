@@ -65,7 +65,7 @@ Without them `andboxExecutor()` fails on first use with andbox's `ERR_ANDBOX_ENG
 
 - Every `tools.name(...)` call goes through `ctx.invoke`: unknown-tool check, argument validation, your `gate`, then `execute`. Denials and validation errors throw inside the snippet (catchable with `try/catch`), and denials count toward `maxDenials`.
 - Calls made by a snippet appear in `RunToolsStep.toolCalls` with ids `code-<iteration>-<n>`. That includes a snippet that ends in `final(answer)`: its calls and results are in the last step.
-- Snippet errors (syntax, thrown, fuel, memory, deadline) go back to the model as a readable message and use up an iteration. Output is truncated to `maxLogChars` with a `[truncated N chars]` marker.
+- Snippet errors (syntax, thrown, fuel, memory, deadline) go back to the model as a readable message and use up an iteration. Output is truncated to `maxLogChars`; a notice after the cut says that the output is incomplete and tells the model to filter or compute in code, or to print a long text in parts. The notice (about 400 characters) is not counted in the limit.
 - A fresh sandbox per snippet: nothing persists between steps.
 - `retryHint: true` (off by default, experimental) ends the feedback message with one line asking for a corrected call in a new code block whenever a tool call in the snippet failed. It is for models that answer a tool error by asking the user. Measured on `qwen2.5:3b` it led to a corrected call in 10 of 10 runs, but to no more right answers and about 5 times the tokens, so it is off by default (#252). Pass a string to use your own line.
 
