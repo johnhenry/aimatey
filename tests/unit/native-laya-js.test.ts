@@ -871,6 +871,83 @@ describe('LayaJsBackendAdapter state warnings', () => {
   });
 });
 
+describe('LayaJsBackendAdapter stateFormat / onOverBudget (#284)', () => {
+  const nested = { ticket: { subject: 'Duplicate charge', tags: ['billing', 'refund'] } };
+  const words = (n: number) => 'word '.repeat(n);
+  const rejection = (backend: LayaJsBackendAdapter, overrides: Partial<IRDecisionRequest>) =>
+    backend.decide(makeRequest(overrides)).then(
+      () => undefined,
+      (error: unknown) => error
+    );
+
+  it('by default, and when the defaults are spelled out, sends the same state object and the same warnings', async () => {
+    const state = { ...nested, log: words(600) };
+    const plain = fakeAgent();
+    const spelled = fakeAgent();
+    const a = await new LayaJsBackendAdapter({ predictor: plain }).decide(makeRequest({ state }));
+    const b = await new LayaJsBackendAdapter({
+      predictor: spelled,
+      stateFormat: 'json',
+      onOverBudget: 'warn',
+    }).decide(makeRequest({ state }));
+    expect(plain.predict.mock.calls[0]?.[0]).toBe(state);
+    expect(spelled.predict.mock.calls[0]?.[0]).toBe(state);
+    expect(b).toEqual(a);
+    expect(a.metadata.warnings?.map((w) => w.category)).toEqual([
+      'request-advisory',
+      'token-limit-exceeded',
+    ]);
+  });
+
+  it("'prose' sends sentences to prepare() and predict(), and says so", async () => {
+    const prepare = vi.fn(() => ({ items: [{ ids: [1] }] }));
+    const agent = { ...fakeAgent(), prepare };
+    const response = await new LayaJsBackendAdapter({
+      predictor: agent,
+      stateFormat: 'prose',
+    }).decide(makeRequest({ state: nested }));
+    const prose = 'ticket subject: Duplicate charge. ticket tags: billing; refund.';
+    expect(agent.predict.mock.calls[0]?.[0]).toBe(prose);
+    expect(prepare).toHaveBeenCalledWith(prose, expect.anything());
+    expect(response.metadata.warnings).toEqual([
+      expect.objectContaining({ category: 'parameter-normalized', severity: 'info' }),
+    ]);
+  });
+
+  it("'reject' refuses a request that fills an agent's budget, without predicting", async () => {
+    const agent = {
+      ...fakeAgent(),
+      config: { max_len: 300 },
+      prepare: () => ({ items: [{ ids: new Array(300).fill(1) }] }),
+    };
+    const error = await rejection(
+      new LayaJsBackendAdapter({ predictor: agent, onOverBudget: 'reject' }),
+      {}
+    );
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error).toMatchObject({
+      code: ErrorCode.CONTEXT_LENGTH_EXCEEDED,
+      message: expect.stringMatching(/300-token/),
+    });
+    expect(agent.predict).not.toHaveBeenCalled();
+  });
+
+  it("'reject' does not refuse what the multilingual checkpoint of a Router could hold", async () => {
+    const router = () =>
+      new LayaJsBackendAdapter({ predictor: fakeAgent(), routed: true, onOverBudget: 'reject' });
+    const state = words(600); // about 750 tokens
+    const response = await router().decide(makeRequest({ state }));
+    expect(response.metadata.warnings?.map((w) => w.category)).toEqual(['token-limit-exceeded']);
+    expect(
+      await rejection(router(), { state, parameters: { model: 'multilingual' } })
+    ).toBeUndefined();
+    expect(await rejection(router(), { state, parameters: { model: 'english' } })).toBeInstanceOf(
+      ValidationError
+    );
+    expect(await rejection(router(), { state: words(1200) })).toBeInstanceOf(ValidationError);
+  });
+});
+
 // ============================================================================
 // Decision backend contract
 // ============================================================================

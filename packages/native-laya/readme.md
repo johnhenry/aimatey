@@ -84,6 +84,8 @@ await backend.close();
   cuts options and instructions down to fit without saying so. A question
   that is clearly over, estimated from character count, gets a
   `token-limit-exceeded` warning that names it.
+- `stateFormat` and `onOverBudget` change how the two cases above are
+  handled; see [State options](#state-options).
 - Laya's per-answer `rl_agent` sub-object is kept under
   `response.raw.rl_agent`, keyed by question. Convai measured its
   `act_probability` as uninformative, so treat it as diagnostic.
@@ -91,6 +93,39 @@ await backend.close();
   `max(p, 1 - p)`. `@receptron/laya` 0.2.0 adds an `answer_confidence`
   (`max(p)`) to every answer; it has no IR field and is left in
   `response.raw.answers`.
+
+## State options
+
+Both backends take two options. Leave them out and nothing changes: the state
+is sent as given and problems are reported as warnings.
+
+```typescript
+const backend = new LayaBackendAdapter({
+  stateFormat: 'prose', // default 'json'
+  onOverBudget: 'reject', // default 'warn'
+});
+```
+
+- `stateFormat: 'prose'` rewrites an object or array state as short sentences
+  before the model sees it: `{ npc: { role: 'guard' }, tags: ['a', 'b'] }` is
+  sent as `npc role: guard. tags: a; b.` A string state is sent as given. The
+  rewrite is reported with an `info` warning (`parameter-normalized`).
+  `stateToProse(state)` is exported if you want to see or adjust the text.
+- `onOverBudget: 'reject'` throws a `ValidationError` with code
+  `CONTEXT_LENGTH_EXCEEDED` instead of running a request that is over the
+  token budget. The ONNX backend, and a laya-js `Router`, can only estimate the
+  length from the character count, so a request near the limit can still get
+  through and an unusual one that fits can be refused. A laya-js agent reports
+  its real token count, and a request that exactly fills the budget is refused
+  too. With a `Router`, a state that would fit the multilingual checkpoint's
+  1024 tokens is only refused when `parameters.model` names another checkpoint.
+
+**Do not use `'prose'` with text you do not trust.** In the
+[measurement for #273](https://github.com/johnhenry/aimatey/issues/273#issuecomment-7892678106),
+writing the state as prose (a hand-written paragraph, not this function's
+output) raised Laya's accuracy on clean choice questions only from 13% to 22%,
+and raised the share of planted instructions it obeyed from 10% to 65%. It
+helped more on `noul` (50% to 67%) and `score` (20% to 43%) questions.
 
 ## laya-js backend (MLX / WebGPU / CPU)
 
@@ -183,7 +218,7 @@ const routed = new LayaJsBackendAdapter({ predictor: layaRouter, routed: true })
   fill the model's token budget (512 on the English checkpoint) laya-js cuts the end of the state off
   without saying so: an agent that can report what it will send gets a `token-limit-exceeded` warning,
   and a Router (which cannot) gets one when the state is clearly longer than the budget. Neither
-  check changes the request.
+  check changes the request, unless you set the [state options](#state-options).
 - It declares the same limits as the ONNX backend (20 choice options, 10
   score levels, 512 state tokens, no images, one request at a time).
   `decisionModels` is the loaded checkpoint, or all three with a Router.

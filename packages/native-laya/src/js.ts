@@ -52,7 +52,8 @@
  *   question asked is a `ProviderError`.
  * - A nested JSON state (read poorly by Laya) gets a `request-advisory`
  *   warning, and a state that fills the token budget (so its end was cut
- *   off) a `token-limit-exceeded` warning (#284).
+ *   off) a `token-limit-exceeded` warning (#284). `stateFormat: 'prose'`
+ *   and `onOverBudget: 'reject'` opt into rewriting and refusing instead.
  * - Images, and a per-call `model`/`task`/`lang` on a single agent, cannot
  *   be honoured; they produce `capability-unsupported` /
  *   `parameter-unsupported` warnings (the Decision IR's documented
@@ -72,6 +73,9 @@ import type {
   IRWarning,
 } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode, ProviderError, ValidationError } from '@johnhenry/aimatey-errors';
+import { formatState, overBudgetError, type LayaStateOptions } from './state.js';
+
+export { stateToProse, type LayaStateOptions } from './state.js';
 
 // ============================================================================
 // laya-js types, restated structurally (see @johnhenry/laya-core's types.ts)
@@ -170,7 +174,7 @@ export type LayaJsLoader = (
 // Configuration
 // ============================================================================
 
-interface LayaJsCommonConfig {
+interface LayaJsCommonConfig extends LayaStateOptions {
   /**
    * The checkpoint's short name (`english`, `multilingual`,
    * `typed-decisions`), when the caller knows it. Used for
@@ -345,14 +349,28 @@ export class LayaJsBackendAdapter implements BackendAdapter {
 
     const questions = toLayaJsQuestions(request.questions);
     const { routeOptions, warnings } = this.routeOptionsAndWarnings(request);
-    warnings.push(...stateWarnings(request.state, questions, this.predictor as LayaJsPredictor));
+    const { state, warnings: formatWarnings } = formatState(
+      request.state,
+      this.config.stateFormat,
+      BACKEND_NAME
+    );
+    warnings.push(...formatWarnings);
+    const checked = stateWarnings(state, questions, this.predictor as LayaJsPredictor);
+    if (this.config.onOverBudget === 'reject') {
+      const over = checked.some((w) => w.category === 'token-limit-exceeded');
+      if (over && !this.mayFitRoutedCheckpoint(state, request.parameters?.model)) {
+        const budget = this.predictor?.config?.max_len ?? DEFAULT_TOKEN_BUDGET;
+        throw overBudgetError('the request is', budget, BACKEND_NAME);
+      }
+    }
+    warnings.push(...checked);
 
     let result: LayaJsPredictResult;
     try {
       const predictor = this.predictor as LayaJsPredictor;
       result = routeOptions
-        ? await predictor.predict(request.state, questions, routeOptions)
-        : await predictor.predict(request.state, questions);
+        ? await predictor.predict(state, questions, routeOptions)
+        : await predictor.predict(state, questions);
     } catch (error) {
       signal?.throwIfAborted();
       throw toTypedError(error);
@@ -477,6 +495,20 @@ export class LayaJsBackendAdapter implements BackendAdapter {
     return { warnings };
   }
 
+  /**
+   * A `Router` picks the checkpoint per call and cannot say which, and the
+   * multilingual one has twice the default budget. Unless the request names
+   * a 512-token checkpoint, a state that would fit the larger budget is not
+   * refused; it keeps its warning.
+   */
+  private mayFitRoutedCheckpoint(state: unknown, model: string | undefined): boolean {
+    return (
+      this.config.routed === true &&
+      (model === undefined || model === 'multilingual') &&
+      (serializedState(state)?.length ?? 0) / 4 <= MULTILINGUAL_TOKEN_BUDGET
+    );
+  }
+
   /** Always 0: local inference has no per-call billing. */
   estimateDecisionCost(_request: IRDecisionRequest): Promise<number | null> {
     return Promise.resolve(0);
@@ -518,6 +550,9 @@ export class LayaJsBackendAdapter implements BackendAdapter {
 /** Token budget of laya-js's English checkpoint (`max_len`), the default. */
 const DEFAULT_TOKEN_BUDGET = 512;
 
+/** Token budget of the multilingual checkpoint, the largest one. */
+const MULTILINGUAL_TOKEN_BUDGET = 1024;
+
 /** True when `value` is an object or array that holds another object or array. */
 function isNested(value: unknown): boolean {
   return (
@@ -533,7 +568,8 @@ function isNested(value: unknown): boolean {
  * - A non-string state is sent as `json.dumps(state)`. The model reads
  *   nested JSON poorly: in the spike it answered a flat 0.50 to every
  *   `noul` and mid-scale to every `score`, where the same content as prose
- *   gave real answers. Nothing is rewritten here; the caller is told.
+ *   gave real answers. Nothing is rewritten here (`stateFormat:
+ *   'prose'` does it before this check); the caller is told.
  * - The question, its options and the state share one token budget
  *   (`max_len`, 512 by default) and the end of the state is cut off when
  *   it is exceeded. A `LayaAgent` can say what it will send, so a sequence
