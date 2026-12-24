@@ -514,7 +514,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Inception Labs (Mercury)
 - Moonshot AI (Kimi)
 - SambaNova
-- GitHub Models (retired by GitHub on 2026-07-30; the adapter is kept for compatibility)
+- GitHub Models (deprecated: retired by GitHub on 2026-07-30; the adapter will be removed in the next major version)
 - Alibaba Cloud Model Studio / DashScope (Qwen)
 - OmniRoute (self-hosted gateway, 290+ providers, no API key required by default)
 
@@ -756,7 +756,7 @@ npm run lint
 ## Adding a new backend adapter
 
 The five backend adapters added in this repo's own recent history (Inception
-Labs/Mercury, Moonshot AI/Kimi, SambaNova, GitHub Models, and Alibaba Cloud
+Labs/Mercury, Moonshot AI/Kimi, SambaNova, GitHub Models (now deprecated), and Alibaba Cloud
 Model Studio/DashScope — see `CHANGELOG.md`) are the real worked examples
 this section walks through; every existing adapter in
 [`packages/backend/src/providers`](./packages/backend/src/providers)

@@ -91,7 +91,7 @@ import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';           
 @johnhenry/aimatey-backend/deepinfra
 @johnhenry/aimatey-backend/deepseek
 @johnhenry/aimatey-backend/fireworks
-@johnhenry/aimatey-backend/github-models
+@johnhenry/aimatey-backend/github-models   # deprecated: GitHub retired the service on 2026-07-30
 @johnhenry/aimatey-backend/huggingface
 @johnhenry/aimatey-backend/inception
 @johnhenry/aimatey-backend/moonshot

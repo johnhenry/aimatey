@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   OpenAIBackendAdapter,
   AnthropicBackendAdapter,
@@ -272,6 +272,33 @@ describe('Backend Adapters', () => {
       });
 
       expect(adapter).toBeDefined();
+    });
+
+    it('warns once per process that it is deprecated, on the first request and not before (#203)', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(() => Promise.resolve(new Response('gone', { status: 410 })));
+      try {
+        const adapter = new GitHubModelsBackendAdapter({ apiKey: 'test-key' });
+        adapter.fromIR(mockRequest);
+        expect(warn).not.toHaveBeenCalled();
+
+        await expect(adapter.execute(mockRequest)).rejects.toThrow();
+        await expect(adapter.execute(mockRequest)).rejects.toThrow();
+        for await (const _chunk of adapter.executeStream(mockRequest)) {
+          // drain
+        }
+        await expect(
+          new GitHubModelsBackendAdapter({ apiKey: 'other' }).execute(mockRequest)
+        ).rejects.toThrow();
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0]?.[0]).toMatch(/deprecated.*retired GitHub Models on 2026-07-30/);
+      } finally {
+        warn.mockRestore();
+        fetchMock.mockRestore();
+      }
     });
 
     it('estimateCost returns null (free via Copilot subscription tier)', async () => {

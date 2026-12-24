@@ -213,10 +213,10 @@ npx tsx examples/basic/reverse-bridge.ts
 
 ### 4. GitHub Models (`basic/github-models.ts`)
 
-Free access to OpenAI, Meta, DeepSeek, Mistral, and Microsoft models via any GitHub account.
+**Deprecated.** GitHub retired GitHub Models on 2026-07-30, so this example no longer reaches a live service. The adapter will be removed in the next major version.
 
 **What it demonstrates:**
-- Using a free, OpenAI-compatible gateway (no billing account needed)
+- Using an OpenAI-compatible gateway
 - `publisher/model-name` model IDs (e.g. `openai/gpt-4o-mini`)
 
 **Code:**

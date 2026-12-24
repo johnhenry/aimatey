@@ -2,10 +2,15 @@
  * GitHub Models Backend Adapter
  *
  * Adapts Universal IR to GitHub Models' Chat Completions API.
- * GitHub Models is OpenAI-compatible and free to any GitHub account (rate
- * limits scale with Copilot subscription tier), fronting models from OpenAI,
- * Meta, DeepSeek, Mistral, Microsoft, and Cohere.
+ * GitHub Models was OpenAI-compatible and free to any GitHub account, fronting
+ * models from OpenAI, Meta, DeepSeek, Mistral, Microsoft, and Cohere.
  *
+ * GitHub retired the service on 2026-07-30 (https://docs.github.com/en/github-models),
+ * so requests to its default URL fail. This module (the
+ * `@johnhenry/aimatey-backend/github-models` subpath) is deprecated and will
+ * be removed in the next major version.
+ *
+ * @deprecated GitHub retired GitHub Models on 2026-07-30. Use another backend.
  * @module
  */
 
@@ -111,14 +116,28 @@ export interface GitHubModelsStreamChunk {
 // GitHub Models Backend Adapter
 // ============================================================================
 
+const DEPRECATION_MESSAGE =
+  'GitHubModelsBackendAdapter is deprecated: GitHub retired GitHub Models on 2026-07-30 ' +
+  '(https://docs.github.com/en/github-models). The adapter will be removed in the next major ' +
+  'version of @johnhenry/aimatey-backend; use another backend.';
+
+let deprecationWarned = false;
+
+/** Print the deprecation once per process, on the first request. */
+function warnDeprecated(): void {
+  if (!deprecationWarned) {
+    deprecationWarned = true;
+    console.warn(DEPRECATION_MESSAGE);
+  }
+}
+
 /**
- * Backend adapter for GitHub Models' Chat Completions API.
+ * Backend adapter for GitHub Models' Chat Completions API (OpenAI-compatible,
+ * models.github.ai/inference).
  *
- * Features:
- * - Free access via any GitHub account (rate limits scale with Copilot tier)
- * - OpenAI-compatible API (models.github.ai/inference)
- * - Models from OpenAI, Meta, DeepSeek, Mistral, Microsoft, Cohere
- * - Vision model support (gpt-4o, llama-3.2-vision, etc.)
+ * @deprecated GitHub retired GitHub Models on 2026-07-30, so requests to the
+ * default URL fail. The first request prints a warning. Use another backend;
+ * this class will be removed in the next major version.
  */
 export class GitHubModelsBackendAdapter implements BackendAdapter<
   GitHubModelsRequest,
@@ -281,6 +300,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Generate embeddings via the OpenAI-compatible /embeddings endpoint.
    */
   embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    warnDeprecated();
     return executeOpenAICompatibleEmbed({
       baseURL: this.baseURL,
       headers: this.getHeaders(),
@@ -295,6 +315,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    warnDeprecated();
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = false;
@@ -338,6 +359,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    warnDeprecated();
     let sequence = 0;
     try {
       const githubRequest = this.fromIR(request);
