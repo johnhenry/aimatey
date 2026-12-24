@@ -5,9 +5,9 @@ Data-only model catalog for ai.matey consumers: which models exist, which are cu
 ```js
 import { CATALOG, recommendedModel, successorOf, isDeprecated, mergeLiveModels, limitsFor } from '@johnhenry/aimatey-models';
 
-recommendedModel('anthropic', 'default').id;   // 'claude-sonnet-5-5'
+recommendedModel('anthropic', 'default').id;   // 'claude-sonnet-5-6'
 isDeprecated('claude-sonnet-4-5-20250929');    // true
-successorOf('claude-opus-4-1-20250805');       // 'claude-opus-5-5'
+successorOf('claude-opus-4-1-20250805');       // 'claude-opus-5-6'
 limitsFor('openai', 'gpt-6.1-sol');            // { maxTools: 128, contextTokens: 1050000 }
 
 // Merge an adapter's live listModels() with the catalog

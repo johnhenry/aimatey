@@ -11,9 +11,9 @@
         "https://platform.claude.com/docs/en/about-claude/pricing"
       ],
       "recommended": {
-        "default": "claude-sonnet-5-5",
+        "default": "claude-sonnet-5-6",
         "fast": "claude-haiku-5-5",
-        "best": "claude-opus-5-5"
+        "best": "claude-opus-5-6"
       },
       "models": {
         "claude-fable-5-2": {
@@ -84,7 +84,8 @@
           "id": "claude-fable-5-1",
           "name": "Claude Fable 5.1",
           "family": "claude-fable",
-          "status": "current",
+          "status": "legacy",
+          "successor": "claude-fable-5-2",
           "contextWindow": 1000000,
           "maxOutputTokens": 128000,
           "pricing": {
@@ -94,7 +95,7 @@
           },
           "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-01",
-          "notes": "Most capable; for demanding reasoning and long-horizon agentic work.",
+          "notes": "For demanding reasoning and long-horizon agentic work.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -106,7 +107,8 @@
           "id": "claude-opus-5-5",
           "name": "Claude Opus 5.5",
           "family": "claude-opus",
-          "status": "current",
+          "status": "legacy",
+          "successor": "claude-opus-5-6",
           "contextWindow": 1000000,
           "maxOutputTokens": 128000,
           "pricing": {
@@ -127,7 +129,8 @@
           "id": "claude-sonnet-5-5",
           "name": "Claude Sonnet 5.5",
           "family": "claude-sonnet",
-          "status": "current",
+          "status": "legacy",
+          "successor": "claude-sonnet-5-6",
           "contextWindow": 1000000,
           "maxOutputTokens": 128000,
           "pricing": {
