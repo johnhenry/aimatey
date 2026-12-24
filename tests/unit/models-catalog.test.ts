@@ -2,7 +2,9 @@
  * @johnhenry/aimatey-models: helpers, generator core and checks.
  */
 import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CATALOG,
@@ -21,10 +23,11 @@ import {
   checkCatalog,
   fromOpenRouter,
   statusFromDates,
-  liveExtensionMismatches,
+  liveSnapshot,
 } from '../../packages/aimatey-models/scripts/lib.mjs';
 import overrides from '../../packages/aimatey-models/data/overrides.json';
 import catalogJson from '../../packages/aimatey-models/data/catalog.json';
+import snapshotJson from '../../packages/aimatey-models/data/live-snapshot.json';
 
 const NOW = Date.parse('2026-10-20T12:00:00Z');
 
@@ -33,11 +36,15 @@ describe('shipped catalog', () => {
     expect(CATALOG).toEqual(catalogJson);
   });
 
-  it('is what the generator produces from overrides.json, plus only live-derived data', () => {
-    // A --live refresh adds live-sourced models and OpenRouter gap-fills that an offline build
-    // cannot reproduce; everything that comes from overrides.json must still match exactly.
-    const { catalog } = buildCatalog({ overrides, now: Date.parse(catalogJson.generatedOn) });
-    expect(liveExtensionMismatches(catalog, catalogJson)).toEqual([]);
+  it('is what the generator produces from overrides.json and live-snapshot.json (#235)', () => {
+    const { catalog } = buildCatalog({
+      overrides,
+      live: snapshotJson.live,
+      openrouter: snapshotJson.openrouter,
+      now: Date.parse(snapshotJson.fetchedOn),
+    });
+    // As text: key order counts too.
+    expect(JSON.stringify(catalog, null, 2)).toBe(JSON.stringify(catalogJson, null, 2));
   });
 
   it('recommends the Claude 5 family for Anthropic', () => {
@@ -514,7 +521,7 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
   });
 });
 
-describe('liveExtensionMismatches (generate --check offline)', () => {
+describe('live snapshot (#235)', () => {
   const ov = {
     providers: {
       deepseek: {
@@ -526,48 +533,179 @@ describe('liveExtensionMismatches (generate --check offline)', () => {
       },
     },
   };
-  const offline = () => buildCatalog({ overrides: ov, now: NOW }).catalog;
-  const live = () =>
-    buildCatalog({
-      overrides: ov,
-      now: NOW,
-      live: { deepseek: [{ id: 'a-1' }, { id: 'a-new', name: 'New' }] },
+  const inputs = {
+    live: {
+      deepseek: [
+        { id: 'a-1', name: 'A1', extra: 'dropped' },
+        { id: 'a-new', name: 'New' },
+        { id: 'a-unnamed', name: undefined },
+      ],
+    },
+    openrouter: [
+      { id: 'other/z-9', context_length: 5, description: 'not in the catalog' },
+      {
+        id: 'deepseek/a-new',
+        context_length: 700,
+        top_provider: { context_length: null },
+        supported_parameters: [],
+        architecture: { input_modalities: ['text'] },
+        pricing: { prompt: '0', completion: '0' },
+      },
+      {
+        id: 'deepseek/a-1',
+        description: 'dropped',
+        context_length: 9999,
+        top_provider: { context_length: 1000, max_completion_tokens: 500, is_moderated: false },
+        supported_parameters: ['seed', 'response_format', 'tools'],
+        architecture: { input_modalities: ['text', 'image'], tokenizer: 'x' },
+        pricing: { prompt: '0.000001', completion: '0.000002', input_cache_read: '0.0000001' },
+      },
+      { id: 'deepseek/a-1:free', context_length: 1 },
+    ],
+  };
+
+  it('holds only the used fields of the entries the catalog has a model for, in a stable order', () => {
+    const snapshot = liveSnapshot({ overrides: ov, ...inputs, now: NOW });
+    expect(snapshot).toEqual({
+      fetchedOn: '2026-10-20',
+      live: {
+        deepseek: [{ id: 'a-1', name: 'A1' }, { id: 'a-new', name: 'New' }, { id: 'a-unnamed' }],
+      },
       openrouter: [
         {
           id: 'deepseek/a-1',
-          context_length: 1000,
-          top_provider: { max_completion_tokens: 500 },
+          top_provider: { context_length: 1000, max_completion_tokens: 500 },
           supported_parameters: ['tools', 'response_format'],
-          architecture: { input_modalities: ['text', 'image'] },
-          pricing: { prompt: '0.000001', completion: '0.000002' },
+          architecture: { input_modalities: ['image'] },
+          pricing: { prompt: '0.000001', completion: '0.000002', input_cache_read: '0.0000001' },
+        },
+        {
+          id: 'deepseek/a-new',
+          context_length: 700,
+          supported_parameters: [],
+          architecture: { input_modalities: [] },
+          pricing: { prompt: '0', completion: '0' },
         },
       ],
-    }).catalog;
-
-  it('accepts the overrides-only build itself', () => {
-    expect(liveExtensionMismatches(offline(), offline())).toEqual([]);
+    });
   });
 
-  it('accepts a live refresh that only adds live-sourced models and gap-fills', () => {
-    const l = live();
-    expect(l.providers.deepseek.models['a-1'].contextWindow).toBe(1000);
-    expect(l.providers.deepseek.models['a-new'].source).toBe('live');
-    expect(liveExtensionMismatches(offline(), l)).toEqual([]);
+  it('builds the same catalog and report as the full live inputs', () => {
+    const full = buildCatalog({ overrides: ov, ...inputs, now: NOW });
+    const snapshot = liveSnapshot({ overrides: ov, ...inputs, now: NOW });
+    const replayed = buildCatalog({
+      overrides: ov,
+      ...JSON.parse(JSON.stringify(snapshot)),
+      now: Date.parse(snapshot.fetchedOn),
+    });
+    expect(JSON.stringify(replayed)).toBe(JSON.stringify(full));
+    expect(full.catalog.providers.deepseek.models['a-1'].pricingSource).toBe('openrouter');
+    expect(full.catalog.providers.deepseek.models['a-new'].source).toBe('live');
+  });
+});
+
+describe('generate.mjs (#235)', () => {
+  const pkg = join(import.meta.dirname, '../../packages/aimatey-models');
+  const FILES = ['data/catalog.json', 'data/live-snapshot.json', 'src/catalog-data.ts'];
+
+  /** Run `body` on a copy of the package, so the working tree is never written. */
+  function withCopy(
+    body: (tools: {
+      generate: (...args: string[]) => string;
+      read: (file: string) => string;
+      write: (file: string, text: string) => void;
+    }) => void
+  ): void {
+    const dir = mkdtempSync(join(tmpdir(), 'aimatey-models-'));
+    try {
+      for (const sub of ['data', 'scripts', 'src', 'package.json'])
+        cpSync(join(pkg, sub), join(dir, sub), { recursive: true });
+      // Any network use fails unless a test answers it.
+      writeFileSync(
+        join(dir, 'fetch.mjs'),
+        `globalThis.fetch = async (url) => {
+          if (!process.env.FAKE_OPENROUTER) throw new Error('network used: ' + url);
+          return new Response(process.env.FAKE_OPENROUTER);
+        };`
+      );
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !name.endsWith('_API_KEY'))
+      );
+      body({
+        generate: (...args) =>
+          execFileSync(
+            process.execPath,
+            ['--import', join(dir, 'fetch.mjs'), join(dir, 'scripts/generate.mjs'), ...args],
+            {
+              encoding: 'utf8',
+              stdio: 'pipe',
+              env: {
+                ...env,
+                ...(args.includes('--live') && {
+                  FAKE_OPENROUTER: JSON.stringify({
+                    data: [
+                      {
+                        id: 'anthropic/claude-fable-5',
+                        top_provider: { max_completion_tokens: 4321 },
+                        supported_parameters: ['tools'],
+                        description: 'x',
+                      },
+                      { id: 'nobody/unknown', context_length: 1 },
+                    ],
+                  }),
+                }),
+              },
+            }
+          ),
+        read: (file) => readFileSync(join(dir, file), 'utf8'),
+        write: (file, text) => writeFileSync(join(dir, file), text),
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('offline, is a no-op on the committed tree, and --check passes', () => {
+    withCopy(({ generate, read }) => {
+      generate('--check');
+      expect(generate()).toContain('No changes.');
+      for (const file of FILES) expect(read(file)).toBe(readFileSync(join(pkg, file), 'utf8'));
+    });
   });
 
-  it('rejects a catalog that disagrees with overrides', () => {
-    const l = live();
-    l.providers.deepseek.models['a-1'].name = 'Edited by hand';
-    l.providers.deepseek.models['a-1'].capabilities.tools = false;
-    l.providers.deepseek.recommended = { default: 'a-new' };
-    delete l.providers.deepseek.models['a-1'].status;
-    l.providers.deepseek.models.ghost = { id: 'ghost', name: 'Ghost', status: 'current' };
-    expect(liveExtensionMismatches(offline(), l)).toEqual([
-      'deepseek: provider fields differ',
-      'deepseek/a-1.name differs',
-      'deepseek/a-1.status differs',
-      'deepseek/a-1.capabilities.tools differs',
-      'deepseek/ghost: not in overrides and not live-sourced',
-    ]);
+  it('--check fails when live-derived data is missing, or a generated file was edited', () => {
+    withCopy(({ generate, read, write }) => {
+      const committed = read('data/catalog.json');
+      const catalog = JSON.parse(committed);
+      delete catalog.providers.anthropic.models['claude-fable-5'].maxOutputTokens;
+      write('data/catalog.json', JSON.stringify(catalog, null, 2) + '\n');
+      expect(() => generate('--check')).toThrow(/catalog\.json is not what generate produces/);
+
+      write('data/catalog.json', committed);
+      generate('--check');
+      write('src/catalog-data.ts', read('src/catalog-data.ts') + '\n');
+      expect(() => generate('--check')).toThrow(/catalog-data\.ts is not what generate produces/);
+    });
+  });
+
+  it('--live writes the snapshot, and an offline run after it reproduces the catalog', () => {
+    withCopy(({ generate, read }) => {
+      generate('--live');
+      const after = FILES.map(read);
+      const snapshot = JSON.parse(read('data/live-snapshot.json'));
+      expect(snapshot.openrouter).toEqual([
+        {
+          id: 'anthropic/claude-fable-5',
+          top_provider: { max_completion_tokens: 4321 },
+          supported_parameters: ['tools'],
+        },
+      ]);
+      const models = JSON.parse(read('data/catalog.json')).providers.anthropic.models;
+      expect(models['claude-fable-5'].maxOutputTokens).toBe(4321);
+
+      generate('--check');
+      generate();
+      expect(FILES.map(read)).toEqual(after);
+    });
   });
 });

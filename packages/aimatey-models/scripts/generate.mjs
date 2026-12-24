@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // Regenerates data/catalog.json and src/catalog-data.ts.
-//   node scripts/generate.mjs            offline: overrides only (no network)
+//   node scripts/generate.mjs            offline: overrides plus data/live-snapshot.json, the
+//                                        inputs of the last --live run (no network)
 //   node scripts/generate.mjs --live     also fetch provider list-models endpoints
 //                                        (keys from env; providers without a key are skipped)
-//                                        and OpenRouter's public /api/v1/models
+//                                        and OpenRouter's public /api/v1/models, and rewrite
+//                                        data/live-snapshot.json
 //   --diff-out <file>   write the readable PR diff (markdown) there
-//   --check             exit 1 if the committed files are not what generate produces: offline,
-//                       catalog.json must equal the overrides-only build plus only the fields a
-//                       --live run adds (live-sourced models, OpenRouter gap-fills), and
-//                       catalog-data.ts must be exactly catalog.json rendered as TS
+//   --check             exit 1 if catalog.json or catalog-data.ts is not byte for byte what
+//                       generate produces from the committed overrides and snapshot (with --live:
+//                       from a fresh fetch); writes nothing
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   buildCatalog,
   diffCatalogs,
   formatDiffMarkdown,
-  liveExtensionMismatches,
+  liveSnapshot,
   stripModelsPrefix,
 } from './lib.mjs';
 
@@ -116,15 +117,15 @@ async function main() {
   } catch {
     /* first run */
   }
-  const extra = flag('--live') ? await fetchLive() : { live: {}, openrouter: [] };
-  // Offline runs must be deterministic: reuse the previous run's date unless regenerating live.
-  const prevDate = Date.parse(previous?.generatedOn);
-  const now = flag('--live') || Number.isNaN(prevDate) ? Date.now() : prevDate;
+  // Both modes build from the snapshot, so replaying it offline gives what the live run gave.
+  const snapshot = flag('--live')
+    ? liveSnapshot({ overrides, ...(await fetchLive()) })
+    : JSON.parse(readFileSync(`${root}data/live-snapshot.json`, 'utf8'));
   const { catalog, report } = buildCatalog({
     overrides,
-    live: extra.live,
-    openrouter: extra.openrouter,
-    now,
+    live: snapshot.live,
+    openrouter: snapshot.openrouter,
+    now: Date.parse(snapshot.fetchedOn),
   });
   const json = JSON.stringify(catalog, null, 2) + '\n';
   const ts = toTs(catalog);
@@ -136,20 +137,13 @@ async function main() {
         return undefined;
       }
     };
-    let problems;
-    if (flag('--live')) {
-      problems =
-        read('data/catalog.json') === json ? [] : ['catalog.json differs from a live build'];
-    } else {
-      // Offline we cannot reproduce the live inputs, so a committed --live refresh is accepted as
-      // long as it only adds live-derived data on top of the overrides-only build.
-      problems = previous
-        ? liveExtensionMismatches(catalog, previous)
-        : ['data/catalog.json missing or unreadable'];
+    const problems = [];
+    if (read('data/catalog.json') !== json) {
+      problems.push('data/catalog.json is not what generate produces');
+      problems.push(...formatDiffMarkdown(diffCatalogs(previous, catalog)).trim().split('\n'));
     }
-    const committedTs = previous ? toTs(previous) : ts;
-    if (read('src/catalog-data.ts') !== committedTs)
-      problems.push('src/catalog-data.ts differs from catalog.json');
+    if (read('src/catalog-data.ts') !== ts)
+      problems.push('src/catalog-data.ts is not what generate produces');
     if (problems.length) {
       console.error(
         'catalog.json / catalog-data.ts are out of date: run `npm run generate -w @johnhenry/aimatey-models`\n  ' +
@@ -159,6 +153,8 @@ async function main() {
     }
     return;
   }
+  if (flag('--live'))
+    writeFileSync(`${root}data/live-snapshot.json`, JSON.stringify(snapshot, null, 2) + '\n');
   writeFileSync(`${root}data/catalog.json`, json);
   writeFileSync(`${root}src/catalog-data.ts`, ts);
   const md = formatDiffMarkdown(

@@ -71,6 +71,61 @@ function orEntryFor(index, providerId, modelId) {
   return prefix ? index.get(norm(`${prefix}/${modelId}`)) : undefined;
 }
 
+/** The fields of an OpenRouter entry that fromOpenRouter() and the index read; nothing else. */
+function reduceOpenRouterEntry(e) {
+  const out = { id: e.id };
+  const top = {};
+  if (e.top_provider?.context_length) top.context_length = e.top_provider.context_length;
+  else if (e.context_length) out.context_length = e.context_length;
+  if (e.top_provider?.max_completion_tokens)
+    top.max_completion_tokens = e.top_provider.max_completion_tokens;
+  if (Object.keys(top).length) out.top_provider = top;
+  if (Array.isArray(e.supported_parameters))
+    out.supported_parameters = ['tools', 'response_format'].filter((x) =>
+      e.supported_parameters.includes(x)
+    );
+  if (Array.isArray(e.architecture?.input_modalities))
+    out.architecture = {
+      input_modalities: e.architecture.input_modalities.filter((x) => x === 'image'),
+    };
+  const pricing = {};
+  for (const k of ['prompt', 'completion', 'input_cache_read'])
+    if (e.pricing?.[k] != null) pricing[k] = e.pricing[k];
+  if (Object.keys(pricing).length) out.pricing = pricing;
+  return out;
+}
+
+/**
+ * What a `--live` run fetched, cut down to what buildCatalog() uses: the id and name of each live
+ * model, and the used fields of each OpenRouter entry that belongs to a model in the overrides or
+ * the live lists. generate.mjs commits this as data/live-snapshot.json and builds from it in both
+ * modes, so an offline run reproduces the last live run exactly.
+ * @param {{overrides:object, live?:Record<string,{id:string,name?:string}[]>, openrouter?:object[], now?:number}} input
+ */
+export function liveSnapshot({ overrides, live = {}, openrouter = [], now = Date.now() }) {
+  const orIndex = indexOpenRouter(openrouter);
+  const used = new Map();
+  for (const [pid, p] of Object.entries(overrides.providers)) {
+    const ids = [...Object.keys(p.models ?? {}), ...(live[pid] ?? []).map((l) => l.id)];
+    for (const id of ids) {
+      const e = orEntryFor(orIndex, pid, stripModelsPrefix(id));
+      if (e) used.set(e.id, e);
+    }
+  }
+  return {
+    fetchedOn: isoDate(now),
+    live: Object.fromEntries(
+      Object.entries(live).map(([pid, list]) => [
+        pid,
+        list.map((l) => ({ id: l.id, ...(l.name && { name: l.name }) })),
+      ])
+    ),
+    openrouter: [...used.values()]
+      .map(reduceOpenRouterEntry)
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  };
+}
+
 const pctDiff = (a, b) => (a === 0 && b === 0 ? 0 : Math.abs(a - b) / Math.max(a, b));
 
 /**
@@ -162,62 +217,6 @@ export function buildCatalog({ overrides, live = {}, openrouter = [], now = Date
     providers[pid] = out;
   }
   return { catalog: { schemaVersion: 1, generatedOn: today, providers }, report };
-}
-
-/** Model fields a `--live` run may add on top of what overrides alone produce. */
-const LIVE_MODEL_FIELDS = new Set([
-  'contextWindow',
-  'maxOutputTokens',
-  'capabilities',
-  'pricing',
-  'pricingAsOf',
-  'pricingSource',
-]);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/**
- * Is `committed` what `offline` (buildCatalog from overrides only, same date) becomes after a
- * `--live` run? Every override-derived value must be present and unchanged; the only extras
- * allowed are live-sourced models (`source: 'live'`) and the gap-fill fields above (an added
- * capability key, OpenRouter context/output limits, OpenRouter pricing). Returns mismatches.
- */
-export function liveExtensionMismatches(offline, committed) {
-  const out = [];
-  const { providers: op, ...otop } = offline;
-  const { providers: cp = {}, ...ctop } = committed ?? {};
-  if (!same(otop, ctop)) out.push('top-level fields differ');
-  for (const pid of new Set([...Object.keys(op), ...Object.keys(cp)])) {
-    const o = op[pid],
-      c = cp[pid];
-    if (!o || !c) {
-      out.push(`${pid}: provider ${o ? 'missing from catalog' : 'not in overrides'}`);
-      continue;
-    }
-    const { models: om, ...orest } = o;
-    const { models: cm = {}, ...crest } = c;
-    if (!same(orest, crest)) out.push(`${pid}: provider fields differ`);
-    for (const id of new Set([...Object.keys(om), ...Object.keys(cm)])) {
-      const a = om[id],
-        b = cm[id];
-      if (!a) {
-        if (b.source !== 'live') out.push(`${pid}/${id}: not in overrides and not live-sourced`);
-        continue;
-      }
-      if (!b) {
-        out.push(`${pid}/${id}: missing from catalog`);
-        continue;
-      }
-      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-        if (!(k in a)) {
-          if (!LIVE_MODEL_FIELDS.has(k)) out.push(`${pid}/${id}.${k}: unexpected field`);
-        } else if (k === 'capabilities' && b.capabilities) {
-          for (const [ck, cv] of Object.entries(a.capabilities))
-            if (b.capabilities[ck] !== cv) out.push(`${pid}/${id}.capabilities.${ck} differs`);
-        } else if (!same(a[k], b[k])) out.push(`${pid}/${id}.${k} differs`);
-      }
-    }
-  }
-  return out;
 }
 
 const flat = (c) => {

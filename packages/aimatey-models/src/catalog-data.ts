@@ -95,6 +95,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 0.25
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-01",
           "notes": "Most capable; for demanding reasoning and long-horizon agentic work.",
           "capabilities": {
@@ -102,8 +103,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-opus-5-5": {
           "id": "claude-opus-5-5",
@@ -117,14 +117,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-22",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-sonnet-5-5": {
           "id": "claude-sonnet-5-5",
@@ -138,14 +138,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
+          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-28",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-haiku-5-5": {
           "id": "claude-haiku-5-5",
@@ -159,6 +159,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Prompts over 100,000 tokens bill at 0.50 / 2.50 (cached 0.05).",
           "retiresNoSoonerThan": "2027-10-07",
           "capabilities": {
@@ -166,8 +167,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "claude-fable-5": {
           "id": "claude-fable-5",
@@ -675,6 +675,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 1
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Flagship for complex reasoning.",
           "capabilities": {
             "tools": true,
@@ -682,8 +683,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6.1-sol": {
           "id": "gpt-6.1-sol",
@@ -697,6 +697,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Near-Astra performance at lower cost.",
           "capabilities": {
             "tools": true,
@@ -704,8 +705,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6-luna": {
           "id": "gpt-6-luna",
@@ -719,6 +719,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
+          "pricingAsOf": "2026-12-06",
           "notes": "Most efficient; the documented replacement for gpt-4o-mini / gpt-4.1.",
           "capabilities": {
             "tools": true,
@@ -726,8 +727,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true,
             "maxTools": 128
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "gpt-6-sol": {
           "id": "gpt-6-sol",
@@ -1344,6 +1344,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Doubles on 2027-01-01 (1.50 / 7.50 / 0.15).",
           "pricingEffectiveUntil": "2026-12-31",
           "capabilities": {
@@ -1352,7 +1353,6 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1367,6 +1367,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2026-12-06",
           "pricingNote": "Doubles on 2027-01-01.",
           "pricingEffectiveUntil": "2026-12-31",
           "capabilities": {
@@ -1375,7 +1376,6 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1389,13 +1389,13 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2.5,
             "cachedInputPer1M": 0.03
           },
+          "pricingAsOf": "2026-12-06",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-06",
           "contextWindow": 1048576,
           "maxOutputTokens": 65536
         },
@@ -1873,13 +1873,13 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.96,
             "cachedInputPer1M": 0.044
           },
+          "pricingAsOf": "2026-12-06",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": false,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-06"
+          }
         },
         "deepseek-v4-flash": {
           "id": "deepseek-v4-flash",

@@ -3,7 +3,8 @@ name: Refresh model catalog
 # Weekly + manual. Regenerates packages/aimatey-models from provider list-models
 # endpoints (repo secrets; providers without a secret are skipped), OpenRouter's
 # public /api/v1/models and data/overrides.json, then opens a PR with a readable
-# diff. This is NOT a publish workflow: the PR is merged by a person and ships
+# diff. The run also rewrites data/live-snapshot.json, which offline generate
+# runs replay, so it has to be committed with the catalog. This is NOT a publish workflow: the PR is merged by a person and ships
 # through the normal release.yml (Changesets) flow.
 
 on:

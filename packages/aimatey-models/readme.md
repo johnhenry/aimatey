@@ -37,12 +37,13 @@ The raw JSON is exported as `@johnhenry/aimatey-models/catalog.json` for consume
 ## How the data is maintained
 
 - `data/overrides.json` is the hand-maintained source of truth (status, successors, defaults, capabilities, prices, and the doc URLs each provider was verified against). Update it, bump `verifiedOn` / `pricingAsOf`, then `npm run generate -w @johnhenry/aimatey-models`.
+- `data/live-snapshot.json` is what the last live run fetched, cut down to the fields the generator uses. `npm run generate` replays it, so editing `overrides.json` and regenerating offline keeps the live-derived values. Only a `--live` run writes it; a model added to `overrides.json` gets its OpenRouter gap-fills at the next one.
 - `scripts/generate.mjs --live` layers provider list-models endpoints (API keys from env: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `MOONSHOT_API_KEY`, `GROQ_API_KEY`, `TOGETHER_API_KEY`; providers without a key are skipped) and OpenRouter's public `/api/v1/models` underneath the overrides. Overrides always win. New live models are added as `current` and listed for review; OpenRouter only fills gaps (context, output limit, capabilities, and pricing for current models, marked `pricingSource: "openrouter"`); price drift against OpenRouter is reported, never applied.
 - `.github/workflows/models-refresh.yml` runs this weekly and on dispatch, runs the checks, and opens a PR whose body is the readable diff (added, removed, status, price and default changes).
 - Merging to main publishes through the repo's normal Changesets flow. Nothing publishes by hand.
 
 ## Checks
 
-`npm run check -w @johnhenry/aimatey-models` fails on: a recommended id missing from the catalog or not `current`; a provider with current models but no default; a current model whose `pricingAsOf` is older than 60 days (`--max-age`); an expired `pricingEffectiveUntil`; a dangling `successor`. With `--live` it also fails if a recommended default is absent from the provider's live list (keyed providers only). `npm run check:fresh` fails if `catalog.json` / `src/catalog-data.ts` do not match `overrides.json`.
+`npm run check -w @johnhenry/aimatey-models` fails on: a recommended id missing from the catalog or not `current`; a provider with current models but no default; a current model whose `pricingAsOf` is older than 60 days (`--max-age`); an expired `pricingEffectiveUntil`; a dangling `successor`. With `--live` it also fails if a recommended default is absent from the provider's live list (keyed providers only). `npm run check:fresh` fails if `catalog.json` or `src/catalog-data.ts` is not byte for byte what `overrides.json` and `live-snapshot.json` produce.
 
 Prices are estimates from public provider pages on `pricingAsOf`; tiered or scheduled changes are described in `pricingNote`.
