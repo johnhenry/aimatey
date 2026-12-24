@@ -39,6 +39,9 @@ import {
   buildToolsUnsupportedWarning,
   estimateTokens,
   streamErrorDetails,
+  readOpenAICompatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 
@@ -419,72 +422,62 @@ export class CloudflareBackendAdapter implements BackendAdapter<
         },
       };
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (!line.trim() || !line.startsWith('data: ')) {
-              continue;
-            }
-
-            const data = line.slice(6).trim();
-            if (data === '[DONE]') {
-              continue;
-            }
-
-            try {
-              const chunk = JSON.parse(data) as CloudflareStreamChunk;
-              const delta = chunk.choices[0]?.delta?.content;
-
-              if (delta) {
-                contentBuffer += delta;
-
-                const contentChunk: IRStreamChunk = {
-                  type: 'content',
-                  sequence: sequence++,
-                  delta: delta,
-                  role: 'assistant',
-                };
-
-                if (includeBoth) {
-                  (contentChunk as any).accumulated = contentBuffer;
-                }
-
-                yield contentChunk;
-              }
-
-              if (chunk.choices[0]?.finish_reason) {
-                const finishReasonMap: Record<string, FinishReason> = {
-                  stop: 'stop',
-                  length: 'length',
-                };
-
-                yield {
-                  type: 'done',
-                  sequence: sequence++,
-                  finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
-                  message: { role: 'assistant', content: contentBuffer },
-                };
-              }
-            } catch (parseError) {
-              console.warn('Failed to parse SSE chunk:', data, parseError);
-            }
-          }
+      // Frame parsing, in-stream error events and malformed frames are handled
+      // by the shared reader, so a failed or cut-off stream ends in an `error`
+      // chunk instead of looking complete (#197).
+      let doneYielded = false;
+      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          continue;
         }
-      } finally {
-        reader.releaseLock();
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
+          return;
+        }
+
+        const chunk = event.value as CloudflareStreamChunk;
+        const choice = chunk.choices?.[0];
+        const delta = choice?.delta?.content;
+
+        if (delta) {
+          contentBuffer += delta;
+
+          const contentChunk: IRStreamChunk = {
+            type: 'content',
+            sequence: sequence++,
+            delta: delta,
+            role: 'assistant',
+          };
+
+          if (includeBoth) {
+            (contentChunk as any).accumulated = contentBuffer;
+          }
+
+          yield contentChunk;
+        }
+
+        if (choice?.finish_reason && !doneYielded) {
+          doneYielded = true;
+          const finishReasonMap: Record<string, FinishReason> = {
+            stop: 'stop',
+            length: 'length',
+          };
+
+          yield {
+            type: 'done',
+            sequence: sequence++,
+            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            message: { role: 'assistant', content: contentBuffer },
+          };
+        }
+      }
+
+      // The body ended without a finish_reason: the connection was cut short.
+      if (!doneYielded) {
+        yield streamFailureChunk(
+          streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+          sequence++
+        );
       }
     } catch (error) {
       yield {

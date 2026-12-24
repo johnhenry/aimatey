@@ -45,6 +45,9 @@ import {
   ToolCallAssembler,
   type OpenAICompatToolFields,
   streamErrorDetails,
+  readOpenAICompatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
@@ -269,41 +272,24 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         });
       }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
       let contentBuffer = '';
       let finishReason: string | null = null;
       let usage: NonNullable<IRChatResponse['usage']> | undefined;
       const toolAssembler = new ToolCallAssembler();
 
-      const handleLine = function* (line: string): Generator<IRStreamChunk, void, undefined> {
-        if (!line.startsWith('data:')) {
+      // Frame parsing, in-stream error events and malformed frames are handled
+      // by the shared reader, so a failed or cut-off stream ends in an `error`
+      // chunk instead of looking complete (#197).
+      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          continue;
+        }
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
           return;
         }
-        const data = line.slice(5).trim();
-        if (!data || data === '[DONE]') {
-          return;
-        }
-        let chunk: any;
-        try {
-          chunk = JSON.parse(data);
-        } catch {
-          throw new StreamError({
-            code: ErrorCode.STREAM_ERROR,
-            message: `Malformed Hugging Face stream event: ${data.slice(0, 200)}`,
-            provenance: { backend: 'huggingface-backend' },
-          });
-        }
-        if (chunk.error) {
-          const detail =
-            typeof chunk.error === 'string' ? chunk.error : (chunk.error.message ?? 'stream error');
-          throw new StreamError({
-            code: ErrorCode.STREAM_ERROR,
-            message: `Hugging Face stream error: ${detail}`,
-            provenance: { backend: 'huggingface-backend' },
-          });
-        }
+
+        const chunk = event.value as any;
         if (chunk.usage) {
           usage = {
             promptTokens: chunk.usage.prompt_tokens,
@@ -330,34 +316,15 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         if (choice?.finish_reason) {
           finishReason = choice.finish_reason;
         }
-      };
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            yield* handleLine(line.trim());
-          }
-        }
-        if (buffer.trim()) {
-          yield* handleLine(buffer.trim());
-        }
-      } finally {
-        reader.releaseLock();
       }
 
+      // The body ended without a finish_reason: the connection was cut short.
       if (!finishReason) {
-        throw new StreamError({
-          code: ErrorCode.STREAM_ERROR,
-          message: 'Hugging Face stream ended before a finish_reason arrived',
-          provenance: { backend: this.metadata.name },
-        });
+        yield streamFailureChunk(
+          streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+          sequence++
+        );
+        return;
       }
 
       const message: IRMessage = buildStreamDoneMessage(contentBuffer, toolAssembler.calls);

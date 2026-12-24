@@ -42,6 +42,9 @@ import {
   convertIRMessageToOpenAICompat,
   ToolCallAssembler,
   streamErrorDetails,
+  readOpenAICompatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 
@@ -448,9 +451,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
       const toolAssembler = new ToolCallAssembler();
-      let doneYielded = false;
       const buildDone = (): IRStreamChunk => {
-        doneYielded = true;
         return {
           type: 'done',
           sequence: sequence++,
@@ -473,88 +474,73 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         },
       };
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
+      // Frame parsing, in-stream error events and malformed frames are handled
+      // by the shared reader, so a failed or cut-off stream ends in an `error`
+      // chunk instead of looking complete (#197).
+      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          continue;
+        }
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
+          return;
+        }
 
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
+        const chunk = event.value as OpenRouterStreamChunk;
+        const choice = chunk.choices?.[0];
+        if (chunk.usage) {
+          usage = {
+            promptTokens: chunk.usage.prompt_tokens,
+            completionTokens: chunk.usage.completion_tokens,
+            totalTokens: chunk.usage.total_tokens,
+          };
+        }
+        const delta = choice?.delta?.content;
+
+        if (delta) {
+          contentBuffer += delta;
+
+          const contentChunk: IRStreamChunk = {
+            type: 'content',
+            sequence: sequence++,
+            delta: delta,
+            role: 'assistant',
+          };
+
+          if (includeBoth) {
+            (contentChunk as any).accumulated = contentBuffer;
           }
 
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (!line.trim() || !line.startsWith('data: ')) {
-              continue;
-            }
-
-            const data = line.slice(6).trim();
-            if (data === '[DONE]') {
-              continue;
-            }
-
-            try {
-              const chunk = JSON.parse(data) as OpenRouterStreamChunk;
-              if (chunk.usage) {
-                usage = {
-                  promptTokens: chunk.usage.prompt_tokens,
-                  completionTokens: chunk.usage.completion_tokens,
-                  totalTokens: chunk.usage.total_tokens,
-                };
-              }
-              const delta = chunk.choices[0]?.delta?.content;
-
-              if (delta) {
-                contentBuffer += delta;
-
-                const contentChunk: IRStreamChunk = {
-                  type: 'content',
-                  sequence: sequence++,
-                  delta: delta,
-                  role: 'assistant',
-                };
-
-                if (includeBoth) {
-                  (contentChunk as any).accumulated = contentBuffer;
-                }
-
-                yield contentChunk;
-              }
-
-              for (const toolChunk of toolAssembler.ingest(
-                chunk.choices[0]?.delta?.tool_calls,
-                () => sequence++
-              )) {
-                yield toolChunk;
-              }
-
-              // The done chunk waits for [DONE] (or the end of the body) so the trailing
-              // usage-only chunk OpenRouter sends after finish_reason is included.
-              if (chunk.choices[0]?.finish_reason && !finishReason) {
-                const finishReasonMap: Record<string, FinishReason> = {
-                  stop: 'stop',
-                  length: 'length',
-                  tool_calls: 'tool_calls',
-                  content_filter: 'stop',
-                };
-                finishReason = finishReasonMap[chunk.choices[0].finish_reason] || 'stop';
-              }
-            } catch (parseError) {
-              console.warn('Failed to parse SSE chunk:', data, parseError);
-            }
-          }
+          yield contentChunk;
         }
-        if (!doneYielded && finishReason) {
-          yield buildDone();
+
+        for (const toolChunk of toolAssembler.ingest(choice?.delta?.tool_calls, () => sequence++)) {
+          yield toolChunk;
         }
-      } finally {
-        reader.releaseLock();
+
+        // The done chunk waits for [DONE] (or the end of the body) so the trailing
+        // usage-only chunk OpenRouter sends after finish_reason is included.
+        if (choice?.finish_reason && !finishReason) {
+          const finishReasonMap: Record<string, FinishReason> = {
+            stop: 'stop',
+            length: 'length',
+            tool_calls: 'tool_calls',
+            content_filter: 'stop',
+          };
+          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
+        }
       }
+
+      // The body ended without a finish_reason: the connection was cut short.
+      if (!finishReason) {
+        yield streamFailureChunk(
+          streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+          sequence++
+        );
+        return;
+      }
+
+      yield buildDone();
     } catch (error) {
       yield {
         type: 'error',
