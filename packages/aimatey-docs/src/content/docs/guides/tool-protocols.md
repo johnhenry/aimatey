@@ -58,6 +58,16 @@ Things to know:
 - andbox is an **optional peer dependency**. Install it plus the pinned engine (`quickjs-emscripten-core`, `@jitl/quickjs-ng-wasmfile-release-sync`). In a browser, serve the engine module and `.wasm` yourself (see andbox's README).
 - Bring your own sandbox by implementing `CodeExecutor` (`run(code, { callTool, toolNames, limits, signal })`).
 
+## Telling tool text from the user's words
+
+The `text` and `code` protocols send results back in a message with `role: 'user'`, because the model may have no tool role. Those messages carry `trust: 'tool'` on the IR message, so middleware and your own code can tell them from what the user wrote:
+
+```ts
+const toolText = result.messages.filter((m) => m.role === 'tool' || m.trust === 'tool');
+```
+
+`trust` is `'user'`, `'tool'` or `'third-party'` (set the others yourself where you know the source). It is a label only: no adapter sends it, the model does not see it, and it does not stop a prompt injection. A message without it has an unstated source, not a trusted one.
+
 ## How a run ends
 
 Whatever the protocol, `result.status` says how the loop ended: `'completed'` (final answer), `'stop-when'` (a `stopWhen` condition returned true), `'max-denials'`, `'max-iterations'` (with `onMaxIterations: 'return'`; the default still throws `MAX_TOOL_ITERATIONS_EXCEEDED`) or `'aborted'` (with `onAbort: 'return'`; the default still rejects with the abort error). `text` is empty unless the status is `'completed'`; `messages`, `steps`, `totalUsage` and `denials` hold what was accumulated.

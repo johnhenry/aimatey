@@ -31,6 +31,18 @@ import type { StreamMode } from './streaming.js';
 export type MessageRole = 'system' | 'user' | 'assistant' | 'tool';
 
 /**
+ * Where the text of a message came from, for code that has to tell the
+ * user's own words from everything else (see {@link IRMessage.trust}).
+ *
+ * - `'user'`: written by the user of the application.
+ * - `'tool'`: tool output, or a message a tool protocol wrote about a call
+ *   (errors, unreadable replies, sandbox output).
+ * - `'third-party'`: text the application fetched or received from someone
+ *   else, such as a web page, an email or a retrieved document.
+ */
+export type MessageTrust = 'user' | 'tool' | 'third-party';
+
+/**
  * Text content block.
  */
 export interface TextContent {
@@ -353,6 +365,19 @@ export interface IRMessage {
    * Used for tool messages or multi-user scenarios.
    */
   readonly name?: string;
+
+  /**
+   * Optional label saying where the text came from. It is carried, not
+   * rendered: no adapter sends it to a provider, so it does not change what
+   * a model sees, and it is not a defence against prompt injection by itself.
+   * Middleware and application code can read it.
+   *
+   * Absent means "not stated". Do not read it as "trusted".
+   *
+   * The `text` and `code` tool protocols set `'tool'` on the messages they
+   * send back with `role: 'user'`.
+   */
+  readonly trust?: MessageTrust;
 
   /**
    * Provider-specific metadata.

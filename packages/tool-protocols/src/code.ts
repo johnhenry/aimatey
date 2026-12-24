@@ -318,7 +318,7 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         kind: 'continue',
         calls,
         results,
-        messages: [response.message, { role: 'user', content: feedback }],
+        messages: [response.message, { role: 'user', content: feedback, trust: 'tool' }],
       };
     },
   };

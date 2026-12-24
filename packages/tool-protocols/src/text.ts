@@ -274,7 +274,7 @@ function resultMessage(
       return `${label} ${name} (${r.toolCallId}): ${stringify(r.result)}`;
     })
     .join('\n');
-  return { role: 'user', content: text };
+  return { role: 'user', content: text, trust: 'tool' };
 }
 
 /**
@@ -322,6 +322,7 @@ export function textProtocol(options: TextProtocolOptions = {}): ToolProtocol {
               content:
                 `Error: ${parsed.message}. Reply with exactly one fenced json block like ` +
                 `{"tool": "name", "args": {...}} to call a tool, or plain text to answer.`,
+              trust: 'tool',
             },
           ],
         };

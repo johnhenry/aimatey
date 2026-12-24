@@ -234,6 +234,9 @@ interface IRMessage {
   /** Message name/identifier (tool messages, multi-user scenarios) */
   name?: string;
 
+  /** Where the text came from. Carried, never sent to a provider; absent means "not stated" */
+  trust?: 'user' | 'tool' | 'third-party';
+
   /** Provider-specific metadata */
   metadata?: Record<string, unknown>;
 }

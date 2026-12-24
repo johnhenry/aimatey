@@ -84,7 +84,7 @@ export interface ReplayBackendOptions {
    * Decide what part of a request identifies it. Whatever this returns is
    * canonicalized, redacted and hashed. The default
    * ({@link defaultNormalizeRequest}) keeps the whole request except the
-   * `stream` flag and the volatile `metadata` fields.
+   * `stream` flag, message `trust` labels and the volatile `metadata` fields.
    */
   readonly normalize?: (request: unknown, context: ReplayNormalizeContext) => unknown;
 
@@ -273,14 +273,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * `executeStream`), and all of `metadata` except `metadata.custom` --
  * `requestId`, `timestamp`, `providerResponseId`, `provenance`, `warnings`
  * and `principal` change from run to run or name a user, and none of them
- * changes what a model would answer. Everything else is kept, so any change
- * to messages, tools, parameters, state or questions is a different request.
+ * changes what a model would answer. The `trust` label of a chat message is
+ * dropped for the same reason (no adapter sends it), so cassettes recorded
+ * before a message was labelled still match. Everything else is kept, so any
+ * other change to messages, tools, parameters, state or questions is a
+ * different request.
  */
 export function defaultNormalizeRequest(request: unknown): unknown {
   if (!isRecord(request)) {
     return request;
   }
   const { stream: _stream, metadata, ...rest } = request;
+  if (Array.isArray(rest.messages)) {
+    rest.messages = rest.messages.map((message: unknown) => {
+      if (!isRecord(message) || !('trust' in message)) {
+        return message;
+      }
+      const { trust: _trust, ...unlabelled } = message;
+      return unlabelled;
+    });
+  }
   const custom = isRecord(metadata) ? metadata.custom : undefined;
   if (isRecord(custom) && Object.keys(custom).length > 0) {
     return { ...rest, metadata: { custom } };

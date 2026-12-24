@@ -113,7 +113,8 @@ object keys sorted at every level and `undefined`, functions and `AbortSignal`s 
 order never matters (array order does). Before hashing, the request is normalized: the `stream` flag
 and every `metadata` field except `metadata.custom` are removed (`requestId`, `timestamp`,
 `providerResponseId`, `provenance`, `warnings`, `principal`), because they change between runs or
-name a user and do not change the answer. Everything else is part of the key. `normalize` replaces
+name a user and do not change the answer. The `trust` label of a chat message is removed as well,
+because no adapter sends it. Everything else is part of the key. `normalize` replaces
 that rule:
 
 ```typescript
