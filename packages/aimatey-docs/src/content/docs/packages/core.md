@@ -546,6 +546,7 @@ interface IRMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | readonly MessageContent[];
   name?: string;
+  trust?: 'user' | 'tool' | 'third-party'; // where the text came from; never sent to a provider
   metadata?: Record<string, unknown>;
 }
 
