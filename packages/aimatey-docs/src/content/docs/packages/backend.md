@@ -117,14 +117,18 @@ const backend = new AnthropicBackendAdapter({
 
 ### Available Models
 
-`DEFAULT_ANTHROPIC_MODELS` ships this catalog (`@johnhenry/aimatey-backend`'s `shared.ts`, refreshed 2026-09-11); `claude-haiku-4-5-20251001` is the adapter's own fallback default when no model is specified:
+`DEFAULT_ANTHROPIC_MODELS` is the list `listModels()` falls back to when Anthropic's models API cannot be reached (refreshed 2026-12-24):
 
-- **Claude Fable 5.1**: `claude-fable-5-1` (Anthropic's most capable widely-released model)
-- **Claude Fable 5**: `claude-fable-5` (predecessor to Fable 5.1, still served)
-- **Claude Opus 5**: `claude-opus-5` (general-purpose flagship-tier default)
-- **Claude Opus 4.8**: `claude-opus-4-8` (most capable Opus 4.x tier)
-- **Claude Sonnet 5**: `claude-sonnet-5` (default Anthropic model, 1M-token context window)
-- **Claude Haiku 4.5**: `claude-haiku-4-5-20251001` (fastest and most affordable current-generation model)
+| Model | ID | Context / max output |
+| --- | --- | --- |
+| Claude Fable 5.2 | `claude-fable-5-2` | 1M / 128K |
+| Claude Opus 5.6 | `claude-opus-5-6` | 1M / 128K |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | 1M / 128K |
+| Claude Haiku 5.5 | `claude-haiku-5-5` | 1M / 128K |
+
+It also has older models that Anthropic still serves: `claude-fable-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5`, `claude-opus-5`, `claude-sonnet-5`, `claude-opus-4-8`, `claude-haiku-4-5-20251001` and `claude-opus-4-5-20251101` (retires 2027-01-22).
+
+When a request names no model and the adapter has no `defaultModel`, the adapter uses `claude-haiku-4-5-20251001`. To pick a current model, use `recommendedModel('anthropic')` from `@johnhenry/aimatey-models`.
 
 ### Features
 
@@ -132,7 +136,7 @@ const backend = new AnthropicBackendAdapter({
 - ✅ Streaming
 - ✅ Tool use
 - ✅ Vision
-- ✅ 200K context window
+- ✅ 1M context window (200K on Claude Haiku 4.5 and Opus 4.5)
 - ✅ System prompts
 
 Check [Anthropic's own pricing page](https://www.anthropic.com/pricing) for
