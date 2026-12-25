@@ -36,15 +36,10 @@ import type {
   IRStreamChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // GitHub Models API Types (OpenAI-compatible)
@@ -321,7 +316,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       githubRequest.stream = false;
 
       const startTime = Date.now();
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
@@ -329,13 +325,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as GitHubModelsResponse;
@@ -369,7 +359,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
@@ -377,13 +368,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -468,7 +453,12 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
                 };
               }
             } catch (parseError) {
-              console.warn('Failed to parse SSE chunk:', data, parseError);
+              const redactor = redactorOf(response);
+              console.warn(
+                'Failed to parse SSE chunk:',
+                redactor.text(data),
+                redactor.unreadable(parseError, data)
+              );
             }
           }
         }
@@ -506,7 +496,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch('https://models.github.ai/catalog/models', {
+      const response = await safeFetch('https://models.github.ai/catalog/models', {
         method: 'GET',
         signal: AbortSignal.timeout(5000),
       });

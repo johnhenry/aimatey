@@ -420,4 +420,20 @@ describe('load progress', () => {
     expect(err.type).toBe('error');
     expect(err.error.message).toContain('404');
   });
+
+  it('names the model file without the query or password of its URL', async () => {
+    const impl = (() =>
+      Promise.resolve(new Response('nope', { status: 403 }))) as unknown as typeof fetch;
+    for (const [model, shown] of [
+      ['https://bob:s3cr3t@x/m.litertlm?sig=s3cr3t#s3cr3t', 'https://x/m.litertlm'],
+      ['/models/m.litertlm?sig=s3cr3t', '/models/m.litertlm'],
+      ['https://bob:pa/s3cr3t@x/m.litertlm', 'the configured URL'],
+    ]) {
+      const { module } = consumingModule();
+      const adapter = new LiteRtLmBackendAdapter({ model, engineModule: module, fetchModel: impl });
+      const err = (await drain(adapter)).at(-1);
+      expect(err.error.message).toContain(`Failed to fetch model file from ${shown}: HTTP 403`);
+      expect(JSON.stringify(err)).not.toContain('s3cr3t');
+    }
+  });
 });

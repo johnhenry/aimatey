@@ -26,7 +26,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
@@ -55,6 +54,7 @@ import {
   streamInterruptedFailure,
 } from '../shared.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
+import { httpError, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Mistral API Types (OpenAI-compatible)
@@ -167,7 +167,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
 
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -179,16 +180,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as MistralResponse;
@@ -218,7 +210,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -230,16 +223,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -341,7 +325,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: { Authorization: `Bearer ${this.config.apiKey}` },
         signal: AbortSignal.timeout(5000),
@@ -373,7 +358,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         }
       }
 
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -384,13 +370,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as { object: string; data: any[] };

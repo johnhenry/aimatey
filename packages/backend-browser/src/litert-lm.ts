@@ -665,7 +665,7 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
       if (!response.ok || !response.body) {
         throw new ProviderError({
           code: ErrorCode.PROVIDER_ERROR,
-          message: `Failed to fetch model file from ${model}: HTTP ${response.status}`,
+          message: `Failed to fetch model file from ${withoutSecrets(model)}: HTTP ${response.status}`,
           isRetryable: response.status >= 500,
           provenance: { backend: this.metadata.name },
           statusCode: response.status,
@@ -798,6 +798,19 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
 
     return warnings;
   }
+}
+
+/** A model URL for an error: a query (a signature) or a user name can be secret. */
+function withoutSecrets(url: string): string {
+  let text = url.replace(/[?#].*$/s, '');
+  try {
+    const { protocol, host, pathname } = new URL(url);
+    text = protocol.startsWith('http') ? `${protocol}//${host}${pathname}` : protocol;
+  } catch {
+    // Relative to the page, or a password that is not percent-encoded.
+  }
+  // `https://to/ken@host` is a request to the host `to`.
+  return text.includes('@') ? 'the configured URL' : text;
 }
 
 /**

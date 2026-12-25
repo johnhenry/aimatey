@@ -14,6 +14,7 @@ import type {
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
 import { estimateTokens } from '../shared.js';
+import { safeFetch } from '../safe-fetch.js';
 
 /**
  * Backend adapter for NVIDIA NIM API.
@@ -115,7 +116,8 @@ export class NVIDIABackendAdapter
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
