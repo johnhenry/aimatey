@@ -33,6 +33,7 @@ describe('AWS Bedrock sampling params for Claude (#349)', () => {
   });
 
   it.each([
+    'us.anthropic.claude-opus-4-1-20250805-v1:0',
     'global.anthropic.claude-haiku-4-5-20251001-v1:0',
     'anthropic.claude-sonnet-4-5-20250929-v1:0',
     'us.anthropic.claude-opus-4-6-v1',
@@ -43,6 +44,7 @@ describe('AWS Bedrock sampling params for Claude (#349)', () => {
   it.each([
     'anthropic.claude-3-haiku-20240307-v1:0',
     'anthropic.claude-sonnet-4-20250514-v1:0',
+    'anthropic.claude-opus-4-20250514-v1:0',
     'meta.llama3-1-8b-instruct-v1:0',
     'amazon.nova-pro-v1:0',
   ])('sends both to %s', (model) => {
