@@ -225,6 +225,25 @@ With 3 repeats per cell, one 3B model and an unseeded temperature, a difference 
 
 So `retryHint` stays off by default. What blocks this task now is the message for a snippet that ran but showed nothing; changing that message has not been tried. Raw runs are in `examples/tools/bench/results/qwen2.5-3b-t5-retry-hint.json`.
 
+## 200 tools: full prompt or on-demand (issue #246)
+
+`codeProtocol({ onDemandThreshold })` keeps a large tool set out of the prompt and lets the model find tools with `tools.search`. Two arms hide each task's tools among fillers, 200 tools in total: L lists all of them, O is on-demand. Both get the same tools in the same order and the same seed.
+
+**Prompt size.** With a scripted model that solves every task, on-demand needs one more model call and far fewer prompt tokens: about 2,900 per run against 20,400 (estimated, characters / 4).
+
+**One small model.** `qwen3:0.6b`, local Ollama, temperature 0.3, seeds from 1, context window 16,384, at most 2,000 output tokens per call and 12 iterations:
+
+| task | full prompt (L) | on-demand (O) |
+|---|---|---|
+| single call, 10 repeats | 9/10 | 0/10 |
+| the other four tasks, 2 repeats each | 0/8 | 0/8 |
+| prompt tokens per run, single call | 17,659 | 2,232 |
+| searches that returned a needed tool, all tasks | - | 14/19 |
+
+In the single call task the model completed a search in 6 of the 10 on-demand runs, and the needed tool was among the results in 3. It never called the tool; it made up a temperature instead.
+
+**What this does not show.** This model is too small for the other four tasks with either prompt, so they say nothing about the two arms. Five repeats of all tasks were planned; after two the other tasks were dropped, because they always failed and the machine was short of memory, and the single call task was taken to ten. No larger or hosted model was run. On-demand stays opt-in and has no default threshold. Raw runs are in `examples/tools/bench/results/qwen3-0.6b-on-demand.json`.
+
 ## Recommendations, and how far they go
 
 - **Capable model with native tool calling: use `native`.** On `gpt-5.4-mini` nothing beat it and it was the cheapest on every task it solved.
