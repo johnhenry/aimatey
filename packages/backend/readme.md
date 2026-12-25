@@ -159,7 +159,7 @@ and answer HTTP 400 outside them. `AnthropicBackendAdapter` and `AWSBedrockBacke
 the version from the model id and leave out what the model rejects:
 
 - **Claude 4.7 and later, Claude Mythos Preview:** `temperature`, `top_p` and `top_k` are not sent.
-- **Claude 4.5 and 4.6:** when both `temperature` and `top_p` are set, only `temperature` is sent.
+- **Claude Opus 4.1, Claude 4.5 and 4.6:** when both `temperature` and `top_p` are set, only `temperature` is sent.
 
 Each time, a `parameter-unsupported` warning is added to `metadata.warnings` of the response, or
 of the `start` chunk of a stream. An id without a version in it, such as a Bedrock application
