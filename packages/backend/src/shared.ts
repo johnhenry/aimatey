@@ -12,6 +12,7 @@ import type {
   IRChatRequest,
   IRMessage,
   IRStreamChunk,
+  IRUsage,
   IREmbedRequest,
   IREmbedResponse,
   IRResponseFormat,
@@ -1395,6 +1396,75 @@ export async function* readOpenAICompatSSE(
     }
   } finally {
     reader.releaseLock();
+  }
+}
+
+/** A data event of {@link readOpenAICompatChatSSE}. */
+export type OpenAICompatChatSSEEvent = OpenAICompatSSEEvent & {
+  /** The stream's token usage, on the event that has the finish reason. */
+  readonly usage?: IRUsage;
+};
+
+/** Token usage of an OpenAI-style chunk, or undefined when it has none. */
+function readOpenAICompatUsage(value: unknown): IRUsage | undefined {
+  const usage = (value as { usage?: Record<string, unknown> | null } | null)?.usage;
+  const promptTokens = usage?.prompt_tokens;
+  const completionTokens = usage?.completion_tokens;
+  if (typeof promptTokens !== 'number' || typeof completionTokens !== 'number') {
+    return undefined;
+  }
+  const total = usage?.total_tokens;
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: typeof total === 'number' ? total : promptTokens + completionTokens,
+  };
+}
+
+/**
+ * {@link readOpenAICompatSSE} for chat completions, with token usage (#341).
+ *
+ * Providers send usage with the finish reason, in a later chunk with empty
+ * `choices`, or as a running count on every chunk. So the finish reason is held
+ * back until `[DONE]` or the end of the body, and is then delivered in one
+ * event together with the last usage seen. Everything else in the chunk that
+ * had the finish reason is delivered at once.
+ */
+export async function* readOpenAICompatChatSSE(
+  body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
+  backendName: string
+): AsyncGenerator<OpenAICompatChatSSEEvent, void, undefined> {
+  type Chunk = { choices?: Array<{ finish_reason?: string | null }> } | null;
+  let finish: OpenAICompatChatSSEEvent | undefined;
+  let usage: IRUsage | undefined;
+
+  for await (const event of readOpenAICompatSSE(body, backendName)) {
+    if (event.type === 'failure') {
+      yield event;
+      return;
+    }
+    if (event.type === 'done') {
+      if (finish) {
+        yield { ...finish, usage };
+        finish = undefined;
+      }
+      yield event;
+      continue;
+    }
+
+    usage = readOpenAICompatUsage(event.value) ?? usage;
+    const chunk = event.value as Chunk;
+    const choice = chunk?.choices?.[0];
+    if (!choice?.finish_reason) {
+      yield event;
+      continue;
+    }
+    finish ??= { ...event, value: { ...chunk, choices: [{ ...choice, delta: {} }] } };
+    yield { ...event, value: { ...chunk, choices: [{ ...choice, finish_reason: null }] } };
+  }
+
+  if (finish) {
+    yield { ...finish, usage };
   }
 }
 

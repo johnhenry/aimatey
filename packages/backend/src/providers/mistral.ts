@@ -50,7 +50,7 @@ import {
   type OpenAICompatToolFields,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
@@ -270,7 +270,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -315,6 +315,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
             sequence: sequence++,
             finishReason: this.mapFinishReason(finishReason),
             message,
+            ...(event.usage && { usage: event.usage }),
           };
         }
       }
