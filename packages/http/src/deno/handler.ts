@@ -70,7 +70,7 @@ export function DenoHandler(
       const genericReq = new DenoRequestAdapter(request, connInfo);
       genericReq.setBody(body);
 
-      const genericRes = new DenoResponseAdapter();
+      const genericRes = new DenoResponseAdapter(request.signal);
 
       // Handle request through core handler
       await coreHandler.handle(genericReq, genericRes);

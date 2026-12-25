@@ -16,6 +16,7 @@ import {
   parseRequest,
   sendSSEHeaders,
   createStreamFramer,
+  createDisconnectSignal,
   sendJSON,
 } from '@johnhenry/aimatey-http-core';
 
@@ -126,7 +127,11 @@ export class NodeResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
   private _headersSent: boolean = false;
 
-  constructor(private res: ServerResponse) {}
+  readonly signal: AbortSignal | undefined;
+
+  constructor(private res: ServerResponse) {
+    this.signal = createDisconnectSignal(res);
+  }
 
   status(code: number): void {
     this._statusCode = code;
@@ -186,8 +191,10 @@ export class NodeResponseAdapter implements GenericResponse {
       }
     } catch (error) {
       // If error occurs during streaming, we can't change status code
-      // Just log and close
-      console.error('Streaming error:', error);
+      // Just log and close. After a disconnect it is only the abort.
+      if (!this.signal?.aborted) {
+        console.error('Streaming error:', error);
+      }
 
       if (this.isWritable()) {
         this.res.end();

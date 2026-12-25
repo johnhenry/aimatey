@@ -184,6 +184,13 @@ export interface GenericResponse {
    * Check if response is writable
    */
   isWritable(): boolean;
+
+  /**
+   * Aborted when the client disconnects before the response is complete. The
+   * handler passes it to the provider request, which then stops at once.
+   * Without it, a disconnect is noticed only when the next chunk is written.
+   */
+  readonly signal?: AbortSignal;
 }
 
 /**

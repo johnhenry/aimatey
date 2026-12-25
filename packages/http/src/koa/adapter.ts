@@ -12,7 +12,11 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
-import { sendSSEHeaders, createStreamFramer } from '@johnhenry/aimatey-http-core';
+import {
+  sendSSEHeaders,
+  createStreamFramer,
+  createDisconnectSignal,
+} from '@johnhenry/aimatey-http-core';
 
 /**
  * Adapter that converts Koa Context to GenericRequest
@@ -89,7 +93,11 @@ export class KoaResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
   private _headersSent: boolean = false;
 
-  constructor(private ctx: Context) {}
+  readonly signal: AbortSignal | undefined;
+
+  constructor(private ctx: Context) {
+    this.signal = createDisconnectSignal(ctx.res);
+  }
 
   status(code: number): void {
     this._statusCode = code;
@@ -157,8 +165,10 @@ export class KoaResponseAdapter implements GenericResponse {
       }
     } catch (error) {
       // If error occurs during streaming, we can't change status code
-      // Just log and close
-      console.error('Streaming error:', error);
+      // Just log and close. After a disconnect it is only the abort.
+      if (!this.signal?.aborted) {
+        console.error('Streaming error:', error);
+      }
 
       if (this.isWritable()) {
         nodeRes.end();

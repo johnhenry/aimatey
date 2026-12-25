@@ -12,7 +12,7 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
-import { createStreamFramer } from '@johnhenry/aimatey-http-core';
+import { createStreamFramer, createDisconnectSignal } from '@johnhenry/aimatey-http-core';
 
 /**
  * Adapter that converts Express Request to GenericRequest
@@ -91,7 +91,11 @@ export class ExpressResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
   private _headersSent: boolean = false;
 
-  constructor(private res: Response) {}
+  readonly signal: AbortSignal | undefined;
+
+  constructor(private res: Response) {
+    this.signal = createDisconnectSignal(res);
+  }
 
   status(code: number): void {
     this._statusCode = code;

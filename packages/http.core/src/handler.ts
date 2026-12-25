@@ -328,6 +328,7 @@ export class CoreHTTPHandler {
         // Handle streaming request
         const stream = activeBridge.chatStream(parsedRequest.body, {
           throwBeforeFirstChunk: true,
+          signal: res.signal,
         });
 
         // Wait for the first chunk before committing to a streamed 200: a
@@ -354,7 +355,9 @@ export class CoreHTTPHandler {
         });
       } else {
         // Handle non-streaming request
-        const response = await activeBridge.chat(parsedRequest.body);
+        const response = await activeBridge.chat(parsedRequest.body, {
+          signal: res.signal,
+        });
 
         // Send response
         res.status(200);
@@ -449,6 +452,7 @@ export class CoreHTTPHandler {
           const irResponse = await this.bridge.embed(irRequest.input, {
             model: irRequest.parameters?.model,
             dimensions: irRequest.parameters?.dimensions,
+            signal: res.signal,
           });
           res.status(200);
           res.header('Content-Type', 'application/json');
@@ -471,6 +475,11 @@ export class CoreHTTPHandler {
     // Log error if enabled
     if (this.options.logging && this.options.log) {
       this.options.log(`Error: ${req.method} ${req.url}`, error);
+    }
+
+    // The client is gone, and the error is usually the abort that followed.
+    if (res.signal?.aborted) {
+      return;
     }
 
     // Call error handler

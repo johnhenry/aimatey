@@ -89,6 +89,13 @@ const handler = new DenoHandler({ bridge });
 Deno.serve(handler.handler());
 ```
 
+### When the client disconnects
+
+All adapters stop the request to the provider as soon as the client disconnects,
+with or without streaming, and `onError` is not called for it. To finish an
+answer that nobody is waiting for, call the bridge yourself, outside of the
+handler.
+
 ## API Reference
 
 See the TypeScript definitions for detailed API documentation.
