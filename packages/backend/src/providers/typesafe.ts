@@ -28,6 +28,7 @@ import {
   decideViaSystemOne,
   parseSystemOneResponse,
 } from '../decisions/systemone-client.js';
+import { safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // TypeSafe (Jev) API Types
@@ -158,6 +159,7 @@ export class TypeSafeBackendAdapter implements BackendAdapter<TypeSafeRequest, T
   decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
     return decideViaSystemOne(request, {
       url: `${this.baseURL}/systemone`,
+      baseURL: this.baseURL,
       dialect: 'systemone',
       headers: this.getHeaders(),
       signal,
@@ -203,7 +205,8 @@ export class TypeSafeBackendAdapter implements BackendAdapter<TypeSafeRequest, T
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/systemone`, {
+      const response = await safeFetch(`${this.baseURL}/systemone`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({

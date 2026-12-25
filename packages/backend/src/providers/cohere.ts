@@ -25,13 +25,7 @@ import type {
   ListModelsResult,
   AIModel,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -52,6 +46,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { httpError, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Cohere v2 API Types
@@ -406,7 +401,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     };
     const inputType = inputTypeMap[request.parameters?.inputType ?? 'document'];
 
-    const response = await fetch(`${this.baseURL}/embed`, {
+    const response = await safeFetch(`${this.baseURL}/embed`, {
+      baseURL: this.baseURL,
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({
@@ -422,16 +418,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      throw createErrorFromHttpResponse(
-        response.status,
-        response.statusText,
-        errorBody,
-        {
-          backend: this.metadata.name,
-        },
-        response.headers
-      );
+      throw await httpError(response, { backend: this.metadata.name });
     }
 
     const json = (await response.json()) as {
@@ -466,7 +453,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       cohereRequest.stream = false;
 
       const startTime = Date.now();
-      const response = await fetch(`${this.baseURL}/chat`, {
+      const response = await safeFetch(`${this.baseURL}/chat`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cohereRequest),
@@ -474,13 +462,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as CohereResponse;
@@ -513,7 +495,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/chat`, {
+      const response = await safeFetch(`${this.baseURL}/chat`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: { ...this.getHeaders(), Accept: 'text/event-stream' },
         body: JSON.stringify(cohereRequest),
@@ -521,13 +504,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -681,7 +658,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.v1URL}/check-api-key`, {
+      const response = await safeFetch(`${this.v1URL}/check-api-key`, {
+        baseURL: this.v1URL,
         method: 'POST',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),
@@ -748,20 +726,15 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       }
 
       // 3. Fetch from Cohere API
-      const response = await fetch(`${this.v1URL}/models`, {
+      const response = await safeFetch(`${this.v1URL}/models`, {
+        baseURL: this.v1URL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(this.config.timeout || 30000),
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as { models: any[] };

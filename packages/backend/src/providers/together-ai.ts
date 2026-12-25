@@ -47,19 +47,14 @@ import type {
   IRStreamChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
   normalizeSystemMessages,
   getModelPricingInfo,
   decisionConfidence,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Together AI API Types (OpenAI-compatible)
@@ -434,7 +429,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
     };
 
     try {
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(body),
@@ -442,13 +438,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       return (await response.json()) as TogetherAIResponse;
@@ -498,7 +488,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       togetherRequest.stream = false;
 
       const startTime = Date.now();
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(togetherRequest),
@@ -506,13 +497,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as TogetherAIResponse;
@@ -545,7 +530,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(togetherRequest),
@@ -553,13 +539,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -679,7 +659,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),
@@ -850,7 +831,7 @@ function tev1Parse(
   if (chosenIndex === -1) {
     throw new ProviderError({
       code: ErrorCode.PROVIDER_ERROR,
-      message: `Tev1 answered '${text.trim().slice(0, 20)}' for question '${name}', which is not one of its option letters (${options.map((o) => o.label).join(', ')})`,
+      message: `Tev1 answered '${redactorOf(data).text(text.trim()).slice(0, 20)}' for question '${name}', which is not one of its option letters (${options.map((o) => o.label).join(', ')})`,
       isRetryable: false,
       provenance: { backend },
     });

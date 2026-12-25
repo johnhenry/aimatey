@@ -20,13 +20,7 @@ import type {
   IRStreamChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -39,6 +33,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { httpError, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Anyscale API Types (OpenAI-compatible)
@@ -270,7 +265,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       anyscaleRequest.stream = false;
 
       const startTime = Date.now();
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
@@ -278,13 +274,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as AnyscaleResponse;
@@ -317,7 +307,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
@@ -325,13 +316,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -445,7 +430,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),

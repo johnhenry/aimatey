@@ -21,13 +21,8 @@ import type {
   AIModel,
   ListModelsResult,
 } from '@johnhenry/aimatey-types';
-import {
-  AdapterError,
-  RateLimitError,
-  createErrorFromHttpResponse,
-  NetworkError,
-  ErrorCode,
-} from '@johnhenry/aimatey-errors';
+import { AdapterError, RateLimitError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { httpError, redactorOf, safeFetch } from './safe-fetch.js';
 
 // ============================================================================
 // Token Estimation
@@ -544,7 +539,8 @@ export async function executeOpenAICompatibleEmbed(options: {
 
   let response: Response;
   try {
-    response = await fetch(`${baseURL}${path ?? '/embeddings'}`, {
+    response = await safeFetch(`${baseURL}${path ?? '/embeddings'}`, {
+      baseURL,
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -560,16 +556,7 @@ export async function executeOpenAICompatibleEmbed(options: {
   }
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    throw createErrorFromHttpResponse(
-      response.status,
-      response.statusText,
-      errorBody,
-      {
-        backend: backendName,
-      },
-      response.headers
-    );
+    throw await httpError(response, { backend: backendName });
   }
 
   const json = (await response.json()) as {
@@ -1524,6 +1511,7 @@ export async function* readOpenAICompatSSE(
   backendName: string,
   graceMs = Infinity
 ): AsyncGenerator<OpenAICompatSSEEvent, void, undefined> {
+  const redactor = redactorOf(body);
   const reader = body.getReader();
   const decoder = new TextDecoder();
   const completion = new StreamCompletion();
@@ -1626,9 +1614,9 @@ export async function* readOpenAICompatSSE(
             type: 'failure',
             code: ErrorCode.STREAM_PARSE_ERROR,
             message: `Failed to parse SSE chunk from ${backendName}: ${
-              parseError instanceof Error ? parseError.message : String(parseError)
+              (redactor.unreadable(parseError, data) as Error).message
             }`,
-            details: { data: data.slice(0, 200) },
+            details: { data: redactor.text(data).slice(0, 200) },
           });
           return;
         }
@@ -1650,8 +1638,9 @@ export async function* readOpenAICompatSSE(
           yield broken({
             type: 'failure',
             code: ErrorCode.PROVIDER_ERROR,
-            message: `${backendName} stream error: ${message}`,
-            details: typeof err === 'object' ? { type: err.type, code: err.code } : {},
+            message: `${backendName} stream error: ${redactor.text(message)}`,
+            details:
+              typeof err === 'object' ? redactor.value({ type: err.type, code: err.code }) : {},
           });
           return;
         }

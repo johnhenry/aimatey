@@ -27,13 +27,7 @@ import type {
   ListModelsResult,
   AIModel,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, createWarning } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
@@ -45,6 +39,7 @@ import {
   streamErrorDetails,
 } from '../shared.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Ollama API Types
@@ -221,7 +216,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     const model = request.parameters?.model || this.config.defaultModel || 'nomic-embed-text';
     const inputs = typeof request.input === 'string' ? [request.input] : [...request.input];
 
-    const response = await fetch(`${this.baseURL}/api/embed`, {
+    const response = await safeFetch(`${this.baseURL}/api/embed`, {
+      baseURL: this.baseURL,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, input: inputs, truncate: request.parameters?.truncate }),
@@ -229,16 +225,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      throw createErrorFromHttpResponse(
-        response.status,
-        response.statusText,
-        errorBody,
-        {
-          backend: this.metadata.name,
-        },
-        response.headers
-      );
+      throw await httpError(response, { backend: this.metadata.name });
     }
 
     const json = (await response.json()) as {
@@ -287,6 +274,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
     return decideViaSystemOne(request, {
       url: `${this.baseURL}/v1/systemone`,
+      baseURL: this.baseURL,
       dialect: 'systemone',
       model: request.parameters?.model || this.config.defaultModel || 'nimble',
       sendImages: true,
@@ -311,7 +299,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       ollamaRequest.stream = false; // Explicitly disable streaming for non-streaming requests
       const startTime = Date.now();
 
-      const response = await fetch(`${this.baseURL}/api/chat`, {
+      const response = await safeFetch(`${this.baseURL}/api/chat`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
@@ -321,16 +310,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (!response.ok) {
         const errorBody = await response.text();
         throw (
-          this.loadingFromResponse(response.status, errorBody) ??
-          createErrorFromHttpResponse(
-            response.status,
-            response.statusText,
-            errorBody,
-            {
-              backend: this.metadata.name,
-            },
-            response.headers
-          )
+          this.loadingFromResponse(response, errorBody) ??
+          (await httpError(response, { backend: this.metadata.name }, errorBody))
         );
       }
 
@@ -367,7 +348,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/api/chat`, {
+      const response = await safeFetch(`${this.baseURL}/api/chat`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
@@ -377,16 +359,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (!response.ok) {
         const errorBody = await response.text();
         throw (
-          this.loadingFromResponse(response.status, errorBody) ??
-          createErrorFromHttpResponse(
-            response.status,
-            response.statusText,
-            errorBody,
-            {
-              backend: this.metadata.name,
-            },
-            response.headers
-          )
+          this.loadingFromResponse(response, errorBody) ??
+          (await httpError(response, { backend: this.metadata.name }, errorBody))
         );
       }
 
@@ -498,7 +472,12 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                 };
               }
             } catch (parseError) {
-              console.warn('Failed to parse Ollama JSONL chunk:', line, parseError);
+              const redactor = redactorOf(response);
+              console.warn(
+                'Failed to parse Ollama JSONL chunk:',
+                redactor.text(line),
+                redactor.unreadable(parseError, line)
+              );
             }
           }
         }
@@ -533,13 +512,13 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
    * Ollama answers `llm server loading model` while a model is being brought
    * into memory. Any other 503 (`server busy`, ...) stays an ordinary failure.
    */
-  private loadingFromResponse(status: number, body: string): ProviderError | undefined {
-    if (status !== 503 || !/loading model|model is loading/i.test(body)) {
+  private loadingFromResponse(response: Response, body: string): ProviderError | undefined {
+    if (response.status !== 503 || !/loading model|model is loading/i.test(body)) {
       return undefined;
     }
     return new ProviderError({
       code: ErrorCode.MODEL_LOADING,
-      message: `Ollama is loading model into memory: ${body.trim().slice(0, 200)}`,
+      message: `Ollama is loading model into memory: ${redactorOf(response).text(body.trim()).slice(0, 200)}`,
       isRetryable: true,
       provenance: { backend: this.metadata.name },
     });
@@ -567,7 +546,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     }
 
     try {
-      const response = await fetch(`${this.baseURL}/api/ps`, {
+      const response = await safeFetch(`${this.baseURL}/api/ps`, {
+        baseURL: this.baseURL,
         headers: this.config.headers,
         signal: AbortSignal.timeout(2000),
       });
@@ -600,7 +580,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/api/tags`, {
+      const response = await safeFetch(`${this.baseURL}/api/tags`, {
+        baseURL: this.baseURL,
         method: 'GET',
         signal: AbortSignal.timeout(5000),
       });
@@ -834,20 +815,15 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       }
 
       // 2. Fetch from Ollama local API
-      const response = await fetch(`${this.baseURL}/api/tags`, {
+      const response = await safeFetch(`${this.baseURL}/api/tags`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         signal: AbortSignal.timeout(this.config.timeout || 5000),
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as { models: any[] };

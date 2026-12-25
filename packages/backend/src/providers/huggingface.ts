@@ -29,7 +29,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
@@ -50,6 +49,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
 const DEFAULT_BASE_URL = 'https://router.huggingface.co/v1';
@@ -76,7 +76,10 @@ function resolveBaseURL(baseURL: string | undefined): string {
     if (url.origin === LEGACY_BASE_URL) {
       return DEFAULT_BASE_URL;
     }
-    if (url.pathname === '' || url.pathname === '/') {
+    // With an `@` after the host, the host can be the start of a password. Keep
+    // the text as it is, so that `safeFetch` can tell.
+    const bareOrigin = url.pathname === '/' && !`${url.search}${url.hash}`.includes('@');
+    if (bareOrigin) {
       return `${url.origin}/v1`;
     }
   } catch {
@@ -357,7 +360,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),
@@ -525,7 +529,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   private async post(request: HuggingFaceRequest, signal?: AbortSignal): Promise<Response> {
     try {
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(request),
@@ -533,20 +538,11 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
       return response;
     } catch (error) {
-      if (error instanceof TypeError && error.message.includes('fetch')) {
+      if (isFetchFailure(error)) {
         throw new NetworkError({
           code: ErrorCode.NETWORK_ERROR,
           message: `Network request failed: ${error.message}`,
