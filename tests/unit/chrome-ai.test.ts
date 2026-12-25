@@ -182,9 +182,7 @@ describe('ChromeAIBackendAdapter', () => {
 
       const response = await adapter.execute(
         makeRequest({
-          tools: [
-            { name: 'noop', description: '', parameters: { type: 'object', properties: {} } },
-          ],
+          tools: [{ name: 'noop', description: '', parameters: { type: 'object', properties: {} } }],
         })
       );
 
@@ -232,9 +230,7 @@ describe('ChromeAIBackendAdapter', () => {
       );
 
       expect(
-        response.metadata.warnings?.some(
-          (warning) => warning.category === 'content-type-unsupported'
-        )
+        response.metadata.warnings?.some((warning) => warning.category === 'content-type-unsupported')
       ).toBe(true);
     });
 
@@ -279,9 +275,7 @@ describe('ChromeAIBackendAdapter', () => {
       const chunks = [];
       for await (const chunk of adapter.executeStream(
         makeRequest({
-          tools: [
-            { name: 'noop', description: '', parameters: { type: 'object', properties: {} } },
-          ],
+          tools: [{ name: 'noop', description: '', parameters: { type: 'object', properties: {} } }],
         })
       )) {
         chunks.push(chunk);
