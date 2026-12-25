@@ -135,7 +135,8 @@ describe('stopping a stream closes the connection', () => {
   });
 
   it.each(everyAdapter)('%s, when the consumer stops at the start chunk', async (_, create) => {
-    body = ' ';
+    // Anthropic yields `start` when the provider's first event arrives.
+    body = sse({ type: 'message_start', message: { id: 'm', usage: { input_tokens: 1 } } });
     closed = undefined;
     for await (const chunk of create().executeStream(request)) {
       expect(chunk.type).toBe('start');
