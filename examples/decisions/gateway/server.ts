@@ -38,7 +38,6 @@
 
 import http from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import {
   CloudflareBackendAdapter,
@@ -464,6 +463,6 @@ function main(): void {
 }
 
 // Only listen when run directly -- server.test.ts imports createGateway.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main();
 }

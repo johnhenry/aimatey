@@ -13,7 +13,6 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs, USAGE, type BenchOptions } from './args.js';
 import { createBackend, labelFor, parseBackendSpec } from './backends.js';
 import { loadDataset } from './datasets.js';
@@ -78,7 +77,7 @@ export async function main(options: BenchOptions): Promise<{ results: BackendRes
   return { results, markdown };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (import.meta.main) {
   try {
     const options = parseArgs(process.argv.slice(2));
     if (options.help) {
