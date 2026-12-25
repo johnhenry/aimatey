@@ -86,8 +86,11 @@ export function describeStreamFailures(
       if (last.type === 'error') expect(last.error.code).toBe('STREAM_PARSE_ERROR');
     });
 
-    it('reports a body that is cut off as a retryable STREAM_INTERRUPTED', async () => {
-      const { chunks } = await runStream(create(), [content('Hel'), content('lo')]);
+    it.each([
+      ['without [DONE]', []],
+      ['with [DONE] but no finish reason', ['data: [DONE]\n\n']],
+    ])('reports a body cut off %s as a retryable STREAM_INTERRUPTED', async (_, end) => {
+      const { chunks } = await runStream(create(), [content('Hel'), content('lo'), ...end]);
       expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'content', 'error']);
       const last = chunks.at(-1)!;
       if (last.type === 'error') {
