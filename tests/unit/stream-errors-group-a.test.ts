@@ -77,6 +77,20 @@ describe('what these adapters add to the stream is kept (#197)', () => {
     expect(chunks.at(-1)).toMatchObject({ type: 'done', cerebras_timing: time });
   });
 
+  it('Fireworks: usage sent after finish_reason, with no choices, is on the done chunk (#339)', async () => {
+    const { chunks } = await runStream(adapters.Fireworks(), [
+      content('Hi'),
+      finish,
+      'data: {"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
+    expect(chunks.at(-1)).toMatchObject({
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+      message: { content: 'Hi' },
+    });
+  });
+
   it('Fireworks: usage stays on the done chunk', async () => {
     const { chunks } = await runStream(adapters.Fireworks(), [
       content('Hi'),
