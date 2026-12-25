@@ -22,3 +22,5 @@ Means are over all runs in the cell, failures included. "steps" is loop iteratio
 "fuel" is mean interrupt polls per run, about one per 10,000 VM operations, so a short snippet reads about 1.
 
 "prompt tokens" is a mean per run, summed over its model calls. "search hits" is how many `tools.search` calls returned a tool the task needs, of all that returned; "filler calls" counts calls to tools that have nothing to do with the task. Both are totals over the row.
+
+The "all tasks" rows mix 10 repeats of the single call task with 2 of each other task, so they are not an average over the tasks. Compare the arms per task.

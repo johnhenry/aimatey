@@ -238,11 +238,11 @@ So `retryHint` stays off by default. What blocks this task now is the message fo
 | single call, 10 repeats | 9/10 | 0/10 |
 | the other four tasks, 2 repeats each | 0/8 | 0/8 |
 | prompt tokens per run, single call | 17,659 | 2,232 |
-| searches that returned a needed tool, all tasks | - | 14/19 |
+| searches that returned a needed tool, all 18 runs | - | 14/19 |
 
 In the single call task the model completed a search in 6 of the 10 on-demand runs, and the needed tool was among the results in 3. It never called the tool; it made up a temperature instead.
 
-**What this does not show.** This model is too small for the other four tasks with either prompt, so they say nothing about the two arms. Five repeats of all tasks were planned; after two the other tasks were dropped, because they always failed and the machine was short of memory, and the single call task was taken to ten. No larger or hosted model was run. On-demand stays opt-in and has no default threshold. Raw runs are in `examples/tools/bench/results/qwen3-0.6b-on-demand.json`.
+**What this does not show.** This model is too small for the other four tasks with either prompt, so they say nothing about the two arms. Five repeats of all tasks were planned; after two the other tasks were dropped, because they always failed and the machine was short of memory, and the single call task was taken to ten. No larger or hosted model was run. On-demand stays opt-in and has no default threshold. The "all tasks" rows of the report next to the raw runs mix 10 repeats of one task with 2 of the others, so compare the arms per task. Raw runs are in `examples/tools/bench/results/qwen3-0.6b-on-demand.json`.
 
 ## Recommendations, and how far they go
 
