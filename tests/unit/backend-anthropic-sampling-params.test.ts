@@ -5,7 +5,7 @@
  * instead of forwarding them into a request that will be rejected.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { AnthropicBackendAdapter, supportsSamplingParams } from '@johnhenry/aimatey-backend';
 import type { IRChatRequest } from '@johnhenry/aimatey-types';
 
@@ -27,6 +27,21 @@ describe('supportsSamplingParams', () => {
     ['claude-opus-4-9', false],
     ['claude-sonnet-5', false],
     ['claude-sonnet-5-20260630', false],
+    ['claude-sonnet-5-6', false],
+    ['claude-opus-5', false],
+    ['claude-opus-5-5', false],
+    ['claude-opus-5-6', false],
+    ['claude-fable-5', false],
+    ['claude-fable-5-2', false],
+    ['claude-haiku-5-5', false],
+    ['anthropic/claude-opus-5.6', false],
+    ['claude-mythos-5-2', false],
+    ['claude-mythos-preview', false],
+    ['some-custom-model', true],
+    ['claude-opus-4-20250514', true],
+    ['claude-opus-4-6', true],
+    ['claude-sonnet-4-6', true],
+    ['claude-3-haiku-20240307', true],
     ['claude-opus-4-5-20251101', true],
     ['claude-opus-4.5', true],
     ['claude-sonnet-4-5-20250929', true],
@@ -53,6 +68,16 @@ describe('Anthropic backend sampling param mapping', () => {
     expect(req.top_p).toBeUndefined();
     expect(req.top_k).toBeUndefined();
   });
+
+  it.each(['claude-opus-5-6', 'claude-fable-5-2', 'claude-haiku-5-5'])(
+    'omits temperature/top_p/top_k for %s (#344)',
+    (model) => {
+      const req = adapter.fromIR(makeRequest({ parameters: { model, temperature: 0.7, topP: 0.9, topK: 40 } }));
+      expect(req.temperature).toBeUndefined();
+      expect(req.top_p).toBeUndefined();
+      expect(req.top_k).toBeUndefined();
+    }
+  );
 
   it('still sends temperature/top_p/top_k for older models like Opus 4.5', () => {
     const req = adapter.fromIR(
@@ -123,5 +148,32 @@ describe('Anthropic backend sampling param mapping', () => {
     );
 
     expect(response.metadata.warnings).toBeUndefined();
+  });
+
+  it.each([
+    ['claude-opus-5-6', 1],
+    ['claude-opus-4-5-20251101', 0],
+  ])('says in the start chunk of a stream when sampling params are dropped: %s', async (model, count) => {
+    const start = {
+      type: 'message_start',
+      message: { id: 'msg_1', model, usage: { input_tokens: 1, output_tokens: 0 } },
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(`data: ${JSON.stringify(start)}\n\ndata: {"type":"message_stop"}\n\n`));
+    try {
+      const chunks = [];
+      for await (const chunk of adapter.executeStream(makeRequest({ parameters: { model, temperature: 0.7 } })))
+        chunks.push(chunk);
+      expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).temperature).toBe(count ? undefined : 0.7);
+      const first = chunks[0]!;
+      expect(first.type).toBe('start');
+      if (first.type === 'start') {
+        const warnings = (first.metadata.warnings ?? []).filter((w) => w.category === 'parameter-unsupported');
+        expect(warnings).toHaveLength(count);
+      }
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });
