@@ -128,7 +128,6 @@ export async function* parseSSEStream(
   try {
     while (true) {
       if (signal?.aborted) {
-        void reader.cancel();
         break;
       }
 
@@ -160,6 +159,8 @@ export async function* parseSSEStream(
       }
     }
   } finally {
+    // Stops the source when the consumer stops early; no effect after the end.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -402,6 +403,8 @@ export async function* toAsyncIterable<T>(
       yield value;
     }
   } finally {
+    // Stops the source when the consumer stops early; no effect after the end.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

@@ -44,6 +44,7 @@ import {
   buildStreamDoneMessage,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
 
 // ============================================================================
@@ -356,6 +357,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -371,7 +373,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -503,8 +505,6 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           }
         }
       } finally {
-        // Close the connection when the consumer stops early; no effect after the end.
-        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {
@@ -527,6 +527,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

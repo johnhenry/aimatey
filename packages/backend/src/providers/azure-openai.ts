@@ -41,6 +41,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Azure OpenAI API Types (OpenAI-compatible with Azure extensions)
@@ -391,6 +392,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const azureRequest = this.fromIR(request);
       azureRequest.stream = true;
@@ -406,7 +408,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(azureRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -516,6 +518,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

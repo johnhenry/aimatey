@@ -51,6 +51,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Cohere v2 API Types
@@ -504,6 +505,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = true;
@@ -516,7 +518,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         method: 'POST',
         headers: { ...this.getHeaders(), Accept: 'text/event-stream' },
         body: JSON.stringify(cohereRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -656,6 +658,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

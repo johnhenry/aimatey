@@ -54,6 +54,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 
 // ============================================================================
@@ -209,6 +210,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const mistralRequest = this.fromIR(request);
       mistralRequest.stream = true;
@@ -226,7 +228,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           ...this.config.headers,
         },
         body: JSON.stringify(mistralRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -336,6 +338,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

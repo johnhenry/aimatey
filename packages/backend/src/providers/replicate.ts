@@ -35,6 +35,7 @@ import {
   buildResponseFormatFallbackWarning,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Replicate API Types (Predictions API)
@@ -340,6 +341,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const replicateRequest = this.fromIR(request);
       replicateRequest.stream = true;
@@ -355,7 +357,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           Prefer: 'wait', // Request streaming
         },
         body: JSON.stringify(replicateRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -432,8 +434,6 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           message: { role: 'assistant', content: contentBuffer },
         };
       } finally {
-        // Close the connection when the consumer stops early; no effect after the end.
-        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {
@@ -446,6 +446,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

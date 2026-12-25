@@ -46,6 +46,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // xAI API Types (OpenAI-compatible)
@@ -319,6 +320,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const xaiRequest = this.fromIR(request);
       xaiRequest.stream = true;
@@ -331,7 +333,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(xaiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -439,6 +441,8 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

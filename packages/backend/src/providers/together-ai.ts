@@ -39,6 +39,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -537,6 +538,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const togetherRequest = this.fromIR(request);
       togetherRequest.stream = true;
@@ -549,7 +551,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(togetherRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -657,6 +659,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

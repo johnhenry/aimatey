@@ -31,6 +31,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -362,6 +363,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = true;
@@ -374,7 +376,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(fireworksRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -498,6 +500,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

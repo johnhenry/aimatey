@@ -31,6 +31,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -339,6 +340,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const deepinfraRequest = this.fromIR(request);
       deepinfraRequest.stream = true;
@@ -351,7 +353,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(deepinfraRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -459,6 +461,8 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

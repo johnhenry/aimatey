@@ -48,6 +48,7 @@ import {
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
@@ -343,6 +344,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -358,7 +360,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anthropicRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -581,8 +583,6 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           }
         }
       } finally {
-        // Close the connection when the consumer stops early; no effect after the end.
-        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {
@@ -596,6 +596,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

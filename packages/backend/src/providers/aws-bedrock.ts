@@ -37,6 +37,7 @@ import {
   estimateTokens,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
@@ -584,6 +585,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -601,7 +603,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             JSON.stringify(bedrockRequest)
           ),
           body: JSON.stringify(bedrockRequest),
-          signal,
+          signal: link.signal,
         }
       );
 
@@ -713,8 +715,6 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           }
         }
       } finally {
-        // Close the connection when the consumer stops early; no effect after the end.
-        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {
@@ -727,6 +727,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

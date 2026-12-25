@@ -8,6 +8,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as backends from '@johnhenry/aimatey-backend';
 import {
   AnthropicBackendAdapter,
   AWSBedrockBackendAdapter,
@@ -22,6 +23,7 @@ import {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
+import { parseSSEStream, toAsyncIterable } from '@johnhenry/aimatey-react-stream';
 import { openAIFrames } from './stream-failure-suite.js';
 
 const config = { apiKey: 'k' };
@@ -61,6 +63,26 @@ const adapters: Array<[string, () => BackendAdapter, string]> = [
   ['Replicate', () => new ReplicateBackendAdapter(config), 'Hi'],
 ];
 
+/** Every adapter of the package that streams. */
+const everyAdapter = Object.entries(backends)
+  .filter(
+    ([name, value]) =>
+      name.endsWith('BackendAdapter') &&
+      typeof (value as { prototype?: BackendAdapter }).prototype?.executeStream === 'function'
+  )
+  .map(([name, Adapter]): [string, () => BackendAdapter] => [
+    name,
+    () =>
+      new (Adapter as new (config: object) => BackendAdapter)({
+        apiKey: 'k',
+        accountId: 'a',
+        resourceName: 'r',
+        deploymentId: 'd',
+        awsAccessKeyId: 'a',
+        awsSecretAccessKey: 's',
+      }),
+  ]);
+
 const request = {
   messages: [{ role: 'user', content: 'hi' }],
   parameters: { model: 'test-model' },
@@ -69,7 +91,7 @@ const request = {
 
 let server: Server;
 let body: string;
-let closed: Promise<'closed'>;
+let closed: Promise<'closed'> | undefined;
 const realFetch = globalThis.fetch;
 
 beforeAll(async () => {
@@ -108,6 +130,36 @@ describe('stopping a stream closes the connection', () => {
     expect(await connection()).toBe('closed');
   });
 
+  it('covers the adapters', () => {
+    expect(everyAdapter.length).toBeGreaterThanOrEqual(28);
+  });
+
+  it.each(everyAdapter)('%s, when the consumer stops at the start chunk', async (_, create) => {
+    body = ' ';
+    closed = undefined;
+    for await (const chunk of create().executeStream(request)) {
+      expect(chunk.type).toBe('start');
+      break;
+    }
+    // Hugging Face yields `start` before it sends the request.
+    expect(closed === undefined ? 'closed' : await connection()).toBe('closed');
+  });
+
+  it('and the signal of the caller still stops the request', async () => {
+    body = openAI;
+    const controller = new AbortController();
+    const types: string[] = [];
+    for await (const chunk of new OpenAIBackendAdapter(config).executeStream(
+      request,
+      controller.signal
+    )) {
+      types.push(chunk.type);
+      if (chunk.type === 'content') controller.abort();
+    }
+    expect(types).toEqual(['start', 'content', 'error']);
+    expect(await connection()).toBe('closed');
+  });
+
   it.each([
     ['a line that is not JSON', 'data: {not json\n\n'],
     ['an error event', 'data: {"error":{"message":"overloaded"}}\n\n'],
@@ -131,5 +183,35 @@ describe('stopping a stream closes the connection', () => {
       if (chunk.choices[0]?.delta?.content) break;
     }
     expect(await connection()).toBe('closed');
+  });
+});
+
+describe('react-stream: stopping early cancels the source', () => {
+  const source = () => {
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.enqueue(new TextEncoder().encode('data: a\n\n')),
+      cancel,
+    });
+    return { cancel, stream };
+  };
+
+  it('parseSSEStream', async () => {
+    const { cancel, stream } = source();
+    for await (const event of parseSSEStream(new Response(stream))) {
+      expect(event.data).toBe('a');
+      break;
+    }
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('toAsyncIterable', async () => {
+    const { cancel, stream } = source();
+    for await (const chunk of toAsyncIterable(stream)) {
+      expect(chunk).toBeInstanceOf(Uint8Array);
+      break;
+    }
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(stream.locked).toBe(false);
   });
 });
