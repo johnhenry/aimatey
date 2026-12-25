@@ -13,6 +13,7 @@ import {
   DEFAULT_OPENAI_MODELS,
   DEFAULT_ANTHROPIC_MODELS,
 } from '@johnhenry/aimatey-backend';
+import { CATALOG } from '../../packages/aimatey-models/src/index.js';
 import type { IRChatRequest, AIModel, ListModelsResult } from '@johnhenry/aimatey-types';
 
 // ============================================================================
@@ -481,14 +482,31 @@ describe('DEFAULT_ANTHROPIC_MODELS', () => {
     const ids = DEFAULT_ANTHROPIC_MODELS.map(m => m.id);
 
     // Current generation
-    expect(ids).toContain('claude-fable-5-1');
-    expect(ids).toContain('claude-opus-5');
-    expect(ids).toContain('claude-sonnet-5');
-    expect(ids).toContain('claude-haiku-4-5-20251001');
+    expect(ids).toContain('claude-fable-5-2');
+    expect(ids).toContain('claude-opus-5-6');
+    expect(ids).toContain('claude-sonnet-5-6');
+    expect(ids).toContain('claude-haiku-5-5');
 
     // Previous generation (still served)
-    expect(ids).toContain('claude-opus-4.5-20251124');
-    expect(ids).toContain('claude-sonnet-4.5-20250929');
+    expect(ids).toContain('claude-haiku-4-5-20251001');
+    expect(ids).toContain('claude-opus-4-5-20251101');
+  });
+
+  it('agrees with the model catalog and names every current Anthropic model (#340)', () => {
+    const catalog = CATALOG.providers.anthropic!.models;
+    const byId = new Map(DEFAULT_ANTHROPIC_MODELS.map((m) => [m.id, m]));
+
+    for (const [id, model] of Object.entries(catalog))
+      if (model.status === 'current') expect([...byId.keys()]).toContain(id);
+
+    for (const [id, model] of byId) {
+      expect(catalog[id], id).toBeDefined();
+      expect(catalog[id]!.status, id).not.toBe('retired');
+      if (catalog[id]!.contextWindow)
+        expect(model.capabilities?.contextWindow, id).toBe(catalog[id]!.contextWindow);
+      if (catalog[id]!.maxOutputTokens)
+        expect(model.capabilities?.maxTokens, id).toBe(catalog[id]!.maxOutputTokens);
+    }
   });
 
   it('should have ownedBy set to anthropic', () => {

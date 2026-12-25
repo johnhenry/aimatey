@@ -807,14 +807,98 @@ export const DEFAULT_OPENAI_MODELS: readonly AIModel[] = [
 ] as const;
 
 /**
- * Default Anthropic Claude models with capabilities.
- * Updated: 2026-09-11
+ * Default Anthropic Claude models with capabilities, newest generation first.
+ * Updated: 2026-12-24, from https://platform.claude.com/docs/en/models/overview
  */
 export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   {
+    id: 'claude-fable-5-2',
+    name: 'Claude Fable 5.2',
+    description: 'For demanding reasoning and long-horizon agentic work',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-opus-5-6',
+    name: 'Claude Opus 5.6',
+    description: 'For long-running agentic coding and knowledge work',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    name: 'Claude Sonnet 5.6',
+    description: 'Best combination of speed and intelligence',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-haiku-5-5',
+    name: 'Claude Haiku 5.5',
+    description: 'For high-volume, latency-sensitive tasks',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
     id: 'claude-fable-5-1',
     name: 'Claude Fable 5.1',
-    description: "Anthropic's most capable widely-released model",
+    description: 'Previous Fable model, still served',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
+    description: 'Previous Opus model, still served',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-sonnet-5-5',
+    name: 'Claude Sonnet 5.5',
+    description: 'Previous Sonnet model, still served',
     ownedBy: 'anthropic',
     capabilities: {
       maxTokens: 128000,
@@ -828,7 +912,7 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   {
     id: 'claude-fable-5',
     name: 'Claude Fable 5',
-    description: 'Predecessor to Fable 5.1, still served',
+    description: 'Older Fable model, still served',
     ownedBy: 'anthropic',
     capabilities: {
       maxTokens: 128000,
@@ -842,25 +926,11 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   {
     id: 'claude-opus-5',
     name: 'Claude Opus 5',
-    description: 'General-purpose flagship-tier default',
+    description: 'Older Opus model, still served',
     ownedBy: 'anthropic',
     capabilities: {
-      maxTokens: 64000,
-      contextWindow: 200000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'claude-opus-4-8',
-    name: 'Claude Opus 4.8',
-    description: 'Most capable Opus 4.x tier',
-    ownedBy: 'anthropic',
-    capabilities: {
-      maxTokens: 64000,
-      contextWindow: 200000,
+      maxTokens: 128000,
+      contextWindow: 1000000,
       supportsStreaming: true,
       supportsVision: true,
       supportsTools: true,
@@ -870,7 +940,21 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   {
     id: 'claude-sonnet-5',
     name: 'Claude Sonnet 5',
-    description: 'Default Anthropic model with a 1M-token context window',
+    description: 'Older Sonnet model, still served',
+    ownedBy: 'anthropic',
+    capabilities: {
+      maxTokens: 128000,
+      contextWindow: 1000000,
+      supportsStreaming: true,
+      supportsVision: true,
+      supportsTools: true,
+      supportsJSON: true,
+    },
+  },
+  {
+    id: 'claude-opus-4-8',
+    name: 'Claude Opus 4.8',
+    description: 'Last Opus 4.x model, still served',
     ownedBy: 'anthropic',
     capabilities: {
       maxTokens: 128000,
@@ -884,7 +968,7 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   {
     id: 'claude-haiku-4-5-20251001',
     name: 'Claude Haiku 4.5',
-    description: 'Fastest and most affordable current-generation model',
+    description: 'Previous Haiku model, still served',
     ownedBy: 'anthropic',
     capabilities: {
       maxTokens: 64000,
@@ -896,26 +980,12 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
     },
   },
   {
-    id: 'claude-opus-4.5-20251124',
-    name: 'Claude Opus 4.5 (Nov 2025)',
-    description: 'Previous-generation Opus tier',
+    id: 'claude-opus-4-5-20251101',
+    name: 'Claude Opus 4.5',
+    description: 'Deprecated, retires 2027-01-22',
     ownedBy: 'anthropic',
     capabilities: {
-      maxTokens: 8192,
-      contextWindow: 200000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'claude-sonnet-4.5-20250929',
-    name: 'Claude Sonnet 4.5 (Sep 2025)',
-    description: 'Previous-generation Sonnet tier',
-    ownedBy: 'anthropic',
-    capabilities: {
-      maxTokens: 8192,
+      maxTokens: 64000,
       contextWindow: 200000,
       supportsStreaming: true,
       supportsVision: true,

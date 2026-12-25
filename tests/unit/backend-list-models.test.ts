@@ -423,17 +423,17 @@ describe('AnthropicBackendAdapter.listModels', () => {
     expect(result.source).toBe('static');
     expect(result.models).toEqual(DEFAULT_ANTHROPIC_MODELS);
 
-    // Verify Claude 4 models are included
+    // Current and older models are included
     const modelIds = result.models.map((m) => m.id);
-    expect(modelIds).toContain('claude-opus-4.5-20251124');
-    expect(modelIds).toContain('claude-sonnet-4.5-20250929');
+    expect(modelIds).toContain('claude-opus-5-6');
+    expect(modelIds).toContain('claude-haiku-4-5-20251001');
   });
 
-  it('should include 8 models total', async () => {
+  it('should include every default Anthropic model once', async () => {
     const adapter = new AnthropicBackendAdapter({ apiKey: 'test-key' });
     const result = await adapter.listModels();
 
-    // Fable 5.1 + Fable 5 + Opus 5 + Opus 4.8 + Sonnet 5 + Haiku 4.5 + Opus 4.5 + Sonnet 4.5
-    expect(result.models).toHaveLength(8);
+    expect(new Set(result.models.map((m) => m.id)).size).toBe(13);
+    expect(result.models).toHaveLength(13);
   });
 });
