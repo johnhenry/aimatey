@@ -1,5 +1,32 @@
 # @johnhenry/aimatey-tool-protocols
 
+## 0.2.0
+
+### Minor Changes
+
+- 31b2184: `codeProtocol` takes a new option `onDemandThreshold`. When `runTools` gets more tools than that number, the system prompt no longer lists them: the snippet finds tools with `tools.search(query)` and `tools.describe(name)` and then calls them as before, through the same validation and gate. New exports: `buildOnDemandCodePrompt`, `searchTools`, `describeTool`, `toolSignature`, `ToolSearchHit`, `TOOL_SEARCH_DEFAULT_LIMIT`, `TOOL_SEARCH_MAX_LIMIT`. Without the option nothing changes. Experimental: its effect on accuracy is not measured yet (#246).
+- 857a5fb: `codeProtocol` takes a new option `retryHint` (off by default). When a tool call made by a snippet failed, the feedback message ends with one line that asks the model for a corrected call in a new code block, so a small model is less likely to answer in plain text and end the loop. `true` uses the exported `DEFAULT_RETRY_HINT`; a string replaces it. Experimental: on `qwen2.5:3b` it led to a corrected call in 10 of 10 runs, but to no more right answers and about 5 times the tokens (#252).
+- 6667bff: `CodeRunResult` has an optional `fuelUsed`: how much of `limits.fuel` a snippet used. `andboxExecutor` reports it for snippets that finished and for snippets that failed, and leaves it out when the sandbox was stopped before it could report. Existing executors need no change (#253).
+- 83bbe43: `IRMessage` takes an optional `trust` label (`'user' | 'tool' | 'third-party'`, exported as `MessageTrust`) that says where the text came from. The `text` and `code` tool protocols set `trust: 'tool'` on the messages they send back with `role: 'user'`, so middleware can tell tool output from the user's own words. The label is carried only: no adapter sends it to a provider, and prompts do not change. The replay backend ignores it, so existing cassettes still match. The caching middleware's default key covers whole messages, so cached entries for the later steps of a `text` or `code` tool loop miss once after the upgrade (#275).
+
+### Patch Changes
+
+- c5b0576: `codeProtocol`: when a snippet's output is longer than `maxLogChars`, the notice now says that the output is incomplete and tells the model to filter, search or compute in code, or to print a long text in parts. With the old `[truncated N chars]` marker, `gpt-5.4-mini` answered from the visible part as if it were everything: 0 of 10 right on a 200-row table, now 10 of 10 (#335). Code that looks for the old marker in the feedback message needs a change.
+- a612857: In on-demand mode (`codeProtocol({ onDemandThreshold })`), the prompt says how to call a tool whose name is not a JavaScript identifier (`tools["mail.send-now"]({...})`) when there is such a tool. Otherwise the prompt is unchanged (#246).
+- 5cd46e6: Documentation: `onDemandThreshold` now says what was measured (#246). It stays opt-in.
+- 459f31b: - cli: `ai-matey --version` and `--help` report the package version instead of 0.0.0.
+  - aimatey: `VERSION` matches the package version; the published `repository` field points at `johnhenry/aimatey`.
+  - native-apple: builds and type-checks when `@johnhenry/apple-foundation-models` is installed (#280).
+  - tool-protocols: the optional `@johnhenry/andbox` peer is now `>=0.1.0`.
+- Updated dependencies [459f31b]
+- Updated dependencies [03d3f62]
+- Updated dependencies [83bbe43]
+- Updated dependencies [1f92b79]
+- Updated dependencies [670a752]
+- Updated dependencies [06a993d]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-utils@0.7.2
+
 ## 0.1.1
 
 ### Patch Changes

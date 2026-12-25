@@ -1,5 +1,23 @@
 # @johnhenry/aimatey-native-apple
 
+## 0.1.13
+
+### Patch Changes
+
+- 459f31b: - cli: `ai-matey --version` and `--help` report the package version instead of 0.0.0.
+  - aimatey: `VERSION` matches the package version; the published `repository` field points at `johnhenry/aimatey`.
+  - native-apple: builds and type-checks when `@johnhenry/apple-foundation-models` is installed (#280).
+  - tool-protocols: the optional `@johnhenry/andbox` peer is now `>=0.1.0`.
+- Updated dependencies [459f31b]
+- Updated dependencies [03d3f62]
+- Updated dependencies [83bbe43]
+- Updated dependencies [1f92b79]
+- Updated dependencies [670a752]
+- Updated dependencies [06a993d]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-utils@0.7.2
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.1.12
 
 ### Patch Changes
