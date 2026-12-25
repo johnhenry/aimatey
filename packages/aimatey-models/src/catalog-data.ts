@@ -7,7 +7,7 @@ export const CATALOG: ModelCatalog = {
   "providers": {
     "anthropic": {
       "label": "Anthropic",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://platform.claude.com/docs/en/about-claude/models/overview",
         "https://platform.claude.com/docs/en/about-claude/model-deprecations",
@@ -31,7 +31,6 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 40,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-11-09",
           "notes": "For demanding reasoning and long-horizon agentic work.",
           "capabilities": {
@@ -39,7 +38,8 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "json": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-opus-5-6": {
           "id": "claude-opus-5-6",
@@ -53,14 +53,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-12-21",
           "capabilities": {
             "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-sonnet-5-6": {
           "id": "claude-sonnet-5-6",
@@ -74,14 +74,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-12-21",
           "capabilities": {
             "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-fable-5-1": {
           "id": "claude-fable-5-1",
@@ -96,7 +96,6 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 0.25
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-01",
           "notes": "For demanding reasoning and long-horizon agentic work.",
           "capabilities": {
@@ -104,7 +103,8 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-opus-5-5": {
           "id": "claude-opus-5-5",
@@ -119,14 +119,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-22",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-sonnet-5-5": {
           "id": "claude-sonnet-5-5",
@@ -141,14 +141,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-28",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-haiku-5-5": {
           "id": "claude-haiku-5-5",
@@ -162,7 +162,6 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
-          "pricingAsOf": "2026-12-06",
           "pricingNote": "Prompts over 100,000 tokens bill at 0.50 / 2.50 (cached 0.05).",
           "retiresNoSoonerThan": "2027-10-07",
           "capabilities": {
@@ -170,7 +169,8 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "vision": true,
             "streaming": true
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "claude-fable-5": {
           "id": "claude-fable-5",
@@ -191,7 +191,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-opus-5": {
@@ -213,7 +213,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-sonnet-5": {
@@ -235,7 +235,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-opus-4-8": {
@@ -257,7 +257,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-opus-4-7": {
@@ -279,7 +279,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-opus-4-6": {
@@ -301,28 +301,29 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-opus-4-5-20251101": {
           "id": "claude-opus-4-5-20251101",
           "name": "Claude Opus 4.5",
           "family": "claude-opus",
-          "status": "legacy",
-          "successor": "claude-opus-5-5",
+          "status": "deprecated",
+          "successor": "claude-opus-5-6",
           "pricing": {
             "inputPer1M": 5,
             "outputPer1M": 25,
             "cachedInputPer1M": 0.5
           },
-          "retiresNoSoonerThan": "2026-11-24",
+          "deprecatedOn": "2026-11-23",
+          "retiresOn": "2027-01-22",
           "capabilities": {
             "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-sonnet-4-6": {
           "id": "claude-sonnet-4-6",
@@ -343,7 +344,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "claude-haiku-4-5-20251001": {
@@ -365,16 +366,16 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-sonnet-4-5-20250929": {
           "id": "claude-sonnet-4-5-20250929",
           "name": "Claude Sonnet 4.5",
           "family": "claude-sonnet",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-09-30",
           "retiresOn": "2026-11-30",
-          "successor": "claude-sonnet-5-5",
+          "successor": "claude-sonnet-5-6",
           "pricing": {
             "inputPer1M": 3,
             "outputPer1M": 15,
@@ -386,7 +387,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-opus-4-1-20250805": {
           "id": "claude-opus-4-1-20250805",
@@ -407,7 +408,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-opus-4-20250514": {
           "id": "claude-opus-4-20250514",
@@ -428,7 +429,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-sonnet-4-20250514": {
           "id": "claude-sonnet-4-20250514",
@@ -449,7 +450,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "claude-3-7-sonnet-20250219": {
           "id": "claude-3-7-sonnet-20250219",
@@ -479,13 +480,13 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 4,
             "cachedInputPer1M": 0.08
           },
+          "pricingAsOf": "2026-10-20",
           "capabilities": {
             "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-10-20"
+          }
         },
         "claude-3-haiku-20240307": {
           "id": "claude-3-haiku-20240307",
@@ -551,11 +552,12 @@ export const CATALOG: ModelCatalog = {
     },
     "aws-bedrock": {
       "label": "AWS Bedrock",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
-        "https://platform.claude.com/docs/en/about-claude/models/overview (Amazon Bedrock ID row)"
+        "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (model ids)",
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json (AWS price list, us-east-1)"
       ],
-      "notes": "Only the Claude 5.x ids published in Anthropic's Bedrock ID row are listed. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "recommended": {
         "default": "anthropic.claude-sonnet-5-5",
         "fast": "anthropic.claude-haiku-5-5",
@@ -565,6 +567,66 @@ export const CATALOG: ModelCatalog = {
         "unsupportedTools": true
       },
       "models": {
+        "anthropic.claude-fable-5-2": {
+          "id": "anthropic.claude-fable-5-2",
+          "name": "Claude Fable 5.2 (Bedrock)",
+          "family": "claude-fable",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.2
+          },
+          "capabilities": {
+            "tools": false,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
+        "anthropic.claude-opus-5-6": {
+          "id": "anthropic.claude-opus-5-6",
+          "name": "Claude Opus 5.6 (Bedrock)",
+          "family": "claude-opus",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          },
+          "capabilities": {
+            "tools": false,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
+        "anthropic.claude-sonnet-5-6": {
+          "id": "anthropic.claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6 (Bedrock)",
+          "family": "claude-sonnet",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          },
+          "capabilities": {
+            "tools": false,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
         "anthropic.claude-fable-5-1": {
           "id": "anthropic.claude-fable-5-1",
           "name": "Claude Fable 5.1 (Bedrock)",
@@ -583,7 +645,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "anthropic.claude-opus-5-5": {
           "id": "anthropic.claude-opus-5-5",
@@ -603,7 +665,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "anthropic.claude-sonnet-5-5": {
           "id": "anthropic.claude-sonnet-5-5",
@@ -623,7 +685,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "anthropic.claude-haiku-5-5": {
           "id": "anthropic.claude-haiku-5-5",
@@ -637,14 +699,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
-          "pricingNote": "Anthropic first-party prices; Bedrock may differ.",
+          "pricingNote": "Prompts up to 100,000 tokens; longer prompts cost 0.50 / 2.50, cache read 0.05.",
           "capabilities": {
             "tools": false,
             "vision": true,
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
@@ -1496,7 +1558,7 @@ export const CATALOG: ModelCatalog = {
     },
     "xai": {
       "label": "xAI (Grok)",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.x.ai/docs/models"
       ],
@@ -1527,7 +1589,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 450000
         },
         "grok-4.6": {
@@ -1548,7 +1610,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 450000
         },
         "grok-4.5": {
@@ -1569,7 +1631,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 450000
         },
         "grok-4.3": {
@@ -1589,7 +1651,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 900000
         },
         "grok-4.20-0309-reasoning": {
@@ -1610,7 +1672,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "grok-4.20-0309-non-reasoning": {
           "id": "grok-4.20-0309-non-reasoning",
@@ -1630,7 +1692,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "grok-build-0.1": {
           "id": "grok-build-0.1",
@@ -1643,13 +1705,14 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2,
             "cachedInputPer1M": 0.2
           },
+          "pricingAsOf": "2026-10-20",
+          "notes": "Not on xAI's models page on 2026-12-24, so its price and status could not be checked again.",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
           "maxOutputTokens": 230400
         },
         "grok-3": {
@@ -1689,6 +1752,9 @@ export const CATALOG: ModelCatalog = {
       "sources": [
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/getting-started/changelog",
+        "https://docs.mistral.ai/inference/pricing",
+        "https://docs.mistral.ai/models/mistral-large-4-0",
+        "https://docs.mistral.ai/models/mistral-small-4-0-26-03",
         "carried from packages/aimatey-utils model registry, first-party pass of 2026-09-03 (ids, context, prices)"
       ],
       "notes": "Mistral's overview page did not expose API ids or prices in this pass; ids, context and prices are from the 2026-09-03 first-party registry pass (pricingAsOf reflects that). The -latest aliases are not pinned here because their targets are not documented.",
@@ -1708,6 +1774,7 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 1.5,
             "outputPer1M": 7.5
           },
+          "notes": "Mistral deprecated this model on 2026-10-31 (retires 2027-04-30, replacement Mistral Large 4) and its page no longer shows a price. Status and recommendation are unchanged until a new default is chosen (#265).",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1727,13 +1794,13 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 0.15,
             "outputPer1M": 0.6
           },
+          "pricingAsOf": "2026-12-24",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-09-03",
           "maxOutputTokens": 209715
         },
         "mistral-large-2512": {
@@ -1741,7 +1808,7 @@ export const CATALOG: ModelCatalog = {
           "name": "Mistral Large 3",
           "family": "mistral-large",
           "status": "legacy",
-          "successor": "mistral-large-4",
+          "successor": "mistral-large-4-0",
           "contextWindow": 262144,
           "pricing": {
             "inputPer1M": 0.5,
@@ -1756,13 +1823,19 @@ export const CATALOG: ModelCatalog = {
           "pricingAsOf": "2026-09-03",
           "maxOutputTokens": 209715
         },
-        "mistral-large-4": {
-          "id": "mistral-large-4",
-          "name": "Mistral Large 4 (public preview)",
+        "mistral-large-4-0": {
+          "id": "mistral-large-4-0",
+          "name": "Mistral Large 4",
           "family": "mistral-large",
           "status": "current",
           "contextWindow": 1048576,
-          "notes": "Public preview since October 2026, 1M context, introductory pricing; price not captured.",
+          "notes": "USD price for the global endpoint; the EU endpoint costs 10% more. The preview label is no longer on the model page.",
+          "pricing": {
+            "inputPer1M": 0.7,
+            "outputPer1M": 2.1,
+            "cachedInputPer1M": 0.07
+          },
+          "pricingAsOf": "2026-12-24",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -2053,7 +2126,7 @@ export const CATALOG: ModelCatalog = {
     },
     "groq": {
       "label": "Groq",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://console.groq.com/docs/models",
         "https://console.groq.com/docs/deprecations"
@@ -2076,8 +2149,8 @@ export const CATALOG: ModelCatalog = {
           "contextWindow": 131072,
           "maxOutputTokens": 65536,
           "pricing": {
-            "inputPer1M": 0.15,
-            "outputPer1M": 0.6
+            "inputPer1M": 0.33,
+            "outputPer1M": 0.71
           },
           "capabilities": {
             "tools": true,
@@ -2085,7 +2158,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "openai/gpt-oss-20b": {
           "id": "openai/gpt-oss-20b",
@@ -2095,8 +2168,8 @@ export const CATALOG: ModelCatalog = {
           "contextWindow": 131072,
           "maxOutputTokens": 65536,
           "pricing": {
-            "inputPer1M": 0.075,
-            "outputPer1M": 0.3
+            "inputPer1M": 0.17,
+            "outputPer1M": 0.36
           },
           "capabilities": {
             "tools": true,
@@ -2104,7 +2177,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20"
+          "pricingAsOf": "2026-12-24"
         },
         "llama-3.3-70b-versatile": {
           "id": "llama-3.3-70b-versatile",
@@ -2115,7 +2188,7 @@ export const CATALOG: ModelCatalog = {
           "successor": "openai/gpt-oss-120b",
           "contextWindow": 131072,
           "maxOutputTokens": 32768,
-          "notes": "Deprecations page: shutdown 08/16/26 (past), yet the models page still listed it on 2026-10-20 (pricing 'Contact Sales'). Kept deprecated, not retired, until a live list confirms.",
+          "notes": "Deprecations page: shutdown 08/16/26 (past), yet the models page still listed it on 2026-12-24 (pricing 'Contact Sales'). Kept deprecated, not retired, until a live list confirms.",
           "capabilities": {
             "tools": true,
             "vision": false,
@@ -2156,9 +2229,9 @@ export const CATALOG: ModelCatalog = {
     },
     "openrouter": {
       "label": "OpenRouter",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
-        "https://openrouter.ai/api/v1/models (public, fetched 2026-10-20)"
+        "https://openrouter.ai/api/v1/models (public, fetched 2026-12-24)"
       ],
       "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. maxTools 128 carried over from clawser's #411 table.",
       "recommended": {
@@ -2170,6 +2243,63 @@ export const CATALOG: ModelCatalog = {
         "maxTools": 128
       },
       "models": {
+        "anthropic/claude-fable-5.2": {
+          "id": "anthropic/claude-fable-5.2",
+          "name": "Anthropic: Claude Fable 5.2",
+          "family": "claude-fable",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.2
+          },
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
+        "anthropic/claude-opus-5.6": {
+          "id": "anthropic/claude-opus-5.6",
+          "name": "Anthropic: Claude Opus 5.6",
+          "family": "claude-opus",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          },
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
+        "anthropic/claude-sonnet-5.6": {
+          "id": "anthropic/claude-sonnet-5.6",
+          "name": "Anthropic: Claude Sonnet 5.6",
+          "family": "claude-sonnet",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          },
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          },
+          "pricingAsOf": "2026-12-24"
+        },
         "anthropic/claude-opus-5.5": {
           "id": "anthropic/claude-opus-5.5",
           "name": "Anthropic: Claude Opus 5.5",
@@ -2178,7 +2308,8 @@ export const CATALOG: ModelCatalog = {
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 4,
-            "outputPer1M": 20
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
           },
           "capabilities": {
             "tools": true,
@@ -2186,7 +2317,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "anthropic/claude-sonnet-5.5": {
@@ -2197,7 +2328,8 @@ export const CATALOG: ModelCatalog = {
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 2,
-            "outputPer1M": 10
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
           },
           "capabilities": {
             "tools": true,
@@ -2205,7 +2337,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "anthropic/claude-haiku-5.5": {
@@ -2216,15 +2348,17 @@ export const CATALOG: ModelCatalog = {
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 0.1,
-            "outputPer1M": 0.5
+            "outputPer1M": 0.5,
+            "cachedInputPer1M": 0.01
           },
+          "pricingNote": "Prompts up to 100,000 tokens; longer prompts cost 0.50 / 2.50, cache read 0.05.",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
+          "pricingAsOf": "2026-12-24",
           "maxOutputTokens": 128000
         },
         "anthropic/claude-sonnet-4-6": {
@@ -2348,7 +2482,7 @@ export const CATALOG: ModelCatalog = {
     },
     "ai21": {
       "label": "AI21 Labs",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.ai21.com/docs/jamba-foundation-models",
         "https://docs.ai21.com/reference/jamba-1-6-api-ref",
@@ -2373,7 +2507,7 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
@@ -2385,7 +2519,7 @@ export const CATALOG: ModelCatalog = {
     },
     "cerebras": {
       "label": "Cerebras",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://inference-docs.cerebras.ai/models/overview",
         "https://inference-docs.cerebras.ai/models/openai-oss",
@@ -2410,13 +2544,13 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
     "dashscope": {
       "label": "Alibaba DashScope",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling",
         "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
@@ -2439,13 +2573,13 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
     "deepinfra": {
       "label": "DeepInfra",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.deepinfra.com/chat/tool-calling",
         "https://deepinfra.com/deepseek-ai/DeepSeek-V4-Flash-0731"
@@ -2470,7 +2604,7 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
@@ -2513,11 +2647,11 @@ export const CATALOG: ModelCatalog = {
     },
     "inception": {
       "label": "Inception",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.inceptionlabs.ai/get-started/models"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. The models page marks mercury-3 chat as tool-calling capable (mercury-decide is not). Prices are the regular rates; a 50% launch discount ($0.10/$0.35) was running on 2026-10-23. Context is 1M for chat.",
+      "notes": "Only the recommended model is curated; others come from the live list. The models page marks mercury-3 chat as tool-calling capable (mercury-decide is not). Prices are the regular rates; a 50% launch discount ($0.10/$0.35) was still running on 2026-12-24. Context is 1M for chat.",
       "recommended": {
         "default": "mercury-3"
       },
@@ -2537,7 +2671,7 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
@@ -2584,7 +2718,7 @@ export const CATALOG: ModelCatalog = {
     },
     "sambanova": {
       "label": "SambaNova",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
         "https://docs.sambanova.ai/docs/en/features/function-calling",
@@ -2609,7 +2743,7 @@ export const CATALOG: ModelCatalog = {
             "tools": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-23"
+          "pricingAsOf": "2026-12-24"
         }
       }
     },
