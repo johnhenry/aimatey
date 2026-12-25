@@ -113,13 +113,13 @@ export function resolveClaudeSampling(
             ),
     };
   }
-  // Claude 4.5 and later answer HTTP 400 when both are set, even to the defaults.
-  if (temperature !== undefined && topP !== undefined && isClaudeAtLeast(model, 4, 5)) {
+  // Not both together, even set to the defaults, from Opus 4.1 on (the only 4.1 model).
+  if (temperature !== undefined && topP !== undefined && isClaudeAtLeast(model, 4, 1)) {
     return {
       temperature,
       topK,
       warnings: withWarning(
-        `${model} does not accept temperature and top_p together (returns HTTP 400 on Claude 4.5 and later); temperature was sent and top_p was omitted.`
+        `${model} does not accept temperature and top_p together (Claude Opus 4.1 and later take only one of them); temperature was sent and top_p was omitted.`
       ),
     };
   }
