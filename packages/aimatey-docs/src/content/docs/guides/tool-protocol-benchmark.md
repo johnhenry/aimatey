@@ -1,11 +1,18 @@
 ---
 title: "Tool Protocol Benchmark"
-description: "Measured comparison of the native, text and code tool protocols for bridge.runTools on small local models: methodology, results table, and what the data does and does not show."
+description: "Measured comparison of the native, text and code tool protocols for bridge.runTools on two small local models and one hosted model, 10 repeats per cell: results, and which differences are and are not beyond noise."
 ---
 
-`bridge.runTools()` can drive tools three ways: **native** (the backend's tool-calling API), **text** (tools described in the prompt, the model replies with a JSON block) and **code** (the model writes one JavaScript snippet that calls `tools.name(...)` inside an andbox wasm sandbox). See the [`@johnhenry/aimatey-tool-protocols`](https://github.com/johnhenry/aimatey/tree/main/packages/tool-protocols) readme for how each works. This page reports a first measurement of whether `text` and `code` are worth recommending (issue #241, epic #237).
+`bridge.runTools()` can drive tools three ways: **native** (the backend's tool-calling API), **text** (tools described in the prompt, the model replies with a JSON block) and **code** (the model writes one JavaScript snippet that calls `tools.name(...)` inside an andbox wasm sandbox). See the [`@johnhenry/aimatey-tool-protocols`](https://github.com/johnhenry/aimatey/tree/main/packages/tool-protocols) readme for how each works. This page measures when each is worth using (issues #241 and #253, epic #237).
 
-**Read this first.** The first-run data below is tiny: one 3B model (plus a partial run of a 0.8B model), 1 to 2 repeats per cell, CPU-only inference. One run is a coin flip at this sample size. It says nothing reliable about hosted models, which were **not tested** (no API keys were available). Treat it as a working harness plus a few observations, not a verdict. A follow-up retest of the `code` protocol with typed tool results and a revised prompt (issue #251) is in [Retest](#retest-code-prompt-v2-and-typed-results-issue-251).
+**In short** (two 3B local models and `gpt-5.4-mini`, five tasks, 10 repeats per cell):
+
+- With `gpt-5.4-mini` the three protocols had the same success on every task, and `native` used the fewest tokens on four of the five. Use `native` there.
+- With the two 3B models, `code` was clearly better than `native` on three tasks: a chain of dependent calls, a fan-out with a sum, and an aggregate over a large result. It was no better on the other two.
+- No protocol was best everywhere. On the error recovery task `text` got 10/10 with `llama3.2:3b` where `native` and `code` got 0/10.
+- When the 200 rows went into the model's context, no model counted and summed them correctly, `gpt-5.4-mini` included.
+
+The numbers and their limits are in [Ten repeats, three models](#ten-repeats-three-models-issue-253). The sections after it are older and much smaller runs, kept for the record.
 
 ## Methodology
 
@@ -19,15 +26,92 @@ Harness: `examples/tools/bench/` (run with `npx tsx examples/tools/bench/run.ts`
 | large result aggregate | `list_transactions` returns 200 rows; count and sum of category `travel` | answer contains 34 and 1746 |
 | error recovery | `get_balance('1042')` fails with a hint; the retry must use `ACC-1042` | answer contains 731 **and** a valid call succeeded |
 
+The points below describe the [first run](#first-run-one-or-two-repeats); the ten-repeat run says where it differs.
+
 - Backend: local Ollama (`localhost:11434`) through the Ollama backend adapter, CPU only, no GPU, on a shared workstation. Temperature 0.3, up to 8 loop iterations, a per-run timeout (360 s for `qwen2.5:3b`, 240 s for `qwen3.5:0.8b`). Ollama's default context window applied; the adapter does not set `num_ctx`.
 - Repeats: `qwen2.5:3b` ran tasks 1 to 3 twice and tasks 4 and 5 once (24 runs). `qwen3.5:0.8b` ran tasks 1 to 3 once (9 runs); it was not run on tasks 4 and 5.
 - Every task x protocol run is recorded, including wrong answers, errors and timeouts; a failure never stops the benchmark. Results are in `examples/tools/bench/results/*.json`.
 - **Steps** are loop iterations; **model calls** are backend requests; **tool calls** are what the fake tools received. **Tokens** are prompt plus completion from the backend's reported usage. When any call in a run lacked usage (typical after a timeout cut a call off) the whole run's count is a characters/4 estimate and the cell is marked `*`.
-- `code` extras: the table's "code exec s" is the mean time spent inside the sandbox executor per run, tool time included. **Fuel consumed is not recorded**: the `CodeExecutor` interface does not report it.
-- **Cost** is `$0` for local models and was not computed. Hosted backends were not run, so there is no cost or hosted-model data at all.
+- `code` extras: the table's "code exec s" is the mean time spent inside the sandbox executor per run, tool time included. Fuel was not recorded in the first run; later runs record it.
+- **Cost** is `$0` for local models and was not computed. Hosted cost is in the ten-repeat run.
 - Means include failed runs. Averages over a 100%-failing cell (for example 0% success) describe how the failing runs behaved, not how a working run would.
 
-## Results
+## Ten repeats, three models (issue #253)
+
+### Setup
+
+- 5 tasks x 3 protocols x 10 repeats for each model: 450 runs. Repeat *n* used seed *n* (1 to 10) for every protocol and model. Temperature 0.3, up to 8 loop iterations.
+- `qwen2.5:3b` and `llama3.2:3b`: local Ollama, CPU only (Intel N150, 4 cores), 900 s limit per run, on a machine that was busy with other work.
+- `gpt-5.4-mini` (served as `gpt-5.4-mini-2026-03-17`): OpenAI API, at most 2,000 output tokens per call, 300 s limit. The 150 runs cost $0.18 at list price.
+- `code` is the current default: prompt v2 and typed results (arm D in the [retest](#retest-code-prompt-v2-and-typed-results-issue-251)).
+- **All `code` runs here, local and hosted, used the old notice for cut output**, `[truncated N chars]`. It was replaced afterwards in [#336](https://github.com/johnhenry/aimatey/pull/336); see [the large result task](#the-large-result-task) for what that changes.
+
+Checks made before trusting the table: every cell has exactly 10 runs with seeds 1 to 10, no run is missing or duplicated, and the recorded success matches the expected numbers in the saved answers. 18 runs hit the time limit, all local: 17 on the large result task and one `text` fan-out run. They count as failures. Local runs that had stopped because Node's `fetch` gives up after 300 s without a reply were discarded and redone with the same seed and without that limit. The `qwen2.5:3b` error recovery rows are the same runs as in the [`retryHint` section](#error-recovery-with-retryhint-issue-252).
+
+### Success out of 10
+
+| task | qwen2.5:3b native | text | code | llama3.2:3b native | text | code | gpt-5.4-mini native | text | code |
+|---|---|---|---|---|---|---|---|---|---|
+| single call | 10 | 10 | 9 | 10 | 6 | 10 | 10 | 10 | 10 |
+| 3-call chain | 1 | 4 | **10** | 0 | 8 | **10** | 10 | 10 | 10 |
+| fan-out x6 | 0 | 0 | **8** | 0 | 0 | **9** | 10 | 10 | 10 |
+| large result aggregate | 0 | 0 | **9** | 0 | 0 | **10** | 0 | 0 | 0 |
+| error recovery | 0 | 0 | 0 | 0 | **10** | 0 | 10 | 10 | 10 |
+
+### Mean tokens per run
+
+| task | qwen2.5:3b native | text | code | llama3.2:3b native | text | code | gpt-5.4-mini native | text | code |
+|---|---|---|---|---|---|---|---|---|---|
+| single call | 422 | 453 | 774 | 314 | 2804 | 932 | 362 | 431 | 903 |
+| 3-call chain | 1158 | 1060 | 1311 | 543 | 1616 | 747 | 1278 | 1597 | 2086 |
+| fan-out x6 | 909 | 3156* | 1086 | 566 | 4339 | 1185 | 676 | 727 | 1063 |
+| large result aggregate | 3316 | 51935* | 922 | 2174* | 2081* | 662 | 2773 | 2838 | 2117 |
+| error recovery | 477 | 519 | 941 | 369 | 796 | 946 | 650 | 781 | 1473 |
+
+`*` includes an estimate (characters / 4) for at least one run. Means include failed runs, so a low number next to a low success count is not a saving. Steps, model calls, wall time, fuel and timeouts per cell are in `examples/tools/bench/results/` (`qwen2.5-3b-seeded.md`, `llama3.2-3b-seeded.md`, `gpt-5.4-mini.md`, each with its raw `.json`).
+
+### Which differences are beyond noise
+
+Two protocols were compared within one task and one model with Fisher's exact test (two-sided). That is 45 comparisons, so the bar used is p < 0.0011 (0.05 / 45). With 10 runs per cell, only large gaps can pass it: 0 against 7 does not, 0 against 8 does.
+
+**Beyond noise:**
+
+| task | qwen2.5:3b | llama3.2:3b |
+|---|---|---|
+| 3-call chain | `code` 10 over `native` 1 | `code` 10 over `native` 0; `text` 8 over `native` 0 |
+| fan-out x6 | `code` 8 over `native` 0 and `text` 0 | `code` 9 over `native` 0 and `text` 0 |
+| large result aggregate | `code` 9 over `native` 0 and `text` 0 | `code` 10 over `native` 0 and `text` 0 |
+| error recovery | none | `text` 10 over `native` 0 and `code` 0 |
+
+**Not beyond noise:**
+
+- Every success comparison on `gpt-5.4-mini`: the counts are equal. Four tasks were too easy to separate the protocols and one was failed by all three.
+- `code` 10 against `text` 4 on the `qwen2.5:3b` chain (p = 0.011): suggestive, but it does not pass the bar for 45 comparisons.
+- `text` 4 against `native` 1 on the same chain (p = 0.30), and `code` 10 against `text` 8 on the `llama3.2:3b` chain (p = 0.47).
+- `text` 6 against 10 on the `llama3.2:3b` single call (p = 0.09). All four failures repeated calls until the 8 iterations ran out, and the successful runs repeated them too (2,800 tokens against 314), so the extra cost is real even though the success gap is not established.
+- `code` 9 against 10 on the `qwen2.5:3b` single call.
+
+These tests say how repeatable a result is for this exact prompt, model and temperature. They say nothing about other tasks: there is one prompt per task, and five hand-picked tasks are not a sample of anything. For the same reason the totals over all tasks (for example `code` 36/50 against `native` 11/50 on `qwen2.5:3b`) depend on which tasks were picked and are not used as evidence here.
+
+### What happened in each task
+
+- **Single call.** `code` works but costs more: 2.5 times the tokens of `native` on `gpt-5.4-mini`, because the prompt carries a typed interface and an example.
+- **3-call chain.** The 3B models mostly made the dependent calls together with guessed ids under `native`, then answered that alice had no orders. In `code` one snippet passes each result to the next call. The earlier retest had this cell at 1/3; two of those three runs had hit a 360 s limit, and none did here.
+- **Fan-out x6.** `qwen2.5:3b` fetched all six numbers under `native` and added them wrongly; `llama3.2:3b` did that in three runs and made at most one lookup in the other seven. In `code` the sum is computed, not guessed.
+- **Error recovery.** Under `native` and `code` both small models told the user the right id format instead of retrying. `llama3.2:3b` retried in all 10 `text` runs, `qwen2.5:3b` in none, so this depends on the model as much as on the protocol. `gpt-5.4-mini` retried every time.
+- **Tokens on `gpt-5.4-mini`.** Runs were almost identical to each other, so these differences are not noise: `code` used 1.6 to 2.5 times the tokens of `native` on the four tasks that all protocols solved. Its one saving in model calls was on the chain (3.3 against 4.0).
+- **Wall time** on the local models is not compared: the machine's load average ranged widely during the runs.
+
+### The large result task
+
+This is the task the `code` protocol is meant for: 200 rows that never need to enter the prompt.
+
+- `native` and `text` got 0/30 each over the three models. `gpt-5.4-mini` read all the rows and gave answers such as `count=28 sum=1490`; the right answer is 34 and 1746. `qwen2.5:3b` with `text` timed out in all 10 runs: seven asked for the 200 rows 7 to 41 times in one reply, and three never finished the first reply.
+- `code` got 19/20 on the two 3B models, which filtered and summed in the snippet.
+- `code` got 0/10 on `gpt-5.4-mini`. It logged the raw result first, as the prompt's log-first rule suggests, saw only the first 4,000 characters followed by the old `[truncated N chars]` notice, and answered from those rows. With the notice from #336 and the same seeds it got 10/10, at about 4,100 tokens per run instead of 2,100. That run was made for #336 and is reported there.
+- The new notice should not matter for the local `code` numbers above: none of those runs on this task used more than 1,040 tokens in total, which leaves no room for 4,000 characters of output. The local runs were not repeated with it.
+
+## First run: one or two repeats
 
 ### qwen2.5:3b (supports native tools)
 
@@ -73,7 +157,9 @@ Harness: `examples/tools/bench/` (run with `npx tsx examples/tools/bench/run.ts`
 
 The 0.8B model is a "thinking" model and the Ollama adapter does not turn thinking off, so most of its failures are runs that hit the 240 s timeout while generating. Its numbers mostly measure that, not tool-protocol quality. One run per cell cannot separate protocols.
 
-## What the data shows
+### What the first run showed
+
+These readings are from November 2026, on 1 to 2 runs per cell, with the older `code` prompt and untyped results. The ten-repeat run replaces them where they differ.
 
 - **Nothing here shows `code` beating `native` or `text`.** On `qwen2.5:3b` the pooled success was native 2/8, text 4/8, code 2/8. With cells of one or two runs, those differences are inside noise. The smolagents-style claim that code needs about 30% fewer steps is not supported by this data: `code` used 1.9 model calls per run against native's 2.0 and text's 2.5, but `code` runs also mostly failed, and a failed run can end early.
 - **Single call (2 runs each, 3B):** all three protocols succeeded. All three took 2 model calls; `code` used about 50% more tokens (646 vs 422) because its prompt carries a generated TypeScript API, and its wall time was similar to native's here (about 26 s).
@@ -83,15 +169,6 @@ The 0.8B model is a "thinking" model and the Ollama adapter does not turn thinki
 - **Error recovery (3B, 1 run each):** all failed, and none retried. Each protocol surfaced the tool's error hint to the model; the model reported the error (`native`, `code`) or echoed a placeholder (`text`) instead of retrying with `ACC-1042`. This task did not discriminate between protocols.
 - **Sandbox overhead:** the executor itself was cheap (mean 0.2 to 0.5 s per run, including tool time). The wall-time cost of `code` came from model generation, not the sandbox.
 - **0.8B (partial):** `native` succeeded on 2 of 3 runs; `text` 0 of 3 and `code` 1 of 3, mostly timeouts. See the caveat above.
-
-## Recommendations, and how far they go
-
-These follow from the data plus the protocol designs; they are not proven by the benchmark.
-
-- **If the backend supports native tool calling, use `native` by default.** Nothing measured gave a reason to leave it, and it is the simplest path. The one observed native weakness (3B model batching dependent calls with guessed arguments) is a model behavior, not a protocol bug.
-- **If the model has no native tool calling, `text` is the fallback.** It was the only protocol to complete the dependent chain on `qwen2.5:3b`, on two runs. `autoProtocol()` chooses between native and text for you.
-- **`code` is not shown to be worth recommending yet.** In the first run it did not win on any task. The retest (below) lifted it to 9/15 with typed results and prompt v2 on a different, larger sample, which is encouraging but not comparable to the native and text baselines. Its theoretical advantages (one model call for a fan-out, large intermediate results kept out of the prompt) were visible in call counts and prompt size, but did not produce more correct answers with a 3B model, and a model that has to write correct JavaScript is a harder ask than one that emits a JSON call. A re-run with a hosted or larger model is the real test.
-- **To settle this**, run the harness against a model that is strong at code (it already accepts any Ollama model; adding a hosted backend means constructing it in `run.ts`) with more repeats (10 or more per cell), and add the fuel figure to the executor result so it can be reported.
 
 ## Retest: `code` prompt v2 and typed results (issue #251)
 
@@ -148,25 +225,39 @@ With 3 repeats per cell, one 3B model and an unseeded temperature, a difference 
 
 So `retryHint` stays off by default. What blocks this task now is the message for a snippet that ran but showed nothing; changing that message has not been tried. Raw runs are in `examples/tools/bench/results/qwen2.5-3b-t5-retry-hint.json`.
 
+## Recommendations, and how far they go
+
+- **Capable model with native tool calling: use `native`.** On `gpt-5.4-mini` nothing beat it and it was the cheapest on every task it solved.
+- **Small local model (about 3B): try `code` when the work is chained calls, many lookups that are combined, or anything computed over a large result.** On those three tasks it was right in 56 of 60 runs, against 1 of 60 for `native`. It needs the sandbox dependency, costs more for a single call, and did not help with a call that fails and has to be corrected.
+- **No native tool calling: `text` is the fallback** if `code` is not an option. It beat `native` on two tasks with `llama3.2:3b` and on none with `qwen2.5:3b`, so test it on your model. `autoProtocol()` chooses between `native` and `text`; it never picks `code`.
+- **Large tool results: do not leave the counting to the model**, whichever protocol is used. Aggregate in the tool, or use `code`.
+
+What this does not show: anything about other hosted models, models between 3B and `gpt-5.4-mini`, other prompts for the same tasks, or real tools.
+
 ## Limitations
 
-- Sample size: 1 to 2 runs per cell, one 3B model and a partial 0.8B model. No confidence intervals can be drawn.
-- Local, CPU-only, small models only. No hosted model was run, so claims about GPT-class or Claude-class models, cost in dollars and fuel usage are untested.
+- The ten-repeat run covers two small local models and one hosted model, one prompt per task, five tasks. Repeats vary only the seed. OpenAI treats the seed as best effort.
+- The notes below are about the first run and the retest.
+
+- Sample size: 1 to 3 runs per cell, one 3B model and a partial 0.8B model.
 - Timeouts (360 s and 240 s) cut off slow runs; some failures are slowness, not wrong behavior.
 - Default Ollama context window; the large-result task may have been truncated for `native` and `text` in ways that depend on that setting.
 - Prompts, tool descriptions and the code protocol's generated API are fixed wordings; results can move with prompt changes (the retest shows they do). The retest compared only two prompts and did not tune the tasks or checkers.
 - The retest arms were run sequentially on a shared machine, so arm order and background load are confounded with the arm.
 - Temperature 0.3 with no seed: repeats are not reproducible run for run.
+- Ollama's default context window also applied to the ten-repeat local runs.
 
 ## Reproduce
 
 ```bash
 npm install && npx turbo run build --filter=@johnhenry/aimatey-core... \
   --filter=@johnhenry/aimatey-tool-protocols --filter=@johnhenry/aimatey-backend --filter=@johnhenry/aimatey-frontend
-npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --repeats 2 --heavy-repeats 1 \
-  --out examples/tools/bench/results/qwen2.5-3b.json
-npx tsx examples/tools/bench/run.ts --report examples/tools/bench/results/qwen2.5-3b.json
+npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --repeats 10 --heavy-repeats 10 --seed 1 \
+  --timeout-s 900 --out my-results.json
+npx tsx examples/tools/bench/run.ts --report my-results.json
 ```
+
+For `gpt-5.4-mini` see "Hosted models" in `examples/tools/bench/readme.md`; it needs an API key and a spend cap. The committed `gpt-5.4-mini.json` joins five results files, one per task. A run on current `main` uses the new notice for cut output, so expect a different `code` result on the large result task.
 
 The `code` ablation arms (A to D above, `--arms` runs only the `code` protocol and records the arm per run):
 
