@@ -468,7 +468,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const promptTokens = response.usage?.prompt_tokens ?? this.estimateTokens(originalRequest);

@@ -344,7 +344,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       text,
-      response.message?.tool_calls
+      response.message?.tool_calls,
+      { finishReason: response.finish_reason, backendName: this.metadata.name, response }
     );
     const citations = response.message?.citations;
 

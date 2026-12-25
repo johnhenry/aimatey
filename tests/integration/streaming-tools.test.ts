@@ -371,7 +371,7 @@ describe('Cross-provider streaming tool calls', () => {
     });
   });
 
-  it('malformed streamed tool arguments degrade to empty object', async () => {
+  it('malformed streamed tool arguments end the stream in an error', async () => {
     const c = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
     const base = { id: 'chatcmpl-bad', object: 'chat.completion.chunk', created: 1, model: 'gpt-x' };
     const malformed = [
@@ -397,13 +397,8 @@ describe('Cross-provider streaming tool calls', () => {
       const backend = new OpenAIBackendAdapter({ apiKey: 'test-key' });
       const chunks = await collect(backend.executeStream(makeIRRequest()));
 
-      const done = chunks.find((chunk) => chunk.type === 'done');
-      if (done?.type !== 'done') {
-        expect.fail('missing done chunk');
-      }
-      expect(done.message?.content).toEqual([
-        { type: 'tool_use', id: 'call_bad', name: 'get_weather', input: {} },
-      ]);
+      expect(chunks.at(-1)).toMatchObject({ type: 'error', error: { code: 'STREAM_INTERRUPTED' } });
+      expect(chunks.some((chunk) => chunk.type === 'done')).toBe(false);
     });
   });
 });

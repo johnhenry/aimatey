@@ -48,7 +48,7 @@ import {
   applyModelFilter,
   buildStreamDoneMessage,
   executeOpenAICompatibleEmbed,
-  safeParseJSON,
+  buildOpenAICompatResponseMessage,
   type StreamedToolCall,
   streamErrorDetails,
   readOpenAICompatSSE,
@@ -891,24 +891,11 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const text = this.convertMessageContentFromOpenAI(choice.message.content);
       const toolCalls = choice.message.tool_calls ?? [];
 
-      const message: IRMessage =
-        toolCalls.length > 0
-          ? {
-              role: 'assistant',
-              content: [
-                ...(text ? [{ type: 'text' as const, text }] : []),
-                ...toolCalls.map((call) => ({
-                  type: 'tool_use' as const,
-                  id: call.id,
-                  name: call.function.name,
-                  input: safeParseJSON(call.function.arguments),
-                })),
-              ],
-            }
-          : {
-              role: 'assistant',
-              content: text,
-            };
+      const message = buildOpenAICompatResponseMessage('assistant', text, toolCalls, {
+        finishReason: choice.finish_reason,
+        backendName: this.metadata.name,
+        response,
+      });
 
       // Map finish reason
       const finishReason = this.mapFinishReason(choice.finish_reason || 'stop');
@@ -946,6 +933,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       return irResponse;
     } catch (error) {
+      if (error instanceof AdapterError) {
+        throw error;
+      }
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
         message: `Failed to convert OpenAI response to IR: ${error instanceof Error ? error.message : String(error)}`,

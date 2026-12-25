@@ -160,38 +160,37 @@ describe('OpenAI backend tool mapping', () => {
     ]);
   });
 
-  it('degrades malformed tool arguments to an empty object', () => {
-    const irResponse = adapter.toIR(
-      {
-        id: 'chatcmpl-2',
-        object: 'chat.completion',
-        created: 1,
-        model: 'test-model',
-        choices: [
-          {
-            index: 0,
-            message: {
-              role: 'assistant',
-              content: '',
-              tool_calls: [
-                {
-                  id: 'call_1',
-                  type: 'function',
-                  function: { name: 'get_weather', arguments: '{"location": tru' },
-                },
-              ],
+  it('refuses tool arguments that are not JSON', () => {
+    const convert = () =>
+      adapter.toIR(
+        {
+          id: 'chatcmpl-2',
+          object: 'chat.completion',
+          created: 1,
+          model: 'test-model',
+          choices: [
+            {
+              index: 0,
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'call_1',
+                    type: 'function',
+                    function: { name: 'get_weather', arguments: '{"location": tru' },
+                  },
+                ],
+              },
+              finish_reason: 'tool_calls',
             },
-            finish_reason: 'tool_calls',
-          },
-        ],
-      },
-      makeRequest(),
-      5
-    );
+          ],
+        },
+        makeRequest(),
+        5
+      );
 
-    expect(irResponse.message.content).toEqual([
-      { type: 'tool_use', id: 'call_1', name: 'get_weather', input: {} },
-    ]);
+    expect(convert).toThrow('the arguments of the tool call "get_weather" are not a JSON object');
   });
 });
 

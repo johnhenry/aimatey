@@ -235,7 +235,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
     const message: IRMessage = buildOpenAICompatResponseMessage(
       choice.message.role === 'assistant' ? 'assistant' : 'user',
       originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const finishReasonMap: Record<string, FinishReason> = {

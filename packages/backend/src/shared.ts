@@ -7,7 +7,12 @@
  * @module
  */
 
-import { localityForBaseURL, servedByForBaseURL, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import {
+  localityForBaseURL,
+  servedByForBaseURL,
+  mediaSourceToUrl,
+  parseToolArguments,
+} from '@johnhenry/aimatey-utils';
 import type {
   IRChatRequest,
   IRMessage,
@@ -20,8 +25,15 @@ import type {
   IRWarning,
   AIModel,
   ListModelsResult,
+  ToolUseContent,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, RateLimitError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
+import {
+  AdapterError,
+  ProviderError,
+  RateLimitError,
+  NetworkError,
+  ErrorCode,
+} from '@johnhenry/aimatey-errors';
 import { httpError, redactorOf, safeFetch } from './safe-fetch.js';
 
 // ============================================================================
@@ -252,31 +264,34 @@ export interface StreamedToolCall {
  *
  * When tool calls were streamed, the message content is a structured block
  * array: an optional leading text block followed by one `tool_use` block per
- * call (in index order), with accumulated argument fragments parsed via
- * {@link safeParseJSON}. Without tool calls the content stays a plain string
- * for backward compatibility.
+ * call (in index order). A call whose arguments are not a JSON object is left out:
+ * a tool must not run with input that the model did not send. An adapter reports
+ * that as an error, unless the answer was cut by the token limit. Without tool
+ * calls the content stays a plain string for backward compatibility.
  */
 export function buildStreamDoneMessage(
   text: string,
   toolCalls: readonly StreamedToolCall[]
 ): IRMessage {
-  if (toolCalls.length === 0) {
-    return { role: 'assistant', content: text };
-  }
+  const calls = [...toolCalls]
+    .sort((a, b) => a.index - b.index)
+    .flatMap(({ id, name, args }) => {
+      const input = parseToolArguments(args);
+      return input ? [{ type: 'tool_use' as const, id, name, input }] : [];
+    });
+  return withToolCalls('assistant', text, calls);
+}
 
+/** A message with `calls` after the text, or with only the text when there are none. */
+function withToolCalls(
+  role: 'assistant' | 'user',
+  text: string,
+  calls: readonly ToolUseContent[]
+): IRMessage {
   return {
-    role: 'assistant',
-    content: [
-      ...(text ? [{ type: 'text' as const, text }] : []),
-      ...[...toolCalls]
-        .sort((a, b) => a.index - b.index)
-        .map((call) => ({
-          type: 'tool_use' as const,
-          id: call.id,
-          name: call.name,
-          input: safeParseJSON(call.args),
-        })),
-    ],
+    role,
+    content:
+      calls.length > 0 ? [...(text ? [{ type: 'text' as const, text }] : []), ...calls] : text,
   };
 }
 
@@ -410,28 +425,54 @@ export function openAICompatContentToText(content: unknown): string {
 /**
  * Build the IR assistant message for a blocking response: plain string content without tool
  * calls, otherwise an optional text block followed by one `tool_use` block per call.
+ *
+ * Throws when the arguments of a call are not a JSON object, because a tool must not run with
+ * input that the model did not send. If the answer was cut by the token limit (`source.finishReason`),
+ * the finish reason already says so, and the call is only left out.
  */
 export function buildOpenAICompatResponseMessage(
   role: 'assistant' | 'user',
   text: string,
   toolCalls:
     | ReadonlyArray<{ id: string; function: { name: string; arguments?: string } }>
-    | undefined
+    | undefined,
+  source: { finishReason?: string | null; backendName?: string; response?: object } = {}
 ): IRMessage {
-  if (!toolCalls?.length) {
-    return { role, content: text };
-  }
+  const calls = (toolCalls ?? []).flatMap(({ id, function: { name, arguments: args } }) => {
+    const input = parseToolArguments(args);
+    if (!input && !isTokenLimit(source.finishReason)) {
+      const { backendName = 'provider', response } = source;
+      throw new ProviderError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message: `${backendName} response cannot be used: ${redactorOf(response).text(invalidToolArguments(name))}`,
+        isRetryable: true,
+        provenance: { backend: backendName },
+      });
+    }
+    return input ? [{ type: 'tool_use' as const, id, name, input }] : [];
+  });
+  return withToolCalls(role, text, calls);
+}
+
+const invalidToolArguments = (name: string): string =>
+  `the arguments of the tool call "${name}" are not a JSON object`;
+
+/** Whether a provider's finish reason says that the answer was cut by the token limit. */
+export function isTokenLimit(finishReason: string | null | undefined): boolean {
+  return ['length', 'model_length', 'MAX_TOKENS', 'max_tokens'].includes(finishReason ?? '');
+}
+
+/** The failure for a finished answer that has a tool call without readable arguments. */
+export function invalidToolArgumentsFailure(
+  backendName: string,
+  toolName: string,
+  partialLength: number
+): OpenAICompatSSEFailure {
   return {
-    role,
-    content: [
-      ...(text ? [{ type: 'text' as const, text }] : []),
-      ...toolCalls.map((call) => ({
-        type: 'tool_use' as const,
-        id: call.id,
-        name: call.function.name,
-        input: safeParseJSON(call.function.arguments),
-      })),
-    ],
+    type: 'failure',
+    code: ErrorCode.STREAM_INTERRUPTED,
+    message: `${backendName} stream is incomplete: ${invalidToolArguments(toolName)}`,
+    details: { partialLength },
   };
 }
 
@@ -1321,6 +1362,16 @@ const ANSWER_FIELDS = [
   'audio',
 ];
 
+/** The parts of a Cohere stream event that say whether the answer is complete. */
+type CohereEvent = {
+  type: string;
+  index?: number;
+  delta?: {
+    finish_reason?: string;
+    message?: { content?: { text?: string }; tool_calls?: ToolCallDelta };
+  };
+};
+
 /** Whether a choice of a chunk adds to the answer. */
 function hasPayload(choice: StreamChoice | undefined): boolean {
   return ANSWER_FIELDS.some((field) => !isEmpty(choice?.delta?.[field]));
@@ -1358,24 +1409,19 @@ class StreamCompletion {
   finishSeen = false;
   /** Whether the answer went on after a finish reason. */
   resumed = false;
+  /** Whether a finish reason said that the answer was cut by the token limit. */
+  tokenLimit = false;
   textLength = 0;
 
   get complete(): boolean {
     return this.finishSeen && this.open.size === 0;
   }
 
-  /** Whether the arguments of every tool call are valid JSON (or absent). */
-  get toolCallsValid(): boolean {
-    return [...this.tools.values()].every((assembler) =>
-      assembler.calls.every(({ args }) => {
-        try {
-          JSON.parse(args || '{}');
-          return true;
-        } catch {
-          return false;
-        }
-      })
-    );
+  /** The name of a tool call whose arguments are not a JSON object, if there is one. */
+  get invalidToolCall(): string | undefined {
+    return [...this.tools.values()]
+      .flatMap((assembler) => assembler.calls)
+      .find(({ args }) => !parseToolArguments(args))?.name;
   }
 
   /**
@@ -1385,7 +1431,7 @@ class StreamCompletion {
   add(value: unknown): boolean {
     const chunk = value as { id?: unknown; type?: unknown; choices?: unknown } | null;
     if (typeof chunk?.type === 'string' && !Array.isArray(chunk.choices)) {
-      return this.addCohere(chunk as { type: string; delta?: { finish_reason?: string } });
+      return this.addCohere(chunk as CohereEvent);
     }
     const choices = Array.isArray(chunk?.choices) ? (chunk.choices as StreamChoice[]) : [];
     if (this.checkRepeats && !this.sameResponse(chunk?.id, choices)) {
@@ -1414,6 +1460,7 @@ class StreamCompletion {
       if (choice?.finish_reason) {
         this.open.delete(index);
         this.finishSeen = true;
+        this.tokenLimit = isTokenLimit(choice.finish_reason);
       }
     }
     return true;
@@ -1435,21 +1482,23 @@ class StreamCompletion {
   }
 
   /** Cohere's typed events: `message-end` has the finish reason and comes last. */
-  private addCohere({
-    type,
-    delta,
-  }: {
-    type: string;
-    delta?: { finish_reason?: string };
-  }): boolean {
+  private addCohere({ type, index, delta }: CohereEvent): boolean {
     if (this.checkRepeats && type === 'message-start' && (this.finishSeen || this.open.size > 0)) {
       return false;
     }
     if (type === 'message-end') {
       this.finishSeen = !['ERROR', 'TIMEOUT'].includes(delta?.finish_reason ?? '');
+      this.tokenLimit = isTokenLimit(delta?.finish_reason);
       this.open.clear();
     } else {
       this.open.add(0);
+      const { content, tool_calls: call } = delta?.message ?? {};
+      this.textLength += content?.text?.length ?? 0;
+      if (call) {
+        const tools = this.tools.get(0) ?? new ToolCallAssembler();
+        this.tools.set(0, tools);
+        tools.ingest([{ ...call, index: index ?? 0 }], () => 0);
+      }
     }
     return true;
   }
@@ -1494,10 +1543,14 @@ function dropErrorFinish(value: unknown): unknown {
  * connection, malformed line, error event, or not ended within `graceMs`)
  * yields `done` with `interrupted`, because a retry would pay for the same
  * answer twice. It is still a `failure` when the arguments of a tool call are
- * not valid JSON, or when the answer had gone on after a finish reason, which
+ * not a JSON object, or when the answer had gone on after a finish reason, which
  * shows that the finish reason was not to be trusted. While more of the answer
  * is arriving after a finish reason, the read is as strict as before it, and
  * there is no time limit any more.
+ *
+ * A stream that ends normally is a `failure` too when such a tool call is in it,
+ * because a tool must not run with input that the model did not send. If the
+ * finish reason says that the token limit was reached, it stays `done`.
  *
  * By default there is no time limit at all: text that comes after a finish
  * reason and a long pause must not be lost. The caller can abort the request;
@@ -1548,9 +1601,20 @@ export async function* readOpenAICompatSSE(
 
   /** How a break is reported: as a failure, unless the answer is complete. */
   const broken = (failure: OpenAICompatSSEFailure): OpenAICompatSSEEvent =>
-    completion.complete && !completion.resumed && completion.toolCallsValid
+    completion.complete && !completion.resumed && completion.invalidToolCall === undefined
       ? { type: 'done', interrupted: { code: failure.code, message: failure.message } }
       : failure;
+
+  /**
+   * The failure for a stream that ended normally, but with a tool call that cannot
+   * run. After the token limit the finish reason already says that it was cut.
+   */
+  const unusable = (): OpenAICompatSSEFailure | undefined => {
+    const name = completion.invalidToolCall;
+    return completion.finishSeen && !completion.tokenLimit && name !== undefined
+      ? invalidToolArgumentsFailure(backendName, redactor.text(name), completion.textLength)
+      : undefined;
+  };
 
   try {
     while (true) {
@@ -1595,9 +1659,10 @@ export async function* readOpenAICompatSSE(
         }
         if (data === '[DONE]') {
           const { code, message } = interruption('[DONE] came without a finish reason at the end');
-          yield completion.resumed && !completion.complete
-            ? { type: 'done', interrupted: { code, message } }
-            : { type: 'done' };
+          yield unusable() ??
+            (completion.resumed && !completion.complete
+              ? { type: 'done', interrupted: { code, message } }
+              : { type: 'done' });
           const until = performance.now() + STREAM_DONE_DRAIN_MS;
           let rest: { done: boolean } | undefined = { done };
           while (rest && !rest.done) {
@@ -1658,6 +1723,11 @@ export async function* readOpenAICompatSSE(
         // every choice has, does not make a body that just ends complete.
         if (completion.finishSeen && !completion.complete) {
           yield streamInterruptedFailure(backendName, completion.textLength);
+          return;
+        }
+        const failure = unusable();
+        if (failure) {
+          yield failure;
         }
         return;
       }

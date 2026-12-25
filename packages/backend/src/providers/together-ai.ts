@@ -260,7 +260,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       choice.message.role === 'assistant' ? 'assistant' : 'user',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const finishReasonMap: Record<string, FinishReason> = {
