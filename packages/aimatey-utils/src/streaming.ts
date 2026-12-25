@@ -536,9 +536,23 @@ export async function* catchStreamErrors(
 /**
  * Add timeout to stream.
  *
+ * The source is stopped when the timeout occurs and when the consumer stops early.
+ * A source that is waiting for its provider at the timeout can only stop once the
+ * provider sends something. To close the connection at once, abort the request in
+ * `onTimeout`:
+ *
+ * ```typescript
+ * const controller = new AbortController();
+ * const stream = backend.executeStream(request, controller.signal);
+ * const limited = streamWithTimeout(stream, 30000, () => {
+ *   controller.abort();
+ *   return { type: 'error', sequence: 0, error: { code: 'TIMEOUT', message: 'Timed out' } };
+ * });
+ * ```
+ *
  * @param stream Original stream
- * @param timeoutMs Timeout in milliseconds
- * @param onTimeout Callback when timeout occurs
+ * @param timeoutMs Timeout in milliseconds, for each chunk
+ * @param onTimeout Callback when timeout occurs; returns the last chunk of the stream
  * @returns Stream with timeout
  */
 export async function* streamWithTimeout(
@@ -547,31 +561,43 @@ export async function* streamWithTimeout(
   onTimeout: () => IRStreamChunk
 ): IRChatStream {
   const iterator = stream[Symbol.asyncIterator]();
-  let timeoutId: NodeJS.Timeout | number | undefined;
+  let sourceEnded = false;
 
   try {
     while (true) {
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Stream timeout')), timeoutMs);
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<undefined>((resolve) => {
+        timeoutId = setTimeout(() => resolve(undefined), timeoutMs);
       });
 
-      const result = await Promise.race([iterator.next(), timeoutPromise]);
-
-      if (timeoutId !== undefined) {
+      let result: IteratorResult<IRStreamChunk> | undefined;
+      try {
+        result = await Promise.race([iterator.next(), timeout]);
+      } catch (error) {
+        sourceEnded = true;
+        throw error;
+      } finally {
         clearTimeout(timeoutId);
       }
 
+      if (!result) {
+        // Not awaited: a generator settles this only after its pending next().
+        sourceEnded = true;
+        void Promise.resolve(iterator.return?.()).catch(() => {});
+        yield onTimeout();
+        return;
+      }
+
       if (result.done) {
-        break;
+        sourceEnded = true;
+        return;
       }
 
       yield result.value;
     }
-  } catch (error) {
-    if ((error as Error).message === 'Stream timeout') {
-      yield onTimeout();
-    } else {
-      throw error;
+  } finally {
+    if (!sourceEnded) {
+      await iterator.return?.();
     }
   }
 }

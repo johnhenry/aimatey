@@ -164,7 +164,13 @@ const safe = catchStreamErrors(stream, (error) => {
 });
 
 // Add timeout
-const withTimeout = streamWithTimeout(stream, 30000); // 30s timeout
+// 30s for each chunk. Aborting the request closes the connection to the provider at once.
+const controller = new AbortController();
+const source = backend.executeStream(request, controller.signal);
+const withTimeout = streamWithTimeout(source, 30000, () => {
+  controller.abort();
+  return { type: 'error', sequence: 0, error: { code: 'TIMEOUT', message: 'Timed out' } };
+});
 
 // Create error chunks
 const errorChunk = createStreamError(new Error('Something went wrong'));
@@ -322,7 +328,7 @@ import type {
 | Function | Description |
 |----------|-------------|
 | `catchStreamErrors(stream, handler)` | Handle errors gracefully |
-| `streamWithTimeout(stream, ms)` | Add timeout |
+| `streamWithTimeout(stream, ms, onTimeout)` | Add timeout |
 | `createStreamError(error)` | Create error chunk |
 
 ## License
