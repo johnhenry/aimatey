@@ -1,6 +1,7 @@
 /**
  * Tool-protocol benchmark CLI (#241): every task x protocol x model against
  * a local Ollama model, or a hosted OpenAI model under a spend cap (#253).
+ * `--provider fake` is a dry run with a scripted model.
  * Results are written incrementally.
  *
  *   npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --repeats 2 \
@@ -15,17 +16,17 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { dirname } from 'node:path';
-import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { OllamaBackendAdapter } from '@johnhenry/aimatey-backend/ollama';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { getModelEntry } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter } from '@johnhenry/aimatey-types';
-import { codeProtocol, andboxExecutor, textProtocol, buildLegacyCodePrompt } from '@johnhenry/aimatey-tool-protocols';
+import { andboxExecutor } from '@johnhenry/aimatey-tool-protocols';
 import { checkApiKey, parseArgs, type BenchArgs } from './args.js';
 import { toMarkdown } from './aggregate.js';
-import { instrumentBackend, instrumentExecutor, runOne, type Arm, type RunnerDeps, type RunRecord } from './runner.js';
-import { guardBackend, SpendGuard, type Ledger } from './spend.js';
+import { makeDeps } from './deps.js';
+import { fakeBackend } from './fake.js';
+import { runOne, type Arm, type RunRecord } from './runner.js';
+import { SpendGuard, type Ledger } from './spend.js';
 import { TASKS } from './tasks.js';
 
 export interface ResultsFile {
@@ -41,6 +42,8 @@ export interface ResultsFile {
     temperature: number;
     provider?: string;
     seed?: number;
+    toolCount?: number;
+    ollamaOptions?: Record<string, unknown>;
     maxOutputTokens?: number;
     capUsd?: number;
     spend?: Ledger;
@@ -59,7 +62,7 @@ function save(file: string, data: ResultsFile): void {
 }
 
 function makeGuard(args: BenchArgs, recorded?: Ledger): SpendGuard | undefined {
-  if (args.provider === 'ollama') {
+  if (args.provider !== 'openai') {
     return undefined;
   }
   const model = args.models[0];
@@ -78,36 +81,20 @@ function makeGuard(args: BenchArgs, recorded?: Ledger): SpendGuard | undefined {
 }
 
 function makeBackend(args: BenchArgs): BackendAdapter {
+  if (args.provider === 'fake') {
+    return fakeBackend();
+  }
   if (args.provider === 'ollama') {
-    return new OllamaBackendAdapter({ baseURL: args.baseURL ?? 'http://localhost:11434' });
+    const backend = new OllamaBackendAdapter({ baseURL: args.baseURL ?? 'http://localhost:11434' });
+    const fromIR = backend.fromIR.bind(backend);
+    backend.fromIR = (request) => {
+      const body = fromIR(request);
+      return { ...body, options: { ...body.options, ...args.ollamaOptions } };
+    };
+    return backend;
   }
   const apiKey = checkApiKey(process.env.OPENAI_API_KEY);
   return new OpenAIBackendAdapter({ apiKey, ...(args.baseURL && { baseURL: args.baseURL }) });
-}
-
-function makeDeps(args: BenchArgs, guard: SpendGuard | undefined): RunnerDeps {
-  const base = makeBackend(args);
-  return {
-    runTools(protocol, options, probe, arm) {
-      const paid = guard ? guardBackend(base, guard, (usd) => (probe.costUsd += usd)) : base;
-      const bridge = new Bridge(new OpenAIFrontendAdapter(), instrumentBackend(paid, probe));
-      const withProtocol =
-        protocol === 'native'
-          ? options
-          : {
-              ...options,
-              protocol:
-                protocol === 'text'
-                  ? textProtocol()
-                  : codeProtocol({
-                      executor: instrumentExecutor(andboxExecutor(), probe),
-                      ...(arm?.prompt === 'legacy' && { systemPrompt: buildLegacyCodePrompt }),
-                      ...(arm?.retryHint && { retryHint: true }),
-                    }),
-            };
-      return bridge.runTools(withProtocol);
-    },
-  };
 }
 
 async function main(): Promise<void> {
@@ -141,7 +128,9 @@ async function main(): Promise<void> {
             temperature: args.temperature,
             provider: args.provider,
             ...(args.seed !== undefined && { seed: args.seed }),
-            ...(args.provider !== 'ollama' && { maxOutputTokens: args.maxOutputTokens, capUsd: args.maxUsd }),
+            ...(args.ollamaOptions && { ollamaOptions: args.ollamaOptions }),
+            ...(args.arms?.some((a) => a.fillers) && { toolCount: args.toolCount }),
+            ...(args.provider === 'openai' && { maxOutputTokens: args.maxOutputTokens, capUsd: args.maxUsd }),
             complete: false,
           },
           runs: [],
@@ -153,10 +142,14 @@ async function main(): Promise<void> {
       ['--max-iterations', data.meta.maxIterations, args.maxIterations],
       ['--timeout-s', data.meta.timeoutMs, args.timeoutMs],
       ['--seed', data.meta.seed, args.seed],
+      ['--ollama-options', JSON.stringify(data.meta.ollamaOptions), JSON.stringify(args.ollamaOptions)],
       ['--provider', data.meta.provider ?? 'ollama', args.provider],
-      ...(args.provider === 'ollama'
-        ? []
-        : [['--max-output-tokens', data.meta.maxOutputTokens, args.maxOutputTokens] as [string, unknown, unknown]]),
+      ...(args.provider === 'openai'
+        ? [['--max-output-tokens', data.meta.maxOutputTokens, args.maxOutputTokens] as [string, unknown, unknown]]
+        : []),
+      ...(data.meta.toolCount !== undefined && args.arms?.some((a) => a.fillers)
+        ? [['--tool-count', data.meta.toolCount, args.toolCount] as [string, unknown, unknown]]
+        : []),
     ];
     for (const [flag, was, now] of same) {
       if (was !== now) {
@@ -165,12 +158,15 @@ async function main(): Promise<void> {
     }
   }
   data.meta.complete = false;
+  if (args.arms?.some((a) => a.fillers)) {
+    data.meta.toolCount = args.toolCount;
+  }
   data.meta.repeats = Math.max(data.meta.repeats, args.repeats);
   data.meta.heavyRepeats = Math.max(data.meta.heavyRepeats, args.heavyRepeats);
   data.meta.models = [...new Set([...data.meta.models, ...args.models])];
   const done = new Set(data.runs.map((r) => `${r.model}|${r.task}|${r.protocol}|${r.arm ?? ''}|${r.repeat}`));
   const guard = makeGuard(args, data.meta.spend);
-  const deps = makeDeps(args, guard);
+  const deps = makeDeps(makeBackend(args), andboxExecutor, guard);
 
   const armList: (Arm | undefined)[] = args.arms ?? [undefined];
   const plan: { model: string; task: (typeof TASKS)[number]; protocol: BenchArgs['protocols'][number]; repeat: number; arm?: Arm }[] = [];
@@ -200,7 +196,7 @@ async function main(): Promise<void> {
       maxIterations: args.maxIterations,
       temperature: args.temperature,
       ...(args.seed !== undefined && { seed: args.seed + p.repeat - 1 }),
-      ...(p.arm && { arm: p.arm }),
+      ...(p.arm && { arm: p.arm, toolCount: args.toolCount }),
     });
     const rec: RunRecord = { ...result, load1 };
     if (guard) {

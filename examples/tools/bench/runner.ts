@@ -7,18 +7,23 @@
  */
 
 import type { BackendAdapter, IRChatRequest, IRChatResponse, RunToolsOptions, RunToolsResult } from '@johnhenry/aimatey-types';
+import { MAX_TOOL_COUNT, withFillers } from './fillers.js';
 import type { BenchTask } from './tasks.js';
 
 /**
  * Ablation arms for the `code` protocol (#251): whether the tools declare an
  * `outputSchema`, and which system prompt the model gets. H is D (the
- * defaults) plus `retryHint: true` (#252).
+ * defaults) plus `retryHint: true` (#252). L and O are D with a large tool set
+ * (#246): L lists every tool in the prompt, O finds them with `tools.search`.
  */
 export interface Arm {
-  readonly id: 'A' | 'B' | 'C' | 'D' | 'H';
+  readonly id: 'A' | 'B' | 'C' | 'D' | 'H' | 'L' | 'O';
   readonly outputSchema: boolean;
   readonly prompt: 'legacy' | 'v2';
   readonly retryHint?: boolean;
+  /** Hide the task's tools among fillers, {@link RunOptions.toolCount} in total. */
+  readonly fillers?: boolean;
+  readonly onDemand?: boolean;
 }
 export const ARMS: readonly Arm[] = [
   { id: 'A', outputSchema: false, prompt: 'legacy' },
@@ -26,6 +31,8 @@ export const ARMS: readonly Arm[] = [
   { id: 'C', outputSchema: false, prompt: 'v2' },
   { id: 'D', outputSchema: true, prompt: 'v2' },
   { id: 'H', outputSchema: true, prompt: 'v2', retryHint: true },
+  { id: 'L', outputSchema: true, prompt: 'v2', fillers: true },
+  { id: 'O', outputSchema: true, prompt: 'v2', fillers: true, onDemand: true },
 ];
 
 export const PROTOCOLS = ['native', 'text', 'code'] as const;
@@ -52,6 +59,12 @@ export interface Probe {
   backendErrors: number;
   /** Dollars booked for this run's model calls (hosted models only). */
   costUsd: number;
+  /** `tools.search` calls that returned (on-demand arms). */
+  searches: number;
+  /** Searches whose hits include a tool the task needs. */
+  searchHits: number;
+  /** Names of the task's own tools, to tell a hit from a filler. */
+  taskTools: ReadonlySet<string>;
   /** Model id the backend says it served. */
   servedModel?: string;
 }
@@ -70,6 +83,9 @@ export const newProbe = (): Probe => ({
   fuelReports: 0,
   backendErrors: 0,
   costUsd: 0,
+  searches: 0,
+  searchHits: 0,
+  taskTools: new Set(),
 });
 
 export interface RunRecord {
@@ -97,6 +113,12 @@ export interface RunRecord {
   readonly codeErrors?: number;
   /** `code` only: fuel used by all snippets; absent when any snippet did not report it. */
   readonly fuelUsed?: number;
+  /** Arms with fillers only: tools offered, and calls that went to a filler. */
+  readonly toolsOffered?: number;
+  readonly fillerCalls?: number;
+  /** On-demand arms only. */
+  readonly searches?: number;
+  readonly searchHits?: number;
   /** Seed sent with the request, when one was set. */
   readonly seed?: number;
   /** Hosted models only: cost at list price. */
@@ -124,6 +146,8 @@ export interface RunOptions {
   readonly seed?: number;
   /** Ablation arm: controls the tools' outputSchema and (via deps) the code prompt. */
   readonly arm?: Arm;
+  /** Size of the tool set in arms with fillers. Default {@link MAX_TOOL_COUNT}. */
+  readonly toolCount?: number;
 }
 
 const ANSWER_LIMIT = 400;
@@ -140,6 +164,11 @@ export async function runOne(
 ): Promise<RunRecord> {
   const instance = task.build(opts.arm ? { outputSchema: opts.arm.outputSchema } : undefined);
   const probe = newProbe();
+  const taskTools = new Set(Object.keys(instance.tools));
+  probe.taskTools = taskTools;
+  const tools = opts.arm?.fillers
+    ? withFillers(instance, opts.toolCount ?? MAX_TOOL_COUNT, repeat)
+    : instance.tools;
   const controller = new AbortController();
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -161,7 +190,7 @@ export async function runOne(
         protocol,
         {
           prompt: task.prompt,
-          tools: instance.tools,
+          tools,
           model,
           maxIterations: opts.maxIterations,
           signal: controller.signal,
@@ -229,6 +258,11 @@ export async function runOne(
       codeErrors: probe.codeErrors,
       ...(probe.codeSnippets > 0 && probe.fuelReports === probe.codeSnippets && { fuelUsed: probe.fuelUsed }),
     }),
+    ...(opts.arm?.fillers && {
+      toolsOffered: Object.keys(tools).length,
+      fillerCalls: instance.calls.filter((c) => !taskTools.has(c.name)).length,
+    }),
+    ...(opts.arm?.onDemand && { searches: probe.searches, searchHits: probe.searchHits }),
     ...(opts.seed !== undefined && { seed: opts.seed }),
     ...(probe.costUsd > 0 && { costUsd: probe.costUsd }),
     ...(probe.servedModel && { servedModel: probe.servedModel }),
@@ -282,9 +316,31 @@ export function instrumentBackend(backend: BackendAdapter, probe: Probe): Backen
   });
 }
 
+type CallTool = (name: string, input: unknown) => Promise<unknown>;
+
+/** Executor options whose `callTool` counts searches and those that found a task tool. */
+function countSearches(options: unknown, probe: Probe): unknown {
+  const callTool = (options as { callTool?: CallTool } | undefined)?.callTool;
+  if (!callTool) {
+    return options;
+  }
+  const counted: CallTool = async (name, input) => {
+    const result = await callTool(name, input);
+    if (name === 'search' && Array.isArray(result)) {
+      probe.searches += 1;
+      if (result.some((hit) => probe.taskTools.has((hit as { name: string }).name))) {
+        probe.searchHits += 1;
+      }
+    }
+    return result;
+  };
+  return { ...(options as object), callTool: counted };
+}
+
 /**
- * Wrap a code executor to count snippets, executor time, snippet errors and
- * the fuel the executor reports.
+ * Wrap a code executor to count snippets, executor time, snippet errors, the
+ * fuel the executor reports, and `tools.search` lookups, which the protocol
+ * answers itself and leaves out of the step log.
  */
 export function instrumentExecutor<
   E extends { run(code: string, options: any): Promise<{ error?: unknown; fuelUsed?: number }> },
@@ -298,7 +354,7 @@ export function instrumentExecutor<
       const t0 = Date.now();
       probe.codeSnippets += 1;
       try {
-        const out = await executor.run(code, options);
+        const out = await executor.run(code, countSearches(options, probe));
         if (out.error) {
           probe.codeErrors += 1;
         }
