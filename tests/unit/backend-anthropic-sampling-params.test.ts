@@ -5,7 +5,7 @@
  * instead of forwarding them into a request that will be rejected.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { AnthropicBackendAdapter, supportsSamplingParams } from '@johnhenry/aimatey-backend';
 import type { IRChatRequest } from '@johnhenry/aimatey-types';
 
@@ -35,6 +35,9 @@ describe('supportsSamplingParams', () => {
     ['claude-fable-5-2', false],
     ['claude-haiku-5-5', false],
     ['anthropic/claude-opus-5.6', false],
+    ['claude-mythos-5-2', false],
+    ['claude-mythos-preview', false],
+    ['some-custom-model', true],
     ['claude-opus-4-20250514', true],
     ['claude-opus-4-6', true],
     ['claude-sonnet-4-6', true],
@@ -145,5 +148,32 @@ describe('Anthropic backend sampling param mapping', () => {
     );
 
     expect(response.metadata.warnings).toBeUndefined();
+  });
+
+  it.each([
+    ['claude-opus-5-6', 1],
+    ['claude-opus-4-5-20251101', 0],
+  ])('says in the start chunk of a stream when sampling params are dropped: %s', async (model, count) => {
+    const start = {
+      type: 'message_start',
+      message: { id: 'msg_1', model, usage: { input_tokens: 1, output_tokens: 0 } },
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(`data: ${JSON.stringify(start)}\n\ndata: {"type":"message_stop"}\n\n`));
+    try {
+      const chunks = [];
+      for await (const chunk of adapter.executeStream(makeRequest({ parameters: { model, temperature: 0.7 } })))
+        chunks.push(chunk);
+      expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).temperature).toBe(count ? undefined : 0.7);
+      const first = chunks[0]!;
+      expect(first.type).toBe('start');
+      if (first.type === 'start') {
+        const warnings = (first.metadata.warnings ?? []).filter((w) => w.category === 'parameter-unsupported');
+        expect(warnings).toHaveLength(count);
+      }
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });
