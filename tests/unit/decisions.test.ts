@@ -776,7 +776,7 @@ describe('decision model registry seeds', () => {
   it.each([
     ['jev-1.13.0', 'typesafe', 0.042],
     ['clef', 'cloudflare', 0.24],
-    ['clef-flash', 'cloudflare', 0.09],
+    ['clef-flash', 'cloudflare', 0.038],
     ['pplx-decider-v1-27b', 'perplexity', 0.04],
     ['nimble', 'ollama', 0],
     ['tev1', 'together', 0.042],
@@ -790,7 +790,7 @@ describe('decision model registry seeds', () => {
     expect(entry?.pricing).toEqual({ inputPer1M: input, outputPer1M: 0 });
   });
 
-  it('seeds gpt-6-luna as an OpenAI decision model with no invented pricing', () => {
+  it('seeds gpt-6-luna as an OpenAI decision model without a price, as chat and decisions differ', () => {
     const entry = getModelEntry('gpt-6-luna');
     expect(entry?.id).toBe('gpt-6-luna');
     expect(entry?.kind).toBe('decision');
@@ -798,9 +798,9 @@ describe('decision model registry seeds', () => {
     expect(entry?.pricing).toBeUndefined();
   });
 
-  it('gives the Clef models their 64k context window', () => {
+  it('gives the Clef models their hosted context windows', () => {
     expect(getModelEntry('clef')?.contextWindow).toBe(65536);
-    expect(getModelEntry('clef-flash')?.contextWindow).toBe(65536);
+    expect(getModelEntry('clef-flash')?.contextWindow).toBe(24576);
   });
 
   it('resolves the jev aliases', () => {

@@ -62,14 +62,68 @@ export function supportsSamplingParams(model: string): boolean {
   if (/claude-mythos-preview/i.test(model)) {
     return false;
   }
-  // Tier-first ids only (`claude-opus-4-8`): `claude-3-5-sonnet-…` predates the
-  // change. A minor version has one or two digits; `-20250514` is a date.
+  return !isClaudeAtLeast(model, 4, 7);
+}
+
+/**
+ * Whether `model` is a Claude id of at least this version. Reads tier-first ids
+ * only (`claude-opus-4-8`); `claude-3-5-sonnet-…` and other models are not.
+ */
+function isClaudeAtLeast(model: string, major: number, minor: number): boolean {
+  // A minor version has one or two digits; `-20250514` is a date.
   const match = /claude-[a-z]+-(\d+)(?:[.-](\d{1,2})(?!\d))?/.exec(model.toLowerCase());
   if (!match) {
-    return true;
+    return false;
   }
-  const major = Number(match[1]);
-  return major < 4 || (major === 4 && Number(match[2] ?? 0) < 7);
+  const modelMajor = Number(match[1]);
+  return modelMajor > major || (modelMajor === major && Number(match[2] ?? 0) >= minor);
+}
+
+/**
+ * The sampling params of `request` that `model` accepts, and the request's
+ * warnings plus one for whatever was left out. Shared with the Bedrock adapter,
+ * whose Claude ids (`global.anthropic.claude-…`) have the same limits.
+ *
+ * @internal
+ */
+export function resolveClaudeSampling(
+  request: IRChatRequest,
+  model: string,
+  source: string
+): {
+  temperature?: number;
+  topP?: number;
+  topK?: number;
+  warnings: readonly IRWarning[] | undefined;
+} {
+  const { temperature, topP, topK } = request.parameters ?? {};
+  const warnings = request.metadata.warnings;
+  const withWarning = (message: string): readonly IRWarning[] => [
+    ...(warnings ?? []),
+    createWarning('parameter-unsupported', message, { field: 'parameters', source }),
+  ];
+
+  if (!supportsSamplingParams(model)) {
+    return {
+      warnings:
+        temperature === undefined && topP === undefined && topK === undefined
+          ? warnings
+          : withWarning(
+              `${model} does not support temperature/top_p/top_k (returns HTTP 400 for non-default values on Claude 4.7 and later); the requested sampling parameters were omitted.`
+            ),
+    };
+  }
+  // Claude 4.5 and later answer HTTP 400 when both are set, even to the defaults.
+  if (temperature !== undefined && topP !== undefined && isClaudeAtLeast(model, 4, 5)) {
+    return {
+      temperature,
+      topK,
+      warnings: withWarning(
+        `${model} does not accept temperature and top_p together (returns HTTP 400 on Claude 4.5 and later); temperature was sent and top_p was omitted.`
+      ),
+    };
+  }
+  return { temperature, topP, topK, warnings };
 }
 
 // ============================================================================
@@ -545,24 +599,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
   /**
    * The request's warnings, plus one when sampling params were requested but
-   * left out (see {@link supportsSamplingParams}).
+   * left out (see {@link resolveClaudeSampling}).
    */
   private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
-    const params = request.parameters;
-    const model = params?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
-    const requested =
-      params?.temperature !== undefined || params?.topP !== undefined || params?.topK !== undefined;
-    if (!requested || supportsSamplingParams(model)) {
-      return request.metadata.warnings;
-    }
-    return [
-      ...(request.metadata.warnings ?? []),
-      createWarning(
-        'parameter-unsupported',
-        `${model} does not support temperature/top_p/top_k (returns HTTP 400 for non-default values on Claude 4.7 and later); the requested sampling parameters were omitted.`,
-        { field: 'parameters', source: this.metadata.name }
-      ),
-    ];
+    const model =
+      request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
+    return resolveClaudeSampling(request, model, this.metadata.name).warnings;
   }
 
   /**
@@ -750,11 +792,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Validate max_tokens is present (required by Anthropic)
       const maxTokens = request.parameters?.maxTokens || 4096;
 
-      // Claude 4.7 and later return HTTP 400 if sampling params are set to a
-      // non-default value - omit them for those models.
+      // Leave out the sampling params the model would answer with HTTP 400.
       const model =
         request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
-      const allowSamplingParams = supportsSamplingParams(model);
+      const sampling = resolveClaudeSampling(request, model, this.metadata.name);
 
       // Build Anthropic request
       const anthropicRequest: AnthropicRequest = {
@@ -762,9 +803,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         messages: anthropicMessages,
         system: systemParameter || undefined,
         max_tokens: maxTokens,
-        temperature: allowSamplingParams ? request.parameters?.temperature : undefined,
-        top_p: allowSamplingParams ? request.parameters?.topP : undefined,
-        top_k: allowSamplingParams ? request.parameters?.topK : undefined,
+        temperature: sampling.temperature,
+        top_p: sampling.topP,
+        top_k: sampling.topK,
         stop_sequences: request.parameters?.stopSequences
           ? [...request.parameters.stopSequences].slice(0, 4) // Anthropic max is 4
           : undefined,

@@ -2380,7 +2380,12 @@ export const CATALOG: ModelCatalog = {
     },
     "perplexity": {
       "label": "Perplexity",
-      "notes": "Not verified against first-party docs in this pass; models come from the live list. Perplexity's chat models do not take tool definitions.",
+      "verifiedOn": "2026-12-24",
+      "sources": [
+        "https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview",
+        "https://docs.perplexity.ai/docs/getting-started/pricing"
+      ],
+      "notes": "Perplexity ended support for Sonar Chat Completions on 2026-09-27 and recommends its Agent API. Synchronous and streaming Sonar requests to /chat/completions still work and are being served by the Agent API, model by model; asynchronous ones are not supported. The pricing page no longer lists the Sonar models, so none is curated; models come from the live list. Perplexity's chat models do not take tool definitions.",
       "recommended": {},
       "limits": {
         "unsupportedTools": true
@@ -2513,7 +2518,12 @@ export const CATALOG: ModelCatalog = {
     },
     "anyscale": {
       "label": "Anyscale",
-      "notes": "Not verified in this pass. clawser's old default (Llama-2-70b-chat-hf) is a 2023 model.",
+      "verifiedOn": "2026-12-24",
+      "sources": [
+        "https://api.endpoints.anyscale.com/v1/chat/completions",
+        "https://docs.anyscale.com/llm/serving"
+      ],
+      "notes": "The shared API is gone: the host answers 404 with a notice that multi-tenant access to models was removed on 2024-08-01. Anyscale now only serves models you deploy yourself, so there is no model list or limit to curate.",
       "recommended": {},
       "models": {}
     },
@@ -2709,7 +2719,11 @@ export const CATALOG: ModelCatalog = {
     },
     "replicate": {
       "label": "Replicate",
-      "notes": "Not verified in this pass.",
+      "verifiedOn": "2026-12-24",
+      "sources": [
+        "https://replicate.com/docs/reference/http"
+      ],
+      "notes": "The predictions API is current. A bare owner/name is accepted for official models only; any other model needs its version id. No model is curated.",
       "recommended": {},
       "limits": {
         "unsupportedTools": true
@@ -2759,7 +2773,12 @@ export const CATALOG: ModelCatalog = {
     },
     "cloudflare": {
       "label": "Cloudflare Workers AI",
-      "notes": "Not verified in this pass; models come from the live list (needs a token + account id).",
+      "verifiedOn": "2026-12-24",
+      "sources": [
+        "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+        "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+      ],
+      "notes": "The OpenAI-compatible endpoint is current and serves most text generation models. No model is curated; models come from the live list (needs a token + account id).",
       "recommended": {},
       "limits": {
         "unsupportedTools": true

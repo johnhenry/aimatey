@@ -18,7 +18,6 @@
  */
 
 import { readFile, rm } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 
 import type { TurnResult } from '@johnhenry/aimatey-interactions';
 import { parseCassette } from '@johnhenry/aimatey-testing/replay';
@@ -108,7 +107,7 @@ async function main(): Promise<void> {
   );
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

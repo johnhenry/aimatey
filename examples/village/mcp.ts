@@ -12,7 +12,6 @@
  * @module
  */
 
-import { pathToFileURL } from 'node:url';
 import type { Engine } from '@johnhenry/aimatey-interactions';
 import {
   createInteractionMcpHandlers,
@@ -83,7 +82,7 @@ export async function runVillageMcp(print: (line: string) => void = console.log)
   return { engine, log: log.contents[0]?.text ?? '' };
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   runVillageMcp().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

@@ -167,7 +167,7 @@ async function main() {
   console.log(md);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`)
+if (import.meta.main)
   main().catch((e) => {
     console.error(e.message);
     process.exit(1);
