@@ -178,7 +178,7 @@ describe('readOpenAICompatSSE (#197)', () => {
       sequence: 7,
       error: {
         code: 'STREAM_INTERRUPTED',
-        message: 'xai stream ended before completion (no finish_reason or [DONE])',
+        message: 'xai stream ended before completion (no finish_reason)',
         details: { partialLength: 12, retryable: true },
       },
     });

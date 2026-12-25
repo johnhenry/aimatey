@@ -462,7 +462,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       // Parse SSE stream
       let contentBuffer = '';
 
-      let finishReasonReceived: FinishReason | null | undefined;
+      let finishReasonReceived: FinishReason | undefined;
       let usage:
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
@@ -471,10 +471,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const toolCallsByIndex = new Map<number, StreamedToolCall>();
       let doneYielded = false;
 
-      const buildDoneChunk = (): IRStreamChunk => {
+      const buildDoneChunk = (finishReason: FinishReason): IRStreamChunk => {
         doneYielded = true;
-        const finishReason =
-          finishReasonReceived ?? (toolCallsByIndex.size > 0 ? 'tool_calls' : 'stop');
         return {
           type: 'done',
           sequence: sequence++,
@@ -504,9 +502,11 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           // Stream complete - yield the done chunk (deferred until here
-          // so the trailing include_usage chunk can be folded in)
-          if (!doneYielded) {
-            yield buildDoneChunk();
+          // so the trailing include_usage chunk can be folded in). Without a
+          // finish_reason, [DONE] does not prove the answer is complete: a
+          // gateway can send it after losing its upstream. See below.
+          if (finishReasonReceived && !doneYielded) {
+            yield buildDoneChunk(finishReasonReceived);
           }
           continue;
         }
@@ -541,8 +541,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             continue;
           }
 
-          // Content delta
-          if (choice.delta.content) {
+          // Content delta. The last chunk of some servers has a finish_reason
+          // and no delta; reading it must not throw, or the reason is lost.
+          if (choice.delta?.content) {
             contentBuffer += choice.delta.content;
 
             // Build content chunk with optional accumulated field
@@ -562,7 +563,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           }
 
           // Tool call deltas: accumulate by index and re-emit as IR chunks
-          if (choice.delta.tool_calls) {
+          if (choice.delta?.tool_calls) {
             for (const toolCallDelta of choice.delta.tool_calls) {
               let toolCall = toolCallsByIndex.get(toolCallDelta.index);
 
@@ -610,12 +611,12 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         }
       }
 
-      // Stream ended without a [DONE] sentinel. A finish_reason means the
-      // model completed (some compatible servers omit the sentinel); with
-      // neither, the connection was cut short and the output is incomplete.
+      // No done chunk yet. A finish_reason means the model completed and the
+      // server left out [DONE] (some do); without one the output is incomplete,
+      // with or without [DONE].
       if (!doneYielded) {
         if (finishReasonReceived) {
-          yield buildDoneChunk();
+          yield buildDoneChunk(finishReasonReceived);
         } else {
           yield streamFailureChunk(
             streamInterruptedFailure(this.metadata.name, contentBuffer.length),

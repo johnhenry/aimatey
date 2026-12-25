@@ -4,7 +4,7 @@
  * Before the fix, executeStream (shared by every OpenAI-compatible subclass):
  *  1. logged and skipped a `data: {"error":{...}}` event, then completed normally;
  *  2. logged and skipped a malformed `data:` line the same way;
- *  3. turned a body that ended with neither finish_reason nor [DONE] into a
+ *  3. turned a body that ended without a finish_reason into a
  *     normal `done`.
  * A consumer could not tell a complete answer from a cut one, so it could not
  * retry or fail over. Each case must now end the stream with an `error` chunk.
@@ -102,8 +102,51 @@ describe('OpenAI executeStream in-stream failures (#195)', () => {
   });
 
   it('still completes normally with [DONE] and no trailing newline', async () => {
-    const chunks = await run([content('Hi'), 'data: [DONE]']);
+    const chunks = await run([
+      content('Hi'),
+      'data: {"choices":[{"delta":{},"finish_reason":"stop","index":0}]}\n\n',
+      'data: [DONE]',
+    ]);
     expect(chunks.at(-1)!.type).toBe('done');
+  });
+
+  it.each([
+    ['OpenAI', () => new OpenAIBackendAdapter({ apiKey: 'k' })],
+    ['a subclass', () => new GroqBackendAdapter({ apiKey: 'k' })],
+  ])('%s: [DONE] without a finish_reason is a retryable STREAM_INTERRUPTED', async (_, create) => {
+    const chunks = await run([content('Hel'), 'data: [DONE]\n\n'], create() as never);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'error']);
+    const last = chunks.at(-1)!;
+    if (last.type === 'error') {
+      expect(last.error.code).toBe('STREAM_INTERRUPTED');
+      expect(last.error.details).toMatchObject({ retryable: true, partialLength: 3 });
+    }
+  });
+
+  it.each([
+    ['no delta', '{"finish_reason":"stop","index":0}'],
+    ['a null delta', '{"delta":null,"finish_reason":"stop","index":0}'],
+  ])('completes when the finish_reason chunk has %s', async (_, choice) => {
+    const chunks = await run([
+      content('Hi'),
+      `data: {"choices":[${choice}]}\n\n`,
+      'data: [DONE]\n\n',
+    ]);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
+  });
+
+  it('completes a reply that is only a tool call, and an empty reply', async () => {
+    const tool = await run([
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"f","arguments":"{}"}}]},"index":0}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"tool_calls","index":0}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    expect(tool.at(-1)).toMatchObject({ type: 'done', finishReason: 'tool_calls' });
+    const empty = await run([
+      'data: {"choices":[{"delta":{"role":"assistant"},"finish_reason":"stop","index":0}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    expect(empty.map((c) => c.type)).toEqual(['start', 'done']);
   });
 
   it('OpenAI-compatible subclasses inherit the behaviour', async () => {

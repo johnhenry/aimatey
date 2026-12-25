@@ -1306,8 +1306,8 @@ export type OpenAICompatSSEEvent =
  *
  * It does not decide whether a body that simply ends was complete: only the
  * caller knows if it saw a finish reason. After the loop, a caller that got
- * neither `done` nor a finish reason should report
- * {@link streamInterruptedFailure}.
+ * no finish reason should report {@link streamInterruptedFailure}, even when it
+ * got `done`: a gateway can send `[DONE]` after losing its upstream.
  *
  * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
  * The reader lock is released when the generator finishes or is closed early.
@@ -1399,8 +1399,8 @@ export async function* readOpenAICompatSSE(
 }
 
 /**
- * The failure for a body that ended with neither a finish reason nor `[DONE]`:
- * the connection was cut short and the output is incomplete.
+ * The failure for a body that ended without a finish reason, whether or not it
+ * sent `[DONE]`: the output has to be treated as incomplete.
  */
 export function streamInterruptedFailure(
   backendName: string,
@@ -1409,7 +1409,7 @@ export function streamInterruptedFailure(
   return {
     type: 'failure',
     code: ErrorCode.STREAM_INTERRUPTED,
-    message: `${backendName} stream ended before completion (no finish_reason or [DONE])`,
+    message: `${backendName} stream ended before completion (no finish_reason)`,
     details: { partialLength },
   };
 }
