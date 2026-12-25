@@ -50,20 +50,21 @@ import {
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
- * Opus 4.7 and later (including Opus 4.8) and Claude Sonnet 5 return an
- * HTTP 400 if these are set to a non-default value - Anthropic's guidance
- * is to omit them and rely on prompting instead.
+ * 4.7 and later (every tier: Opus 4.7+, and all 5.x models) return an HTTP 400
+ * if these are set to a non-default value - Anthropic's guidance is to omit
+ * them and rely on prompting instead.
+ *
+ * @see https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#sampling-parameters
  */
 export function supportsSamplingParams(model: string): boolean {
-  const normalized = model.toLowerCase();
-  const opusMatch = normalized.match(/claude-opus-4[.-](\d+)/);
-  if (opusMatch && Number(opusMatch[1]) >= 7) {
-    return false;
+  // Tier-first ids only (`claude-opus-4-8`): `claude-3-5-sonnet-…` predates the
+  // change. A minor version has one or two digits; `-20250514` is a date.
+  const match = /claude-[a-z]+-(\d+)(?:[.-](\d{1,2})(?!\d))?/.exec(model.toLowerCase());
+  if (!match) {
+    return true;
   }
-  if (/claude-sonnet-5(\D|$)/.test(normalized)) {
-    return false;
-  }
-  return true;
+  const major = Number(match[1]);
+  return major < 4 || (major === 4 && Number(match[2] ?? 0) < 7);
 }
 
 // ============================================================================
@@ -836,7 +837,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const finishReason = this.mapStopReason(response.stop_reason || 'end_turn');
 
       // Warn when sampling params were requested but stripped (see
-      // supportsSamplingParams - Opus 4.7+/4.8 and Sonnet 5 return HTTP 400
+      // supportsSamplingParams - Claude 4.7 and later return HTTP 400
       // if these are set to a non-default value).
       const model =
         originalRequest.parameters?.model ||
@@ -877,7 +878,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                 ...(originalRequest.metadata.warnings ?? []),
                 createWarning(
                   'parameter-unsupported',
-                  `${model} does not support temperature/top_p/top_k (returns HTTP 400 for non-default values on Opus 4.7+/4.8 and Sonnet 5); the requested sampling parameters were omitted.`,
+                  `${model} does not support temperature/top_p/top_k (returns HTTP 400 for non-default values on Claude 4.7 and later); the requested sampling parameters were omitted.`,
                   { field: 'parameters', source: this.metadata.name }
                 ),
               ]
