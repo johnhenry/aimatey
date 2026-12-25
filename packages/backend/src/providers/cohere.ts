@@ -19,6 +19,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
   ListModelsOptions,
   ListModelsResult,
@@ -561,8 +562,10 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       // chunk instead of looking complete (#197).
       // Cohere sends typed events; the JSON of each `data:` line carries the `type`,
       // and `message-end`, not a finish_reason, marks the answer complete.
+      let interrupted: StreamDoneChunk['interrupted'];
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -637,6 +640,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         sequence: sequence++,
         finishReason: mapCohereFinishReason(finishReason),
         ...(mappedUsage && { usage: mappedUsage }),
+        ...(interrupted && { interrupted }),
         message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
       };
 

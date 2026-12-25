@@ -1736,6 +1736,21 @@ export interface StreamDoneChunk extends BaseStreamChunk {
    * disagreement, and `BridgeConfig.onContractViolation` surfaces it live.
    */
   readonly message?: IRMessage;
+
+  /**
+   * Set when the stream did not end properly although the provider had already
+   * said that the answer was complete: the connection was lost, a line could
+   * not be read, the provider sent an error, or it never ended the stream.
+   *
+   * The answer is reported as done, because a retry would pay for it again.
+   * Token usage may be missing, since providers send it last. `code` is the
+   * code the `error` chunk would have had. Absent on a stream that ended
+   * properly.
+   */
+  readonly interrupted?: {
+    readonly code: string;
+    readonly message: string;
+  };
 }
 
 /**

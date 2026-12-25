@@ -449,6 +449,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
             finishReason: finishReasonMap[choice.finish_reason] || 'stop',
             message: { role: 'assistant', content: contentBuffer },
             ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
 
           // Include citations in done chunk

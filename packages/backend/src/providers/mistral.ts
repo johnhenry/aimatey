@@ -316,6 +316,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
             finishReason: this.mapFinishReason(finishReason),
             message,
             ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   AI21BackendAdapter,
+  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
   CloudflareBackendAdapter,
@@ -41,6 +42,7 @@ const DONE = 'data: [DONE]\n\n';
 /** Whether the adapter asks for usage with `stream_options`. */
 const adapters: Array<[string, () => BackendAdapter, boolean]> = [
   ['AI21', () => new AI21BackendAdapter(config), false],
+  ['Anyscale', () => new AnyscaleBackendAdapter(config), false],
   ['Azure OpenAI', azure('2024-10-21'), true],
   ['Cerebras', () => new CerebrasBackendAdapter(config), false],
   ['Cloudflare', () => new CloudflareBackendAdapter({ ...config, accountId: 'a' }), true],
@@ -116,6 +118,16 @@ describe('reading usage from a stream (#341)', () => {
     ]);
     expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
     expect(chunks.at(-1)).toMatchObject({ finishReason: 'length', usage });
+  });
+
+  it.each([
+    [{ prompt_tokens: 5, total_tokens: 5 }, 5, 0, 5],
+    [{ prompt_tokens: 5 }, 5, 0, 5],
+    [{ prompt_tokens: 5, total_tokens: 8 }, 5, 3, 8],
+    [{ completion_tokens: 3, total_tokens: 8 }, 5, 3, 8],
+  ])('keeps usage without all three counts: %j', async (sent, promptTokens, completionTokens, totalTokens) => {
+    const { chunks } = await runStream(xai(), [content('Hi'), finish, frame({ choices: [], usage: sent }), DONE]);
+    expect(chunks.at(-1)).toMatchObject({ usage: { promptTokens, completionTokens, totalTokens } });
   });
 
   it('adds up the total when the provider leaves it out, and ignores null', async () => {

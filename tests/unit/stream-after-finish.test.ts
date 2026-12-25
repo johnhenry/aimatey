@@ -99,17 +99,19 @@ async function run(backend: BackendAdapter): Promise<IRStreamChunk[]> {
 const types = (chunks: IRStreamChunk[]) => chunks.map((c) => c.type);
 
 /** What the provider does right after the finish reason. */
-const breaks: Array<[string, (res: ServerResponse) => void | Promise<void>]> = [
+const breaks: Array<[string, string, (res: ServerResponse) => void | Promise<void>]> = [
   [
     'the connection is reset',
+    'STREAM_INTERRUPTED',
     async (res) => {
       await sleep(30);
       res.socket?.resetAndDestroy();
     },
   ],
-  ['a line is not JSON', (res) => void res.end('data: {not json\n\n')],
+  ['a line is not JSON', 'STREAM_PARSE_ERROR', (res) => void res.end('data: {not json\n\n')],
   [
     'the provider sends an error event',
+    'PROVIDER_ERROR',
     (res) => void res.end('data: {"error":{"message":"overloaded"}}\n\n'),
   ],
 ];
@@ -117,14 +119,23 @@ const breaks: Array<[string, (res: ServerResponse) => void | Promise<void>]> = [
 describe.each(adapters)('%s, after the finish reason', (name, create) => {
   const { content, finish } = name === 'Cohere' ? cohereFrames : openAIFrames;
 
-  it.each(breaks)('ends in one done chunk when %s', async (_, end) => {
+  it.each(breaks)('ends in one done chunk when %s, and says so (%s)', async (_, code, end) => {
     respond = (res) => {
       res.write(content('Hello') + finish);
       return end(res);
     };
     const chunks = await run(create());
     expect(types(chunks)).toEqual(['start', 'content', 'done']);
-    expect(chunks.at(-1)).toMatchObject({ finishReason: 'stop', message: { content: 'Hello' } });
+    expect(chunks.at(-1)).toMatchObject({
+      finishReason: 'stop',
+      message: { content: 'Hello' },
+      interrupted: { code },
+    });
+  });
+
+  it('has no interrupted field when the stream ends properly', async () => {
+    respond = (res) => void res.end(content('Hello') + finish);
+    expect((await run(create())).at(-1)).not.toHaveProperty('interrupted');
   });
 
   it('still ends in error when the connection is reset before it', async () => {
@@ -137,17 +148,151 @@ describe.each(adapters)('%s, after the finish reason', (name, create) => {
   });
 });
 
+/** Write `parts`, then end the body, reset the connection, or leave it open. */
+const send =
+  (parts: string[], end: 'end' | 'reset' | 'open') =>
+  async (res: ServerResponse): Promise<void> => {
+    res.write(parts.join(''));
+    if (end === 'end') res.end();
+    if (end === 'reset') {
+      await sleep(30);
+      res.socket?.resetAndDestroy();
+    }
+  };
+const chunk = (choice: object, extra: object = {}) =>
+  `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, ...choice }], ...extra })}\n\n`;
+const args = (text: string, start = false) => ({
+  tool_calls: [
+    {
+      index: 0,
+      ...(start && { id: 'c1', type: 'function' }),
+      function: { ...(start && { name: 'f' }), arguments: text },
+    },
+  ],
+});
+const DONE = 'data: [DONE]\n\n';
+
+describe.each([
+  ['xAI', () => new XAIBackendAdapter(config)],
+  ['OpenAI', () => new OpenAIBackendAdapter(config)],
+  ['Fireworks', () => new FireworksAIBackendAdapter(config)],
+])('%s, when the finish reason was not the end', (_, create) => {
+  const { content, finish } = openAIFrames;
+  const last = async (parts: string[], end: 'end' | 'reset' | 'open') => {
+    respond = send(parts, end);
+    const chunks = await run(create());
+    expect(chunks.filter((c) => c.type === 'done' || c.type === 'error')).toHaveLength(1);
+    return chunks.at(-1)!;
+  };
+
+  it('ends in error when more text came after it and the connection is lost', async () => {
+    expect(await last([content('a'), finish, content('b')], 'reset')).toMatchObject({
+      type: 'error',
+    });
+  });
+
+  it('ends in error when more text came after it and the body just ends', async () => {
+    expect(await last([content('a'), finish, content('b')], 'end')).toMatchObject({
+      type: 'error',
+      error: { code: 'STREAM_INTERRUPTED' },
+    });
+  });
+
+  it('waits longer than the grace period when more text came after it', async () => {
+    respond = async (res) => {
+      res.write(content('a') + finish + content('b'));
+      await sleep(2300);
+      res.end(content('c') + finish + DONE);
+    };
+    expect((await run(create())).at(-1)).toMatchObject({
+      type: 'done',
+      message: { content: 'abc' },
+    });
+  });
+
+  it.each([
+    [
+      'with more arguments after it',
+      [
+        chunk({ delta: args('{"city":"Par', true), finish_reason: 'tool_calls' }),
+        chunk({ delta: args('is"') }),
+      ],
+    ],
+    [
+      'with nothing after it',
+      [chunk({ delta: args('{"city":"Par', true), finish_reason: 'tool_calls' })],
+    ],
+  ])('ends in error when a tool call is cut short, %s', async (__, parts) => {
+    expect(await last(parts, 'reset')).toMatchObject({ type: 'error' });
+  });
+
+  it('ends in done when the tool call was complete', async () => {
+    const parts = [chunk({ delta: args('{"city":"Paris"}', true), finish_reason: 'tool_calls' })];
+    expect(await last(parts, 'reset')).toMatchObject({
+      type: 'done',
+      finishReason: 'tool_calls',
+      message: { content: [{ type: 'tool_use', input: { city: 'Paris' } }] },
+      interrupted: { code: 'STREAM_INTERRUPTED' },
+    });
+  });
+
+  it('waits for every choice that started', async () => {
+    const parts = [
+      chunk({ delta: { content: 'A' } }),
+      chunk({ index: 1, delta: { content: 'B' } }),
+      chunk({ index: 1, finish_reason: 'stop' }),
+    ];
+    expect(await last(parts, 'reset')).toMatchObject({ type: 'error' });
+    const all = [...parts, chunk({ index: 0, finish_reason: 'stop' })];
+    expect(await last(all, 'reset')).toMatchObject({ type: 'done' });
+  });
+
+  it('does not take finish_reason "error" for a finish', async () => {
+    expect(
+      await last([content('a'), chunk({ finish_reason: 'error' }), DONE], 'end')
+    ).toMatchObject({ type: 'error' });
+    const event = 'data: {"error":{"message":"upstream died"}}\n\n';
+    expect(
+      await last([content('a'), chunk({ finish_reason: 'error' }), event], 'end')
+    ).toMatchObject({
+      type: 'error',
+      error: { message: expect.stringContaining('upstream died') },
+    });
+  });
+
+  it('ends in error when a second response starts in the same stream', async () => {
+    // Bun 1.2 sends a request again when a reused connection is reset, and goes on in the same body.
+    const response = (id: string) => [
+      chunk({ delta: { content: 'a' } }, { id }),
+      chunk({ finish_reason: 'stop' }, { id }),
+    ];
+    expect(await last([...response('r1'), ...response('r2'), DONE], 'end')).toMatchObject({
+      type: 'error',
+    });
+    const noId = [content('a'), finish, content('a'), finish];
+    expect(await last(noId, 'reset')).toMatchObject({ type: 'error' });
+  });
+
+  it('stops at [DONE] without waiting for the body to end', async () => {
+    const start = Date.now();
+    const done = await last([content('a'), finish, DONE], 'open');
+    expect(done).toMatchObject({ type: 'done' });
+    expect(done).not.toHaveProperty('interrupted');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+});
+
 describe('a provider that never ends the stream', () => {
   it.each([
     ['nothing more', '', undefined],
     ['usage', usageFrame, { promptTokens: 3, completionTokens: 4, totalTokens: 7 }],
-    ['[DONE]', 'data: [DONE]\n\n', undefined],
   ])('gets done within the grace period after it sent %s', async (_, extra, usage) => {
     respond = (res) => void res.write(openAIFrames.content('Hi') + openAIFrames.finish + extra);
     const start = Date.now();
     const chunks = await run(new XAIBackendAdapter(config));
     expect(types(chunks)).toEqual(['start', 'content', 'done']);
     expect((chunks.at(-1) as { usage?: unknown }).usage).toEqual(usage);
+    expect(chunks.at(-1)).toMatchObject({ interrupted: { code: 'STREAM_INTERRUPTED' } });
     expect(Date.now() - start).toBeLessThan(5000);
     await socketClosed; // the reader was cancelled, so the server is not held open
   });

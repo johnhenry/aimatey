@@ -12,6 +12,7 @@ import type {
   IRChatRequest,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   IRUsage,
   IREmbedRequest,
   IREmbedResponse,
@@ -1283,12 +1284,18 @@ export interface OpenAICompatSSEFailure {
   readonly details: Record<string, unknown>;
 }
 
+/** Why a stream that has its finish reason did not end properly. */
+type StreamInterruption = NonNullable<StreamDoneChunk['interrupted']>;
+
 /** One event from {@link readOpenAICompatSSE}. */
 export type OpenAICompatSSEEvent =
   /** A `data:` line that parsed as JSON and is not an error event. */
   | { readonly type: 'data'; readonly value: unknown; readonly raw: string }
-  /** The `data: [DONE]` sentinel. */
-  | { readonly type: 'done' }
+  /**
+   * The `data: [DONE]` sentinel, or, with `interrupted`, a stream that broke
+   * when the answer was already complete.
+   */
+  | { readonly type: 'done'; readonly interrupted?: StreamInterruption }
   | OpenAICompatSSEFailure;
 
 /**
@@ -1298,18 +1305,127 @@ export type OpenAICompatSSEEvent =
  */
 const STREAM_FINISH_GRACE_MS = 2000;
 
-/** Whether a chunk completes the answer: OpenAI-style, or Cohere's `message-end`. */
-function isFinishChunk(value: unknown): boolean {
-  const chunk = value as {
-    type?: unknown;
-    choices?: Array<{ finish_reason?: unknown } | undefined>;
-  } | null;
-  return Boolean(chunk?.choices?.[0]?.finish_reason) || chunk?.type === 'message-end';
+/**
+ * How long to wait for the end of the body after `[DONE]`. Reading up to it
+ * lets the connection be used again; nothing more is expected.
+ */
+const STREAM_DONE_DRAIN_MS = 50;
+
+type StreamChoice = {
+  index?: number;
+  delta?: Record<string, unknown> | null;
+  finish_reason?: string | null;
+};
+
+const isEmpty = (value: unknown): boolean =>
+  !value || (typeof value === 'object' && Object.keys(value).length === 0);
+
+/** Whether a choice of a chunk adds to the answer (text, tool calls, reasoning, ...). */
+function hasPayload(choice: StreamChoice | undefined): boolean {
+  return Object.entries(choice?.delta ?? {}).some(([key, v]) => key !== 'role' && !isEmpty(v));
+}
+
+/**
+ * Follows the chunks of one stream to know whether the answer is complete: every
+ * choice that started has a finish reason, and nothing was added after it.
+ */
+class StreamCompletion {
+  /** Choices that started and have no finish reason. */
+  private readonly open = new Set<number>();
+  private readonly tools = new Map<number, ToolCallAssembler>();
+  private finishId: unknown;
+  /** Whether any choice had a finish reason. */
+  finishSeen = false;
+  /** Whether the answer went on after a finish reason. */
+  resumed = false;
+  textLength = 0;
+
+  get complete(): boolean {
+    return this.finishSeen && this.open.size === 0;
+  }
+
+  /** Whether the arguments of every tool call are valid JSON (or absent). */
+  get toolCallsValid(): boolean {
+    return [...this.tools.values()].every((assembler) =>
+      assembler.calls.every(({ args }) => {
+        try {
+          JSON.parse(args || '{}');
+          return true;
+        } catch {
+          return false;
+        }
+      })
+    );
+  }
+
+  /** Take in a chunk. False when it starts another response after a finished one. */
+  add(value: unknown): boolean {
+    const chunk = value as { id?: unknown; type?: unknown; choices?: unknown } | null;
+    if (typeof chunk?.type === 'string' && !Array.isArray(chunk.choices)) {
+      this.addCohere(chunk as { type: string; delta?: { finish_reason?: string } });
+      return true;
+    }
+    const choices = Array.isArray(chunk?.choices) ? (chunk.choices as StreamChoice[]) : [];
+    for (const choice of choices) {
+      const index = choice?.index ?? 0;
+      const payload = hasPayload(choice);
+      // Known and not open: this choice already had its finish reason.
+      if (payload && this.tools.has(index) && !this.open.has(index)) {
+        if (chunk?.id && this.finishId && chunk.id !== this.finishId) {
+          return false;
+        }
+        this.resumed = true;
+      }
+      if (payload || !this.tools.has(index)) {
+        this.open.add(index);
+      }
+      if (!this.tools.has(index)) {
+        this.tools.set(index, new ToolCallAssembler());
+      }
+      if (payload) {
+        const { content, tool_calls: calls } = choice.delta ?? {};
+        this.textLength += typeof content === 'string' ? content.length : 0;
+        if (Array.isArray(calls)) {
+          this.tools.get(index)?.ingest(calls as ToolCallDelta[], () => 0);
+        }
+      }
+      if (choice?.finish_reason) {
+        this.open.delete(index);
+        this.finishSeen = true;
+        this.finishId = chunk?.id;
+      }
+    }
+    return true;
+  }
+
+  /** Cohere's typed events: `message-end` has the finish reason and comes last. */
+  private addCohere({ type, delta }: { type: string; delta?: { finish_reason?: string } }): void {
+    if (type === 'message-end') {
+      this.finishSeen = !['ERROR', 'TIMEOUT'].includes(delta?.finish_reason ?? '');
+      this.open.clear();
+    } else {
+      this.open.add(0);
+    }
+  }
+}
+
+/** `value` without the finish reason "error": it says that the answer failed, not that it is complete. */
+function dropErrorFinish(value: unknown): unknown {
+  const choices = (value as { choices?: unknown } | null)?.choices;
+  if (!Array.isArray(choices) || !choices.some((c: StreamChoice) => c?.finish_reason === 'error')) {
+    return value;
+  }
+  return {
+    ...(value as object),
+    choices: choices.map((c: StreamChoice) =>
+      c?.finish_reason === 'error' ? { ...c, finish_reason: null } : c
+    ),
+  };
 }
 
 /**
  * Read an OpenAI-style `text/event-stream` body (`data: {json}` lines ended by
- * `data: [DONE]`) and yield one event per data line.
+ * `data: [DONE]`) and yield one event per data line. `[DONE]` ends the read.
  *
  * It does the three things every adapter with its own copy of this loop has to
  * get right (#195, #197):
@@ -1324,14 +1440,17 @@ function isFinishChunk(value: unknown): boolean {
  * It does not decide whether a body that simply ends was complete: only the
  * caller knows if it saw a finish reason. After the loop, a caller that got
  * no finish reason should report {@link streamInterruptedFailure}, even when it
- * got `done`: a gateway can send `[DONE]` after losing its upstream.
+ * got `done`: a gateway can send `[DONE]` after losing its upstream. The finish
+ * reason "error" is delivered as `null`.
  *
- * Once a chunk had a finish reason the answer is complete, and what follows can
- * only add usage. So from there a lost connection, a malformed line or an error
- * event ends the read as if the body had ended, and a server that keeps the
- * connection open is waited for two seconds at most. The
- * caller then reports the answer as done, not as failed: a retry would pay for
- * it twice.
+ * Once every choice that started has a finish reason, the answer is complete
+ * and only usage should follow. A stream that breaks from there (lost
+ * connection, malformed line, error event, or not ended within two seconds)
+ * yields `done` with `interrupted`, because a retry would pay for the same
+ * answer twice. It is still a `failure` when the arguments of a tool call are
+ * not valid JSON, or when the answer had gone on after a finish reason, which
+ * shows that the finish reason was not to be trusted. While more of the answer
+ * is arriving after a finish reason, the read is as strict as before it.
  *
  * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
  * The reader lock is released when the generator finishes or is closed early.
@@ -1342,27 +1461,65 @@ export async function* readOpenAICompatSSE(
 ): AsyncGenerator<OpenAICompatSSEEvent, void, undefined> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
+  const completion = new StreamCompletion();
   let buffer = '';
-  let finished = false;
   let graceLeft = STREAM_FINISH_GRACE_MS;
 
-  const readAfterFinish = async (): Promise<{ done: boolean; value?: Uint8Array }> => {
-    const start = performance.now();
-    // Cancelling settles the pending read as the end of the body.
-    const timer = setTimeout(() => void reader.cancel().catch(() => {}), graceLeft);
+  /** One read, or undefined when it takes longer than `ms`; the body is then cancelled. */
+  const readWithin = async (ms: number) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = reader.read();
+    read.catch(() => {});
     try {
-      return await reader.read();
-    } catch {
-      return { done: true };
+      const result = await Promise.race([
+        read,
+        new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => resolve(undefined), ms);
+        }),
+      ]);
+      if (!result) {
+        void reader.cancel().catch(() => {});
+      }
+      return result;
     } finally {
       clearTimeout(timer);
-      graceLeft = Math.max(0, graceLeft - (performance.now() - start));
     }
   };
 
+  const interruption = (reason: string): OpenAICompatSSEFailure => ({
+    type: 'failure',
+    code: ErrorCode.STREAM_INTERRUPTED,
+    message: `${backendName} stream was interrupted after the finish reason: ${reason}`,
+    details: { partialLength: completion.textLength },
+  });
+
+  /** How a break is reported: as a failure, unless the answer is complete. */
+  const broken = (failure: OpenAICompatSSEFailure): OpenAICompatSSEEvent =>
+    completion.complete && !completion.resumed && completion.toolCallsValid
+      ? { type: 'done', interrupted: { code: failure.code, message: failure.message } }
+      : failure;
+
   try {
     while (true) {
-      const { done, value } = await (finished ? readAfterFinish() : reader.read());
+      let result: { done: boolean; value?: Uint8Array } | undefined;
+      if (completion.complete) {
+        const start = performance.now();
+        try {
+          result = await readWithin(graceLeft);
+        } catch (error) {
+          yield broken(interruption(error instanceof Error ? error.message : String(error)));
+          return;
+        }
+        if (!result) {
+          yield broken(interruption(`not ended within ${STREAM_FINISH_GRACE_MS} ms`));
+          return;
+        }
+        graceLeft = Math.max(0, graceLeft - (performance.now() - start));
+      } else {
+        graceLeft = STREAM_FINISH_GRACE_MS;
+        result = await reader.read();
+      }
+      const { done, value } = result;
 
       let lines: string[];
       if (done) {
@@ -1385,24 +1542,26 @@ export async function* readOpenAICompatSSE(
         }
         if (data === '[DONE]') {
           yield { type: 'done' };
-          continue;
+          const until = performance.now() + STREAM_DONE_DRAIN_MS;
+          let rest: { done: boolean } | undefined = { done };
+          while (rest && !rest.done) {
+            rest = await readWithin(Math.max(0, until - performance.now())).catch(() => undefined);
+          }
+          return;
         }
 
         let parsed: unknown;
         try {
           parsed = JSON.parse(data);
         } catch (parseError) {
-          if (finished) {
-            return;
-          }
-          yield {
+          yield broken({
             type: 'failure',
             code: ErrorCode.STREAM_PARSE_ERROR,
             message: `Failed to parse SSE chunk from ${backendName}: ${
               parseError instanceof Error ? parseError.message : String(parseError)
             }`,
             details: { data: data.slice(0, 200) },
-          };
+          });
           return;
         }
 
@@ -1414,29 +1573,35 @@ export async function* readOpenAICompatSSE(
                 | undefined)
             : undefined;
         if (err) {
-          if (finished) {
-            return;
-          }
           const message =
             typeof err === 'string'
               ? err
               : typeof err.message === 'string'
                 ? err.message
                 : JSON.stringify(err);
-          yield {
+          yield broken({
             type: 'failure',
             code: ErrorCode.PROVIDER_ERROR,
             message: `${backendName} stream error: ${message}`,
             details: typeof err === 'object' ? { type: err.type, code: err.code } : {},
-          };
+          });
           return;
         }
 
-        finished ||= isFinishChunk(parsed);
-        yield { type: 'data', value: parsed, raw: data };
+        const chunk = dropErrorFinish(parsed);
+        if (!completion.add(chunk)) {
+          yield interruption('another response started in the same stream');
+          return;
+        }
+        yield { type: 'data', value: chunk, raw: data };
       }
 
       if (done) {
+        // A finish reason that was followed by more of the answer, or that not
+        // every choice has, does not make a body that just ends complete.
+        if (completion.finishSeen && !completion.complete) {
+          yield streamInterruptedFailure(backendName, completion.textLength);
+        }
         return;
       }
     }
@@ -1449,22 +1614,29 @@ export async function* readOpenAICompatSSE(
 export type OpenAICompatChatSSEEvent = OpenAICompatSSEEvent & {
   /** The stream's token usage, on the event that has the finish reason. */
   readonly usage?: IRUsage;
+  /** On the event that has the finish reason: see {@link StreamDoneChunk.interrupted}. */
+  readonly interrupted?: StreamInterruption;
 };
 
-/** Token usage of an OpenAI-style chunk, or undefined when it has none. */
+/**
+ * Token usage of an OpenAI-style chunk, or undefined when it has none. A count
+ * that is left out is worked out from the other two, or else 0.
+ */
 function readOpenAICompatUsage(value: unknown): IRUsage | undefined {
   const usage = (value as { usage?: Record<string, unknown> | null } | null)?.usage;
-  const promptTokens = usage?.prompt_tokens;
-  const completionTokens = usage?.completion_tokens;
-  if (typeof promptTokens !== 'number' || typeof completionTokens !== 'number') {
+  const count = (key: string): number | undefined =>
+    typeof usage?.[key] === 'number' ? usage[key] : undefined;
+  const prompt = count('prompt_tokens');
+  const completion = count('completion_tokens');
+  const total = count('total_tokens');
+  if (prompt === undefined && completion === undefined) {
     return undefined;
   }
-  const total = usage?.total_tokens;
-  return {
-    promptTokens,
-    completionTokens,
-    totalTokens: typeof total === 'number' ? total : promptTokens + completionTokens,
-  };
+  const rest = (known: number | undefined): number =>
+    total === undefined ? 0 : Math.max(0, total - (known ?? 0));
+  const promptTokens = prompt ?? rest(completion);
+  const completionTokens = completion ?? rest(prompt);
+  return { promptTokens, completionTokens, totalTokens: total ?? promptTokens + completionTokens };
 }
 
 /**
@@ -1480,9 +1652,10 @@ export async function* readOpenAICompatChatSSE(
   body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
   backendName: string
 ): AsyncGenerator<OpenAICompatChatSSEEvent, void, undefined> {
-  type Chunk = { choices?: Array<{ finish_reason?: string | null }> } | null;
+  type Chunk = { choices?: StreamChoice[] } | null;
   let finish: OpenAICompatChatSSEEvent | undefined;
   let usage: IRUsage | undefined;
+  let resumed = false;
 
   for await (const event of readOpenAICompatSSE(body, backendName)) {
     if (event.type === 'failure') {
@@ -1491,7 +1664,11 @@ export async function* readOpenAICompatChatSSE(
     }
     if (event.type === 'done') {
       if (finish) {
-        yield { ...finish, usage };
+        yield {
+          ...finish,
+          usage,
+          ...(event.interrupted && { interrupted: event.interrupted }),
+        };
         finish = undefined;
       }
       yield event;
@@ -1501,11 +1678,16 @@ export async function* readOpenAICompatChatSSE(
     usage = readOpenAICompatUsage(event.value) ?? usage;
     const chunk = event.value as Chunk;
     const choice = chunk?.choices?.[0];
+    resumed ||= hasPayload(choice);
     if (!choice?.finish_reason) {
       yield event;
       continue;
     }
-    finish ??= { ...event, value: { ...chunk, choices: [{ ...choice, delta: {} }] } };
+    // The first reason counts, unless the answer went on after it.
+    if (!finish || resumed) {
+      finish = { ...event, value: { ...chunk, choices: [{ ...choice, delta: {} }] } };
+    }
+    resumed = false;
     yield { ...event, value: { ...chunk, choices: [{ ...choice, finish_reason: null }] } };
   }
 

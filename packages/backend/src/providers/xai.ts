@@ -421,6 +421,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
             finishReason: finishReasonMap[choice.finish_reason] || 'stop',
             message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
             ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }
