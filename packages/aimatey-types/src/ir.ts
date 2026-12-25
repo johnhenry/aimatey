@@ -1740,7 +1740,9 @@ export interface StreamDoneChunk extends BaseStreamChunk {
   /**
    * Set when the stream did not end properly although the provider had already
    * said that the answer was complete: the connection was lost, a line could
-   * not be read, the provider sent an error, or it never ended the stream.
+   * not be read, the provider sent an error, or it never ended the stream. Also
+   * set when more text followed the finish reason and the provider ended the
+   * stream without another one, so the end of the answer may be missing.
    *
    * The answer is reported as done, because a retry would pay for it again.
    * Token usage may be missing, since providers send it last. `code` is the

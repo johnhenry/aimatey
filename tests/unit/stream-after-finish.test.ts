@@ -64,13 +64,11 @@ const adapters: Array<[string, () => BackendAdapter]> = [
 
 let server: Server;
 let respond: (res: ServerResponse) => void | Promise<void>;
-let socketClosed: Promise<void>;
 const realFetch = globalThis.fetch;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     req.resume();
-    socketClosed = new Promise((resolve) => res.on('close', resolve));
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     void respond(res);
   });
@@ -80,19 +78,23 @@ afterAll(() => {
   server.closeAllConnections();
   server.close();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const request = {
+  messages: [{ role: 'user', content: 'hi' }],
+  parameters: { model: 'test-model' },
+  metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+} as IRChatRequest;
 
 /** Send the adapter's request to the local server and collect every chunk. */
-async function run(backend: BackendAdapter): Promise<IRStreamChunk[]> {
+async function run(backend: BackendAdapter, signal?: AbortSignal): Promise<IRStreamChunk[]> {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => realFetch(url, init));
-  const request = {
-    messages: [{ role: 'user', content: 'hi' }],
-    parameters: { model: 'test-model' },
-    metadata: { requestId: 'r', timestamp: 0, provenance: {} },
-  } as IRChatRequest;
   const chunks: IRStreamChunk[] = [];
-  for await (const chunk of backend.executeStream(request)) chunks.push(chunk);
+  for await (const chunk of backend.executeStream(request, signal)) chunks.push(chunk);
   return chunks;
 }
 
@@ -198,7 +200,19 @@ describe.each([
     });
   });
 
-  it('waits longer than the grace period when more text came after it', async () => {
+  it('returns text that comes 2.5 s after it', async () => {
+    respond = async (res) => {
+      res.write(content('a') + finish);
+      await sleep(2500);
+      res.end(content('b') + finish + DONE);
+    };
+    expect((await run(create())).at(-1)).toMatchObject({
+      type: 'done',
+      message: { content: 'ab' },
+    });
+  });
+
+  it('waits when more text came after it', async () => {
     respond = async (res) => {
       res.write(content('a') + finish + content('b'));
       await sleep(2300);
@@ -261,7 +275,8 @@ describe.each([
   });
 
   it('ends in error when a second response starts in the same stream', async () => {
-    // Bun 1.2 sends a request again when a reused connection is reset, and goes on in the same body.
+    // Bun before 1.3.14 repeats a request when a reused connection is reset, and goes on in the same body.
+    vi.stubGlobal('Bun', { version: '1.3.13' });
     const response = (id: string) => [
       chunk({ delta: { content: 'a' } }, { id }),
       chunk({ finish_reason: 'stop' }, { id }),
@@ -280,6 +295,50 @@ describe.each([
     });
     const noId = [content('a'), finish, content('a'), finish];
     expect(await last(noId, 'reset')).toMatchObject({ type: 'error' });
+  });
+
+  it.each([undefined, '1.3.14', '1.4.5'])(
+    'lets the id change within one answer (Bun %s)',
+    async (version) => {
+      if (version) vi.stubGlobal('Bun', { version });
+      const text = (id: string, content: string) => chunk({ delta: { content } }, { id });
+      const end = chunk({ finish_reason: 'stop' }, { id: 'b' });
+      const switched = [text('a', '1'), text('a', '2'), text('b', '3'), text('b', '4')];
+      const done = await last([...switched, end, DONE], 'end');
+      expect(done).toMatchObject({ type: 'done', message: { content: '1234' } });
+      const two = [
+        text('a', '1'),
+        chunk({ finish_reason: 'stop' }, { id: 'a' }),
+        text('b', '2'),
+        end,
+      ];
+      const joined = await last([...two, DONE], 'end');
+      expect(joined).toMatchObject({ type: 'done', message: { content: '12' } });
+      const thinking = chunk({ delta: { reasoning_content: 'x' } }, { id: 'r' });
+      const answer = await last([thinking, thinking, text('b', '1'), end, DONE], 'end');
+      expect(answer).toMatchObject({ type: 'done', message: { content: '1' } });
+      for (const chunkOf of [done, joined, answer])
+        expect(chunkOf).not.toHaveProperty('interrupted');
+    }
+  );
+
+  it('marks done as interrupted when [DONE] comes after more text without a new finish', async () => {
+    expect(await last([content('a'), finish, content('b'), DONE], 'end')).toMatchObject({
+      type: 'done',
+      message: { content: 'ab' },
+      interrupted: { code: 'STREAM_INTERRUPTED' },
+    });
+    const each = ['a', 'b'].map((text) =>
+      chunk({ delta: { content: text }, finish_reason: 'stop' })
+    );
+    expect(await last([...each, DONE], 'end')).not.toHaveProperty('interrupted');
+  });
+
+  it('accepts annotations after the finish reason', async () => {
+    const extra = chunk({ delta: { content: '', annotations: [{ type: 'url_citation' }] } });
+    const done = await last([content('a'), finish, extra], 'end');
+    expect(done).toMatchObject({ type: 'done', message: { content: 'a' } });
+    expect(done).not.toHaveProperty('interrupted');
   });
 
   it('accepts a server that gives every chunk its own id', async () => {
@@ -316,36 +375,62 @@ describe.each([
 it('Cohere ends in error when a second response starts in the same stream', async () => {
   const start = 'data: {"type":"message-start","id":"m"}\n\n';
   const { content, finish } = cohereFrames;
+  vi.stubGlobal('Bun', { version: '1.2.17' });
   respond = send([start, content('a'), start, content('a'), finish], 'end');
   expect(types(await run(new CohereBackendAdapter(config)))).toEqual(['start', 'content', 'error']);
 });
 
 describe('a provider that never ends the stream', () => {
+  /** Reads a body that has `parts` and then only comments, with a fake clock. */
+  const read = async (parts: string[], ms: number) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'performance'] });
+    const cancel = vi.fn();
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(encoder.encode(parts.join('')));
+        const ping = setInterval(() => controller.enqueue(encoder.encode(': ping\n\n')), 1000);
+        cancel.mockImplementation(() => clearInterval(ping));
+      },
+      cancel,
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body));
+    const chunks: IRStreamChunk[] = [];
+    void (async () => {
+      for await (const c of new XAIBackendAdapter(config).executeStream(request)) chunks.push(c);
+    })();
+    await vi.advanceTimersByTimeAsync(ms);
+    vi.useRealTimers();
+    return { chunks, cancel };
+  };
+  const { content, finish } = openAIFrames;
+
   it.each([
     ['nothing more', '', undefined],
     ['usage', usageFrame, { promptTokens: 3, completionTokens: 4, totalTokens: 7 }],
-  ])('gets done within the grace period after it sent %s', async (_, extra, usage) => {
-    respond = (res) => void res.write(openAIFrames.content('Hi') + openAIFrames.finish + extra);
-    const start = Date.now();
-    const chunks = await run(new XAIBackendAdapter(config));
+  ])('gets done after 30 seconds when it sent %s', async (_, extra, usage) => {
+    const parts = [content('Hi'), finish, extra];
+    expect(types((await read(parts, 28_000)).chunks)).toEqual(['start', 'content']);
+    const { chunks, cancel } = await read(parts, 32_000);
     expect(types(chunks)).toEqual(['start', 'content', 'done']);
     expect((chunks.at(-1) as { usage?: unknown }).usage).toEqual(usage);
     expect(chunks.at(-1)).toMatchObject({ interrupted: { code: 'STREAM_INTERRUPTED' } });
-    expect(Date.now() - start).toBeLessThan(5000);
-    await socketClosed; // the reader was cancelled, so the server is not held open
+    expect(cancel).toHaveBeenCalled(); // so the connection is not held open
   });
 
-  it('is not kept waiting by keep-alive comments', async () => {
-    let timer: NodeJS.Timeout | undefined;
-    respond = (res) => {
-      res.write(openAIFrames.content('Hi') + openAIFrames.finish);
-      timer = setInterval(() => res.write(': ping\n\n'), 100);
-    };
-    const start = Date.now();
-    const chunks = await run(new OpenAIBackendAdapter(config));
-    clearInterval(timer);
-    expect(types(chunks)).toEqual(['start', 'content', 'done']);
-    expect(Date.now() - start).toBeLessThan(5000);
+  it('has no limit when more text came after the finish reason', async () => {
+    const { chunks } = await read([content('a'), finish, content('b'), finish], 120_000);
+    expect(types(chunks)).toEqual(['start', 'content', 'content']);
+  });
+
+  it('gets done with the answer when the caller aborts after the finish reason', async () => {
+    respond = (res) => void res.write(content('Hi') + finish);
+    const chunks = await run(new OpenAIBackendAdapter(config), AbortSignal.timeout(300));
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'done',
+      message: { content: 'Hi' },
+      interrupted: { code: 'STREAM_INTERRUPTED' },
+    });
   });
 
   it('includes usage that arrives a little later', async () => {

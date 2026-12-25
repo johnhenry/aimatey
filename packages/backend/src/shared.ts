@@ -1292,18 +1292,20 @@ export type OpenAICompatSSEEvent =
   /** A `data:` line that parsed as JSON and is not an error event. */
   | { readonly type: 'data'; readonly value: unknown; readonly raw: string }
   /**
-   * The `data: [DONE]` sentinel, or, with `interrupted`, a stream that broke
-   * when the answer was already complete.
+   * The `data: [DONE]` sentinel. With `interrupted`: a stream that broke when
+   * the answer was already complete, or a `[DONE]` after text that came after
+   * the last finish reason.
    */
   | { readonly type: 'done'; readonly interrupted?: StreamInterruption }
   | OpenAICompatSSEFailure;
 
 /**
- * How long to wait in total, after the finish reason, for the usage chunk and
- * the end of an OpenAI-style stream. Only time spent waiting for the provider
- * counts, not the time the consumer takes.
+ * How long {@link readOpenAICompatChatSSE} waits in total, after the finish
+ * reason, for the usage chunk and the end of the stream. It is long because
+ * more text can follow a finish reason after a pause (a gateway that runs a
+ * tool between two steps). Only time spent waiting for the provider counts.
  */
-const STREAM_FINISH_GRACE_MS = 2000;
+const STREAM_FINISH_GRACE_MS = 30_000;
 
 /**
  * How long to wait for the end of the body after `[DONE]`. Reading up to it
@@ -1320,9 +1322,36 @@ type StreamChoice = {
 const isEmpty = (value: unknown): boolean =>
   !value || (typeof value === 'object' && Object.keys(value).length === 0);
 
-/** Whether a choice of a chunk adds to the answer (text, tool calls, reasoning, ...). */
+/** The fields of a delta that are part of the answer; others (`annotations`, ...) only describe it. */
+const ANSWER_FIELDS = [
+  'content',
+  'refusal',
+  'reasoning',
+  'reasoning_content',
+  'reasoning_details',
+  'tool_calls',
+  'function_call',
+  'audio',
+];
+
+/** Whether a choice of a chunk adds to the answer. */
 function hasPayload(choice: StreamChoice | undefined): boolean {
-  return Object.entries(choice?.delta ?? {}).some(([key, v]) => key !== 'role' && !isEmpty(v));
+  return ANSWER_FIELDS.some((field) => !isEmpty(choice?.delta?.[field]));
+}
+
+/**
+ * Whether this is a Bun version before 1.3.14. Those send a POST again by
+ * themselves when a reused connection is reset, even in the middle of the
+ * response, and append the second response to the first body
+ * (https://github.com/oven-sh/bun/pull/28708).
+ */
+function runtimeRepeatsRequests(): boolean {
+  const version = (globalThis as { Bun?: { version?: string } }).Bun?.version;
+  if (!version) {
+    return false;
+  }
+  const [major = 0, minor = 0, patch = 0] = version.split('.').map((part) => parseInt(part, 10));
+  return major < 1 || (major === 1 && (minor < 3 || (minor === 3 && patch < 14)));
 }
 
 /**
@@ -1336,6 +1365,8 @@ class StreamCompletion {
   /** The `id` of the chunks so far, and how many in a row had it. */
   private id: unknown;
   private idCount = 0;
+  /** Elsewhere another id is no sign of trouble: gateways change it within one answer. */
+  private readonly checkRepeats = runtimeRepeatsRequests();
   /** Whether any choice had a finish reason. */
   finishSeen = false;
   /** Whether the answer went on after a finish reason. */
@@ -1362,8 +1393,7 @@ class StreamCompletion {
 
   /**
    * Take in a chunk. False when it belongs to another response than the chunks
-   * before it: Bun 1.2 sends a request again when a reused connection is reset,
-   * and goes on in the same body.
+   * before it, on a runtime that repeats requests.
    */
   add(value: unknown): boolean {
     const chunk = value as { id?: unknown; type?: unknown; choices?: unknown } | null;
@@ -1371,15 +1401,8 @@ class StreamCompletion {
       return this.addCohere(chunk as { type: string; delta?: { finish_reason?: string } });
     }
     const choices = Array.isArray(chunk?.choices) ? (chunk.choices as StreamChoice[]) : [];
-    if (chunk?.id && chunk.id === this.id) {
-      this.idCount++;
-    } else if (chunk?.id && choices.some(hasPayload)) {
-      // One id for all chunks is the rule, but some servers make one per chunk.
-      if (this.idCount > 1) {
-        return false;
-      }
-      this.id = chunk.id;
-      this.idCount = 1;
+    if (this.checkRepeats && !this.sameResponse(chunk?.id, choices)) {
+      return false;
     }
     for (const choice of choices) {
       const index = choice?.index ?? 0;
@@ -1409,6 +1432,21 @@ class StreamCompletion {
     return true;
   }
 
+  /** Whether a chunk can belong to the response so far, by its `id`. */
+  private sameResponse(id: unknown, choices: StreamChoice[]): boolean {
+    if (id && id === this.id) {
+      this.idCount++;
+    } else if (id && choices.some(hasPayload)) {
+      // One id for all chunks is the rule, but some servers make one per chunk.
+      if (this.idCount > 1) {
+        return false;
+      }
+      this.id = id;
+      this.idCount = 1;
+    }
+    return true;
+  }
+
   /** Cohere's typed events: `message-end` has the finish reason and comes last. */
   private addCohere({
     type,
@@ -1417,7 +1455,7 @@ class StreamCompletion {
     type: string;
     delta?: { finish_reason?: string };
   }): boolean {
-    if (type === 'message-start' && (this.finishSeen || this.open.size > 0)) {
+    if (this.checkRepeats && type === 'message-start' && (this.finishSeen || this.open.size > 0)) {
       return false;
     }
     if (type === 'message-end') {
@@ -1466,25 +1504,31 @@ function dropErrorFinish(value: unknown): unknown {
  *
  * Once every choice that started has a finish reason, the answer is complete
  * and only usage should follow. A stream that breaks from there (lost
- * connection, malformed line, error event, or not ended within two seconds)
+ * connection, malformed line, error event, or not ended within `graceMs`)
  * yields `done` with `interrupted`, because a retry would pay for the same
  * answer twice. It is still a `failure` when the arguments of a tool call are
  * not valid JSON, or when the answer had gone on after a finish reason, which
  * shows that the finish reason was not to be trusted. While more of the answer
- * is arriving after a finish reason, the read is as strict as before it.
+ * is arriving after a finish reason, the read is as strict as before it, and
+ * there is no time limit any more.
+ *
+ * By default there is no time limit at all: text that comes after a finish
+ * reason and a long pause must not be lost. The caller can abort the request;
+ * after a finish reason that also yields `done` with `interrupted`.
  *
  * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
  * The reader lock is released when the generator finishes or is closed early.
  */
 export async function* readOpenAICompatSSE(
   body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
-  backendName: string
+  backendName: string,
+  graceMs = Infinity
 ): AsyncGenerator<OpenAICompatSSEEvent, void, undefined> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   const completion = new StreamCompletion();
   let buffer = '';
-  let graceLeft = STREAM_FINISH_GRACE_MS;
+  let graceLeft = graceMs;
 
   /** One read, or undefined when it takes longer than `ms`; the body is then cancelled. */
   const readWithin = async (ms: number) => {
@@ -1526,18 +1570,18 @@ export async function* readOpenAICompatSSE(
       if (completion.complete) {
         const start = performance.now();
         try {
-          result = await readWithin(graceLeft);
+          const limited = Number.isFinite(graceMs) && !completion.resumed;
+          result = await (limited ? readWithin(graceLeft) : reader.read());
         } catch (error) {
           yield broken(interruption(error instanceof Error ? error.message : String(error)));
           return;
         }
         if (!result) {
-          yield broken(interruption(`not ended within ${STREAM_FINISH_GRACE_MS} ms`));
+          yield broken(interruption(`not ended within ${graceMs} ms`));
           return;
         }
         graceLeft = Math.max(0, graceLeft - (performance.now() - start));
       } else {
-        graceLeft = STREAM_FINISH_GRACE_MS;
         result = await reader.read();
       }
       const { done, value } = result;
@@ -1562,7 +1606,10 @@ export async function* readOpenAICompatSSE(
           continue;
         }
         if (data === '[DONE]') {
-          yield { type: 'done' };
+          const { code, message } = interruption('[DONE] came without a finish reason at the end');
+          yield completion.resumed && !completion.complete
+            ? { type: 'done', interrupted: { code, message } }
+            : { type: 'done' };
           const until = performance.now() + STREAM_DONE_DRAIN_MS;
           let rest: { done: boolean } | undefined = { done };
           while (rest && !rest.done) {
@@ -1667,7 +1714,9 @@ function readOpenAICompatUsage(value: unknown): IRUsage | undefined {
  * `choices`, or as a running count on every chunk. So the finish reason is held
  * back until `[DONE]` or the end of the body, and is then delivered in one
  * event together with the last usage seen. Everything else in the chunk that
- * had the finish reason is delivered at once.
+ * had the finish reason is delivered at once. Because of that, a server that
+ * never ends the stream is waited for 30 seconds at most, unless more of the
+ * answer came after the finish reason.
  */
 export async function* readOpenAICompatChatSSE(
   body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
@@ -1678,7 +1727,7 @@ export async function* readOpenAICompatChatSSE(
   let usage: IRUsage | undefined;
   let resumed = false;
 
-  for await (const event of readOpenAICompatSSE(body, backendName)) {
+  for await (const event of readOpenAICompatSSE(body, backendName, STREAM_FINISH_GRACE_MS)) {
     if (event.type === 'failure') {
       yield event;
       return;
