@@ -123,6 +123,32 @@ describe('OpenAI executeStream in-stream failures (#195)', () => {
     }
   });
 
+  it.each([
+    ['no delta', '{"finish_reason":"stop","index":0}'],
+    ['a null delta', '{"delta":null,"finish_reason":"stop","index":0}'],
+  ])('completes when the finish_reason chunk has %s', async (_, choice) => {
+    const chunks = await run([
+      content('Hi'),
+      `data: {"choices":[${choice}]}\n\n`,
+      'data: [DONE]\n\n',
+    ]);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
+  });
+
+  it('completes a reply that is only a tool call, and an empty reply', async () => {
+    const tool = await run([
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"f","arguments":"{}"}}]},"index":0}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"tool_calls","index":0}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    expect(tool.at(-1)).toMatchObject({ type: 'done', finishReason: 'tool_calls' });
+    const empty = await run([
+      'data: {"choices":[{"delta":{"role":"assistant"},"finish_reason":"stop","index":0}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    expect(empty.map((c) => c.type)).toEqual(['start', 'done']);
+  });
+
   it('OpenAI-compatible subclasses inherit the behaviour', async () => {
     const chunks = await run([content('Hel')], new GroqBackendAdapter({ apiKey: 'k' }) as never);
     expect(chunks.at(-1)!.type).toBe('error');

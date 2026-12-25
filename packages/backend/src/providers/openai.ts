@@ -541,8 +541,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             continue;
           }
 
-          // Content delta
-          if (choice.delta.content) {
+          // Content delta. The last chunk of some servers has a finish_reason
+          // and no delta; reading it must not throw, or the reason is lost.
+          if (choice.delta?.content) {
             contentBuffer += choice.delta.content;
 
             // Build content chunk with optional accumulated field
@@ -562,7 +563,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           }
 
           // Tool call deltas: accumulate by index and re-emit as IR chunks
-          if (choice.delta.tool_calls) {
+          if (choice.delta?.tool_calls) {
             for (const toolCallDelta of choice.delta.tool_calls) {
               let toolCall = toolCallsByIndex.get(toolCallDelta.index);
 
