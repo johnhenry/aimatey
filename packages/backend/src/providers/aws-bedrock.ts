@@ -18,6 +18,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  IRWarning,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
@@ -36,6 +37,7 @@ import {
   estimateTokens,
   streamErrorDetails,
 } from '../shared.js';
+import { resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
 // AWS Bedrock API Types (Converse API)
@@ -422,20 +424,16 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       }
     }
 
+    const modelId = this.resolveModelId(request);
+    const sampling = resolveClaudeSampling(request, modelId, this.metadata.name);
+
     const bedrockRequest: BedrockRequest = {
-      modelId:
-        // Claude Haiku 4.5 has no on-demand throughput on Bedrock - the bare
-        // 'anthropic.claude-haiku-4-5-...' model ID 400s with "on-demand
-        // throughput isn't supported for this model". It must be invoked
-        // through the 'global.' cross-region inference profile instead.
-        request.parameters?.model ||
-        this.config.defaultModel ||
-        'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+      modelId,
       messages: bedrockMessages,
       inferenceConfig: {
-        temperature: request.parameters?.temperature,
+        temperature: sampling.temperature,
         maxTokens: request.parameters?.maxTokens,
-        topP: request.parameters?.topP,
+        topP: sampling.topP,
         stopSequences: request.parameters?.stopSequences
           ? [...request.parameters.stopSequences]
           : undefined,
@@ -454,6 +452,24 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     }
 
     return bedrockRequest;
+  }
+
+  private resolveModelId(request: IRChatRequest): string {
+    // Claude Haiku 4.5 has no on-demand throughput on Bedrock - the bare
+    // 'anthropic.claude-haiku-4-5-...' model ID 400s with "on-demand
+    // throughput isn't supported for this model". It must be invoked
+    // through the 'global.' cross-region inference profile instead.
+    return (
+      request.parameters?.model ||
+      this.config.defaultModel ||
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0'
+    );
+  }
+
+  /** The request's warnings, plus one when sampling params were left out. */
+  private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
+    return resolveClaudeSampling(request, this.resolveModelId(request), this.metadata.name)
+      .warnings;
   }
 
   /**
@@ -507,10 +523,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         },
         warnings: originalRequest.responseFormat
           ? [
-              ...(originalRequest.metadata.warnings ?? []),
+              ...(this.withSamplingWarnings(originalRequest) ?? []),
               buildResponseFormatFallbackWarning(this.metadata.name),
             ]
-          : originalRequest.metadata.warnings,
+          : this.withSamplingWarnings(originalRequest),
       },
       raw: response as unknown as Record<string, unknown>,
     };
@@ -613,6 +629,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         sequence: sequence++,
         metadata: {
           ...request.metadata,
+          warnings: this.withSamplingWarnings(request),
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,

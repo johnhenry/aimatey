@@ -154,10 +154,16 @@ a request/response example.
 
 ## Anthropic Sampling Parameters
 
-Claude Opus 4.7+ and Sonnet 5 return an HTTP 400 if `temperature`/`top_p`/`top_k` are set to
-non-default values. `AnthropicBackendAdapter` detects these model families and omits the
-params automatically - no config needed, but don't rely on sampling-param overrides taking
-effect against these specific models.
+Claude models have [limits on sampling parameters](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#sampling-parameters)
+and answer HTTP 400 outside them. `AnthropicBackendAdapter` and `AWSBedrockBackendAdapter` read
+the version from the model id and leave out what the model rejects:
+
+- **Claude 4.7 and later, Claude Mythos Preview:** `temperature`, `top_p` and `top_k` are not sent.
+- **Claude 4.5 and 4.6:** when both `temperature` and `top_p` are set, only `temperature` is sent.
+
+Each time, a `parameter-unsupported` warning is added to `metadata.warnings` of the response, or
+of the `start` chunk of a stream. An id without a version in it, such as a Bedrock application
+inference profile ARN, is not recognised, and the parameters are sent as they are.
 
 ## API Reference
 
