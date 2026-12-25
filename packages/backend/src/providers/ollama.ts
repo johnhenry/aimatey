@@ -421,6 +421,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
       let contentBuffer = '';
 
       try {
@@ -482,6 +484,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
               if (chunk.done) {
                 const message: IRMessage = buildStreamDoneMessage(contentBuffer, toolCalls);
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
@@ -501,6 +504,11 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
               console.warn('Failed to parse Ollama JSONL chunk:', line, parseError);
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
