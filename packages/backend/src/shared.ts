@@ -1292,6 +1292,22 @@ export type OpenAICompatSSEEvent =
   | OpenAICompatSSEFailure;
 
 /**
+ * How long to wait in total, after the finish reason, for the usage chunk and
+ * the end of an OpenAI-style stream. Only time spent waiting for the provider
+ * counts, not the time the consumer takes.
+ */
+const STREAM_FINISH_GRACE_MS = 2000;
+
+/** Whether a chunk completes the answer: OpenAI-style, or Cohere's `message-end`. */
+function isFinishChunk(value: unknown): boolean {
+  const chunk = value as {
+    type?: unknown;
+    choices?: Array<{ finish_reason?: unknown } | undefined>;
+  } | null;
+  return Boolean(chunk?.choices?.[0]?.finish_reason) || chunk?.type === 'message-end';
+}
+
+/**
  * Read an OpenAI-style `text/event-stream` body (`data: {json}` lines ended by
  * `data: [DONE]`) and yield one event per data line.
  *
@@ -1310,6 +1326,13 @@ export type OpenAICompatSSEEvent =
  * no finish reason should report {@link streamInterruptedFailure}, even when it
  * got `done`: a gateway can send `[DONE]` after losing its upstream.
  *
+ * Once a chunk had a finish reason the answer is complete, and what follows can
+ * only add usage. So from there a lost connection, a malformed line or an error
+ * event ends the read as if the body had ended, and a server that keeps the
+ * connection open is waited for two seconds at most. The
+ * caller then reports the answer as done, not as failed: a retry would pay for
+ * it twice.
+ *
  * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
  * The reader lock is released when the generator finishes or is closed early.
  */
@@ -1320,10 +1343,26 @@ export async function* readOpenAICompatSSE(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let finished = false;
+  let graceLeft = STREAM_FINISH_GRACE_MS;
+
+  const readAfterFinish = async (): Promise<{ done: boolean; value?: Uint8Array }> => {
+    const start = performance.now();
+    // Cancelling settles the pending read as the end of the body.
+    const timer = setTimeout(() => void reader.cancel().catch(() => {}), graceLeft);
+    try {
+      return await reader.read();
+    } catch {
+      return { done: true };
+    } finally {
+      clearTimeout(timer);
+      graceLeft = Math.max(0, graceLeft - (performance.now() - start));
+    }
+  };
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await (finished ? readAfterFinish() : reader.read());
 
       let lines: string[];
       if (done) {
@@ -1353,6 +1392,9 @@ export async function* readOpenAICompatSSE(
         try {
           parsed = JSON.parse(data);
         } catch (parseError) {
+          if (finished) {
+            return;
+          }
           yield {
             type: 'failure',
             code: ErrorCode.STREAM_PARSE_ERROR,
@@ -1372,6 +1414,9 @@ export async function* readOpenAICompatSSE(
                 | undefined)
             : undefined;
         if (err) {
+          if (finished) {
+            return;
+          }
           const message =
             typeof err === 'string'
               ? err
@@ -1387,6 +1432,7 @@ export async function* readOpenAICompatSSE(
           return;
         }
 
+        finished ||= isFinishChunk(parsed);
         yield { type: 'data', value: parsed, raw: data };
       }
 
