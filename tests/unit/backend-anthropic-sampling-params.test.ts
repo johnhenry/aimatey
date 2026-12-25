@@ -79,14 +79,25 @@ describe('Anthropic backend sampling param mapping', () => {
     }
   );
 
-  it('still sends temperature/top_p/top_k for older models like Opus 4.5', () => {
+  it('still sends temperature/top_p/top_k together for models before 4.5', () => {
     const req = adapter.fromIR(
-      makeRequest({ parameters: { model: 'claude-opus-4-5-20251101', temperature: 0.7, topP: 0.9, topK: 40 } })
+      makeRequest({ parameters: { model: 'claude-opus-4-20250514', temperature: 0.7, topP: 0.9, topK: 40 } })
     );
-    expect(req.temperature).toBe(0.7);
-    expect(req.top_p).toBe(0.9);
-    expect(req.top_k).toBe(40);
+    expect(req).toMatchObject({ temperature: 0.7, top_p: 0.9, top_k: 40 });
   });
+
+  it.each(['claude-opus-4-5-20251101', 'claude-haiku-4-5-20251001', 'claude-opus-4-6', 'claude-sonnet-4-6'])(
+    'sends temperature without top_p when %s gets both (#349)',
+    (model) => {
+      const both = adapter.fromIR(makeRequest({ parameters: { model, temperature: 0.7, topP: 0.9, topK: 40 } }));
+      expect(both).toMatchObject({ temperature: 0.7, top_k: 40 });
+      expect(both.top_p).toBeUndefined();
+
+      const only = adapter.fromIR(makeRequest({ parameters: { model, topP: 0.9 } }));
+      expect(only.top_p).toBe(0.9);
+      expect(only.temperature).toBeUndefined();
+    }
+  );
 
   it('uses the claude-haiku-4-5 default, which still supports sampling params, with no explicit model', () => {
     const req = adapter.fromIR(makeRequest({ parameters: { temperature: 0.7, topP: 0.9, topK: 40 } }));
@@ -148,6 +159,35 @@ describe('Anthropic backend sampling param mapping', () => {
     );
 
     expect(response.metadata.warnings).toBeUndefined();
+  });
+
+  it('warns in execute and executeStream when top_p is left out for temperature (#349)', async () => {
+    const request = makeRequest({ parameters: { model: 'claude-sonnet-4-6', temperature: 0.7, topP: 0.9 } });
+    const message = {
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      content: [{ type: 'text', text: 'hi' }],
+      model: 'claude-sonnet-4-6',
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    };
+    const warning = expect.objectContaining({
+      category: 'parameter-unsupported',
+      message: expect.stringContaining('top_p was omitted'),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    try {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(message)));
+      expect((await adapter.execute(request)).metadata.warnings).toEqual([warning]);
+      fetchMock.mockResolvedValueOnce(
+        new Response(`data: ${JSON.stringify({ type: 'message_start', message })}\n\ndata: {"type":"message_stop"}\n\n`)
+      );
+      const { value: first } = await adapter.executeStream(request)[Symbol.asyncIterator]().next();
+      expect(first).toMatchObject({ type: 'start', metadata: { warnings: [warning] } });
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   it.each([
