@@ -3,7 +3,17 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -648,6 +658,7 @@ describe('generate.mjs (#235)', () => {
   /** Run `body` on a copy of the package, so the working tree is never written. */
   function withCopy(
     body: (tools: {
+      dir: string;
       generate: (...args: string[]) => string;
       read: (file: string) => string;
       write: (file: string, text: string) => void;
@@ -669,6 +680,7 @@ describe('generate.mjs (#235)', () => {
         Object.entries(process.env).filter(([name]) => !name.endsWith('_API_KEY'))
       );
       body({
+        dir,
         generate: (...args) =>
           execFileSync(
             process.execPath,
@@ -707,6 +719,22 @@ describe('generate.mjs (#235)', () => {
       generate('--check');
       expect(generate()).toContain('No changes.');
       for (const file of FILES) expect(read(file)).toBe(readFileSync(join(pkg, file), 'utf8'));
+    });
+  });
+
+  it('runs when its path has a symlink, or characters that URLs escape (#345)', () => {
+    withCopy(({ dir }) => {
+      const spaced = join(dir, 'a copy #1');
+      mkdirSync(spaced);
+      for (const sub of ['data', 'scripts', 'src', 'package.json'])
+        renameSync(join(dir, sub), join(spaced, sub));
+      symlinkSync(spaced, join(dir, 'link'));
+      for (const path of ['a copy #1', 'link'])
+        expect(
+          execFileSync(process.execPath, [join(dir, path, 'scripts/generate.mjs')], {
+            encoding: 'utf8',
+          })
+        ).toContain('No changes.');
     });
   });
 

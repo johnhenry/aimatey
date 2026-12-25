@@ -681,7 +681,7 @@ async function main(): Promise<void> {
 
 // Only run the server when executed directly -- server.test.ts imports
 // createRequestHandler without wanting a real Laya load.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main().catch((error: unknown) => {
     console.error('Server failed to start:', error instanceof Error ? error.message : error);
     process.exitCode = 1;

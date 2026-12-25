@@ -18,7 +18,6 @@
 
 import { rm } from 'node:fs/promises';
 import { relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   labelOf,
@@ -285,7 +284,7 @@ async function main(argv: readonly string[]): Promise<void> {
   await runDemo({ mode, all: has('--all'), voice: !has('--no-voice') });
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
