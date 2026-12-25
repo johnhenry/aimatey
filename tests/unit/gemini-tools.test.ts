@@ -352,7 +352,8 @@ describe('Gemini streaming', () => {
     const url = String(fetchMock.mock.calls[0]![0]);
     expect(url).toContain(':streamGenerateContent?');
     expect(new URL(url).searchParams.get('alt')).toBe('sse');
-    expect(new URL(url).searchParams.get('key')).toBe('k');
+    expect(new URL(url).searchParams.has('key')).toBe(false);
+    expect(fetchMock.mock.calls[0]![1].headers['x-goog-api-key']).toBe('k');
   });
 
   it('streams plain text unchanged', async () => {

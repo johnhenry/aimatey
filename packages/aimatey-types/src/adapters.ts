@@ -267,7 +267,7 @@ export interface BackendAdapterConfig {
    *
    * Each provider implements browser compatibility differently:
    * - **Anthropic**: Adds `anthropic-dangerous-direct-browser-access: true` header
-   * - **Gemini**: Already browser-compatible (API key in URL), this flag has no effect
+   * - **Gemini**: Already browser-compatible (its API accepts the key header cross-origin), this flag has no effect
    * - **OpenAI**: Already browser-compatible, this flag has no effect
    * - **Other providers**: May have provider-specific implementations
    *

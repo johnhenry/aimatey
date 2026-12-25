@@ -160,7 +160,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     this.baseURL = config.baseURL || 'https://generativelanguage.googleapis.com/v1beta';
     this.modelCache = getModelCache(config.modelsCacheScope || 'global');
 
-    // Note: Gemini is already browser-compatible by default (API key in URL query parameter)
+    // Note: Gemini is already browser-compatible by default (its API accepts the key header cross-origin)
     // The browserMode flag has no effect for this adapter
 
     this.metadata = {
@@ -207,11 +207,11 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       ? taskTypeMap[request.parameters.inputType]
       : undefined;
 
-    const endpoint = `${this.baseURL}/models/${model}:batchEmbedContents?key=${this.config.apiKey}`;
+    const endpoint = `${this.baseURL}/models/${model}:batchEmbedContents`;
     const response = await safeFetch(endpoint, {
       baseURL: this.baseURL,
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
       body: JSON.stringify({
         requests: inputs.map((text) => ({
           model: `models/${model}`,
@@ -252,13 +252,13 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     try {
       const geminiRequest = this.fromIR(request);
       const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
-      const endpoint = `${this.baseURL}/models/${model}:generateContent?key=${this.config.apiKey}`;
+      const endpoint = `${this.baseURL}/models/${model}:generateContent`;
 
       const startTime = Date.now();
       const response = await safeFetch(endpoint, {
         baseURL: this.baseURL,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...this.config.headers },
+        headers: this.getHeaders(),
         body: JSON.stringify(geminiRequest),
         signal,
       });
@@ -289,7 +289,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     try {
       const geminiRequest = this.fromIR(request);
       const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
-      const endpoint = `${this.baseURL}/models/${model}:streamGenerateContent?alt=sse&key=${this.config.apiKey}`;
+      const endpoint = `${this.baseURL}/models/${model}:streamGenerateContent?alt=sse`;
 
       // Get effective streaming configuration
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
@@ -299,7 +299,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const response = await safeFetch(endpoint, {
         baseURL: this.baseURL,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...this.config.headers },
+        headers: this.getHeaders(),
         body: JSON.stringify(geminiRequest),
         signal: link.signal,
       });
@@ -508,11 +508,29 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     }
   }
 
+  /** The key goes in a header, not in `?key=`: URLs end up in logs and error messages. */
+  private getAuthHeaders(): Record<string, string> {
+    return this.config.apiKey ? { 'x-goog-api-key': this.config.apiKey } : {};
+  }
+
+  private getHeaders(): Record<string, string> {
+    const custom = this.config.headers ?? {};
+    // A custom key header replaces ours, however it is capitalized. Sent
+    // together, the two would be joined into one value.
+    const hasOwnKey = Object.keys(custom).some((name) => name.toLowerCase() === 'x-goog-api-key');
+    return {
+      'Content-Type': 'application/json',
+      ...(!hasOwnKey && this.getAuthHeaders()),
+      ...custom,
+    };
+  }
+
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await safeFetch(`${this.baseURL}/models?key=${this.config.apiKey}`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
         baseURL: this.baseURL,
         method: 'GET',
+        headers: this.getAuthHeaders(),
         signal: AbortSignal.timeout(5000),
       });
       return response.ok;
@@ -547,11 +565,11 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       }
 
       // 3. Fetch from Gemini API
-      const endpoint = `${this.baseURL}/models?key=${this.config.apiKey}`;
+      const endpoint = `${this.baseURL}/models`;
       const response = await safeFetch(endpoint, {
         baseURL: this.baseURL,
         method: 'GET',
-        headers: { 'Content-Type': 'application/json', ...this.config.headers },
+        headers: this.getHeaders(),
         signal: AbortSignal.timeout(this.config.timeout || 30000),
       });
 

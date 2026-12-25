@@ -302,6 +302,34 @@ describe('credentials in transport errors', () => {
     await expect(adapter.execute(request)).rejects.toThrow('failed: bad [REDACTED]');
   });
 
+  it('Gemini sends its key in a header, never in the URL', async () => {
+    const send = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', send);
+    const adapter = make(backends.GeminiBackendAdapter as never, { apiKey: SECRET, headers: {} });
+    await outcome(() => adapter.execute(request));
+    await outcome(() => collect(adapter.executeStream(request)));
+    await outcome(() =>
+      adapter.embed({ input: ['hi'], parameters: {}, metadata: request.metadata })
+    );
+    await adapter.listModels({ forceRefresh: true });
+    await adapter.healthCheck();
+    expect(send).toHaveBeenCalledTimes(5);
+    for (const [url, init] of send.mock.calls as unknown as Array<[string, RequestInit]>) {
+      expect(url).not.toContain(SECRET);
+      expect(url).not.toContain('key=');
+      expect(new Headers(init.headers).get('x-goog-api-key')).toBe(SECRET);
+    }
+  });
+
+  it('a custom Gemini key header replaces the configured key', async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', send);
+    const headers = { 'X-Goog-Api-Key': 'from-headers' };
+    const adapter = make(backends.GeminiBackendAdapter as never, { apiKey: SECRET, headers });
+    await outcome(() => adapter.execute(request));
+    expect(new Headers(send.mock.calls[0]![1].headers).get('x-goog-api-key')).toBe('from-headers');
+  });
+
   // Bun: `path` when the connection drops, the message when decoding fails.
   describe('a body that fails while it is read', () => {
     const failures: Array<[string, (url: string) => Error]> = [
