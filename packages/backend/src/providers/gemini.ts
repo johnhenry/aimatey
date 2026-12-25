@@ -471,6 +471,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           }
         }
       } finally {
+        // Close the connection when the consumer stops early; no effect after the end.
+        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {
