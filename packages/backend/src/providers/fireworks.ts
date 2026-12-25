@@ -416,7 +416,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       // Frame parsing, in-stream error events and malformed frames are handled
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
-      let doneYielded = false;
+      let finishReason: FinishReason | undefined;
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
@@ -460,37 +460,34 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
           yield toolChunk;
         }
 
-        if (choice?.finish_reason && !doneYielded) {
-          doneYielded = true;
+        // The done chunk waits for the end of the body: Fireworks sends usage in
+        // a chunk with no choices after the one with finish_reason (#339).
+        if (choice?.finish_reason && !finishReason) {
           const finishReasonMap: Record<string, FinishReason> = {
             stop: 'stop',
             length: 'length',
             tool_calls: 'tool_calls',
           };
-
-          const doneChunk: IRStreamChunk = {
-            type: 'done',
-            sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
-            message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
-          };
-
-          // Include usage stats in done chunk
-          if (usage) {
-            (doneChunk as any).usage = usage;
-          }
-
-          yield doneChunk;
+          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
         }
       }
 
       // The body ended without a finish_reason: the connection was cut short.
-      if (!doneYielded) {
+      if (!finishReason) {
         yield streamFailureChunk(
           streamInterruptedFailure(this.metadata.name, contentBuffer.length),
           sequence++
         );
+        return;
       }
+
+      yield {
+        type: 'done',
+        sequence: sequence++,
+        finishReason,
+        ...(usage && { usage }),
+        message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
+      };
     } catch (error) {
       yield {
         type: 'error',
