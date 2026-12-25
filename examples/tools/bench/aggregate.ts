@@ -30,8 +30,16 @@ export interface Cell {
   readonly meanFuel: number | null;
   /** Summed cost in dollars (hosted models), else null. */
   readonly costUsd: number | null;
+  readonly meanPromptTokens: number;
+  /** Tools offered, in arms with fillers, else null. */
+  readonly toolsOffered: number | null;
+  readonly fillerCalls: number;
+  /** Totals over the runs of an on-demand arm, else null. */
+  readonly searches: number | null;
+  readonly searchHits: number;
 }
 
+const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 const mean = (xs: number[]): number => (xs.length === 0 ? NaN : xs.reduce((a, b) => a + b, 0) / xs.length);
 
 export function aggregate(runs: readonly RunRecord[]): Cell[] {
@@ -69,6 +77,11 @@ export function aggregate(runs: readonly RunRecord[]): Cell[] {
       timeouts: g.filter((r) => r.timedOut).length,
       meanFuel: fuel.length ? mean(fuel.map((r) => r.fuelUsed ?? 0)) : null,
       costUsd: paid.length ? paid.reduce((a, r) => a + (r.costUsd ?? 0), 0) : null,
+      meanPromptTokens: mean(g.map((r) => r.promptTokens)),
+      toolsOffered: first.toolsOffered ?? null,
+      fillerCalls: sum(g.map((r) => r.fillerCalls ?? 0)),
+      searches: first.searches === undefined ? null : sum(g.map((r) => r.searches ?? 0)),
+      searchHits: sum(g.map((r) => r.searchHits ?? 0)),
     });
   }
   const order = (p: string): number => PROTOCOLS.indexOf(p as (typeof PROTOCOLS)[number]);
@@ -85,12 +98,16 @@ const secs = (ms: number): string => (Number.isNaN(ms) ? 'n/a' : (ms / 1000).toF
 interface Extra {
   readonly fuel: boolean;
   readonly cost: boolean;
+  readonly toolSet: boolean;
 }
 
 function row(c: Cell, label: string, extra: Extra): string {
   const more =
     (extra.fuel ? ` ${c.meanFuel === null ? '-' : f1(c.meanFuel)} |` : '') +
-    (extra.cost ? ` ${c.costUsd === null ? '-' : c.costUsd.toFixed(4)} |` : '');
+    (extra.cost ? ` ${c.costUsd === null ? '-' : c.costUsd.toFixed(4)} |` : '') +
+    (extra.toolSet
+      ? ` ${c.toolsOffered ?? '-'} | ${Math.round(c.meanPromptTokens)}${c.tokensEstimated ? '*' : ''} | ${c.searches === null ? '-' : `${c.searchHits}/${c.searches}`} | ${c.fillerCalls} |`
+      : '');
   const tokens = Number.isNaN(c.meanTokens) ? 'n/a' : `${Math.round(c.meanTokens)}${c.tokensEstimated ? '*' : ''}`;
   const code = c.meanCodeMs === null ? '-' : secs(c.meanCodeMs);
   return `| ${label} | ${c.arm ? `${c.protocol} (arm ${c.arm})` : c.protocol} | ${c.runs} | ${pct(c.successRate)} (${c.successes}/${c.runs}) | ${f1(c.meanSteps)} | ${f1(c.meanModelCalls)} | ${f1(c.meanToolCalls)} | ${tokens} | ${secs(c.meanWallMs)} | ${code} | ${c.timeouts} |${more}`;
@@ -98,8 +115,8 @@ function row(c: Cell, label: string, extra: Extra): string {
 
 const header = (extra: Extra): string =>
   '| task | protocol | runs | success | steps | model calls | tool calls | tokens | wall s | code exec s | timeouts |' +
-  `${extra.fuel ? ' fuel |' : ''}${extra.cost ? ' cost $ |' : ''}\n` +
-  `|---|---|---|---|---|---|---|---|---|---|---|${extra.fuel ? '---|' : ''}${extra.cost ? '---|' : ''}`;
+  `${extra.fuel ? ' fuel |' : ''}${extra.cost ? ' cost $ |' : ''}${extra.toolSet ? ' tools offered | prompt tokens | search hits | filler calls |' : ''}\n` +
+  `|---|---|---|---|---|---|---|---|---|---|---|${extra.fuel ? '---|' : ''}${extra.cost ? '---|' : ''}${extra.toolSet ? '---|---|---|---|' : ''}`;
 
 /** Overall per-protocol cells (all tasks pooled) for one model. */
 export function pooled(runs: readonly RunRecord[], model: string): Cell[] {
@@ -114,6 +131,7 @@ export function toMarkdown(runs: readonly RunRecord[], taskNames: Record<string,
   const extra: Extra = {
     fuel: cells.some((c) => c.meanFuel !== null),
     cost: cells.some((c) => c.costUsd !== null),
+    toolSet: cells.some((c) => c.toolsOffered !== null),
   };
   for (const model of models) {
     out.push(`### ${model}`, '', header(extra));
@@ -137,6 +155,13 @@ export function toMarkdown(runs: readonly RunRecord[], taskNames: Record<string,
   }
   if (extra.cost) {
     out.push('', '"cost $" is the sum over the runs in the row, at list price with no discount for cached input.');
+  }
+  if (extra.toolSet) {
+    out.push(
+      '',
+      '"prompt tokens" is a mean per run, summed over its model calls. "search hits" is how many `tools.search` calls returned a tool the task needs, ' +
+        'of all that returned; "filler calls" counts calls to tools that have nothing to do with the task. Both are totals over the row.'
+    );
   }
   return out.join('\n');
 }

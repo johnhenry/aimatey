@@ -1,5 +1,6 @@
 /** CLI argument parsing for the tool-protocol benchmark. */
 
+import { MAX_TOOL_COUNT } from './fillers.js';
 import { ARMS, PROTOCOLS, type Arm, type ProtocolName } from './runner.js';
 
 export interface BenchArgs {
@@ -13,6 +14,8 @@ export interface BenchArgs {
   protocols: ProtocolName[];
   /** `code` ablation arms (in run order); when set, only the `code` protocol runs. */
   arms?: Arm[];
+  /** Tools offered in arms L and O, the task's own included. */
+  toolCount: number;
   out: string;
   resume: boolean;
   /** Only render markdown from an existing results file. */
@@ -20,7 +23,10 @@ export interface BenchArgs {
   markdown?: string;
   baseURL?: string;
   hardware?: string;
-  provider: 'ollama' | 'openai';
+  /** Extra model options for Ollama, such as `num_ctx`. */
+  ollamaOptions?: Record<string, unknown>;
+  /** `fake` is a scripted model, for a dry run of the `code` protocol. */
+  provider: 'ollama' | 'openai' | 'fake';
   /** Sampling seed of repeat 1; repeat n uses seed + n - 1, the same for every protocol. */
   seed?: number;
   /** Hard cap in US dollars. Required for a hosted provider. */
@@ -55,6 +61,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     out: 'examples/tools/bench/results/results.json',
     resume: false,
     provider: 'ollama',
+    toolCount: MAX_TOOL_COUNT,
     maxOutputTokens: 2000,
   };
   const need = (i: number, flag: string): string => {
@@ -104,16 +111,25 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
         args.protocols = ['code'];
         break;
       }
+      case '--tool-count': args.toolCount = num(need(i++, flag), flag); break;
       case '--out': args.out = need(i++, flag); break;
       case '--resume': args.resume = true; break;
       case '--report': args.report = need(i++, flag); break;
       case '--markdown': args.markdown = need(i++, flag); break;
       case '--base-url': args.baseURL = need(i++, flag); break;
+      case '--ollama-options': {
+        const value = JSON.parse(need(i++, flag)) as unknown;
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+          throw new Error('--ollama-options needs a JSON object');
+        }
+        args.ollamaOptions = value as Record<string, unknown>;
+        break;
+      }
       case '--hardware': args.hardware = need(i++, flag); break;
       case '--provider': {
         const p = need(i++, flag);
-        if (p !== 'ollama' && p !== 'openai') {
-          throw new Error(`unknown provider '${p}' (expected ollama, openai)`);
+        if (p !== 'ollama' && p !== 'openai' && p !== 'fake') {
+          throw new Error(`unknown provider '${p}' (expected ollama, openai, fake)`);
         }
         args.provider = p;
         break;
@@ -129,6 +145,12 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   if (args.seed !== undefined && !Number.isInteger(args.seed)) {
     throw new Error('--seed needs a whole number');
   }
+  if (!Number.isInteger(args.toolCount) || args.toolCount < 1 || args.toolCount > MAX_TOOL_COUNT) {
+    throw new Error(`--tool-count needs a whole number from 1 to ${MAX_TOOL_COUNT}`);
+  }
+  if (args.provider === 'fake' && args.protocols.some((p) => p !== 'code')) {
+    throw new Error('--provider fake only speaks the code protocol: add --protocols code or --arms');
+  }
   if (!args.report && args.provider === 'openai') {
     if (!args.maxUsd) {
       throw new Error('--provider openai spends money: set a cap with --max-usd');
@@ -138,7 +160,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     }
   }
   if (!args.report && args.models.length === 0) {
-    args.models.push('qwen2.5:3b');
+    args.models.push(args.provider === 'fake' ? 'fake' : 'qwen2.5:3b');
   }
   return args;
 }
