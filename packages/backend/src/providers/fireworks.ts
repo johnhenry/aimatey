@@ -30,6 +30,7 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import type {
   IRChatRequest,
@@ -254,12 +255,6 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -268,7 +263,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         // Usage always present in Fireworks AI
         promptTokens: response.usage.prompt_tokens,
@@ -452,12 +447,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         // The done chunk waits for the end of the body: Fireworks sends usage in
         // a chunk with no choices after the one with finish_reason (#339).
         if (choice?.finish_reason && !finishReason) {
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-          };
-          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
+          finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
         }
       }
 

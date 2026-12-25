@@ -18,6 +18,7 @@ import type {
   IRMessage,
   IRStreamChunk,
   StreamDoneChunk,
+  FinishReason,
   IRUsage,
   IREmbedRequest,
   IREmbedResponse,
@@ -459,7 +460,46 @@ const invalidToolArguments = (name: string): string =>
 
 /** Whether a provider's finish reason says that the answer was cut by the token limit. */
 export function isTokenLimit(finishReason: string | null | undefined): boolean {
-  return ['length', 'model_length', 'MAX_TOKENS', 'max_tokens'].includes(finishReason ?? '');
+  return (
+    ['MAX_TOKENS', 'max_tokens'].includes(finishReason ?? '') ||
+    mapOpenAICompatFinishReason(finishReason) === 'length'
+  );
+}
+
+/**
+ * Finish reasons of OpenAI-style APIs, with the ones that only some of them have.
+ * Without an entry, a reason counts as `stop`.
+ */
+const OPENAI_COMPAT_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
+  ['stop', 'stop'],
+  ['length', 'length'],
+  ['tool_calls', 'tool_calls'],
+  ['content_filter', 'content_filter'],
+  ['error', 'error'],
+  // Mistral
+  ['model_length', 'length'],
+  // DeepSeek: the system lacked resources; the generation was interrupted
+  ['insufficient_system_resource', 'error'],
+  ['aborted', 'error'],
+  // vLLM: aborted by the client
+  ['abort', 'cancelled'],
+  // Z.ai
+  ['network_error', 'error'],
+  ['model_context_window_exceeded', 'length'],
+  ['sensitive', 'content_filter'],
+]);
+
+/**
+ * Map the finish reason of an OpenAI-style API. A reason that says that the answer
+ * failed is `error` or `cancelled`; one that is not known is `stop`.
+ */
+export function mapOpenAICompatFinishReason(reason: string | null | undefined): FinishReason {
+  return OPENAI_COMPAT_FINISH_REASONS.get(reason?.toLowerCase() ?? '') ?? 'stop';
+}
+
+/** Whether a finish reason says that the answer failed, so that it is not complete. */
+function isFailedFinish(reason: string | null | undefined): boolean {
+  return ['error', 'cancelled'].includes(mapOpenAICompatFinishReason(reason));
 }
 
 /** The failure for a finished answer that has a tool call without readable arguments. */
@@ -1504,17 +1544,23 @@ class StreamCompletion {
   }
 }
 
-/** `value` without the finish reason "error": it says that the answer failed, not that it is complete. */
-function dropErrorFinish(value: unknown): unknown {
+/** `value` without the finish reasons that say that the answer failed, and one of them. */
+function dropFailedFinish(value: unknown): { chunk: unknown; failed?: string } {
   const choices = (value as { choices?: unknown } | null)?.choices;
-  if (!Array.isArray(choices) || !choices.some((c: StreamChoice) => c?.finish_reason === 'error')) {
-    return value;
+  const failed = Array.isArray(choices)
+    ? (choices as StreamChoice[]).find((c) => isFailedFinish(c?.finish_reason))?.finish_reason
+    : undefined;
+  if (!failed) {
+    return { chunk: value };
   }
   return {
-    ...(value as object),
-    choices: choices.map((c: StreamChoice) =>
-      c?.finish_reason === 'error' ? { ...c, finish_reason: null } : c
-    ),
+    failed,
+    chunk: {
+      ...(value as object),
+      choices: (choices as StreamChoice[]).map((c) =>
+        isFailedFinish(c?.finish_reason) ? { ...c, finish_reason: null } : c
+      ),
+    },
   };
 }
 
@@ -1535,8 +1581,11 @@ function dropErrorFinish(value: unknown): unknown {
  * It does not decide whether a body that simply ends was complete: only the
  * caller knows if it saw a finish reason. After the loop, a caller that got
  * no finish reason should report {@link streamInterruptedFailure}, even when it
- * got `done`: a gateway can send `[DONE]` after losing its upstream. The finish
- * reason "error" is delivered as `null`.
+ * got `done`: a gateway can send `[DONE]` after losing its upstream.
+ *
+ * A finish reason that says that the answer failed (`error`, `aborted`,
+ * `network_error` ...) is delivered as `null`, and the stream then ends in a
+ * `failure` that names it, unless another finish reason follows.
  *
  * Once every choice that started has a finish reason, the answer is complete
  * and only usage should follow. A stream that breaks from there (lost
@@ -1570,6 +1619,8 @@ export async function* readOpenAICompatSSE(
   const completion = new StreamCompletion();
   let buffer = '';
   let graceLeft = graceMs;
+  /** The last finish reason that said that the answer failed. */
+  let failedFinish: string | undefined;
 
   /** One read, or undefined when it takes longer than `ms`; the body is then cancelled. */
   const readWithin = async (ms: number) => {
@@ -1598,6 +1649,12 @@ export async function* readOpenAICompatSSE(
     message: `${backendName} stream was interrupted: ${reason}`,
     details: { partialLength: completion.textLength },
   });
+
+  /** The failure for a stream that ended normally after such a finish reason. */
+  const failedAnswer = (): OpenAICompatSSEFailure | undefined =>
+    failedFinish !== undefined && !completion.complete
+      ? interruption(`the finish reason was "${redactor.text(failedFinish)}"`)
+      : undefined;
 
   /** How a break is reported: as a failure, unless the answer is complete. */
   const broken = (failure: OpenAICompatSSEFailure): OpenAICompatSSEEvent =>
@@ -1659,7 +1716,8 @@ export async function* readOpenAICompatSSE(
         }
         if (data === '[DONE]') {
           const { code, message } = interruption('[DONE] came without a finish reason at the end');
-          yield unusable() ??
+          yield failedAnswer() ??
+            unusable() ??
             (completion.resumed && !completion.complete
               ? { type: 'done', interrupted: { code, message } }
               : { type: 'done' });
@@ -1710,7 +1768,8 @@ export async function* readOpenAICompatSSE(
           return;
         }
 
-        const chunk = dropErrorFinish(parsed);
+        const { chunk, failed } = dropFailedFinish(parsed);
+        failedFinish = failed ?? failedFinish;
         if (!completion.add(chunk)) {
           yield interruption('another response started in the same stream');
           return;
@@ -1719,6 +1778,11 @@ export async function* readOpenAICompatSSE(
       }
 
       if (done) {
+        const failedEnd = failedAnswer();
+        if (failedEnd) {
+          yield failedEnd;
+          return;
+        }
         // A finish reason that was followed by more of the answer, or that not
         // every choice has, does not make a body that just ends complete.
         if (completion.finishSeen && !completion.complete) {

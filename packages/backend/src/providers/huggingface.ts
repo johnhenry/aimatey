@@ -21,7 +21,6 @@ import type {
   IRMessage,
   IRStreamChunk,
   StreamDoneChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -48,6 +47,7 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
 
@@ -337,7 +337,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       yield {
         type: 'done',
         sequence: sequence++,
-        finishReason: this.mapFinishReason(finishReason),
+        finishReason: mapOpenAICompatFinishReason(finishReason),
         ...(usage && { usage }),
         ...(interrupted && { interrupted }),
         message,
@@ -477,7 +477,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: this.mapFinishReason(choice.finish_reason || 'stop'),
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         promptTokens,
         completionTokens,
@@ -506,19 +506,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private mapFinishReason(reason: string | null): FinishReason {
-    switch (reason) {
-      case 'length':
-        return 'length';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'content_filter':
-        return 'content_filter';
-      default:
-        return 'stop';
-    }
   }
 
   // ==========================================================================

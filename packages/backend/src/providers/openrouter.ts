@@ -40,6 +40,7 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -304,13 +305,6 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-      content_filter: 'stop',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -324,7 +318,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -511,13 +505,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         // The done chunk waits for [DONE] (or the end of the body) so the trailing
         // usage-only chunk OpenRouter sends after finish_reason is included.
         if (choice?.finish_reason && !finishReason) {
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-            content_filter: 'stop',
-          };
-          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
+          finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
         }
       }
 

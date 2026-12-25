@@ -20,7 +20,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -41,6 +40,7 @@ import {
   readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -283,12 +283,6 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       content,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -298,7 +292,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -450,15 +444,10 @@ export class CloudflareBackendAdapter implements BackendAdapter<
 
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-          };
-
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: { role: 'assistant', content: contentBuffer },
             ...(event.usage && { usage: event.usage }),
             ...(event.interrupted && { interrupted: event.interrupted }),
