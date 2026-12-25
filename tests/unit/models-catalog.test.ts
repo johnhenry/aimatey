@@ -68,7 +68,7 @@ describe('shipped catalog', () => {
   });
 
   it('has the Anthropic models released after 5.5 / 5.1, at the published prices (#265)', () => {
-    // Read from https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-23.
+    // Read from https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-24.
     const expected = {
       'claude-fable-5-2': { inputPer1M: 8, outputPer1M: 40, cachedInputPer1M: 0.2 },
       'claude-opus-5-6': { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
@@ -79,11 +79,35 @@ describe('shipped catalog', () => {
       expect(model, id).toBeDefined();
       expect(model?.status).toBe('current');
       expect(model?.pricing).toEqual(pricing);
-      expect(model?.pricingAsOf).toBe('2026-12-23');
+      expect(model?.pricingAsOf).toBe('2026-12-24');
       expect(model?.contextWindow).toBe(1000000);
       expect(model?.maxOutputTokens).toBe(128000);
       expect(model?.capabilities?.tools).toBe(true);
     }
+  });
+
+  it('has the same Claude models on Bedrock and OpenRouter, with cache prices (#265)', () => {
+    for (const [name, inputPer1M, outputPer1M, cachedInputPer1M] of [
+      ['fable-5.2', 8, 40, 0.2],
+      ['opus-5.6', 4, 20, 0.2],
+      ['sonnet-5.6', 2, 10, 0.1],
+    ] as const) {
+      const pricing = { inputPer1M, outputPer1M, cachedInputPer1M };
+      expect(getModel('openrouter', `anthropic/claude-${name}`)?.pricing).toEqual(pricing);
+      const bedrockId = `anthropic.claude-${name.replace('.', '-')}`;
+      expect(getModel('aws-bedrock', bedrockId)?.pricing).toEqual(pricing);
+    }
+  });
+
+  it('has the Groq prices published on 2026-12-24 (#265)', () => {
+    expect(getModel('groq', 'openai/gpt-oss-120b')?.pricing).toEqual({
+      inputPer1M: 0.33,
+      outputPer1M: 0.71,
+    });
+    expect(getModel('groq', 'openai/gpt-oss-20b')?.pricing).toEqual({
+      inputPer1M: 0.17,
+      outputPer1M: 0.36,
+    });
   });
 
   it('says that GitHub Models is retired instead of pointing at a live list (#203)', () => {
@@ -186,7 +210,7 @@ describe('mergeLiveModels', () => {
       entries,
       live([
         'claude-3-haiku-20240307',
-        'claude-sonnet-4-5-20250929',
+        'claude-opus-4-5-20251101',
         'claude-sonnet-4-6',
         'zzz-new',
         'claude-haiku-5-5',
@@ -197,7 +221,7 @@ describe('mergeLiveModels', () => {
       'claude-haiku-5-5',
       'zzz-new',
       'claude-sonnet-4-6',
-      'claude-sonnet-4-5-20250929',
+      'claude-opus-4-5-20251101',
       'claude-3-haiku-20240307',
     ]);
   });

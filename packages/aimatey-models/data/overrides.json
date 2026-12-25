@@ -3,7 +3,7 @@
   "providers": {
     "anthropic": {
       "label": "Anthropic",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://platform.claude.com/docs/en/about-claude/models/overview",
         "https://platform.claude.com/docs/en/about-claude/model-deprecations",
@@ -21,7 +21,7 @@
           "json": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-20"
+        "pricingAsOf": "2026-12-24"
       },
       "models": {
         "claude-fable-5-2": {
@@ -35,7 +35,6 @@
             "outputPer1M": 40,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-11-09",
           "notes": "For demanding reasoning and long-horizon agentic work."
         },
@@ -50,7 +49,6 @@
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-12-21"
         },
         "claude-sonnet-5-6": {
@@ -64,7 +62,6 @@
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-23",
           "retiresNoSoonerThan": "2027-12-21"
         },
         "claude-fable-5-1": {
@@ -79,7 +76,6 @@
             "outputPer1M": 50,
             "cachedInputPer1M": 0.25
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-01",
           "notes": "For demanding reasoning and long-horizon agentic work."
         },
@@ -95,7 +91,6 @@
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-22"
         },
         "claude-sonnet-5-5": {
@@ -110,7 +105,6 @@
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-06",
           "retiresNoSoonerThan": "2027-09-28"
         },
         "claude-haiku-5-5": {
@@ -124,7 +118,6 @@
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
-          "pricingAsOf": "2026-12-06",
           "pricingNote": "Prompts over 100,000 tokens bill at 0.50 / 2.50 (cached 0.05).",
           "retiresNoSoonerThan": "2027-10-07"
         },
@@ -209,14 +202,15 @@
         "claude-opus-4-5-20251101": {
           "name": "Claude Opus 4.5",
           "family": "claude-opus",
-          "status": "legacy",
-          "successor": "claude-opus-5-5",
+          "status": "deprecated",
+          "successor": "claude-opus-5-6",
           "pricing": {
             "inputPer1M": 5,
             "outputPer1M": 25,
             "cachedInputPer1M": 0.5
           },
-          "retiresNoSoonerThan": "2026-11-24"
+          "deprecatedOn": "2026-11-23",
+          "retiresOn": "2027-01-22"
         },
         "claude-sonnet-4-6": {
           "name": "Claude Sonnet 4.6",
@@ -247,10 +241,10 @@
         "claude-sonnet-4-5-20250929": {
           "name": "Claude Sonnet 4.5",
           "family": "claude-sonnet",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-09-30",
           "retiresOn": "2026-11-30",
-          "successor": "claude-sonnet-5-5",
+          "successor": "claude-sonnet-5-6",
           "pricing": {
             "inputPer1M": 3,
             "outputPer1M": 15,
@@ -315,7 +309,8 @@
             "inputPer1M": 0.8,
             "outputPer1M": 4,
             "cachedInputPer1M": 0.08
-          }
+          },
+          "pricingAsOf": "2026-10-20"
         },
         "claude-3-haiku-20240307": {
           "name": "Claude Haiku 3",
@@ -353,9 +348,10 @@
     },
     "aws-bedrock": {
       "label": "AWS Bedrock",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
-        "https://platform.claude.com/docs/en/about-claude/models/overview (Amazon Bedrock ID row)"
+        "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (model ids)",
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json (AWS price list, us-east-1)"
       ],
       "recommended": {
         "default": "anthropic.claude-sonnet-5-5",
@@ -372,10 +368,46 @@
           "json": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-20"
+        "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the Claude 5.x ids published in Anthropic's Bedrock ID row are listed. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "models": {
+        "anthropic.claude-fable-5-2": {
+          "name": "Claude Fable 5.2 (Bedrock)",
+          "family": "claude-fable",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.2
+          }
+        },
+        "anthropic.claude-opus-5-6": {
+          "name": "Claude Opus 5.6 (Bedrock)",
+          "family": "claude-opus",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          }
+        },
+        "anthropic.claude-sonnet-5-6": {
+          "name": "Claude Sonnet 5.6 (Bedrock)",
+          "family": "claude-sonnet",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          }
+        },
         "anthropic.claude-fable-5-1": {
           "name": "Claude Fable 5.1 (Bedrock)",
           "family": "claude-fable",
@@ -423,7 +455,7 @@
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
-          "pricingNote": "Anthropic first-party prices; Bedrock may differ."
+          "pricingNote": "Prompts up to 100,000 tokens; longer prompts cost 0.50 / 2.50, cache read 0.05."
         }
       }
     },
@@ -924,7 +956,7 @@
     },
     "xai": {
       "label": "xAI (Grok)",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": ["https://docs.x.ai/docs/models"],
       "recommended": {
         "default": "grok-4.7",
@@ -941,7 +973,7 @@
           "json": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-20"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Prices are the under-200k-prompt tier; at 200k or more the whole request bills at about 2x. maxTools 128 carried over from clawser's #411 table (unverified against xAI docs).",
       "models": {
@@ -1024,7 +1056,9 @@
             "inputPer1M": 1,
             "outputPer1M": 2,
             "cachedInputPer1M": 0.2
-          }
+          },
+          "pricingAsOf": "2026-10-20",
+          "notes": "Not on xAI's models page on 2026-12-24, so its price and status could not be checked again."
         },
         "grok-3": {
           "name": "Grok 3",
@@ -1049,6 +1083,9 @@
       "sources": [
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/getting-started/changelog",
+        "https://docs.mistral.ai/inference/pricing",
+        "https://docs.mistral.ai/models/mistral-large-4-0",
+        "https://docs.mistral.ai/models/mistral-small-4-0-26-03",
         "carried from packages/aimatey-utils model registry, first-party pass of 2026-09-03 (ids, context, prices)"
       ],
       "recommended": {
@@ -1075,7 +1112,8 @@
           "pricing": {
             "inputPer1M": 1.5,
             "outputPer1M": 7.5
-          }
+          },
+          "notes": "Mistral deprecated this model on 2026-10-31 (retires 2027-04-30, replacement Mistral Large 4) and its page no longer shows a price. Status and recommendation are unchanged until a new default is chosen (#265)."
         },
         "mistral-small-2603": {
           "name": "Mistral Small 4",
@@ -1085,25 +1123,32 @@
           "pricing": {
             "inputPer1M": 0.15,
             "outputPer1M": 0.6
-          }
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "mistral-large-2512": {
           "name": "Mistral Large 3",
           "family": "mistral-large",
           "status": "legacy",
-          "successor": "mistral-large-4",
+          "successor": "mistral-large-4-0",
           "contextWindow": 262144,
           "pricing": {
             "inputPer1M": 0.5,
             "outputPer1M": 1.5
           }
         },
-        "mistral-large-4": {
-          "name": "Mistral Large 4 (public preview)",
+        "mistral-large-4-0": {
+          "name": "Mistral Large 4",
           "family": "mistral-large",
           "status": "current",
           "contextWindow": 1048576,
-          "notes": "Public preview since October 2026, 1M context, introductory pricing; price not captured."
+          "notes": "USD price for the global endpoint; the EU endpoint costs 10% more. The preview label is no longer on the model page.",
+          "pricing": {
+            "inputPer1M": 0.7,
+            "outputPer1M": 2.1,
+            "cachedInputPer1M": 0.07
+          },
+          "pricingAsOf": "2026-12-24"
         },
         "mistral-large-2411": {
           "name": "Mistral Large 2.1",
@@ -1289,7 +1334,7 @@
     },
     "groq": {
       "label": "Groq",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://console.groq.com/docs/models",
         "https://console.groq.com/docs/deprecations"
@@ -1309,7 +1354,7 @@
           "json": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-20"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "maxTools 128 carried over from clawser's #411 table (unverified against Groq docs).",
       "models": {
@@ -1320,8 +1365,8 @@
           "contextWindow": 131072,
           "maxOutputTokens": 65536,
           "pricing": {
-            "inputPer1M": 0.15,
-            "outputPer1M": 0.6
+            "inputPer1M": 0.33,
+            "outputPer1M": 0.71
           }
         },
         "openai/gpt-oss-20b": {
@@ -1331,8 +1376,8 @@
           "contextWindow": 131072,
           "maxOutputTokens": 65536,
           "pricing": {
-            "inputPer1M": 0.075,
-            "outputPer1M": 0.3
+            "inputPer1M": 0.17,
+            "outputPer1M": 0.36
           }
         },
         "llama-3.3-70b-versatile": {
@@ -1343,7 +1388,7 @@
           "successor": "openai/gpt-oss-120b",
           "contextWindow": 131072,
           "maxOutputTokens": 32768,
-          "notes": "Deprecations page: shutdown 08/16/26 (past), yet the models page still listed it on 2026-10-20 (pricing 'Contact Sales'). Kept deprecated, not retired, until a live list confirms."
+          "notes": "Deprecations page: shutdown 08/16/26 (past), yet the models page still listed it on 2026-12-24 (pricing 'Contact Sales'). Kept deprecated, not retired, until a live list confirms."
         },
         "llama-3.1-8b-instant": {
           "name": "Llama 3.1 8B Instant",
@@ -1364,8 +1409,8 @@
     },
     "openrouter": {
       "label": "OpenRouter",
-      "verifiedOn": "2026-10-20",
-      "sources": ["https://openrouter.ai/api/v1/models (public, fetched 2026-10-20)"],
+      "verifiedOn": "2026-12-24",
+      "sources": ["https://openrouter.ai/api/v1/models (public, fetched 2026-12-24)"],
       "recommended": {
         "default": "anthropic/claude-sonnet-5.5",
         "fast": "anthropic/claude-haiku-5.5",
@@ -1381,10 +1426,43 @@
           "json": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-20"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. maxTools 128 carried over from clawser's #411 table.",
       "models": {
+        "anthropic/claude-fable-5.2": {
+          "name": "Anthropic: Claude Fable 5.2",
+          "family": "claude-fable",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.2
+          }
+        },
+        "anthropic/claude-opus-5.6": {
+          "name": "Anthropic: Claude Opus 5.6",
+          "family": "claude-opus",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          }
+        },
+        "anthropic/claude-sonnet-5.6": {
+          "name": "Anthropic: Claude Sonnet 5.6",
+          "family": "claude-sonnet",
+          "status": "current",
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          }
+        },
         "anthropic/claude-opus-5.5": {
           "name": "Anthropic: Claude Opus 5.5",
           "family": "claude-opus",
@@ -1392,7 +1470,8 @@
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 4,
-            "outputPer1M": 20
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
           }
         },
         "anthropic/claude-sonnet-5.5": {
@@ -1402,7 +1481,8 @@
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 2,
-            "outputPer1M": 10
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
           }
         },
         "anthropic/claude-haiku-5.5": {
@@ -1412,8 +1492,10 @@
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 0.1,
-            "outputPer1M": 0.5
-          }
+            "outputPer1M": 0.5,
+            "cachedInputPer1M": 0.01
+          },
+          "pricingNote": "Prompts up to 100,000 tokens; longer prompts cost 0.50 / 2.50, cache read 0.05."
         },
         "anthropic/claude-sonnet-4-6": {
           "name": "Anthropic: Claude Sonnet 4.6",
@@ -1529,7 +1611,7 @@
     },
     "ai21": {
       "label": "AI21 Labs",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.ai21.com/docs/jamba-foundation-models",
         "https://docs.ai21.com/reference/jamba-1-6-api-ref",
@@ -1543,7 +1625,7 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing.",
       "models": {
@@ -1567,7 +1649,7 @@
     },
     "cerebras": {
       "label": "Cerebras",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://inference-docs.cerebras.ai/models/overview",
         "https://inference-docs.cerebras.ai/models/openai-oss",
@@ -1581,7 +1663,7 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Only the recommended model is curated; others come from the live list. gpt-oss-120b is listed in Cerebras's tool-calling table for Shared Inference. Context is published as 131k on the paid tier (65k on the free tier).",
       "models": {
@@ -1599,7 +1681,7 @@
     },
     "dashscope": {
       "label": "Alibaba DashScope",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling",
         "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
@@ -1612,7 +1694,7 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Only the recommended model is curated; others come from the live list. Alibaba's function-calling page lists the Qwen3.7-Flash series as supporting tool calls. Pricing is the Singapore (international) tier for requests up to 32K input tokens; longer requests cost more ($0.10/$0.40 up to 256K, $0.20/$0.80 up to 1M). The docs do not state a context window, so none is recorded.",
       "models": {
@@ -1629,7 +1711,7 @@
     },
     "deepinfra": {
       "label": "DeepInfra",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.deepinfra.com/chat/tool-calling",
         "https://deepinfra.com/deepseek-ai/DeepSeek-V4-Flash-0731"
@@ -1642,7 +1724,7 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Only the recommended model is curated; others come from the live list. DeepInfra's tool-calling docs use this model in their examples against https://api.deepinfra.com/v1/openai, and its model page tags it with Function calling. Pricing is the default tier (priority and flex tiers differ).",
       "models": {
@@ -1699,7 +1781,7 @@
     },
     "inception": {
       "label": "Inception",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": ["https://docs.inceptionlabs.ai/get-started/models"],
       "recommended": {
         "default": "mercury-3"
@@ -1709,9 +1791,9 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the recommended model is curated; others come from the live list. The models page marks mercury-3 chat as tool-calling capable (mercury-decide is not). Prices are the regular rates; a 50% launch discount ($0.10/$0.35) was running on 2026-10-23. Context is 1M for chat.",
+      "notes": "Only the recommended model is curated; others come from the live list. The models page marks mercury-3 chat as tool-calling capable (mercury-decide is not). Prices are the regular rates; a 50% launch discount ($0.10/$0.35) was still running on 2026-12-24. Context is 1M for chat.",
       "models": {
         "mercury-3": {
           "name": "Mercury 3",
@@ -1768,7 +1850,7 @@
     },
     "sambanova": {
       "label": "SambaNova",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
         "https://docs.sambanova.ai/docs/en/features/function-calling",
@@ -1782,7 +1864,7 @@
           "tools": true,
           "streaming": true
         },
-        "pricingAsOf": "2026-10-23"
+        "pricingAsOf": "2026-12-24"
       },
       "notes": "Only the recommended model is curated; others come from the live list. SambaNova's function-calling page lists gpt-oss-120b (a Production model, 128k context). The adapter's built-in fallback, Meta-Llama-3.1-8B-Instruct, is no longer in the current model list.",
       "models": {
