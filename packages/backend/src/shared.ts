@@ -1333,7 +1333,9 @@ class StreamCompletion {
   /** Choices that started and have no finish reason. */
   private readonly open = new Set<number>();
   private readonly tools = new Map<number, ToolCallAssembler>();
-  private finishId: unknown;
+  /** The `id` of the chunks so far, and how many in a row had it. */
+  private id: unknown;
+  private idCount = 0;
   /** Whether any choice had a finish reason. */
   finishSeen = false;
   /** Whether the answer went on after a finish reason. */
@@ -1358,22 +1360,32 @@ class StreamCompletion {
     );
   }
 
-  /** Take in a chunk. False when it starts another response after a finished one. */
+  /**
+   * Take in a chunk. False when it belongs to another response than the chunks
+   * before it: Bun 1.2 sends a request again when a reused connection is reset,
+   * and goes on in the same body.
+   */
   add(value: unknown): boolean {
     const chunk = value as { id?: unknown; type?: unknown; choices?: unknown } | null;
     if (typeof chunk?.type === 'string' && !Array.isArray(chunk.choices)) {
-      this.addCohere(chunk as { type: string; delta?: { finish_reason?: string } });
-      return true;
+      return this.addCohere(chunk as { type: string; delta?: { finish_reason?: string } });
     }
     const choices = Array.isArray(chunk?.choices) ? (chunk.choices as StreamChoice[]) : [];
+    if (chunk?.id && chunk.id === this.id) {
+      this.idCount++;
+    } else if (chunk?.id && choices.some(hasPayload)) {
+      // One id for all chunks is the rule, but some servers make one per chunk.
+      if (this.idCount > 1) {
+        return false;
+      }
+      this.id = chunk.id;
+      this.idCount = 1;
+    }
     for (const choice of choices) {
       const index = choice?.index ?? 0;
       const payload = hasPayload(choice);
       // Known and not open: this choice already had its finish reason.
       if (payload && this.tools.has(index) && !this.open.has(index)) {
-        if (chunk?.id && this.finishId && chunk.id !== this.finishId) {
-          return false;
-        }
         this.resumed = true;
       }
       if (payload || !this.tools.has(index)) {
@@ -1392,20 +1404,29 @@ class StreamCompletion {
       if (choice?.finish_reason) {
         this.open.delete(index);
         this.finishSeen = true;
-        this.finishId = chunk?.id;
       }
     }
     return true;
   }
 
   /** Cohere's typed events: `message-end` has the finish reason and comes last. */
-  private addCohere({ type, delta }: { type: string; delta?: { finish_reason?: string } }): void {
+  private addCohere({
+    type,
+    delta,
+  }: {
+    type: string;
+    delta?: { finish_reason?: string };
+  }): boolean {
+    if (type === 'message-start' && (this.finishSeen || this.open.size > 0)) {
+      return false;
+    }
     if (type === 'message-end') {
       this.finishSeen = !['ERROR', 'TIMEOUT'].includes(delta?.finish_reason ?? '');
       this.open.clear();
     } else {
       this.open.add(0);
     }
+    return true;
   }
 }
 
@@ -1489,7 +1510,7 @@ export async function* readOpenAICompatSSE(
   const interruption = (reason: string): OpenAICompatSSEFailure => ({
     type: 'failure',
     code: ErrorCode.STREAM_INTERRUPTED,
-    message: `${backendName} stream was interrupted after the finish reason: ${reason}`,
+    message: `${backendName} stream was interrupted: ${reason}`,
     details: { partialLength: completion.textLength },
   });
 

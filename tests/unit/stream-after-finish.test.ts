@@ -269,8 +269,39 @@ describe.each([
     expect(await last([...response('r1'), ...response('r2'), DONE], 'end')).toMatchObject({
       type: 'error',
     });
+    // Also when the first one was cut before its finish reason.
+    const cut = [
+      chunk({ delta: { content: 'a' } }, { id: 'r1' }),
+      chunk({ delta: { content: 'a' } }, { id: 'r1' }),
+    ];
+    expect(await last([...cut, ...response('r2'), DONE], 'end')).toMatchObject({
+      type: 'error',
+      error: { code: 'STREAM_INTERRUPTED' },
+    });
     const noId = [content('a'), finish, content('a'), finish];
     expect(await last(noId, 'reset')).toMatchObject({ type: 'error' });
+  });
+
+  it('accepts a server that gives every chunk its own id', async () => {
+    const parts = ['a', 'b', 'c'].map((content) => chunk({ delta: { content } }, { id: content }));
+    const end = chunk({ finish_reason: 'stop' }, { id: 'd' });
+    expect(await last([...parts, end, DONE], 'end')).toMatchObject({
+      type: 'done',
+      message: { content: 'abc' },
+    });
+  });
+
+  it('accepts chunks without an id, and a usage chunk with another one', async () => {
+    // Azure OpenAI starts with chunks that have an empty id.
+    const empty = [chunk({}, { id: '' }), chunk({}, { id: '' }), chunk({}, { id: '' })];
+    const text = ['a', 'b'].map((content) => chunk({ delta: { content } }, { id: 'r1' }));
+    const parts = [...empty, ...text];
+    const usage = `data: ${JSON.stringify({ id: 'u', choices: [], usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 } })}\n\n`;
+    const end = chunk({ finish_reason: 'stop' }, { id: 'r1' });
+    expect(await last([...parts, end, usage, DONE], 'end')).toMatchObject({
+      type: 'done',
+      usage: { totalTokens: 3 },
+    });
   });
 
   it('stops at [DONE] without waiting for the body to end', async () => {
@@ -280,6 +311,13 @@ describe.each([
     expect(done).not.toHaveProperty('interrupted');
     expect(Date.now() - start).toBeLessThan(1000);
   });
+});
+
+it('Cohere ends in error when a second response starts in the same stream', async () => {
+  const start = 'data: {"type":"message-start","id":"m"}\n\n';
+  const { content, finish } = cohereFrames;
+  respond = send([start, content('a'), start, content('a'), finish], 'end');
+  expect(types(await run(new CohereBackendAdapter(config)))).toEqual(['start', 'content', 'error']);
 });
 
 describe('a provider that never ends the stream', () => {
