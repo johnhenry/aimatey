@@ -1420,7 +1420,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // Decision models (kind: 'decision')
   // ==========================================================================
   // "System One" typed-decision models: output is free, so only the input
-  // rate is priced. Unlike the sections above, these were NOT verified
+  // rate is priced. Unless an entry says otherwise, these were NOT verified
   // against first-party pricing pages: the figures come from the provider
   // announcements surveyed in docs/plans/decision-models.md (2026-10), so
   // re-check them before relying on them for billing. `contextWindow` is set only where a
@@ -1448,8 +1448,10 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'cloudflare',
     family: 'clef',
     kind: 'decision',
-    contextWindow: 65_536,
-    pricing: { inputPer1M: 0.09, outputPer1M: 0 },
+    // Price cut from $0.09, and hosted context from 64K (Workers AI pricing and
+    // model pages, read 2026-12-24).
+    contextWindow: 24_576,
+    pricing: { inputPer1M: 0.038, outputPer1M: 0 },
   },
   {
     id: 'pplx-decider-v1-27b',
@@ -1485,8 +1487,10 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'openai',
     family: 'gpt-6',
     kind: 'decision',
-    // No pricing: OpenAI has published none for the Decisions API (preview,
-    // verified live 2026-10-06). Cost estimates return null until it does.
+    // No pricing: chat is billed $0.10 in / $0.50 out, and the Decisions API the
+    // same for input but nothing for output (OpenAI's pricing page and Decisions
+    // guide, read 2026-12-24). An entry holds one price, and decision cost
+    // tracking would charge the output rate, so cost lookups return null (#194).
   },
   {
     id: 'mercury-decide',

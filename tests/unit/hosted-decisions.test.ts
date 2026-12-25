@@ -237,12 +237,12 @@ describe('CloudflareBackendAdapter decisions (Clef)', () => {
     await expect(make().decide(request)).rejects.toThrow(/5006: invalid model/);
   });
 
-  it('estimates cost from registry pricing ($0.24 clef, $0.09 clef-flash, per 1M input)', async () => {
+  it('estimates cost from registry pricing ($0.24 clef, $0.038 clef-flash, per 1M input)', async () => {
     const backend = make();
     const clef = await backend.estimateDecisionCost({ ...request, parameters: { model: 'clef' } });
     const flash = await backend.estimateDecisionCost(request);
     expect(clef).toBeGreaterThan(0);
-    expect(clef! / flash!).toBeCloseTo(0.24 / 0.09, 5);
+    expect(clef! / flash!).toBeCloseTo(0.24 / 0.038, 5);
   });
 });
 

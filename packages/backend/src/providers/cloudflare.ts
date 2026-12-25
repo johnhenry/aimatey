@@ -568,7 +568,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
     });
   }
 
-  /** Input-token pricing from the model registry ($0.24 clef / $0.09 clef-flash per 1M; output free). */
+  /** Input-token pricing from the model registry ($0.24 clef / $0.038 clef-flash per 1M; output free). */
   // eslint-disable-next-line @typescript-eslint/require-await -- rejects (not throws) on a bad model
   async estimateDecisionCost(request: IRDecisionRequest): Promise<number | null> {
     return estimateSystemOneCost(request, this.resolveDecisionModel(request.parameters?.model));
