@@ -383,7 +383,9 @@ it('Cohere ends in error when a second response starts in the same stream', asyn
 describe('a provider that never ends the stream', () => {
   /** Reads a body that has `parts` and then only comments, with a fake clock. */
   const read = async (parts: string[], ms: number) => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'performance'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
+    });
     const cancel = vi.fn();
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
