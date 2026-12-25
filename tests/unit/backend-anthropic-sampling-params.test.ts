@@ -79,14 +79,14 @@ describe('Anthropic backend sampling param mapping', () => {
     }
   );
 
-  it('still sends temperature/top_p/top_k together for models before 4.5', () => {
+  it('still sends temperature/top_p/top_k together for models before 4.1', () => {
     const req = adapter.fromIR(
       makeRequest({ parameters: { model: 'claude-opus-4-20250514', temperature: 0.7, topP: 0.9, topK: 40 } })
     );
     expect(req).toMatchObject({ temperature: 0.7, top_p: 0.9, top_k: 40 });
   });
 
-  it.each(['claude-opus-4-5-20251101', 'claude-haiku-4-5-20251001', 'claude-opus-4-6', 'claude-sonnet-4-6'])(
+  it.each(['claude-opus-4-1', 'claude-opus-4-1-20250805', 'claude-opus-4-5-20251101', 'claude-haiku-4-5-20251001', 'claude-opus-4-6', 'claude-sonnet-4-6'])(
     'sends temperature without top_p when %s gets both (#349)',
     (model) => {
       const both = adapter.fromIR(makeRequest({ parameters: { model, temperature: 0.7, topP: 0.9, topK: 40 } }));
