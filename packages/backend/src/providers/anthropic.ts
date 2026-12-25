@@ -29,7 +29,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
@@ -48,6 +47,7 @@ import {
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
 } from '../shared.js';
+import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
@@ -354,7 +354,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
       // Make streaming HTTP request
-      const response = await fetch(`${this.baseURL}/messages`, {
+      const response = await safeFetch(`${this.baseURL}/messages`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anthropicRequest),
@@ -362,16 +363,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -560,21 +552,25 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Keep-alive ping, ignore
                     break;
 
-                  case 'error':
+                  case 'error': {
                     // Error event
+                    const { type, message } = redactorOf(response).value(event.error);
                     yield {
                       type: 'error',
                       sequence: sequence++,
-                      error: {
-                        code: event.error.type,
-                        message: event.error.message,
-                      },
+                      error: { code: type, message },
                     };
                     break;
+                  }
                 }
               } catch (parseError) {
                 // Skip malformed chunks
-                console.warn('Failed to parse SSE event:', data, parseError);
+                const redactor = redactorOf(response);
+                console.warn(
+                  'Failed to parse SSE event:',
+                  redactor.text(data),
+                  redactor.unreadable(parseError, data)
+                );
                 continue;
               }
             }
@@ -614,7 +610,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     try {
       // Anthropic doesn't have a dedicated health endpoint
       // We'll try a minimal request to verify auth
-      const response = await fetch(`${this.baseURL}/messages`, {
+      const response = await safeFetch(`${this.baseURL}/messages`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({
@@ -712,26 +709,21 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     let afterId: string | undefined;
 
     do {
-      const url = new URL(endpoint);
+      const url = safeURL(endpoint);
       url.searchParams.set('limit', '1000');
       if (afterId) {
         url.searchParams.set('after_id', afterId);
       }
 
-      const response = await fetch(url.toString(), {
+      const response = await safeFetch(url.toString(), {
+        baseURL: endpoint,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(this.config.timeout || 30000),
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const page = (await response.json()) as AnthropicModelsResponse;
@@ -1087,7 +1079,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     signal?: AbortSignal
   ): Promise<AnthropicResponse> {
     try {
-      const response = await fetch(`${this.baseURL}/messages`, {
+      const response = await safeFetch(`${this.baseURL}/messages`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(request),
@@ -1095,22 +1088,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as AnthropicResponse;
       return data;
     } catch (error) {
-      if (error instanceof TypeError && error.message.includes('fetch')) {
+      if (isFetchFailure(error)) {
         throw new NetworkError({
           code: ErrorCode.NETWORK_ERROR,
           message: `Network request failed: ${error.message}`,

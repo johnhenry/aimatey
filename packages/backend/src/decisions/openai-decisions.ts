@@ -23,6 +23,7 @@
  * @module
  */
 
+import { redactorOf } from '../safe-fetch.js';
 import type {
   IRDecisionAnswer,
   IRDecisionQuestion,
@@ -303,6 +304,19 @@ export function parseOpenAIDecisionsResponse(
   ir: IRDecisionRequest,
   opts: ParseOpenAIDecisionsResponseOptions
 ): IRDecisionResponse {
+  try {
+    return parseBody(body, ir, opts);
+  } catch (error) {
+    // The messages quote the answer, which can repeat the key.
+    throw redactorOf(body).failure(error);
+  }
+}
+
+function parseBody(
+  body: unknown,
+  ir: IRDecisionRequest,
+  opts: ParseOpenAIDecisionsResponseOptions
+): IRDecisionResponse {
   const backend = opts.backendName;
   if (!isRecord(body) || !Array.isArray(body.answers)) {
     throw malformed(backend, `${backend} response has no 'answers' array`);
@@ -346,7 +360,7 @@ export function parseOpenAIDecisionsResponse(
   const warnings = [
     ...(ir.metadata.warnings ?? []),
     ...(opts.warnings ?? []),
-    ...validateDecisionResponse(ir, response),
+    ...redactorOf(body).value(validateDecisionResponse(ir, response)),
   ];
   return warnings.length > 0
     ? { ...response, metadata: { ...response.metadata, warnings } }

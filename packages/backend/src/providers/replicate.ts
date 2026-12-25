@@ -20,13 +20,7 @@ import type {
   IRStreamChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -35,6 +29,7 @@ import {
   buildResponseFormatFallbackWarning,
   streamErrorDetails,
 } from '../shared.js';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Replicate API Types (Predictions API)
@@ -251,7 +246,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       const startTime = Date.now();
 
       // Create prediction
-      const createResponse = await fetch(`${this.baseURL}/predictions`, {
+      const createResponse = await safeFetch(`${this.baseURL}/predictions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(replicateRequest),
@@ -259,13 +255,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       });
 
       if (!createResponse.ok) {
-        throw createErrorFromHttpResponse(
-          createResponse.status,
-          createResponse.statusText,
-          await createResponse.text(),
-          { backend: this.metadata.name },
-          createResponse.headers
-        );
+        throw await httpError(createResponse, { backend: this.metadata.name });
       }
 
       let prediction = (await createResponse.json()) as ReplicatePrediction;
@@ -280,20 +270,15 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       ) {
         await new Promise((resolve) => setTimeout(resolve, this.pollInterval));
 
-        const pollResponse = await fetch(prediction.urls!.get, {
+        const pollResponse = await safeFetch(prediction.urls!.get, {
+          baseURL: this.baseURL,
           method: 'GET',
           headers: this.getHeaders(),
           signal,
         });
 
         if (!pollResponse.ok) {
-          throw createErrorFromHttpResponse(
-            pollResponse.status,
-            pollResponse.statusText,
-            await pollResponse.text(),
-            { backend: this.metadata.name },
-            pollResponse.headers
-          );
+          throw await httpError(pollResponse, { backend: this.metadata.name });
         }
 
         prediction = (await pollResponse.json()) as ReplicatePrediction;
@@ -303,7 +288,9 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       if (prediction.status === 'failed') {
         throw new ProviderError({
           code: ErrorCode.PROVIDER_ERROR,
-          message: `Replicate prediction failed: ${prediction.error || 'Unknown error'}`,
+          message: `Replicate prediction failed: ${redactorOf(prediction).text(
+            String(prediction.error || 'Unknown error')
+          )}`,
           isRetryable: false,
           provenance: { backend: this.metadata.name },
         });
@@ -348,7 +335,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(`${this.baseURL}/predictions`, {
+      const response = await safeFetch(`${this.baseURL}/predictions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: {
           ...this.getHeaders(),
@@ -359,13 +347,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -464,7 +446,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),

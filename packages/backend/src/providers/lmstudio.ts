@@ -14,6 +14,7 @@ import type {
   BackendAdapterConfig,
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
+import { safeFetch } from '../safe-fetch.js';
 
 /**
  * Backend adapter for LM Studio local API.
@@ -112,7 +113,8 @@ export class LMStudioBackendAdapter
   async healthCheck(): Promise<boolean> {
     try {
       // LM Studio doesn't require auth for local requests
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

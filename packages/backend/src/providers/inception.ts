@@ -21,6 +21,7 @@ import {
   decideViaSystemOne,
   estimateSystemOneCost,
 } from '../decisions/systemone-client.js';
+import { safeFetch } from '../safe-fetch.js';
 
 /**
  * Backend adapter for Inception Labs (Mercury) API.
@@ -124,6 +125,7 @@ export class InceptionBackendAdapter
   decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
     return decideViaSystemOne(request, {
       url: `${this.baseURL.replace(/\/+$/, '')}/systemone`,
+      baseURL: this.baseURL,
       dialect: 'systemone',
       model: request.parameters?.model || 'mercury-decide',
       sendImages: false,
@@ -150,7 +152,8 @@ export class InceptionBackendAdapter
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

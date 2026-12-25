@@ -17,6 +17,7 @@ import type {
   BackendAdapterConfig,
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
+import { safeFetch } from '../safe-fetch.js';
 
 /**
  * Backend adapter for a self-hosted OmniRoute gateway.
@@ -86,7 +87,8 @@ export class OmniRouteBackendAdapter
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

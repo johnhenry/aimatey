@@ -29,7 +29,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, requireResolvedContent } from '@johnhenry/aimatey-utils';
@@ -55,6 +54,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // OpenAI API Types
@@ -353,6 +353,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     const model = request.parameters?.model || this.config.defaultModel || OPENAI_DECISION_MODEL;
     const wire = buildOpenAIDecisionsRequest(request, { model, backendName: this.metadata.name });
     return postSystemOne(`${this.baseURL.replace(/\/+$/, '')}/decisions`, wire, {
+      baseURL: this.baseURL,
       headers: this.getHeaders(),
       signal,
       backendName: this.metadata.name,
@@ -429,7 +430,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
       // Make streaming HTTP request
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openaiRequest),
@@ -437,16 +439,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -499,6 +492,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       // Read stream. Frame parsing, in-stream error events and malformed
       // frames are handled by the shared reader (#195, #197).
+      const redactor = redactorOf(response);
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           // Stream complete - yield the done chunk (deferred until here
@@ -531,7 +525,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           // Validate chunk structure
           if (!chunk.choices || chunk.choices.length === 0) {
             if (!chunk.usage) {
-              console.warn('Invalid chunk structure: no choices', chunk);
+              console.warn('Invalid chunk structure: no choices', redactor.value(chunk));
             }
             continue;
           }
@@ -606,7 +600,11 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           }
         } catch (processError) {
           // Chunk was valid JSON but unusable; keep streaming
-          console.warn('Failed to process SSE chunk:', data, processError);
+          console.warn(
+            'Failed to process SSE chunk:',
+            redactor.text(data),
+            redactor.unreadable(processError, data)
+          );
           continue;
         }
       }
@@ -643,7 +641,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models`, {
+      const response = await safeFetch(`${this.baseURL}/models`, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),
@@ -720,22 +719,15 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       // 3. Fetch from OpenAI API
       const endpoint = this.config.modelsEndpoint || `${this.baseURL}/models`;
-      const response = await fetch(endpoint, {
+      const response = await safeFetch(endpoint, {
+        baseURL: this.config.modelsEndpoint || this.baseURL,
         method: 'GET',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(this.config.timeout || 30000),
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as OpenAIModelsResponse;
@@ -1158,7 +1150,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   private async makeRequest(request: OpenAIRequest, signal?: AbortSignal): Promise<OpenAIResponse> {
     try {
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
+      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(request),
@@ -1166,22 +1159,13 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as OpenAIResponse;
       return data;
     } catch (error) {
-      if (error instanceof TypeError && error.message.includes('fetch')) {
+      if (isFetchFailure(error)) {
         throw new NetworkError({
           code: ErrorCode.NETWORK_ERROR,
           message: `Network request failed: ${error.message}`,

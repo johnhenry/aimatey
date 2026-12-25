@@ -25,7 +25,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
@@ -41,6 +40,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
+import { httpError, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Azure OpenAI API Types (OpenAI-compatible with Azure extensions)
@@ -352,7 +352,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       const url = this.buildEndpointURL(deploymentId, '/chat/completions');
 
       const startTime = Date.now();
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(azureRequest),
@@ -360,13 +361,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as AzureOpenAIResponse;
@@ -402,7 +397,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       const deploymentId = this.getDeploymentId(request);
       const url = this.buildEndpointURL(deploymentId, '/chat/completions');
 
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(azureRequest),
@@ -410,13 +406,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -540,7 +530,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       // Azure doesn't have a /models endpoint; we'll check a specific deployment
       const url = this.buildEndpointURL(this.deploymentId, '/chat/completions');
 
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({

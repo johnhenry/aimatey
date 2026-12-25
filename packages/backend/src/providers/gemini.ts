@@ -28,7 +28,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  createErrorFromHttpResponse,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
@@ -47,6 +46,7 @@ import {
   streamErrorDetails,
 } from '../shared.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Gemini API Types
@@ -201,7 +201,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       : undefined;
 
     const endpoint = `${this.baseURL}/models/${model}:batchEmbedContents?key=${this.config.apiKey}`;
-    const response = await fetch(endpoint, {
+    const response = await safeFetch(endpoint, {
+      baseURL: this.baseURL,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -218,16 +219,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      throw createErrorFromHttpResponse(
-        response.status,
-        response.statusText,
-        errorBody,
-        {
-          backend: this.metadata.name,
-        },
-        response.headers
-      );
+      throw await httpError(response, { backend: this.metadata.name });
     }
 
     const json = (await response.json()) as { embeddings: Array<{ values: number[] }> };
@@ -256,7 +248,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const endpoint = `${this.baseURL}/models/${model}:generateContent?key=${this.config.apiKey}`;
 
       const startTime = Date.now();
-      const response = await fetch(endpoint, {
+      const response = await safeFetch(endpoint, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(geminiRequest),
@@ -264,16 +257,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as GeminiResponse;
@@ -304,7 +288,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(endpoint, {
+      const response = await safeFetch(endpoint, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(geminiRequest),
@@ -312,16 +297,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       });
 
       if (!response.ok) {
-        const errorBody = await response.text();
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          errorBody,
-          {
-            backend: this.metadata.name,
-          },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -466,7 +442,12 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                 };
               }
             } catch (parseError) {
-              console.warn('Failed to parse Gemini SSE chunk:', data, parseError);
+              const redactor = redactorOf(response);
+              console.warn(
+                'Failed to parse Gemini SSE chunk:',
+                redactor.text(data),
+                redactor.unreadable(parseError, data)
+              );
             }
           }
         }
@@ -488,7 +469,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseURL}/models?key=${this.config.apiKey}`, {
+      const response = await safeFetch(`${this.baseURL}/models?key=${this.config.apiKey}`, {
+        baseURL: this.baseURL,
         method: 'GET',
         signal: AbortSignal.timeout(5000),
       });
@@ -525,20 +507,15 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
       // 3. Fetch from Gemini API
       const endpoint = `${this.baseURL}/models?key=${this.config.apiKey}`;
-      const response = await fetch(endpoint, {
+      const response = await safeFetch(endpoint, {
+        baseURL: this.baseURL,
         method: 'GET',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         signal: AbortSignal.timeout(this.config.timeout || 30000),
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as { models: any[] };

@@ -21,13 +21,7 @@ import type {
   IRWarning,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import {
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  createErrorFromHttpResponse,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -37,6 +31,7 @@ import {
   estimateTokens,
   streamErrorDetails,
 } from '../shared.js';
+import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
@@ -540,7 +535,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const bedrockRequest = this.fromIR(request);
 
       const startTime = Date.now();
-      const response = await fetch(`${this.baseURL}/model/${bedrockRequest.modelId}/converse`, {
+      const response = await safeFetch(`${this.baseURL}/model/${bedrockRequest.modelId}/converse`, {
+        baseURL: this.baseURL,
         method: 'POST',
         headers: await this.getHeaders(
           'POST',
@@ -552,13 +548,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       });
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       const data = (await response.json()) as BedrockResponse;
@@ -591,9 +581,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await fetch(
+      const response = await safeFetch(
         `${this.baseURL}/model/${bedrockRequest.modelId}/converse-stream`,
         {
+          baseURL: this.baseURL,
           method: 'POST',
           headers: await this.getHeaders(
             'POST',
@@ -606,13 +597,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       );
 
       if (!response.ok) {
-        throw createErrorFromHttpResponse(
-          response.status,
-          response.statusText,
-          await response.text(),
-          { backend: this.metadata.name },
-          response.headers
-        );
+        throw await httpError(response, { backend: this.metadata.name });
       }
 
       if (!response.body) {
@@ -708,7 +693,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 yield doneChunk;
               }
             } catch (parseError) {
-              console.warn('Failed to parse Bedrock stream chunk:', line, parseError);
+              const redactor = redactorOf(response);
+              console.warn(
+                'Failed to parse Bedrock stream chunk:',
+                redactor.text(line),
+                redactor.unreadable(parseError, line)
+              );
             }
           }
         }
@@ -768,7 +758,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     // If AWS credentials are provided in config, sign the request with SigV4.
     if (this.config.awsAccessKeyId && this.config.awsSecretAccessKey) {
       const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
-      const host = new URL(this.baseURL).host;
+      const host = safeURL(this.baseURL).host;
 
       const signedHeaders: Record<string, string> = {
         host,

@@ -24,12 +24,13 @@ import type {
   IRWarning,
   ProvenanceLocality,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, ErrorCode, createErrorFromHttpResponse } from '@johnhenry/aimatey-errors';
+import { ProviderError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   getModelPricingInfo,
   validateDecisionResponse,
   rejectBlobRef,
 } from '@johnhenry/aimatey-utils';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // Dialects
@@ -291,6 +292,19 @@ export function parseSystemOneResponse(
   ir: IRDecisionRequest,
   opts: ParseSystemOneResponseOptions
 ): IRDecisionResponse {
+  try {
+    return parseBody(body, ir, opts);
+  } catch (error) {
+    // The messages quote the answer, which can repeat the key.
+    throw redactorOf(body).failure(error);
+  }
+}
+
+function parseBody(
+  body: unknown,
+  ir: IRDecisionRequest,
+  opts: ParseSystemOneResponseOptions
+): IRDecisionResponse {
   const spec = SYSTEMONE_DIALECTS[opts.dialect];
   const label = opts.backendName;
 
@@ -347,7 +361,7 @@ export function parseSystemOneResponse(
   const warnings = [
     ...(ir.metadata.warnings ?? []),
     ...(opts.warnings ?? []),
-    ...validateDecisionResponse(ir, response),
+    ...redactorOf(body).value(validateDecisionResponse(ir, response)),
   ];
   return warnings.length > 0
     ? { ...response, metadata: { ...response.metadata, warnings } }
@@ -481,6 +495,8 @@ function scoreProbabilities(raw: unknown, criteria: readonly string[]): number[]
 // ============================================================================
 
 export interface PostSystemOneOptions {
+  /** The configured part of the URL. An adapter's own path is not checked for passwords. */
+  readonly baseURL?: string;
   readonly headers?: Record<string, string>;
   readonly signal?: AbortSignal;
   readonly backendName: string;
@@ -491,7 +507,7 @@ export interface PostSystemOneOptions {
 /**
  * POST a System One body and return the parsed JSON.
  *
- * Errors map through `createErrorFromHttpResponse` exactly as in the chat
+ * HTTP errors are mapped exactly as in the chat
  * adapters; a transport failure becomes a retryable `ProviderError`, except
  * an abort/timeout, which is rethrown untouched so callers can tell
  * cancellation from failure.
@@ -501,15 +517,19 @@ export async function postSystemOne(
   body: unknown,
   opts: PostSystemOneOptions
 ): Promise<unknown> {
-  const doFetch = opts.fetchImpl ?? fetch;
   let response: Response;
   try {
-    response = await doFetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...opts.headers },
-      body: JSON.stringify(body),
-      signal: opts.signal,
-    });
+    response = await safeFetch(
+      url,
+      {
+        baseURL: opts.baseURL,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...opts.headers },
+        body: JSON.stringify(body),
+        signal: opts.signal,
+      },
+      opts.fetchImpl
+    );
   } catch (error) {
     if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
       throw error;
@@ -524,15 +544,7 @@ export async function postSystemOne(
   }
 
   if (!response.ok) {
-    throw createErrorFromHttpResponse(
-      response.status,
-      response.statusText,
-      await response.text(),
-      {
-        backend: opts.backendName,
-      },
-      response.headers
-    );
+    throw await httpError(response, { backend: opts.backendName });
   }
 
   try {
