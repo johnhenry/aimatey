@@ -30,17 +30,41 @@ npx tsx examples/tools/bench/run.ts --report examples/tools/bench/results/qwen2.
 Flags: `--model` (repeatable), `--repeats N` (tasks 1-3), `--heavy-repeats N` (tasks 4-5),
 `--timeout-s` per run (default 300), `--max-iterations` (default 8), `--temperature` (default 0.3),
 `--tasks t1,t2`, `--protocols native,text,code`, `--arms D,A,B,C` (`code` ablation: A = no outputSchema + legacy prompt, B = outputSchema + legacy, C = no outputSchema + prompt v2, D = both; implies `--protocols code`), `--resume` (skip runs already in `--out`),
-`--markdown <file>` with `--report`, `--base-url`, `--hardware`, `--seed N` (repeat *n* sends
+`--markdown <file>` with `--report`, `--base-url`, `--hardware`, `--ollama-options <json>` (model options such as `num_ctx`), `--seed N` (repeat *n* sends
 seed N + n - 1, the same for every protocol; backends that ignore seeds ignore it).
 Arm H is arm D plus `codeProtocol({ retryHint: true })` (#252).
 
 `--resume` refuses a results file recorded with another provider, temperature, seed, timeout,
-iteration limit or (hosted) output limit.
+iteration limit, Ollama options, tool count or (hosted) output limit.
 
 Node's `fetch` gives up when a reply takes more than 300 s to start, whatever `--timeout-s` says;
 such a run is recorded as `fetch failed`. On a slow CPU the large-result task (t4) can hit that. To
 lift it, preload a module that calls undici's
 `setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0 }))` with `node --import`.
+
+## Large tool sets (#246)
+
+Arms `L` and `O` hide a task's tools among fillers, 200 tools in total (`--tool-count N` for fewer).
+`L` lists all of them in the prompt; `O` is `codeProtocol({ onDemandThreshold })`, where the model finds
+them with `tools.search`. Both get the same tools in the same order: a shuffle that depends only on
+the repeat number.
+
+```bash
+# dry run with a scripted model: checks the wiring and shows the prompt sizes, needs no model
+npx tsx examples/tools/bench/run.ts --provider fake --arms L,O --repeats 1 --heavy-repeats 1 --out /tmp/dry.json
+
+npx tsx examples/tools/bench/run.ts --model qwen3:0.6b --arms L,O --repeats 5 --heavy-repeats 5 --seed 1 \
+  --max-iterations 12 --ollama-options '{"num_ctx":16384}' \
+  --out examples/tools/bench/results/qwen3-0.6b-on-demand.json
+```
+
+- 200 tools take about 9,000 tokens per model call. Ollama cuts a prompt that is longer than its
+  context window without an error, and its default window can be 4096 tokens, so set `num_ctx`.
+- On-demand needs at least one more turn, so give both arms more than the default 8 iterations.
+- The report adds the tools offered, prompt tokens, search hits (searches that returned a tool the
+  task needs, of all searches) and calls to fillers.
+- For a hosted model use the flags below; `--max-usd` covers these arms too. Arm `L` sends its long
+  prompt with every call, so it costs several times what `O` does.
 
 ## Hosted models
 

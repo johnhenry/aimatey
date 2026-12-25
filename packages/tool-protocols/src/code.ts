@@ -121,7 +121,7 @@ export interface CodeProtocolOptions {
    * the executor's `maxToolCalls`. In this mode `systemPrompt` is not used.
    * If a tool of yours is named `search` or `describe`, on-demand mode is
    * not entered and the full interface is listed. Experimental: whether it
-   * helps a model is not measured yet (#246).
+   * helps a model is measured only on one very small model, where it did not (#246).
    * @default undefined (always list every tool)
    */
   onDemandThreshold?: number;

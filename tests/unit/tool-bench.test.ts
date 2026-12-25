@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
+import { searchTools, type CodeExecutor } from '@johnhenry/aimatey-tool-protocols';
 import type { BackendAdapter, IRChatRequest, IRChatResponse, RunToolsResult } from '@johnhenry/aimatey-types';
 import {
   TASKS,
@@ -17,6 +18,9 @@ import {
 import { ARMS, runOne, instrumentBackend, instrumentExecutor, newProbe, type RunRecord, type RunnerDeps } from '../../examples/tools/bench/runner';
 import { aggregate, toMarkdown } from '../../examples/tools/bench/aggregate';
 import { checkApiKey, parseArgs } from '../../examples/tools/bench/args';
+import { makeDeps } from '../../examples/tools/bench/deps';
+import { fakeBackend } from '../../examples/tools/bench/fake';
+import { MAX_TOOL_COUNT, withFillers } from '../../examples/tools/bench/fillers';
 
 const task = (id: string) => TASKS.find((t) => t.id === id)!;
 
@@ -278,7 +282,7 @@ describe('runOne with a scripted fake runTools', () => {
 
 describe('arms', () => {
   it('defines the four ablation arms and the retry-hint arm', () => {
-    expect(ARMS.map((a) => [a.id, a.outputSchema, a.prompt, a.retryHint ?? false])).toEqual([
+    expect(ARMS.filter((a) => !a.fillers).map((a) => [a.id, a.outputSchema, a.prompt, a.retryHint ?? false])).toEqual([
       ['A', false, 'legacy', false],
       ['B', true, 'legacy', false],
       ['C', false, 'v2', false],
@@ -310,6 +314,98 @@ describe('arms', () => {
     const cells = aggregate([mk('A', false), mk('D', true)]);
     expect(cells.map((c) => [c.arm, c.successes])).toEqual([['A', 0], ['D', 1]]);
     expect(toMarkdown([mk('A', false), mk('D', true)])).toMatch(/code \(arm D\)/);
+  });
+});
+
+describe('large tool set: full prompt (L) against on-demand (O) (#246)', () => {
+  const arm = (id: string) => ARMS.find((a) => a.id === id)!;
+
+  /** Runs snippets in this process, so the test does not need the optional sandbox. */
+  const inProcess = (): CodeExecutor => ({
+    async run(code, { toolNames, callTool }) {
+      const logs: string[] = [];
+      const tools = Object.fromEntries(toolNames.map((n) => [n, (input: unknown) => callTool(n, input)]));
+      const log = (v: unknown) => logs.push(typeof v === 'string' ? v : JSON.stringify(v));
+      const AsyncFunction = (async () => undefined).constructor as new (...a: string[]) => (...a: unknown[]) => Promise<unknown>;
+      try {
+        await new AsyncFunction('tools', 'console', code)(tools, { log });
+        return { logs };
+      } catch (e) {
+        return { logs, error: { name: 'Error', message: (e as Error).message } };
+      }
+    },
+  });
+  const run = (id: string, armId: string, toolCount?: number) =>
+    runOne(task(id), 'code', 'fake', 1, makeDeps(fakeBackend(), inProcess), {
+      ...opts, maxIterations: 8, arm: arm(armId), ...(toolCount !== undefined && { toolCount }),
+    });
+
+  it.each(TASKS.map((t) => t.id))('dry run of %s: both arms solve it, on-demand with one more call and a smaller prompt', async (id) => {
+    const full = await run(id, 'L');
+    const onDemand = await run(id, 'O');
+    for (const r of [full, onDemand]) {
+      expect(r).toMatchObject({ success: true, toolsOffered: 200, fillerCalls: 0 });
+    }
+    expect(onDemand.modelCalls).toBe(full.modelCalls + 1);
+    expect(onDemand.promptTokens).toBeLessThan(full.promptTokens / 2);
+    expect(full.searches).toBeUndefined();
+    expect(onDemand.searches).toBeGreaterThan(0);
+    expect(onDemand.searchHits).toBe(onDemand.searches);
+  });
+
+  it('a search that finds only fillers is not a hit, and a call to a filler is counted', async () => {
+    const replies = [
+      "```js\nconsole.log(await tools.search('calendar'));\n```",
+      "```js\nconsole.log(await tools.calendar_get({ id: 'x' }));\n```",
+      'no idea',
+    ];
+    const backend = fakeBackend();
+    backend.execute = (request) =>
+      Promise.resolve({
+        message: { role: 'assistant', content: replies.shift()! },
+        finishReason: 'stop',
+        metadata: request.metadata,
+      } as IRChatResponse);
+    const r = await runOne(task('t1-single'), 'code', 'm', 1, makeDeps(backend, inProcess), { ...opts, arm: arm('O') });
+    expect(r).toMatchObject({ success: false, searches: 1, searchHits: 0, fillerCalls: 1, toolCalls: 1 });
+  });
+
+  it('offers the asked number of tools, the task tools among them, in an order set by the seed', async () => {
+    expect((await run('t2-chain', 'L', 20)).toolsOffered).toBe(20);
+    const names = (seed: number) => Object.keys(withFillers(task('t2-chain').build(), MAX_TOOL_COUNT, seed));
+    expect(names(1)).toHaveLength(200);
+    expect(names(1)).toEqual(expect.arrayContaining(['find_user', 'list_orders', 'get_order_total']));
+    expect(names(1)).toEqual(names(1));
+    expect(names(1)).not.toEqual(names(2));
+  });
+
+  it('the search can find every task tool among the fillers by its description', () => {
+    for (const t of TASKS) {
+      const own = t.build().tools;
+      const all = withFillers(t.build(), MAX_TOOL_COUNT, 1);
+      for (const [name, def] of Object.entries(own)) {
+        expect(searchTools(all, def.description!).map((h) => h.name), name).toContain(name);
+      }
+    }
+  });
+
+  it('reads --tool-count, --ollama-options and --provider fake', () => {
+    expect(parseArgs(['--ollama-options', '{"num_ctx":16384}']).ollamaOptions).toEqual({ num_ctx: 16384 });
+    expect(() => parseArgs(['--ollama-options', '[1]'])).toThrow(/JSON object/);
+    expect(parseArgs(['--arms', 'L,O']).toolCount).toBe(200);
+    expect(parseArgs(['--arms', 'L,O', '--tool-count', '50', '--provider', 'fake'])).toMatchObject({
+      toolCount: 50, provider: 'fake', models: ['fake'],
+    });
+    expect(() => parseArgs(['--tool-count', '201'])).toThrow(/1 to 200/);
+    expect(() => parseArgs(['--provider', 'fake'])).toThrow(/only speaks the code protocol/);
+    expect(() => parseArgs(['--provider', 'openai', '--model', 'm', '--arms', 'L,O'])).toThrow(/--max-usd/);
+  });
+
+  it('shows the tool set columns only when a run has them', async () => {
+    const md = toMarkdown([await run('t1-single', 'L'), await run('t1-single', 'O')]);
+    expect(md).toContain('| tools offered | prompt tokens | search hits | filler calls |');
+    expect(md).toMatch(/code \(arm L\).*\| 200 \| \d+\* \| - \| 0 \|/);
+    expect(md).toMatch(/code \(arm O\).*\| 200 \| \d+\* \| 1\/1 \| 0 \|/);
   });
 });
 
