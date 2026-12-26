@@ -1,5 +1,15 @@
 # @johnhenry/aimatey-react-stream
 
+## 0.1.12
+
+### Patch Changes
+
+- 6e89eb8: `parseSSEStream` and `toAsyncIterable` cancel their source when the consumer stops early. Before, they only released it, so the connection behind it stayed open.
+- fbc4309: A stream given to `toAsyncIterable` cannot be read further after the loop ends early, because it is now cancelled instead of released (#363). To read a part and keep the rest, use `stream.getReader()`, or `stream.values({ preventCancel: true })` where the runtime has it.
+- Updated dependencies [e3a5016]
+  - @johnhenry/aimatey-types@0.13.0
+  - @johnhenry/aimatey-react-core@0.1.12
+
 ## 0.1.11
 
 ### Patch Changes

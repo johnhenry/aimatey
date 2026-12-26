@@ -1,5 +1,27 @@
 # @johnhenry/aimatey-utils
 
+## 0.8.0
+
+### Minor Changes
+
+- 08aab3d: **Behaviour change:** a tool call whose arguments are not a JSON object is no longer delivered with the input `{}`, so a tool never runs with input that the model did not send (#361).
+  - A stream with such a call ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`, also when the provider ends the stream normally. Before, it ended in `done`. `execute()` throws a retryable `ProviderError`.
+  - If the token limit or a content filter cut the answer, it stays `done` (or a response) with its finish reason, and the call that was cut is left out of the message.
+  - A tool without arguments is not affected: no arguments, blank text, `null` and `{}` are still the input `{}`.
+  - Arguments that are an object instead of text are accepted, for every adapter: Mistral documents both, and some servers send `{}` for a tool without arguments. Ollama also takes text.
+  - Several tool calls in a stream without an `index` are now all delivered by the OpenAI adapter and those built on it. Before, all but one were lost.
+  - `accumulatorToMessage` and the Ollama and Gemini frontends leave such a call out.
+  - New in `aimatey-utils`: `parseToolArguments`; in `aimatey-backend`: `toolArgumentsText`. `safeParseJSON` in `aimatey-backend` is unchanged.
+
+  The `tool_use` chunks still have the raw text of the arguments, for callers that repair it.
+
+### Patch Changes
+
+- e28da2b: `streamWithTimeout` stops the stream that it reads from at the timeout and when the consumer stops early (#357). Before, the source and its connection to the provider stayed open. A source that waits for a silent provider can only stop when something arrives, so abort its request in `onTimeout` to close the connection at once; the documentation shows how. An error of the source with the message "Stream timeout" is no longer taken for a timeout, and an error of the source no longer leaves a timer behind.
+- Updated dependencies [e3a5016]
+  - @johnhenry/aimatey-types@0.13.0
+  - @johnhenry/aimatey-errors@0.5.5
+
 ## 0.7.2
 
 ### Patch Changes

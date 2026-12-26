@@ -1,5 +1,18 @@
 # @johnhenry/aimatey-middleware
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [c6ac2ed]
+- Updated dependencies [08aab3d]
+- Updated dependencies [e3a5016]
+- Updated dependencies [e28da2b]
+  - @johnhenry/aimatey-core@0.10.0
+  - @johnhenry/aimatey-utils@0.8.0
+  - @johnhenry/aimatey-types@0.13.0
+  - @johnhenry/aimatey-errors@0.5.5
+
 ## 0.5.0
 
 ### Minor Changes
