@@ -14,9 +14,11 @@
  * | `gemini`       | `text/event-stream`      | `data: <json>\r\n\r\n`          | (nothing)      |
  * | `gemini-array` | `application/json`       | a JSON array, element by element| `]`            |
  * | `ollama`       | `application/x-ndjson`   | `<json>\n`                      | (nothing)      |
+ * | `framed`       | `text/event-stream`      | as it is                        | (nothing)      |
  *
- * A chunk of `openai` or `generic` that is a complete SSE event already (the
- * Mistral frontend yields these) is sent as it is, and nothing is added at the end.
+ * `framed` is for a frontend with `yieldsFramedEvents` (Mistral): its chunks are
+ * complete SSE events, the end included. It is never guessed from a chunk, which
+ * can be text of a model.
  *
  * `gemini` is `streamGenerateContent?alt=sse`; without `alt=sse` Gemini
  * streams one JSON array (`gemini-array`).
@@ -31,7 +33,8 @@ export type StreamFraming =
   | 'gemini'
   | 'gemini-array'
   | 'ollama'
-  | 'generic';
+  | 'generic'
+  | 'framed';
 
 /** Turns stream chunks into wire text for one response. Create one per response. */
 export interface StreamFramer {
@@ -50,22 +53,6 @@ export function streamHeaders(framing: StreamFraming): Record<string, string> {
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   };
-}
-
-/**
- * Whether a chunk is one complete event already, `data: <JSON object or [DONE]>\n\n`,
- * as the Mistral frontend yields them. Any other string is data.
- */
-function isFramedEvent(chunk: unknown): chunk is string {
-  const data = typeof chunk === 'string' && /^data: ([^\r\n]+)\n\n$/.exec(chunk)?.[1];
-  if (!data || data === '[DONE]') {
-    return !!data;
-  }
-  try {
-    return data.startsWith('{') && !!JSON.parse(data);
-  } catch {
-    return false;
-  }
 }
 
 /** A framer for one streamed response. */
@@ -114,23 +101,22 @@ export function createStreamFramer(framing: StreamFraming = 'generic'): StreamFr
         end: () => '',
       };
 
-    case 'openai':
-    case 'generic':
-    default: {
-      let framed = false;
+    case 'framed':
       return {
         contentType: 'text/event-stream',
-        frame(chunk) {
-          if (isFramedEvent(chunk)) {
-            framed = true;
-            return chunk;
-          }
-          return `data: ${JSON.stringify(chunk)}\n\n`;
-        },
-        // A frontend that frames its chunks also sends its own `[DONE]`.
-        end: () => (framed ? '' : 'data: [DONE]\n\n'),
+        frame: (chunk) =>
+          typeof chunk === 'string' ? chunk : `data: ${JSON.stringify(chunk)}\n\n`,
+        end: () => '',
       };
-    }
+
+    case 'openai':
+    case 'generic':
+    default:
+      return {
+        contentType: 'text/event-stream',
+        frame: (chunk) => `data: ${JSON.stringify(chunk)}\n\n`,
+        end: () => 'data: [DONE]\n\n',
+      };
   }
 }
 

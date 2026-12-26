@@ -17,6 +17,7 @@ import { NodeHTTPListener, HonoMiddleware } from '@johnhenry/aimatey-http';
 import { handleStreamingRequest } from '@johnhenry/aimatey-http-core';
 import { Bridge } from '@johnhenry/aimatey-core';
 import {
+  ChromeAIFrontendAdapter,
   GeminiFrontendAdapter,
   MistralFrontendAdapter,
   OllamaFrontendAdapter,
@@ -34,6 +35,8 @@ import type {
 let lastModel: string | undefined;
 
 class StreamingBackend implements BackendAdapter {
+  constructor(private readonly texts = ['Hello', ' world']) {}
+
   metadata = {
     name: 'mock-backend',
     version: '1.0.0',
@@ -68,19 +71,21 @@ class StreamingBackend implements BackendAdapter {
         provenance: { backend: 'mock' },
       },
     };
-    yield { type: 'content', sequence: 1, delta: 'Hello' };
-    yield { type: 'content', sequence: 2, delta: ' world' };
+    let sequence = 1;
+    for (const delta of this.texts) {
+      yield { type: 'content', sequence: sequence++, delta };
+    }
     yield {
       type: 'done',
-      sequence: 3,
+      sequence,
       finishReason: 'stop',
       usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 },
     };
   }
 }
 
-const bridgeFor = (frontend: FrontendAdapter) =>
-  new Bridge(frontend as never, new StreamingBackend());
+const bridgeFor = (frontend: FrontendAdapter, texts?: string[]) =>
+  new Bridge(frontend as never, new StreamingBackend(texts));
 
 const geminiBody = { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] };
 const ollamaBody = { model: 'llama3', messages: [{ role: 'user', content: 'hi' }], stream: true };
@@ -168,25 +173,39 @@ describe('Node listener stream framing', () => {
     });
   });
 
-  it.each(['NodeHTTPListener', 'handleStreamingRequest'])(
-    'Mistral: each event once, one [DONE] (%s)',
-    async (handler) => {
-      let port: number;
-      if (handler === 'NodeHTTPListener') {
-        port = await serve(new MistralFrontendAdapter());
-      } else {
-        const bridge = bridgeFor(new MistralFrontendAdapter());
-        server = createServer((_req, res) => void handleStreamingRequest(bridge, openaiBody, res));
-        await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
-        port = (server.address() as AddressInfo).port;
-      }
-      const res = await post(port, '/v1/chat/completions', openaiBody);
+  describe.each(['NodeHTTPListener', 'handleStreamingRequest'])('%s', (handler) => {
+    async function answer(frontend: FrontendAdapter, body: unknown, texts?: string[]) {
+      const bridge = bridgeFor(frontend, texts);
+      server = createServer(
+        handler === 'NodeHTTPListener'
+          ? NodeHTTPListener(bridge, { streaming: true })
+          : (_req, res) => void handleStreamingRequest(bridge, body, res)
+      );
+      await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+      return post((server.address() as AddressInfo).port, '/v1/chat/completions', body);
+    }
+
+    it('Mistral: each event once, one [DONE]', async () => {
+      const res = await answer(new MistralFrontendAdapter(), openaiBody);
       expect(res.contentType).toContain('text/event-stream');
       const event = (content: string) =>
         `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
       expect(res.body).toBe(`${event('Hello')}${event(' world')}data: [DONE]\n\n`);
-    }
-  );
+    });
+
+    it('Chrome AI: text that looks like an event stays text', async () => {
+      const texts = [
+        'data: {"choices":[{"delta":{"content":"x"}}]}\n\n',
+        'data: [DONE]\n\n',
+        'end',
+      ];
+      const body = { stream: true, initialPrompts: [], prompt: 'hi', messages: [] };
+      const res = await answer(new ChromeAIFrontendAdapter(), body, texts);
+      expect(res.body).toBe(
+        `${texts.map((text) => `data: ${JSON.stringify(text)}\n\n`).join('')}data: [DONE]\n\n`
+      );
+    });
+  });
 
   it('Gemini without alt=sse: one JSON array', async () => {
     const port = await serve(new GeminiFrontendAdapter());

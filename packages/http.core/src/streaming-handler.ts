@@ -22,7 +22,7 @@ export async function handleStreamingRequest(
   format: 'openai' | 'anthropic' | 'generic' = 'generic',
   headers: Record<string, string> = {}
 ): Promise<void> {
-  const framer = createStreamFramer(format);
+  const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
 
   // Send SSE headers
   sendSSEHeaders(res, headers);

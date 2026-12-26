@@ -124,6 +124,14 @@ export interface FrontendAdapter<TRequest = unknown, TResponse = unknown, TStrea
   readonly metadata: AdapterMetadata;
 
   /**
+   * `true` when {@link FrontendAdapter.fromIRStream} yields complete
+   * server-sent events as strings (`data: {...}` and a blank line), including
+   * the one that ends the stream. The HTTP handlers then send them as they are.
+   * Without it, a string is data, and is sent as JSON in an event of its own.
+   */
+  readonly yieldsFramedEvents?: boolean;
+
+  /**
    * Convert provider-specific request to universal IR (optional).
    *
    * Optional because chat is one capability among several a frontend can

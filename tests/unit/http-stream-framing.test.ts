@@ -50,22 +50,18 @@ describe('createStreamFramer', () => {
     }
   });
 
-  it.each(['openai', 'generic'] as const)('%s: complete events are sent as they are', (framing) => {
-    const events = ['data: {"n":"a\u2028b"}\n\n', 'data: [DONE]\n\n'];
-    expect(frameAll(framing, events)).toBe(events.join(''));
+  it('framed: strings are sent as they are, with nothing after them', () => {
+    const events = ['data: {"n":1}\n\n', 'data: [DONE]\n\n'];
+    expect(createStreamFramer('framed').contentType).toBe('text/event-stream');
+    expect(frameAll('framed', events)).toBe(events.join(''));
     // A failed stream ends with the frontend's own error event.
-    expect(frameAll(framing, events.slice(0, 1))).toBe(events[0]);
+    expect(frameAll('framed', events.slice(0, 1))).toBe(events[0]);
   });
 
-  it.each([
-    'text',
-    'data: text\n\n',
-    'data: {"n":\n\n',
-    'data: {}',
-    'data: {}\n\ndata: [DONE]\n\n',
-    'event: a\ndata: {}\n\n',
-  ])('any other string is data: %j', (text) => {
-    expect(frameAll('openai', [text])).toBe(`data: ${JSON.stringify(text)}\n\ndata: [DONE]\n\n`);
+  it.each(['openai', 'generic'] as const)('%s: a string that looks like an event is data', (f) => {
+    for (const text of ['data: {"n":1}\n\n', 'data: [DONE]\n\n']) {
+      expect(frameAll(f, [text])).toBe(`data: ${JSON.stringify(text)}\n\ndata: [DONE]\n\n`);
+    }
   });
 
   it('gemini (alt=sse): SSE data lines, no [DONE]', () => {
