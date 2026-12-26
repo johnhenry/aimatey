@@ -7,9 +7,10 @@
  * @module
  */
 
-import type { Middleware, StreamingMiddleware } from '@johnhenry/aimatey-types';
+import type { Middleware, MiddlewareContext, StreamingMiddleware } from '@johnhenry/aimatey-types';
 import type { IRUsage } from '@johnhenry/aimatey-types';
 import { getModelPricingInfo } from '@johnhenry/aimatey-utils';
+import { defaultLogger, type Logger } from './logging.js';
 
 /**
  * Provider pricing configuration
@@ -206,7 +207,8 @@ export class InMemoryCostStorage implements CostStorage {
  */
 export interface CostTrackingConfig {
   /**
-   * Provider-specific pricing
+   * Provider-specific pricing, by the name of the backend, for example `groq` (or
+   * `groq-backend`)
    */
   providers?: Record<string, ProviderPricing>;
 
@@ -254,6 +256,12 @@ export interface CostTrackingConfig {
    * Whether to include cost in response metadata
    */
   includeInMetadata?: boolean;
+
+  /**
+   * Logger for the warning when a request has usage but no price.
+   * @default console
+   */
+  logger?: Logger;
 }
 
 /**
@@ -261,15 +269,16 @@ export interface CostTrackingConfig {
  *
  * Model-specific pricing comes from the shared model registry in
  * `aimatey-utils` (see calculateCost); these entries only cover the case
- * where the model itself is unknown, using a mid-tier model of each
- * provider as the representative rate. Model-keyed entries
- * (`provider:model`) remain supported for explicit overrides.
+ * where the model itself is unknown, using the recommended default model of
+ * each provider in `@johnhenry/aimatey-models` as the representative rate (as
+ * of 2026-12-24). Model-keyed entries (`provider:model`) remain supported for
+ * explicit overrides.
  */
 export const DEFAULT_PRICING: Record<string, ProviderPricing> = {
-  // Anthropic Claude (representative: Sonnet)
+  // Anthropic Claude (representative: claude-sonnet-5-6)
   anthropic: {
-    inputCostPer1M: 3.0,
-    outputCostPer1M: 15.0,
+    inputCostPer1M: 2.0,
+    outputCostPer1M: 10.0,
   },
   'anthropic:claude-3-opus': {
     inputCostPer1M: 15.0,
@@ -284,9 +293,9 @@ export const DEFAULT_PRICING: Record<string, ProviderPricing> = {
     outputCostPer1M: 1.25,
   },
 
-  // OpenAI (representative: gpt-5.x flagship)
+  // OpenAI (representative: gpt-6.1-sol)
   openai: {
-    inputCostPer1M: 1.25,
+    inputCostPer1M: 2.0,
     outputCostPer1M: 10.0,
   },
   'openai:gpt-4': {
@@ -302,38 +311,38 @@ export const DEFAULT_PRICING: Record<string, ProviderPricing> = {
     outputCostPer1M: 1.5,
   },
 
-  // Google Gemini (representative: Flash)
+  // Google Gemini (representative: gemini-3.8-flash)
   gemini: {
-    inputCostPer1M: 0.3,
-    outputCostPer1M: 2.5,
+    inputCostPer1M: 0.75,
+    outputCostPer1M: 3.75,
   },
   'gemini:gemini-pro': {
     inputCostPer1M: 0.5,
     outputCostPer1M: 1.5,
   },
 
-  // Mistral (representative: Medium)
+  // Mistral (representative: mistral-medium-3-5)
   mistral: {
-    inputCostPer1M: 0.4,
-    outputCostPer1M: 2.0,
+    inputCostPer1M: 1.5,
+    outputCostPer1M: 7.5,
   },
 
-  // DeepSeek
+  // DeepSeek (representative: deepseek-flash)
   deepseek: {
-    inputCostPer1M: 0.27,
-    outputCostPer1M: 1.1,
+    inputCostPer1M: 0.3,
+    outputCostPer1M: 1.2,
   },
 
-  // xAI Grok
+  // xAI Grok (representative: grok-4.7)
   xai: {
-    inputCostPer1M: 3.0,
-    outputCostPer1M: 15.0,
+    inputCostPer1M: 2.0,
+    outputCostPer1M: 6.0,
   },
 
-  // Groq (very low cost)
+  // Groq (representative: openai/gpt-oss-120b)
   groq: {
-    inputCostPer1M: 0.05,
-    outputCostPer1M: 0.1,
+    inputCostPer1M: 0.33,
+    outputCostPer1M: 0.71,
   },
 
   // Local/Free providers
@@ -366,6 +375,10 @@ export function resolvePricing(
   providerDefault: boolean = true
 ): ProviderPricing | undefined {
   let pricing: ProviderPricing | undefined;
+  // The adapters are named `groq-backend` and so on; prices can be set for either name.
+  const names = [provider, provider.replace(/-backend$/, '')];
+  const priceIn = (prices: Record<string, ProviderPricing>, suffix = '') =>
+    names.map((name) => prices[name + suffix]).find(Boolean);
 
   // Check model-specific pricing first
   if (config.models) {
@@ -386,14 +399,12 @@ export function resolvePricing(
 
   // Fall back to provider pricing
   if (!pricing && config.providers) {
-    const providerKey = `${provider}:${model}`;
-    pricing = config.providers[providerKey] || config.providers[provider];
+    pricing = priceIn(config.providers, `:${model}`) ?? priceIn(config.providers);
   }
 
   // Fall back to explicit provider:model / provider defaults
   if (!pricing) {
-    const providerKey = `${provider}:${model}`;
-    pricing = DEFAULT_PRICING[providerKey];
+    pricing = priceIn(DEFAULT_PRICING, `:${model}`);
   }
 
   // Fall back to the shared model registry (single source of truth for
@@ -410,7 +421,7 @@ export function resolvePricing(
 
   // Last resort: provider-level representative rate
   if (!pricing && providerDefault) {
-    pricing = DEFAULT_PRICING[provider];
+    pricing = priceIn(DEFAULT_PRICING);
   }
 
   return pricing;
@@ -465,7 +476,8 @@ export async function recordCost(
 }
 
 /**
- * Calculate cost for a request/response
+ * Calculate cost for a request/response. When no price is found, the cost is 0 and
+ * `metadata.costSource` is `'none'`, otherwise it is `'pricing'`.
  */
 export function calculateCost(
   usage: IRUsage,
@@ -474,10 +486,8 @@ export function calculateCost(
   config: CostTrackingConfig
 ): CostCalculation {
   // If still no pricing, use zero cost
-  const pricing = resolvePricing(provider, model, config) ?? {
-    inputCostPer1M: 0,
-    outputCostPer1M: 0,
-  };
+  const known = resolvePricing(provider, model, config);
+  const pricing = known ?? { inputCostPer1M: 0, outputCostPer1M: 0 };
 
   // Calculate costs
   const inputCost = (usage.promptTokens / 1_000_000) * pricing.inputCostPer1M;
@@ -495,7 +505,42 @@ export function calculateCost(
     totalCost,
     timestamp: Date.now(),
     requestId: '',
+    metadata: { costSource: known ? 'pricing' : 'none' },
   };
+}
+
+/**
+ * Calculate and record the cost of a chat request. `warned` has the models without a price
+ * that were already logged.
+ */
+async function trackCost(
+  usage: IRUsage,
+  context: MiddlewareContext,
+  config: CostTrackingConfig,
+  storage: CostStorage,
+  warned: Set<string>
+): Promise<CostCalculation> {
+  const { metadata, parameters } = context.request;
+  // The bridge sets the backend that answered; with a router it is known only then.
+  const provider = context.backendName ?? metadata?.provenance?.backend ?? 'unknown';
+  const model = parameters?.model || 'unknown';
+
+  const cost = calculateCost(usage, provider, model, config);
+  const unpriced = cost.metadata?.costSource === 'none';
+  cost.requestId = metadata?.requestId || '';
+  cost.metadata = { ...metadata?.custom, ...cost.metadata };
+
+  const key = `${provider}/${model}`;
+  if (unpriced && !warned.has(key)) {
+    warned.add(key);
+    (config.logger ?? defaultLogger).warn(
+      `[Cost] No price for model '${model}' (provider '${provider}'): its requests are recorded ` +
+        'at $0 and do not count toward the thresholds. Pass `models` or `providers` pricing.'
+    );
+  }
+
+  await recordCost(cost, config, storage);
+  return cost;
 }
 
 /**
@@ -553,6 +598,7 @@ export function calculateCost(
  */
 export function createCostTrackingMiddleware(config: CostTrackingConfig = {}): Middleware {
   const storage = config.storage || new InMemoryCostStorage();
+  const warned = new Set<string>();
 
   return async (context, next) => {
     // Execute request
@@ -560,14 +606,7 @@ export function createCostTrackingMiddleware(config: CostTrackingConfig = {}): M
 
     // Calculate cost if usage is available
     if (response.usage) {
-      const provider = context.request.metadata?.provenance?.backend || 'unknown';
-      const model = context.request.parameters?.model || 'unknown';
-
-      const cost = calculateCost(response.usage, provider, model, config);
-      cost.requestId = context.request.metadata?.requestId || '';
-      cost.metadata = context.request.metadata?.custom;
-
-      await recordCost(cost, config, storage);
+      const cost = await trackCost(response.usage, context, config, storage, warned);
 
       // Include in metadata if configured
       if (config.includeInMetadata) {
@@ -597,6 +636,7 @@ export function createStreamingCostTrackingMiddleware(
   config: CostTrackingConfig = {}
 ): StreamingMiddleware {
   const storage = config.storage || new InMemoryCostStorage();
+  const warned = new Set<string>();
 
   return async (context, next) => {
     const stream = await next();
@@ -616,23 +656,7 @@ export function createStreamingCostTrackingMiddleware(
 
       // Calculate cost after stream completes
       if (usage) {
-        const provider = context.request.metadata?.provenance?.backend || 'unknown';
-        const model = context.request.parameters?.model || 'unknown';
-
-        const cost = calculateCost(usage, provider, model, config);
-        cost.requestId = context.request.metadata?.requestId || '';
-        cost.metadata = context.request.metadata?.custom;
-
-        await storage.record(cost);
-
-        if (config.logCosts) {
-          console.warn(
-            `[Cost] ${provider}/${model}: $${cost.totalCost.toFixed(6)} ` +
-              `(${cost.inputTokens} in, ${cost.outputTokens} out)`
-          );
-        }
-
-        await config.onCost?.(cost);
+        await trackCost(usage, context, config, storage, warned);
       }
     }
 

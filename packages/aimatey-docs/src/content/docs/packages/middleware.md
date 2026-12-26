@@ -482,7 +482,10 @@ bridge.use(
 #### Custom Pricing
 
 Pricing is quoted per million tokens. `models` matches a model id or RegExp;
-`providers` sets a per-provider default.
+`providers` sets a per-provider default, by the name of the backend (`openai` also applies to `openai-backend`).
+
+A model without any price is recorded at $0 with `metadata.costSource: 'none'`, and does not count toward the
+thresholds. The middleware logs a warning once for each such model.
 
 ```typescript
 bridge.use(
