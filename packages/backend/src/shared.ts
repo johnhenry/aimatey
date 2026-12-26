@@ -497,9 +497,59 @@ export function mapOpenAICompatFinishReason(reason: string | null | undefined): 
   return OPENAI_COMPAT_FINISH_REASONS.get(reason?.toLowerCase() ?? '') ?? 'stop';
 }
 
-/** Whether a finish reason says that the answer failed, so that it is not complete. */
+/** Whether an answer with this finish reason failed, so that it is not complete. */
+export function isFailedFinishReason(finishReason: FinishReason): boolean {
+  return finishReason === 'error' || finishReason === 'cancelled';
+}
+
+/** Whether a finish reason of an OpenAI-style API says that the answer failed. */
 function isFailedFinish(reason: string | null | undefined): boolean {
-  return ['error', 'cancelled'].includes(mapOpenAICompatFinishReason(reason));
+  return isFailedFinishReason(mapOpenAICompatFinishReason(reason));
+}
+
+/**
+ * The failure for a stream whose finish reason says that the answer failed.
+ * `reason` is text of the provider: redact it first.
+ */
+export function failedFinishFailure(
+  backendName: string,
+  reason: string,
+  partialLength: number
+): OpenAICompatSSEFailure {
+  return {
+    type: 'failure',
+    code: ErrorCode.STREAM_INTERRUPTED,
+    message: `${backendName} stream was interrupted: the finish reason was "${reason}"`,
+    details: { partialLength },
+  };
+}
+
+/** The text of an error that a provider sent inside a stream. Redact it before use. */
+export function streamedErrorText(error: unknown): string {
+  if (typeof error === 'string') {
+    return error;
+  }
+  const { message, status } = (error ?? {}) as { message?: unknown; status?: unknown };
+  return (
+    [message, status].find((text): text is string => typeof text === 'string' && text !== '') ??
+    JSON.stringify(error)
+  );
+}
+
+/**
+ * `details` for an error that a provider sent inside a stream: whether it can be
+ * retried is the same as for a response with that HTTP status (#377). Empty when
+ * `status` is not the number of an HTTP error.
+ */
+export function streamedErrorDetails(status: unknown): Record<string, unknown> {
+  if (typeof status !== 'number' || status < 400 || status >= 600) {
+    return {};
+  }
+  return {
+    statusCode: status,
+    retryable: status >= 500 || [408, 425, 429].includes(status),
+    ...(status === 429 && { errorCode: ErrorCode.RATE_LIMIT_EXCEEDED }),
+  };
 }
 
 /** The failure for a finished answer that has a tool call without readable arguments. */
@@ -1690,7 +1740,7 @@ export async function* readOpenAICompatSSE(
   /** The failure for a stream that ended normally after such a finish reason. */
   const failedAnswer = (): OpenAICompatSSEFailure | undefined =>
     failedFinish !== undefined && !completion.complete
-      ? interruption(`the finish reason was "${redactor.text(failedFinish)}"`)
+      ? failedFinishFailure(backendName, redactor.text(failedFinish), completion.textLength)
       : undefined;
 
   /** How a break is reported: as a failure, unless the answer is complete. */
@@ -1789,18 +1839,17 @@ export async function* readOpenAICompatSSE(
                 | undefined)
             : undefined;
         if (err) {
-          const message =
-            typeof err === 'string'
-              ? err
-              : typeof err.message === 'string'
-                ? err.message
-                : JSON.stringify(err);
           yield broken({
             type: 'failure',
             code: ErrorCode.PROVIDER_ERROR,
-            message: `${backendName} stream error: ${redactor.text(message)}`,
+            message: `${backendName} stream error: ${redactor.text(streamedErrorText(err))}`,
             details:
-              typeof err === 'object' ? redactor.value({ type: err.type, code: err.code }) : {},
+              typeof err === 'object'
+                ? {
+                    ...redactor.value({ type: err.type, code: err.code }),
+                    ...streamedErrorDetails(err.code),
+                  }
+                : {},
           });
           return;
         }
@@ -1945,8 +1994,9 @@ export function streamInterruptedFailure(
 }
 
 /**
- * The terminal `error` stream chunk for a failure. `details.retryable` is true
- * only for `STREAM_INTERRUPTED`, matching `StreamError`.
+ * The terminal `error` stream chunk for a failure. Unless the failure says itself
+ * whether it is `retryable`, that is true only for `STREAM_INTERRUPTED`, matching
+ * `StreamError`.
  */
 export function streamFailureChunk(
   failure: Pick<OpenAICompatSSEFailure, 'code' | 'message' | 'details'>,
@@ -1958,7 +2008,7 @@ export function streamFailureChunk(
     error: {
       code: failure.code,
       message: failure.message,
-      details: { ...failure.details, retryable: failure.code === ErrorCode.STREAM_INTERRUPTED },
+      details: { retryable: failure.code === ErrorCode.STREAM_INTERRUPTED, ...failure.details },
     },
   };
 }

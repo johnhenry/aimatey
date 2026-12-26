@@ -84,7 +84,7 @@ export interface AnthropicSDKMessageResponse {
   role: 'assistant';
   content: AnthropicContentBlock[];
   model: string;
-  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | null;
+  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'refusal' | null;
   stop_sequence: string | null;
   usage: AnthropicSDKUsage;
 }

@@ -29,7 +29,10 @@ import {
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
   estimateTokens,
+  failedFinishFailure,
+  isFailedFinishReason,
   streamErrorDetails,
+  streamFailureChunk,
 } from '../shared.js';
 import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -67,6 +70,28 @@ export interface BedrockRequest {
   // Note: Bedrock Converse API doesn't support streaming in all regions/models
 }
 
+export type BedrockStopReason =
+  | 'end_turn'
+  | 'max_tokens'
+  | 'stop_sequence'
+  | 'content_filtered'
+  | (string & {});
+
+/**
+ * Without an entry, a reason counts as `stop`.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html
+ */
+const BEDROCK_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
+  ['end_turn', 'stop'],
+  ['stop_sequence', 'stop'],
+  ['max_tokens', 'length'],
+  ['model_context_window_exceeded', 'length'],
+  ['content_filtered', 'content_filter'],
+  ['guardrail_intervened', 'content_filter'],
+  ['malformed_model_output', 'error'],
+  ['malformed_tool_use', 'error'],
+]);
+
 export interface BedrockResponse {
   output: {
     message: {
@@ -74,7 +99,7 @@ export interface BedrockResponse {
       content: Array<{ text: string }>;
     };
   };
-  stopReason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'content_filtered';
+  stopReason: BedrockStopReason;
   usage: {
     inputTokens: number;
     outputTokens: number;
@@ -90,7 +115,7 @@ export interface BedrockStreamChunk {
   contentBlockStart?: { contentBlockIndex: number };
   contentBlockDelta?: { delta: { text: string }; contentBlockIndex: number };
   contentBlockStop?: { contentBlockIndex: number };
-  messageStop?: { stopReason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'content_filtered' };
+  messageStop?: { stopReason: BedrockStopReason };
   metadata?: {
     usage: {
       inputTokens: number;
@@ -485,16 +510,9 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         : rawContent,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      end_turn: 'stop',
-      max_tokens: 'length',
-      stop_sequence: 'stop',
-      content_filtered: 'stop',
-    };
-
     return {
       message,
-      finishReason: finishReasonMap[response.stopReason] || 'stop',
+      finishReason: BEDROCK_FINISH_REASONS.get(response.stopReason) ?? 'stop',
       usage: {
         promptTokens: response.usage.inputTokens,
         completionTokens: response.usage.outputTokens,
@@ -671,18 +689,25 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
               }
 
               if (chunk.messageStop) {
-                const finishReasonMap: Record<string, FinishReason> = {
-                  end_turn: 'stop',
-                  max_tokens: 'length',
-                  stop_sequence: 'stop',
-                  content_filtered: 'stop',
-                };
+                const { stopReason } = chunk.messageStop;
+                const finishReason = BEDROCK_FINISH_REASONS.get(stopReason) ?? 'stop';
+                if (isFailedFinishReason(finishReason)) {
+                  yield streamFailureChunk(
+                    failedFinishFailure(
+                      this.metadata.name,
+                      redactorOf(response).text(stopReason),
+                      contentBuffer.length
+                    ),
+                    sequence++
+                  );
+                  return;
+                }
 
                 doneAt = sequence;
                 const doneChunk: IRStreamChunk = {
                   type: 'done',
                   sequence: sequence++,
-                  finishReason: finishReasonMap[chunk.messageStop.stopReason] || 'stop',
+                  finishReason,
                   message: { role: 'assistant', content: contentBuffer },
                 };
 

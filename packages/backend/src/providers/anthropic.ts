@@ -46,6 +46,9 @@ import {
   buildStreamDoneMessage,
   invalidToolArgumentsFailure,
   isCutShort,
+  failedFinishFailure,
+  isFailedFinishReason,
+  streamedErrorDetails,
   streamFailureChunk,
   streamInterruptedFailure,
   type StreamedToolCall,
@@ -205,7 +208,7 @@ export interface AnthropicResponse {
   role: 'assistant';
   content: AnthropicContentBlock[];
   model: string;
-  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | null;
+  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | (string & {}) | null;
   stop_sequence?: string | null;
   usage: {
     input_tokens: number;
@@ -244,6 +247,23 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+/**
+ * The HTTP status of each error type, for an `error` event in a stream.
+ * https://platform.claude.com/docs/en/api/errors
+ */
+const ANTHROPIC_ERROR_STATUS: ReadonlyMap<string, number> = new Map([
+  ['invalid_request_error', 400],
+  ['authentication_error', 401],
+  ['billing_error', 402],
+  ['permission_error', 403],
+  ['not_found_error', 404],
+  ['request_too_large', 413],
+  ['rate_limit_error', 429],
+  ['api_error', 500],
+  ['timeout_error', 504],
+  ['overloaded_error', 529],
+]);
 
 /** One entry of `GET /v1/models`. */
 interface AnthropicModelInfo {
@@ -538,6 +558,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                   case 'message_stop': {
                     // Stream complete — use the provider-reported stop reason
                     const finishReason = this.mapStopReason(stopReason ?? 'end_turn');
+                    if (isFailedFinishReason(finishReason)) {
+                      yield streamFailureChunk(
+                        failedFinishFailure(
+                          this.metadata.name,
+                          redactorOf(response).text(stopReason ?? ''),
+                          contentBuffer.length
+                        ),
+                        sequence++
+                      );
+                      return;
+                    }
 
                     // A tool must not run with input that the model did not send. After
                     // the token limit or a filter, the finish reason says that it was cut.
@@ -585,7 +616,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     yield {
                       type: 'error',
                       sequence: sequence++,
-                      error: { code: type, message },
+                      error: {
+                        code: type,
+                        message,
+                        details: streamedErrorDetails(ANTHROPIC_ERROR_STATUS.get(type)),
+                      },
                     };
                     return;
                   }
@@ -1111,6 +1146,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         return 'stop';
       case 'tool_use':
         return 'tool_calls';
+      case 'refusal':
+        return 'content_filter';
+      case 'model_context_window_exceeded':
+        return 'length';
+      case 'schema_enforcement_failed':
+        return 'error';
+      // `pause_turn` too: a loop of server tools stopped, and what it has so far is valid.
       default:
         return 'stop';
     }
