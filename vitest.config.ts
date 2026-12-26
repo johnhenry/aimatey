@@ -41,6 +41,9 @@ export default defineConfig({
       '@johnhenry/aimatey-native-apple': path.resolve(__dirname, 'packages/native-apple/src'),
       '@johnhenry/aimatey-native-node-llamacpp': path.resolve(__dirname, 'packages/native-node-llamacpp/src'),
 
+      // Optional peer that is not installed here
+      'node-llama-cpp': path.resolve(__dirname, 'tests/helpers/node-llama-cpp.ts'),
+
       // CLI
       '@johnhenry/aimatey-cli': path.resolve(__dirname, 'packages/cli/src'),
 

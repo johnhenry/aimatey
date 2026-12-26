@@ -60,7 +60,11 @@ export type WebSocketServerMessage =
  * Options for the WebSocket handler.
  */
 export interface WebSocketHandlerOptions {
-  /** Maximum concurrent streams per connection. @default 5 */
+  /**
+   * Maximum concurrent streams per connection. A cancelled stream counts until it has ended,
+   * because a backend can ignore the abort signal. A `chat` that needs its place waits for it,
+   * and gets an `error` when the place is not free after 10 seconds. @default 5
+   */
   maxConcurrentStreams?: number;
 
   /** Heartbeat interval in milliseconds (0 disables). @default 30000 */
@@ -85,6 +89,9 @@ export interface WebSocketHandlerOptions {
   /** Error observability hook. Refused connections are logged with `console.warn` without it. */
   onError?: (error: Error) => void;
 }
+
+/** How long a `chat` waits for the end of a cancelled stream. */
+const PLACE_TIMEOUT_MS = 10_000;
 
 /** The text of an error. `String()` throws for some values. */
 function textOf(error: unknown): string {
@@ -174,6 +181,16 @@ export function createWebSocketHandler(
 
     const activeStreams = new Map<string | number, AbortController>();
     let closed = false;
+    /** Streams that have not ended. A cancelled one counts: a backend can ignore the signal. */
+    let running = 0;
+    /** Wakes the requests that wait for the end of a cancelled stream. At most the limit. */
+    const waiting = new Set<() => void>();
+    const wake = (): void => {
+      for (const resume of waiting) {
+        resume();
+      }
+      waiting.clear();
+    };
 
     const sendMessage = (message: WebSocketServerMessage): void => {
       try {
@@ -200,6 +217,7 @@ export function createWebSocketHandler(
         controller.abort();
       }
       activeStreams.clear();
+      wake();
     };
 
     const runChat = async (id: string, request: unknown): Promise<void> => {
@@ -223,6 +241,33 @@ export function createWebSocketHandler(
 
       const controller = new AbortController();
       activeStreams.set(id, controller);
+      if (running >= maxConcurrentStreams) {
+        // Not for ever: a backend that ignores the signal may never end.
+        let late = false;
+        const timer = setTimeout(() => {
+          late = true;
+          wake();
+        }, PLACE_TIMEOUT_MS);
+        while (running >= maxConcurrentStreams && !controller.signal.aborted && !late) {
+          await new Promise<void>((resolve) => waiting.add(resolve));
+        }
+        clearTimeout(timer);
+      }
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (running >= maxConcurrentStreams) {
+        activeStreams.delete(id);
+        sendMessage({
+          type: 'error',
+          id,
+          error: {
+            message: `Too many concurrent streams (max ${maxConcurrentStreams}): a cancelled stream has not ended yet`,
+          },
+        });
+        return;
+      }
+      running++;
       sendMessage({ type: 'start', id });
 
       try {
@@ -249,6 +294,8 @@ export function createWebSocketHandler(
         if (activeStreams.get(id) === controller) {
           activeStreams.delete(id);
         }
+        running--;
+        wake();
       }
     };
 
@@ -303,6 +350,7 @@ export function createWebSocketHandler(
         case 'cancel':
           activeStreams.get(message.id)?.abort();
           activeStreams.delete(message.id);
+          wake();
           break;
 
         case 'pong':

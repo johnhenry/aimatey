@@ -5,9 +5,9 @@
  * Convert Universal IR responses to various frontend formats for debugging.
  *
  * Usage:
- *   npx ai-matey convert-response --format openai --input response.json
- *   npx ai-matey convert-response --format all --input response.json
- *   cat response.json | npx ai-matey convert-response --format anthropic
+ *   npx @johnhenry/aimatey-cli convert-response --format openai --input response.json
+ *   npx @johnhenry/aimatey-cli convert-response --format all --input response.json
+ *   cat response.json | npx @johnhenry/aimatey-cli convert-response --format anthropic
  *
  * @module
  */
@@ -82,7 +82,7 @@ Aimatey Response Converter
 Convert Universal IR responses to various frontend formats
 
 USAGE:
-  npx ai-matey convert-response [OPTIONS]
+  npx @johnhenry/aimatey-cli convert-response [OPTIONS]
 
 OPTIONS:
   -f, --format <format>    Target format (${SUPPORTED_FORMATS.join(', ')}, or 'all')
@@ -97,19 +97,19 @@ FORMATS:
 
 EXAMPLES:
   # Convert from file
-  npx ai-matey convert-response --format openai --input response.json
+  npx @johnhenry/aimatey-cli convert-response --format openai --input response.json
 
   # Convert from stdin
-  cat response.json | npx ai-matey convert-response --format anthropic
+  cat response.json | npx @johnhenry/aimatey-cli convert-response --format anthropic
 
   # Save to file
-  npx ai-matey convert-response -f gemini -i response.json -o gemini-format.json
+  npx @johnhenry/aimatey-cli convert-response -f gemini -i response.json -o gemini-format.json
 
   # Convert to all formats for debugging
-  npx ai-matey convert-response -f all -i response.json
+  npx @johnhenry/aimatey-cli convert-response -f all -i response.json
 
   # Compact output (no pretty-printing)
-  npx ai-matey convert-response -f openai -i response.json --no-pretty
+  npx @johnhenry/aimatey-cli convert-response -f openai -i response.json --no-pretty
 `);
 }
 

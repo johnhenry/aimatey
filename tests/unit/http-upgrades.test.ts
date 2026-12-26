@@ -502,6 +502,113 @@ describe('WebSocket connections of web pages', () => {
       socket.emit('close');
     });
 
+    it('keeps the limit with a backend that ignores the cancel', async () => {
+      const ends: (() => void)[] = [];
+      const count = { running: 0, most: 0, started: 0 };
+      const chatStream = async function* () {
+        count.started++;
+        count.most = Math.max(count.most, ++count.running);
+        await new Promise<void>((resolve) => ends.push(resolve));
+        count.running--;
+        yield {};
+      };
+      const socket = makeFakeSocket();
+      createWebSocketHandler({ chatStream } as never, { heartbeatMs: 0, maxConcurrentStreams: 2 })(
+        socket
+      );
+      for (let i = 0; i < 20; i++) {
+        say(socket, { ...chat, id: `id-${i}` });
+        say(socket, { type: 'cancel', id: `id-${i}` });
+      }
+      await settle();
+      expect(count).toEqual({ running: 2, most: 2, started: 2 });
+
+      // A new one waits for a place, and does not get an error.
+      say(socket, { ...chat, id: 'new' });
+      await settle();
+      expect(count.started).toBe(2);
+      expect(socket.outbox.filter((message) => message.type === 'error')).toEqual([]);
+      ends[0]!();
+      await settle();
+      expect(count).toEqual({ running: 2, most: 2, started: 3 });
+      expect(socket.outbox).toContainEqual({ type: 'start', id: 'new' });
+
+      // One that waits when the connection closes does not start.
+      say(socket, { ...chat, id: 'late' });
+      socket.emit('close');
+      ends.forEach((end) => end());
+      await settle();
+      expect(count.started).toBe(3);
+    });
+
+    it('answers with an error when a cancelled stream never ends', async () => {
+      vi.useFakeTimers();
+      try {
+        const ends: (() => void)[] = [];
+        const chatStream = vi.fn(async function* () {
+          await new Promise<void>((resolve) => ends.push(resolve));
+          yield {};
+        });
+        const socket = makeFakeSocket();
+        createWebSocketHandler({ chatStream } as never, {
+          heartbeatMs: 0,
+          maxConcurrentStreams: 1,
+        })(socket);
+        const about = (id: string) =>
+          socket.outbox.filter((message) => (message as { id?: string }).id === id);
+        say(socket, { ...chat, id: 'a' });
+        say(socket, { type: 'cancel', id: 'a' });
+        say(socket, { ...chat, id: 'b' });
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(about('b')).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        const refused = {
+          type: 'error',
+          id: 'b',
+          error: { message: expect.stringContaining('a cancelled stream has not ended yet') },
+        };
+        expect(about('b')).toEqual([refused]);
+
+        // Its place among the waiting ones is free: the next one waits, with the same id too.
+        say(socket, { ...chat, id: 'b' });
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(about('b')).toEqual([refused]);
+        expect(chatStream).toHaveBeenCalledTimes(1);
+        ends[0]!();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(about('b')).toEqual([refused, { type: 'start', id: 'b' }]);
+        // The timer of the wait is gone.
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(about('b')).toHaveLength(2);
+        expect(vi.getTimerCount()).toBe(0);
+        socket.emit('close');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('starts at once after a cancel when the limit is 1', async () => {
+      const chatStream = vi.fn(async function* (
+        _request: unknown,
+        options: { signal: AbortSignal }
+      ) {
+        yield {};
+        await new Promise((resolve) => options.signal.addEventListener('abort', resolve));
+      });
+      const socket = makeFakeSocket();
+      createWebSocketHandler({ chatStream } as never, { heartbeatMs: 0, maxConcurrentStreams: 1 })(
+        socket
+      );
+      say(socket, { ...chat, id: 'a' });
+      await settle();
+      say(socket, { type: 'cancel', id: 'a' });
+      say(socket, { ...chat, id: 'a' });
+      await settle();
+      expect(chatStream).toHaveBeenCalledTimes(2);
+      expect(socket.outbox.filter((message) => message.type === 'error')).toEqual([]);
+      socket.emit('close');
+    });
+
     it('can use an id again after a cancel, and stops the new stream too', async () => {
       const { count, socket } = endless();
       say(socket, { ...chat, id: 'a' });
