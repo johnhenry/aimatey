@@ -42,6 +42,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -365,6 +366,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const cloudflareRequest = this.fromIR(request);
       cloudflareRequest.stream = true;
@@ -379,7 +381,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cloudflareRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -472,6 +474,8 @@ export class CloudflareBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

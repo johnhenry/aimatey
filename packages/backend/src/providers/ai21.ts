@@ -43,6 +43,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -325,6 +326,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = true;
@@ -338,7 +340,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(ai21Request),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -436,6 +438,8 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

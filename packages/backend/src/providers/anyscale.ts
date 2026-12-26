@@ -34,6 +34,7 @@ import {
   mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Anyscale API Types (OpenAI-compatible)
@@ -294,6 +295,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = true;
@@ -307,7 +309,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -400,6 +402,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

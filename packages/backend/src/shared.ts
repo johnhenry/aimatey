@@ -1628,7 +1628,8 @@ function dropFailedFinish(value: unknown): { chunk: unknown; failed?: string } {
  * after a finish reason that also yields `done` with `interrupted`.
  *
  * Lines that do not start with `data:` (comments, `event:`, blank) are skipped.
- * The reader lock is released when the generator finishes or is closed early.
+ * When the generator is closed early or stops on a failure, the body is
+ * cancelled, which closes the connection to the provider.
  */
 export async function* readOpenAICompatSSE(
   body: { getReader(): ReadableStreamDefaultReader<Uint8Array> },
@@ -1819,6 +1820,8 @@ export async function* readOpenAICompatSSE(
       }
     }
   } finally {
+    // Close the connection when the consumer stops early; no effect after the end.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

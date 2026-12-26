@@ -35,6 +35,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -334,6 +335,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const perplexityRequest = this.fromIR(request);
       perplexityRequest.stream = true;
@@ -347,7 +349,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(perplexityRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -453,6 +455,8 @@ export class PerplexityBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

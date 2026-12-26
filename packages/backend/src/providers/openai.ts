@@ -57,6 +57,7 @@ import {
   mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // OpenAI API Types
@@ -421,6 +422,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
@@ -437,7 +439,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openaiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -604,6 +606,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

@@ -50,6 +50,7 @@ import {
   mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
 const DEFAULT_BASE_URL = 'https://router.huggingface.co/v1';
@@ -243,6 +244,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
 
     yield {
       type: 'start',
@@ -266,7 +268,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await this.post(hfRequest, signal);
+      const response = await this.post(hfRequest, link.signal);
 
       if (!response.body) {
         throw new StreamError({
@@ -352,6 +354,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

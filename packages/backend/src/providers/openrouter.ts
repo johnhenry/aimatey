@@ -42,6 +42,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -399,6 +400,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = true;
@@ -412,7 +414,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openrouterRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -529,6 +531,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

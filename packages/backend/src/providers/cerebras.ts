@@ -41,6 +41,7 @@ import {
   mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Cerebras API Types (OpenAI-compatible)
@@ -321,6 +322,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const cerebrasRequest = this.fromIR(request);
       cerebrasRequest.stream = true;
@@ -334,7 +336,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cerebrasRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -447,6 +449,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

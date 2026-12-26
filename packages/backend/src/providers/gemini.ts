@@ -45,6 +45,7 @@ import {
   safeParseJSON,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
@@ -278,6 +279,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const geminiRequest = this.fromIR(request);
       const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
@@ -293,7 +295,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(geminiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -464,6 +466,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

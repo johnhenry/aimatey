@@ -330,6 +330,8 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
           message: { role: 'assistant', content: buffer },
         };
       } finally {
+        // Stop generating when the consumer stops early; no effect after the end.
+        void reader.cancel().catch(() => {});
         reader.releaseLock();
       }
     } catch (error) {

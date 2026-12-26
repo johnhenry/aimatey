@@ -31,6 +31,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -324,6 +325,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const dashScopeRequest = this.fromIR(request);
       dashScopeRequest.stream = true;
@@ -338,7 +340,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(dashScopeRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -436,6 +438,8 @@ export class DashScopeBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

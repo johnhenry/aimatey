@@ -29,6 +29,7 @@ import {
   streamErrorDetails,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -345,6 +346,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     warnDeprecated();
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = true;
@@ -358,7 +360,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -464,6 +466,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

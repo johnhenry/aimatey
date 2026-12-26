@@ -52,6 +52,7 @@ import {
   streamErrorDetails,
 } from '../shared.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
@@ -347,6 +348,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -363,7 +365,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anthropicRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -611,6 +613,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
