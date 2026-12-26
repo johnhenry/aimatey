@@ -67,6 +67,8 @@ import {
   createWarning,
   supportsChat,
   supportsChatStream,
+  transformResponseText,
+  transformStreamText,
   supportsChatFrontend,
   supportsDecisionFrontend,
   supportsDecisions,
@@ -307,7 +309,11 @@ export class Bridge<
         const enrichedResponse = this.enrichResponse(irResponse, enrichedRequest);
 
         // Step 7: Convert IR response to frontend format
-        const frontendResponse = await this.requireChatFrontend().fromIR(enrichedResponse);
+        const frontendResponse = await this.requireChatFrontend().fromIR(
+          options?.transformText
+            ? transformResponseText(enrichedResponse, options.transformText)
+            : enrichedResponse
+        );
 
         // Track success
         this._successfulRequests++;
@@ -487,13 +493,16 @@ export class Bridge<
       const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
+      const finalStream = this.captureStreamBackend(
+        this.enrichStream(this.guardStream(primedStream, options?.signal)),
+        (name) => {
+          servedBy = name;
+        }
+      );
       const frontendStream = this.requireChatFrontend().fromIRStream(
-        this.captureStreamBackend(
-          this.enrichStream(this.guardStream(primedStream, options?.signal)),
-          (name) => {
-            servedBy = name;
-          }
-        )
+        options?.transformText
+          ? transformStreamText(finalStream, options.transformText)
+          : finalStream
       );
 
       // Step 8: Yield chunks to caller
@@ -980,7 +989,10 @@ export class Bridge<
       return response;
     });
 
-    return this.enrichResponse(irResponse, enrichedRequest);
+    const response = this.enrichResponse(irResponse, enrichedRequest);
+    return options?.transformText
+      ? transformResponseText(response, options.transformText)
+      : response;
   }
 
   /**
@@ -1023,7 +1035,10 @@ export class Bridge<
       Promise.resolve(this.dispatchStream(context, options?.signal))
     );
 
-    for await (const chunk of this.enrichStream(this.guardStream(irStream, options?.signal))) {
+    const stream = this.enrichStream(this.guardStream(irStream, options?.signal));
+    for await (const chunk of options?.transformText
+      ? transformStreamText(stream, options.transformText)
+      : stream) {
       if (options?.signal?.aborted) {
         break;
       }
