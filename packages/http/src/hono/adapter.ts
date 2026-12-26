@@ -145,19 +145,23 @@ export class HonoResponseAdapter implements GenericResponse {
     if (data === '') {
       // 204 No Content responses cannot have a body (not even empty string)
       // Use null for 204, empty string for other status codes
-      this.c.res = new Response(this._statusCode === 204 ? null : '', {
-        status: this._statusCode,
-        headers,
-      });
+      this.respond(
+        new Response(this._statusCode === 204 ? null : '', {
+          status: this._statusCode,
+          headers,
+        })
+      );
       return;
     }
 
     // Send JSON response
     headers.set('Content-Type', 'application/json');
-    this.c.res = new Response(JSON.stringify(data), {
-      status: this._statusCode,
-      headers,
-    });
+    this.respond(
+      new Response(JSON.stringify(data), {
+        status: this._statusCode,
+        headers,
+      })
+    );
   }
 
   stream(
@@ -224,9 +228,15 @@ export class HonoResponseAdapter implements GenericResponse {
     }
 
     const headers = this.responseHeaders(own);
-    this.c.res = new Response(stream, { status: this._statusCode, headers });
+    this.respond(new Response(stream, { status: this._statusCode, headers }));
 
     return Promise.resolve();
+  }
+
+  private respond(response: Response): void {
+    // Hono adds the headers of an earlier `c.res` here. Its length is not that of this body.
+    this.c.res = response;
+    this.c.res.headers.delete('content-length');
   }
 
   /** The headers that the application set before the handler, and `own` over them. */
