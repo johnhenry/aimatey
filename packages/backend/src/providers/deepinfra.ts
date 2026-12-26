@@ -27,7 +27,7 @@ import {
   type OpenAICompatToolFields,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
@@ -376,7 +376,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -423,6 +423,8 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
             sequence: sequence++,
             finishReason: finishReasonMap[choice.finish_reason] || 'stop',
             message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }

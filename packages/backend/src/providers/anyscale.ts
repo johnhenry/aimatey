@@ -29,7 +29,7 @@ import {
   buildResponseFormatFallbackWarning,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
@@ -345,7 +345,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -387,6 +387,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
             sequence: sequence++,
             finishReason: finishReasonMap[choice.finish_reason] || 'stop',
             message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }

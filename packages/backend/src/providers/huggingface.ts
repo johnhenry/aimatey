@@ -20,6 +20,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
@@ -283,8 +284,10 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       // Frame parsing, in-stream error events and malformed frames are handled
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
+      let interrupted: StreamDoneChunk['interrupted'];
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -336,6 +339,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         sequence: sequence++,
         finishReason: this.mapFinishReason(finishReason),
         ...(usage && { usage }),
+        ...(interrupted && { interrupted }),
         message,
       };
     } catch (error) {

@@ -20,6 +20,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
@@ -436,12 +437,14 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
       const toolAssembler = new ToolCallAssembler();
+      let interrupted: StreamDoneChunk['interrupted'];
       const buildDone = (): IRStreamChunk => {
         return {
           type: 'done',
           sequence: sequence++,
           finishReason: finishReason ?? (toolAssembler.size > 0 ? 'tool_calls' : 'stop'),
           usage,
+          ...(interrupted && { interrupted }),
           message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         };
       };
@@ -464,6 +467,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // chunk instead of looking complete (#197).
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {

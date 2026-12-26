@@ -18,6 +18,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
@@ -464,13 +465,17 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const toolCallsByIndex = new Map<number, StreamedToolCall>();
       let doneYielded = false;
 
-      const buildDoneChunk = (finishReason: FinishReason): IRStreamChunk => {
+      const buildDoneChunk = (
+        finishReason: FinishReason,
+        interrupted?: StreamDoneChunk['interrupted']
+      ): IRStreamChunk => {
         doneYielded = true;
         return {
           type: 'done',
           sequence: sequence++,
           finishReason,
           usage,
+          ...(interrupted && { interrupted }),
           message: buildStreamDoneMessage(contentBuffer, [...toolCallsByIndex.values()]),
         };
       };
@@ -500,7 +505,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           // finish_reason, [DONE] does not prove the answer is complete: a
           // gateway can send it after losing its upstream. See below.
           if (finishReasonReceived && !doneYielded) {
-            yield buildDoneChunk(finishReasonReceived);
+            yield buildDoneChunk(finishReasonReceived, event.interrupted);
           }
           continue;
         }

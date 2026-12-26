@@ -36,7 +36,7 @@ import {
   buildToolsUnsupportedWarning,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
@@ -76,6 +76,7 @@ export interface AzureOpenAIRequest {
   presence_penalty?: number;
   stop?: string[];
   stream?: boolean;
+  stream_options?: { include_usage?: boolean };
   seed?: number;
   // Note: model is NOT sent in Azure OpenAI requests (deployment is in URL)
 }
@@ -389,6 +390,10 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
     try {
       const azureRequest = this.fromIR(request);
       azureRequest.stream = true;
+      // Azure added this parameter in 2024-09-01-preview; older versions reject it.
+      if (this.apiVersion >= '2024-09-01') {
+        azureRequest.stream_options = { include_usage: true };
+      }
 
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
@@ -435,7 +440,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -478,6 +483,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
             sequence: sequence++,
             finishReason: finishReasonMap[choice.finish_reason] || 'stop',
             message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
 
           // Include content filter results if present
