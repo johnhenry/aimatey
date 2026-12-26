@@ -9,6 +9,7 @@
 import type { FrontendAdapter, AdapterMetadata } from '@johnhenry/aimatey-types';
 import type { IRChatRequest, IRChatResponse, IRStreamChunk } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
+import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { convertStreamMode } from '@johnhenry/aimatey-utils';
 
 /**
@@ -144,6 +145,7 @@ export class ChromeAIFrontendAdapter implements FrontendAdapter<ChromeAIRequest,
    * @param stream - Universal IR chat stream
    * @param options - Optional stream conversion options (stream mode, etc.)
    * @yields Raw text strings
+   * @throws {AdapterError} When the IR stream fails: the format has no event for an error
    *
    * @example
    * ```typescript
@@ -163,6 +165,18 @@ export class ChromeAIFrontendAdapter implements FrontendAdapter<ChromeAIRequest,
     for await (const chunk of processedStream) {
       if (chunk.type === 'content') {
         yield chunk.delta;
+      } else if (chunk.type === 'error') {
+        const { code, message, details } = chunk.error;
+        const known = [details?.errorCode, code].find(
+          (c): c is ErrorCode => typeof c === 'string' && Object.hasOwn(ErrorCode, c)
+        );
+        throw new AdapterError({
+          code: known ?? ErrorCode.STREAM_ERROR,
+          message,
+          isRetryable: details?.retryable === true,
+          details,
+          provenance: { frontend: this.metadata.name },
+        });
       }
     }
   }
