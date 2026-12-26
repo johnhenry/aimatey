@@ -16,6 +16,7 @@ import {
 import type {
   IRChatRequest,
   IRMessage,
+  MessageContent,
   IRStreamChunk,
   StreamDoneChunk,
   FinishReason,
@@ -908,6 +909,79 @@ export function buildToolsUnsupportedWarning(backendName: string): IRWarning {
     message: `${backendName} does not support tool/function calling; the requested tools were dropped from the outgoing request.`,
     field: 'tools',
   };
+}
+
+/**
+ * The warnings of a backend without tools: for the `tools` that it leaves out, and for the
+ * calls and results that `toolBlocksToText()` turned into text.
+ */
+export function buildToolWarnings(request: IRChatRequest, backendName: string): IRWarning[] {
+  const inMessages = request.messages.some(
+    ({ content }) =>
+      typeof content !== 'string' &&
+      content.some(({ type }) => type === 'tool_use' || type === 'tool_result')
+  );
+  return [
+    ...(request.tools?.length ? [buildToolsUnsupportedWarning(backendName)] : []),
+    ...(inMessages
+      ? [
+          {
+            category: 'tool-unsupported' as const,
+            severity: 'warning' as const,
+            message: `${backendName} does not support tool/function calling; the tool calls and results in the messages were sent as text.`,
+            field: 'messages',
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+ * Write the tool calls and results of a conversation as text, for a provider without tools.
+ * So the model still knows what was asked and found, for example after a fallback from a
+ * provider that has them. The results of parallel calls become one message.
+ */
+export function toolBlocksToText(messages: readonly IRMessage[]): IRMessage[] {
+  const names = new Map<string, string>();
+  const converted: IRMessage[] = [];
+  /** The blocks of the last message, when it was one of the tools. */
+  let results: MessageContent[] | undefined;
+
+  for (const message of messages) {
+    const role = message.role === 'tool' ? 'user' : message.role;
+    if (typeof message.content === 'string') {
+      results = undefined;
+      converted.push({ ...message, role });
+      continue;
+    }
+
+    const content = message.content.map((block): MessageContent => {
+      if (block.type === 'tool_use') {
+        names.set(block.id, block.name);
+        return { type: 'text', text: `[Called ${block.name}: ${JSON.stringify(block.input)}]` };
+      }
+      if (block.type === 'tool_result') {
+        const text =
+          typeof block.content === 'string'
+            ? block.content
+            : block.content.map((part) => part.text).join('');
+        const name = names.get(block.toolUseId) ?? 'the tool';
+        return {
+          type: 'text',
+          text: `[${block.isError ? 'Error' : 'Result'} of ${name}: ${text}]`,
+        };
+      }
+      return block;
+    });
+
+    if (message.role === 'tool' && results) {
+      results.push(...content);
+      continue;
+    }
+    converted.push({ ...message, role, content });
+    results = message.role === 'tool' ? content : undefined;
+  }
+  return converted;
 }
 
 // ============================================================================
