@@ -121,7 +121,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
         const showPartial = (json: string): void => {
           const partial = parsePartialJson(json);
           if (partial) {
-            setObject(partial as Partial<T>);
+            setObject(partial);
           }
         };
 
