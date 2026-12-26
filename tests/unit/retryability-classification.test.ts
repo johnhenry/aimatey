@@ -262,6 +262,44 @@ describe('Router ALL_BACKENDS_FAILED reflects why the backends failed', () => {
     expect(error.backendErrors?.every((e) => e.name === 'AuthenticationError')).toBe(true);
   });
 
+  it('counts the first backend when parallel *fallback* exhausts every backend', async () => {
+    const router = new Router({ fallbackStrategy: 'parallel' });
+    router.register('a', createFailingBackend('a', retryableFailure).adapter);
+    router.register('b', createFailingBackend('b', permanentFailure).adapter);
+
+    const error = (await router
+      .execute(createTestRequest())
+      .catch((e: unknown) => e)) as RouterError;
+
+    expect(error.code).toBe(ErrorCode.ALL_BACKENDS_FAILED);
+    expect(error.isRetryable).toBe(true);
+    expect(error.attemptedBackends).toEqual(['a', 'b']);
+    expect(error.backendErrors).toHaveLength(2);
+    expect(error.cause).toBe(error.backendErrors?.[0]);
+  });
+
+  it.each(['a string', undefined])(
+    'takes a first failure that is no Error (%s)',
+    async (thrown) => {
+      for (const fallbackStrategy of ['parallel', 'sequential'] as const) {
+        const router = new Router({ fallbackStrategy });
+        router.register('a', createFailingBackend('a', () => thrown).adapter);
+        if (fallbackStrategy === 'parallel') {
+          router.register('b', createFailingBackend('b', permanentFailure).adapter);
+        }
+
+        const error = (await router
+          .execute(createTestRequest())
+          .catch((e: unknown) => e)) as RouterError;
+
+        expect(error.code).toBe(ErrorCode.ALL_BACKENDS_FAILED);
+        expect(error.isRetryable).toBe(false);
+        expect(error.backendErrors?.[0]).toBeInstanceOf(Error);
+        expect(error.backendErrors?.[0]?.message).toBe(String(thrown));
+      }
+    }
+  );
+
   it('is non-retryable when parallel *fallback* exhausts every backend non-retryably', async () => {
     const router = new Router({ fallbackStrategy: 'parallel' });
     router.register('a', createFailingBackend('a', permanentFailure).adapter);
