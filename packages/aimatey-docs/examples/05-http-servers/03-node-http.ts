@@ -64,7 +64,6 @@ async function main() {
     // Create HTTP handler
     const aiHandler = NodeHTTPListener(bridge, {
       cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
-      streaming: true,
       logging: true,
       timeout: 60000,
     });

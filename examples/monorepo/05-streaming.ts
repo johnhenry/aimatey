@@ -2,26 +2,25 @@
  * Streaming Example - Using Stream Utilities
  *
  * Shows streaming support across different packages:
- * - Core streaming types
- * - Stream conversion utilities
- * - Different backend streaming implementations
+ * - Streams in the format of the frontend (here OpenAI)
+ * - Different backends behind the same code
+ * - Utilities for streams of the intermediate format (IR)
  */
 
 // Core imports
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, isOpenAIStreamError } from '@johnhenry/aimatey-frontend/openai';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 
 // Stream utilities
-import {
-  asyncGeneratorToReadableStream,
-  readableStreamToAsyncGenerator,
-  collectStreamChunks,
-} from '@johnhenry/aimatey-utils';
+import { collectStream, isContentChunk, splitStream, streamToText } from '@johnhenry/aimatey-utils';
 
 // Types
-import type { IRStreamChunk } from '@johnhenry/aimatey-types';
+import { ReadableStream } from 'node:stream/web';
+
+import type { OpenAIStreamEvent } from '@johnhenry/aimatey-frontend/openai';
+import type { IRChatStream } from '@johnhenry/aimatey-types';
 
 async function main() {
   console.log('=== Streaming Examples ===\n');
@@ -34,9 +33,9 @@ async function main() {
   console.log('\n2. Cross-Provider Streaming:');
   await crossProviderStreamingExample();
 
-  // Example 3: Stream conversion
-  console.log('\n3. Stream Conversion (AsyncGenerator <-> ReadableStream):');
-  await streamConversionExample();
+  // Example 3: Stream utilities
+  console.log('\n3. Stream Utilities:');
+  await streamUtilitiesExample();
 }
 
 async function asyncGeneratorExample() {
@@ -58,13 +57,8 @@ async function asyncGeneratorExample() {
     stream: true,
   });
 
-  process.stdout.write('Response: ');
-  for await (const chunk of stream) {
-    if (chunk.type === 'content') {
-      process.stdout.write(chunk.content);
-    }
-  }
-  console.log('\n');
+  console.log('Response:');
+  await printStream(stream);
 }
 
 async function crossProviderStreamingExample() {
@@ -82,7 +76,7 @@ async function crossProviderStreamingExample() {
 async function streamFromProvider(
   provider: 'openai' | 'anthropic',
   prompt: string
-): Promise<AsyncGenerator<IRStreamChunk>> {
+): Promise<AsyncIterable<OpenAIStreamEvent>> {
   const backend =
     provider === 'openai'
       ? new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY || 'sk-...' })
@@ -97,53 +91,50 @@ async function streamFromProvider(
   });
 }
 
-async function printStream(stream: AsyncGenerator<IRStreamChunk>) {
+async function printStream(stream: AsyncIterable<OpenAIStreamEvent>) {
   process.stdout.write('  ');
   for await (const chunk of stream) {
-    if (chunk.type === 'content') {
-      process.stdout.write(chunk.content);
+    if (isOpenAIStreamError(chunk)) {
+      throw new Error(chunk.error.message);
     }
+    process.stdout.write(chunk.choices[0]?.delta.content ?? '');
   }
   console.log('\n');
 }
 
-async function streamConversionExample() {
-  // Create a simple async generator
-  async function* simpleGenerator(): AsyncGenerator<IRStreamChunk> {
-    const words = ['Hello', ' ', 'from', ' ', 'stream', '!'];
-    for (const word of words) {
-      yield {
-        type: 'content' as const,
-        content: word,
-        index: 0,
-      };
+async function streamUtilitiesExample() {
+  // A stream as a backend adapter yields it
+  async function* words(): IRChatStream {
+    let sequence = 0;
+    yield {
+      type: 'start',
+      sequence: sequence++,
+      metadata: { requestId: 'example', timestamp: Date.now() },
+    };
+    for (const word of ['Hello', ' ', 'from', ' ', 'stream', '!']) {
+      yield { type: 'content', sequence: sequence++, delta: word, role: 'assistant' };
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    yield {
-      type: 'done' as const,
-      finishReason: 'stop',
-      index: 0,
-    };
+    yield { type: 'done', sequence: sequence++, finishReason: 'stop' };
   }
 
-  // Convert to ReadableStream
-  const readableStream = asyncGeneratorToReadableStream(simpleGenerator());
-  console.log('Converted AsyncGenerator to ReadableStream');
+  console.log('Text:', await streamToText(words()));
 
-  // Convert back to AsyncGenerator
-  const backToGenerator = readableStreamToAsyncGenerator<IRStreamChunk>(readableStream);
-  console.log('Converted back to AsyncGenerator');
+  const chunks = await collectStream(words());
+  console.log('Chunks:', chunks.length, 'of them with text:', chunks.filter(isContentChunk).length);
 
-  // Collect all chunks
-  const chunks = await collectStreamChunks(backToGenerator);
-  console.log('Collected chunks:', chunks.length);
+  // Two consumers of one stream
+  const [first, second] = splitStream(words(), 2);
+  const [text, all] = await Promise.all([streamToText(first!), collectStream(second!)]);
+  console.log(`Split: one consumer has the text "${text}", the other one ${all.length} chunks`);
 
-  // Print content
-  const content = chunks
-    .filter((c): c is IRStreamChunk & { type: 'content' } => c.type === 'content')
-    .map((c) => c.content)
-    .join('');
-  console.log('Final content:', content);
+  // ReadableStream needs no helper: Node.js converts in both directions
+  const readable = ReadableStream.from(words());
+  let count = 0;
+  for await (const _chunk of readable) {
+    count++;
+  }
+  console.log('Chunks through a ReadableStream:', count);
 }
 
 main().catch(console.error);

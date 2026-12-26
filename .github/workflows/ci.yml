@@ -72,6 +72,9 @@ jobs:
       - name: Build packages
         run: npm run build
 
+      - name: Check the imports of the examples
+        run: npm run validate:examples
+
       - name: Run tests
         run: npm test
 

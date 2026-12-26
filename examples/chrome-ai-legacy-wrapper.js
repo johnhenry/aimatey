@@ -8,12 +8,12 @@
  *   OPENAI_API_KEY=sk-... node examples/chrome-ai-legacy-wrapper.js
  */
 
-import { OpenAIBackendAdapter } from '../dist/esm/adapters/backend/openai.js';
+import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import {
   LegacyChromeAILanguageModel,
   createLegacyWindowAI,
   polyfillLegacyWindowAI,
-} from '../dist/esm/wrappers/chrome-ai-legacy.js';
+} from '@johnhenry/aimatey-wrapper';
 
 // ============================================================================
 // Example 1: Direct Usage
@@ -203,11 +203,7 @@ async function example6() {
     ],
   });
 
-  const questions = [
-    'What is 5 + 3?',
-    'What about 10 - 2?',
-    'Are those two answers the same?',
-  ];
+  const questions = ['What is 5 + 3?', 'What about 10 - 2?', 'Are those two answers the same?'];
 
   for (const question of questions) {
     console.log(`\nQ: ${question}`);

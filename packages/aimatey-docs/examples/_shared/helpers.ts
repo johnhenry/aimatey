@@ -5,24 +5,27 @@
  * formatting, error handling, and output display.
  */
 
-import type { IRChatCompletionChunk, IRChatCompletionResponse } from '@johnhenry/aimatey-types';
+import {
+  isOpenAIStreamError,
+  type OpenAIResponse,
+  type OpenAIStreamEvent,
+} from '@johnhenry/aimatey-frontend/openai';
 
 /**
  * Extract text content from a completion response
  */
-export function extractText(response: IRChatCompletionResponse): string {
-  if (!response.choices || response.choices.length === 0) {
-    return '';
+export function extractText(response: OpenAIResponse): string {
+  const content = response.choices[0]?.message.content;
+  if (typeof content === 'string') {
+    return content;
   }
-
-  const message = response.choices[0].message;
-  return message.content || '';
+  return (content ?? []).map((part) => (part.type === 'text' ? part.text : '')).join('');
 }
 
 /**
  * Format and display a completion response
  */
-export function displayResponse(response: IRChatCompletionResponse, label = 'Response'): void {
+export function displayResponse(response: OpenAIResponse, label = 'Response'): void {
   console.log(`\n📝 ${label}:`);
   console.log('─'.repeat(60));
   console.log(extractText(response));
@@ -75,7 +78,7 @@ export function displayError(error: unknown, context?: string): void {
  * Display streaming chunks with formatting
  */
 export async function displayStream(
-  stream: AsyncIterable<IRChatCompletionChunk>,
+  stream: AsyncIterable<OpenAIStreamEvent>,
   label = 'Streaming Response'
 ): Promise<string> {
   console.log(`\n📝 ${label}:`);
@@ -85,8 +88,11 @@ export async function displayStream(
 
   try {
     for await (const chunk of stream) {
-      if (chunk.choices && chunk.choices[0]?.delta?.content) {
-        const text = chunk.choices[0].delta.content;
+      if (isOpenAIStreamError(chunk)) {
+        throw new Error(chunk.error.message);
+      }
+      const text = chunk.choices[0]?.delta.content;
+      if (text) {
         process.stdout.write(text);
         fullText += text;
       }

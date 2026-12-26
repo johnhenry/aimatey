@@ -22,8 +22,11 @@
 
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
-import { MockBackendAdapter } from '@johnhenry/aimatey-backend/mock';
-import { createOpenTelemetryMiddleware, shutdownOpenTelemetry } from '@johnhenry/aimatey-middleware/opentelemetry';
+import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser';
+import {
+  createOpenTelemetryMiddleware,
+  shutdownOpenTelemetry,
+} from '@johnhenry/aimatey-middleware/opentelemetry';
 
 async function main() {
   console.log('📊 OpenTelemetry Sampling Example\n');
@@ -32,17 +35,11 @@ async function main() {
   const bridge = new Bridge(
     new OpenAIFrontendAdapter(),
     new MockBackendAdapter({
-      responses: [
-        {
-          content: 'This is a mock response.',
-          finishReason: 'stop',
-          usage: {
-            promptTokens: 10,
-            completionTokens: 5,
-            totalTokens: 15,
-          },
-        },
-      ],
+      defaultResponse: {
+        content: 'This is a mock response.',
+        finishReason: 'stop',
+        usage: { inputTokens: 10, outputTokens: 5 },
+      },
     })
   );
 

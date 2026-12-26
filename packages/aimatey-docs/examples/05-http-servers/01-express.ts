@@ -83,7 +83,6 @@ async function main() {
       '/v1/chat/completions',
       ExpressMiddleware(bridge, {
         cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
-        streaming: true,     // Support streaming responses
         timeout: 60000,      // 60 second timeout
       })
     );

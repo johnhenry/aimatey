@@ -3,7 +3,7 @@
  *
  * Demonstrates:
  * - Distributed tracing with OpenTelemetry
- * - Metrics collection (latency, token usage, costs)
+ * - Latency and token usage of each request
  * - Custom spans and attributes
  * - Integration with Jaeger, Honeycomb, etc.
  * - Production monitoring setup
@@ -27,54 +27,20 @@
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
-import { createObservabilityMiddleware } from '@johnhenry/aimatey-middleware';
+import {
+  createOpenTelemetryMiddleware,
+  shutdownOpenTelemetry,
+} from '@johnhenry/aimatey-middleware/opentelemetry';
 import { requireAPIKey } from '../_shared/env-loader.js';
-import { displayExampleInfo, displayError } from '../_shared/helpers.js';
+import { displayExampleInfo, displayError, extractText } from '../_shared/helpers.js';
 
 // OpenTelemetry imports
-import { trace, context, SpanStatusCode } from '@opentelemetry/api';
-import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
-import { Resource } from '@opentelemetry/resources';
-import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
-
-let provider: NodeTracerProvider | null = null;
-
-async function setupTelemetry() {
-  // Create resource with service information
-  const resource = Resource.default().merge(
-    new Resource({
-      [SemanticResourceAttributes.SERVICE_NAME]: 'ai-matey-demo',
-      [SemanticResourceAttributes.SERVICE_VERSION]: '1.0.0',
-      [SemanticResourceAttributes.DEPLOYMENT_ENVIRONMENT]: 'development',
-    })
-  );
-
-  // Create trace provider
-  provider = new NodeTracerProvider({
-    resource,
-  });
-
-  // Export to Jaeger (OTLP HTTP endpoint)
-  const exporter = new OTLPTraceExporter({
-    url: 'http://localhost:4318/v1/traces',
-  });
-
-  provider.addSpanProcessor(new BatchSpanProcessor(exporter));
-  provider.register();
-
-  console.log('✓ OpenTelemetry configured');
-  console.log('  Service: ai-matey-demo');
-  console.log('  Exporter: Jaeger (http://localhost:4318)');
-  console.log('  View traces: http://localhost:16686\n');
-}
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { context, trace, SpanStatusCode } from '@opentelemetry/api';
 
 async function shutdownTelemetry() {
-  if (provider) {
-    await provider.shutdown();
-    console.log('\n✓ Telemetry shutdown complete');
-  }
+  await shutdownOpenTelemetry(); // Sends the spans that are still waiting
+  console.log('\n✓ Telemetry shutdown complete');
 }
 
 async function main() {
@@ -83,7 +49,7 @@ async function main() {
     'Production-grade monitoring and tracing for AI applications',
     [
       'ANTHROPIC_API_KEY in web.env.local.mjs',
-      'npm install @opentelemetry/api @opentelemetry/sdk-trace-node',
+      'npm install @opentelemetry/api @opentelemetry/context-async-hooks @opentelemetry/sdk-trace-base @opentelemetry/exporter-trace-otlp-http @opentelemetry/resources @opentelemetry/semantic-conventions',
       'Jaeger running (optional): docker run -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one'
     ]
   );
@@ -91,28 +57,33 @@ async function main() {
   try {
     const anthropicKey = requireAPIKey('anthropic');
 
-    // Setup telemetry
-    await setupTelemetry();
-
     // Create bridge with observability middleware
     const bridge = new Bridge(
       new OpenAIFrontendAdapter(),
       new AnthropicBackendAdapter({ apiKey: anthropicKey })
     );
 
-    // Add observability middleware
+    // Makes the spans of the requests children of your own spans
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+
+    // Sets up OpenTelemetry with an OTLP exporter, and adds a span for each request with
+    // its duration, model, backend and tokens
     bridge.use(
-      createObservabilityMiddleware({
+      await createOpenTelemetryMiddleware({
         serviceName: 'ai-matey-demo',
-        trackTokens: true,
-        trackCosts: true,
-        trackLatency: true,
-        customAttributes: {
-          environment: 'development',
+        serviceVersion: '1.0.0',
+        endpoint: 'http://localhost:4318/v1/traces',
+        resourceAttributes: {
+          'deployment.environment': 'development',
           team: 'engineering',
         },
       })
     );
+
+    console.log('✓ OpenTelemetry configured');
+    console.log('  Service: ai-matey-demo');
+    console.log('  Exporter: Jaeger (http://localhost:4318)');
+    console.log('  View traces: http://localhost:16686\n');
 
     console.log('═'.repeat(60));
     console.log('Example 1: Traced Request');
@@ -193,7 +164,7 @@ async function main() {
           });
 
           stepSpan.setAttribute('step', 1);
-          stepSpan.setAttribute('result', response.choices[0].message.content || '');
+          stepSpan.setAttribute('result', extractText(response));
 
           console.log('  Result:', response.choices[0].message.content + '\n');
           stepSpan.end();
@@ -210,7 +181,7 @@ async function main() {
           });
 
           stepSpan.setAttribute('step', 2);
-          stepSpan.setAttribute('result', response.choices[0].message.content || '');
+          stepSpan.setAttribute('result', extractText(response));
 
           console.log('  Result:', response.choices[0].message.content + '\n');
           stepSpan.end();
@@ -234,7 +205,6 @@ async function main() {
     console.log('📊 What Was Captured:');
     console.log('   • Request/response timing');
     console.log('   • Token usage metrics');
-    console.log('   • Cost estimates');
     console.log('   • Error tracking');
     console.log('   • Custom attributes');
     console.log('   • Distributed trace context\n');

@@ -17,6 +17,7 @@
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint:fix",
     "format": "prettier --write \"packages/*/src/**/*.ts\"",
+    "validate:examples": "node scripts/validate-examples.mjs",
     "format:check": "prettier --check \"packages/*/src/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",

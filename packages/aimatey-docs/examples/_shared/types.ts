@@ -4,7 +4,7 @@
  * Common type definitions used across multiple examples.
  */
 
-import type { IRChatCompletionRequest, IRChatCompletionResponse } from '@johnhenry/aimatey-types';
+import type { OpenAIRequest, OpenAIResponse } from '@johnhenry/aimatey-frontend/openai';
 
 /**
  * Example metadata for documentation
@@ -36,7 +36,7 @@ export interface ExampleResult {
   success: boolean;
   duration: number;
   error?: Error;
-  response?: IRChatCompletionResponse;
+  response?: OpenAIResponse;
 }
 
 /**
@@ -44,7 +44,7 @@ export interface ExampleResult {
  */
 export interface TestCase {
   name: string;
-  request: IRChatCompletionRequest;
+  request: OpenAIRequest;
   expectedOutputPattern?: RegExp;
   shouldFail?: boolean;
 }

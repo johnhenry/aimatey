@@ -21,11 +21,14 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import {
+  OpenAIFrontendAdapter,
+  isOpenAIStreamError,
+  type OpenAIRequest,
+} from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
-import type { IRChatCompletionChunk } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -50,7 +53,7 @@ async function main() {
   const keys = loadAPIKeys();
 
   // Build available providers
-  const providers: Array<{ name: string; bridge: Bridge }> = [];
+  const providers: Array<{ name: string; bridge: Bridge<OpenAIFrontendAdapter> }> = [];
 
   if (keys.anthropic) {
     providers.push({
@@ -89,7 +92,7 @@ async function main() {
 
   console.log(`\n✓ ${providers.length} providers available for streaming\n`);
 
-  const testRequest = {
+  const testRequest: OpenAIRequest = {
     model: 'gpt-4',
     messages: [
       {
@@ -117,7 +120,7 @@ async function main() {
     let firstChunkTime = 0;
 
     for await (const chunk of stream) {
-      if (chunk.choices && chunk.choices[0]?.delta?.content) {
+      if (!isOpenAIStreamError(chunk) && chunk.choices[0]?.delta.content) {
         const content = chunk.choices[0].delta.content;
         fullText += content;
 
@@ -201,7 +204,7 @@ async function main() {
       let chunkCount = 0;
 
       for await (const chunk of stream) {
-        if (chunk.choices && chunk.choices[0]?.delta?.content) {
+        if (!isOpenAIStreamError(chunk) && chunk.choices[0]?.delta.content) {
           const content = chunk.choices[0].delta.content;
           chunkCount++;
 

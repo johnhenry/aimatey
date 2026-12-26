@@ -65,7 +65,7 @@ import {
 import { createDecisionEscalation, createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
 import { createGenericFrontend } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http';
-import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
+import { checkRequestOrigin, isAllowedHost } from '@johnhenry/aimatey-utils';
 import type {
   BackendAdapter,
   FrontendAdapter,
@@ -387,9 +387,14 @@ export function createGateway(deps: GatewayDeps): Gateway {
       return;
     }
 
-    // The gateway is for programs: no website may use its backends.
-    if (!checkRequestOrigin(req).allowed) {
-      const message = 'This gateway does not accept requests from pages of other websites';
+    // The gateway is for programs: no website may use its backends. Nor under a name that a
+    // website gave to this address (DNS rebinding): only localhost and IP addresses. Put the
+    // name of your server in the list if it has one.
+    const knownHost = isAllowedHost(req, []);
+    if (!knownHost || !checkRequestOrigin(req).allowed) {
+      const message = knownHost
+        ? 'This gateway does not accept requests from pages of other websites'
+        : 'This gateway does not accept requests under this host name; see isAllowedHost in server.ts';
       if (dialect) {
         sendError(res, dialect, 403, message);
       } else {

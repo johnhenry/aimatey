@@ -5,12 +5,11 @@
  * to mimic the Chrome AI API with any backend adapter.
  */
 
+import { AnthropicBackendAdapter, OpenAIBackendAdapter } from '@johnhenry/aimatey-backend';
 import {
   ChromeAILanguageModel,
   createChromeAILanguageModel,
-  AnthropicBackendAdapter,
-  OpenAIBackendAdapter,
-} from '../dist/esm/index.js';
+} from '@johnhenry/aimatey-wrapper/chrome-ai';
 
 // ============================================================================
 // Example 1: Basic Usage with Anthropic
