@@ -225,8 +225,8 @@ export interface AnthropicResponse {
   /** Model that generated the response */
   model: string;
 
-  /** Reason generation stopped: 'end_turn' (natural), 'max_tokens', 'stop_sequence', 'tool_use', or null */
-  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | null;
+  /** Reason generation stopped: 'end_turn' (natural), 'max_tokens', 'stop_sequence', 'tool_use', 'refusal', or null */
+  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'refusal' | null;
 
   /** The actual stop sequence matched (if stop_reason is 'stop_sequence') */
   stop_sequence?: string | null;
@@ -894,9 +894,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
   /**
    * Map IR finish reason to Anthropic stop reason.
    */
-  private mapFinishReason(
-    finishReason: string
-  ): 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | null {
+  private mapFinishReason(finishReason: string): AnthropicResponse['stop_reason'] {
     switch (finishReason) {
       case 'stop':
         return 'end_turn';
@@ -904,6 +902,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         return 'max_tokens';
       case 'tool_calls':
         return 'tool_use';
+      case 'content_filter':
+        return 'refusal';
       default:
         return null;
     }

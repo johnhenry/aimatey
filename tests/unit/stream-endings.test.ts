@@ -192,7 +192,10 @@ describe('an error in the stream is the last chunk', () => {
     const error = sse({ error: { code: 503, message: 'Busy', status: 'UNAVAILABLE' } });
     const chunks = await run(gemini!(), geminiText + error + geminiText);
     expect(types(chunks)).toEqual(['content', 'error']);
-    expect(chunks.at(-1)).toMatchObject(rejected('Busy'));
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'error',
+      error: { code: 'PROVIDER_ERROR', details: { statusCode: 503, retryable: true } },
+    });
   });
 
   it('Gemini, a blocked prompt', async () => {

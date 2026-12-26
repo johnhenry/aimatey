@@ -475,8 +475,10 @@ export function createCachingMiddleware(config: CachingConfig = {}): Middleware 
     // Cache miss - call next middleware/handler
     const response = await next();
 
-    // Store in cache
-    await storage.set(cacheKey, response, ttl);
+    // Store in cache, but do not serve a failed answer again
+    if (response.finishReason !== 'error' && response.finishReason !== 'cancelled') {
+      await storage.set(cacheKey, response, ttl);
+    }
 
     // Add cache metadata
     return {

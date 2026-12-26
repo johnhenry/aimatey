@@ -44,6 +44,10 @@ import {
   ToolCallAssembler,
   safeParseJSON,
   streamErrorDetails,
+  failedFinishFailure,
+  isFailedFinishReason,
+  streamedErrorDetails,
+  streamedErrorText,
   streamFailureChunk,
   streamInterruptedFailure,
 } from '../shared.js';
@@ -122,6 +126,37 @@ export interface GeminiResponse {
   /** A failure in the middle of a stream. */
   error?: { code?: number; message?: string; status?: string };
 }
+
+/** https://ai.google.dev/api/generate-content#FinishReason */
+const GEMINI_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
+  ['STOP', 'stop'],
+  ['MAX_TOKENS', 'length'],
+  ['CONTINUATION', 'length'],
+  ['SAFETY', 'content_filter'],
+  ['RECITATION', 'content_filter'],
+  ['LANGUAGE', 'content_filter'],
+  ['BLOCKLIST', 'content_filter'],
+  ['PROHIBITED_CONTENT', 'content_filter'],
+  ['SPII', 'content_filter'],
+  ['ESCALATION', 'content_filter'],
+  ['IMAGE_SAFETY', 'content_filter'],
+  ['IMAGE_PROHIBITED_CONTENT', 'content_filter'],
+  ['IMAGE_RECITATION', 'content_filter'],
+  ['MALFORMED_FUNCTION_CALL', 'error'],
+  ['MALFORMED_RESPONSE', 'error'],
+  ['UNEXPECTED_TOOL_CALL', 'error'],
+  ['TOO_MANY_TOOL_CALLS', 'error'],
+  ['MISSING_THOUGHT_SIGNATURE', 'error'],
+  ['PUP_LIMITED_DISABLED', 'error'],
+  ['IMAGE_OTHER', 'error'],
+  ['NO_IMAGE', 'error'],
+]);
+
+/** Failures of the request or the account: the same request fails again. */
+const NOT_RETRYABLE_FINISH_REASONS: ReadonlySet<string> = new Set([
+  'MISSING_THOUGHT_SIGNATURE',
+  'PUP_LIMITED_DISABLED',
+]);
 
 /** Gemini-keyed `providerMetadata` for a tool call, or undefined when there is nothing to keep. */
 function geminiToolMetadata(
@@ -348,17 +383,19 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
-            if (!line.trim() || !line.startsWith('data:')) {
+            // An error can also come as plain JSON, without `data:`.
+            const plainError = line.startsWith('{"error"');
+            if (!plainError && !line.startsWith('data:')) {
               continue;
             }
-            const data = line.slice(5).trim();
+            const data = (plainError ? line : line.slice(5)).trim();
 
             try {
               const chunk: GeminiResponse = JSON.parse(data);
               const candidate = chunk.candidates?.[0];
               if (!candidate) {
                 const reason = chunk.error
-                  ? `stream error: ${chunk.error.message ?? chunk.error.status}`
+                  ? `stream error: ${streamedErrorText(chunk.error)}`
                   : chunk.promptFeedback?.blockReason &&
                     `blocked the prompt: ${chunk.promptFeedback.blockReason}`;
                 if (reason && doneAt === undefined) {
@@ -366,7 +403,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                     {
                       code: ErrorCode.PROVIDER_ERROR,
                       message: `${this.metadata.name} ${redactorOf(response).text(reason)}`,
-                      details: {},
+                      details: streamedErrorDetails(chunk.error?.code),
                     },
                     sequence++
                   );
@@ -449,6 +486,23 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                         ],
                       };
                 const mapped = this.mapFinishReason(candidate.finishReason);
+                if (isFailedFinishReason(mapped)) {
+                  if (doneAt !== undefined) {
+                    return;
+                  }
+                  const failure = failedFinishFailure(
+                    this.metadata.name,
+                    redactorOf(response).text(candidate.finishReason),
+                    contentBuffer.length
+                  );
+                  yield streamFailureChunk(
+                    NOT_RETRYABLE_FINISH_REASONS.has(candidate.finishReason)
+                      ? { ...failure, code: ErrorCode.PROVIDER_ERROR }
+                      : failure,
+                    sequence++
+                  );
+                  return;
+                }
                 doneAt = sequence;
                 yield {
                   type: 'done',
@@ -729,7 +783,16 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     originalRequest: IRChatRequest,
     latencyMs: number
   ): IRChatResponse {
-    const candidate = response.candidates[0];
+    const candidate = response.candidates?.[0];
+    const blocked = response.promptFeedback?.blockReason;
+    if (!candidate && blocked) {
+      throw new ProviderError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message: `${this.metadata.name} blocked the prompt: ${redactorOf(response).text(blocked)}`,
+        isRetryable: false,
+        provenance: { backend: this.metadata.name },
+      });
+    }
     if (!candidate) {
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
@@ -913,16 +976,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     return fields;
   }
 
+  /** Without an entry, a reason counts as `stop`. */
   private mapFinishReason(reason: string): FinishReason {
-    switch (reason) {
-      case 'STOP':
-        return 'stop';
-      case 'MAX_TOKENS':
-        return 'length';
-      case 'SAFETY':
-        return 'content_filter';
-      default:
-        return 'stop';
-    }
+    return GEMINI_FINISH_REASONS.get(reason) ?? 'stop';
   }
 }
