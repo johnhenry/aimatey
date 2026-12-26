@@ -178,7 +178,8 @@ function plainErrorReader(): (line: string) => string | undefined {
     if (left < 0) {
       return undefined;
     }
-    if (text && !/^\[?\{\s*"error"/.test(line)) {
+    // A line that is not indented can start the error, also after text that was none.
+    if (text && !/^\[?\{\s*("error"|$)/.test(line)) {
       text += `\n${line}`;
     } else {
       // The brace can be at the end of the line before.
