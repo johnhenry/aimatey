@@ -81,7 +81,9 @@ async function main() {
     console.log('💾 Layer 3: Caching Middleware');
     bridge.use(
       createCachingMiddleware({
-        ttl: 60,    // 1 minute cache
+        ttl: 60_000, // 1 minute cache, in milliseconds
+        // One user, one shared cache. A server passes `{ principal }` per request instead.
+        unidentified: 'share',
         maxSize: 100,
         keyGenerator: (request) => {
           return JSON.stringify({

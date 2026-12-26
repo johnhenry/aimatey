@@ -54,19 +54,14 @@ async function main() {
         logRequests: true,           // Log outgoing requests
         logResponses: true,          // Log incoming responses
         logErrors: true,             // Log errors
-        redactFields: [              // Fields to redact (for security)
-          'apiKey',
-          'api_key',
-          'authorization',
-          'Authorization'
-        ],
+        sanitize: true,              // Replace API keys and tokens with [REDACTED] (the default)
       })
     );
 
     console.log('✓ Logging middleware configured');
     console.log('  - Level: info');
-    console.log('  - Redacting: apiKey, authorization');
-    console.log('  - Timestamps: enabled\n');
+    console.log('  - Redacting: API keys, tokens');
+    console.log('');
 
     console.log('═'.repeat(60));
     console.log('Making request (watch the logs below)...');
@@ -111,10 +106,10 @@ async function main() {
 
     console.log('🔧 Advanced Configuration Options:');
     console.log('   • level: "debug" | "info" | "warn" | "error"');
-    console.log('   • format: custom log formatting function');
-    console.log('   • destination: console, file, or custom logger');
-    console.log('   • filter: only log specific requests');
-    console.log('   • includeHeaders: log HTTP headers\n');
+    console.log('   • prefix: text before each log line');
+    console.log('   • logger: your own logger, such as pino (default: console)');
+    console.log('   • logRequests, logResponses, logErrors: what to log');
+    console.log('   • sanitize: replace API keys and tokens (on by default)\n');
 
   } catch (error) {
     displayError(error, 'Logging middleware example');

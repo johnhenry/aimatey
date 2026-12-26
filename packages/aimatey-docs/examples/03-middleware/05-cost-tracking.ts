@@ -55,39 +55,34 @@ async function main() {
 
     bridge.use(
       createCostTrackingMiddleware({
-        // Model pricing (per 1M tokens)
-        pricing: {
-          'claude-3-5-sonnet-20241022': {
-            input: 3.00,   // $3 per 1M input tokens
-            output: 15.00, // $15 per 1M output tokens
-          },
-          'claude-3-haiku-20240307': {
-            input: 0.25,   // $0.25 per 1M input tokens
-            output: 1.25,  // $1.25 per 1M output tokens
+        // Optional: your own prices in USD per 1M tokens, for a provider (here) or a
+        // model (`models`). Known models have a price already.
+        providers: {
+          anthropic: {
+            inputCostPer1M: 3.00,   // $3 per 1M input tokens
+            outputCostPer1M: 15.00, // $15 per 1M output tokens
           },
         },
-        // Optional: Set a budget limit
-        budgetLimit: 1.00, // $1 maximum
-        onCostCalculated: (cost, tokens, model) => {
-          totalCost += cost;
+        // Optional: be told when a day costs more than this
+        dailyThreshold: 1.00, // $1
+        onCost: (cost) => {
+          totalCost += cost.totalCost;
           requestCount++;
           console.log(`💵 Request #${requestCount}:`);
-          console.log(`   Model: ${model}`);
-          console.log(`   Tokens: ${tokens.prompt} prompt + ${tokens.completion} completion = ${tokens.total}`);
-          console.log(`   Cost: $${cost.toFixed(6)}`);
+          console.log(`   Model: ${cost.model}`);
+          console.log(`   Tokens: ${cost.inputTokens} prompt + ${cost.outputTokens} completion = ${cost.totalTokens}`);
+          console.log(`   Cost: $${cost.totalCost.toFixed(6)}`);
           console.log(`   Running Total: $${totalCost.toFixed(6)}\n`);
         },
-        onBudgetExceeded: (spent, limit) => {
-          console.log(`⚠️  Budget Limit Exceeded!`);
-          console.log(`   Spent: $${spent.toFixed(6)}`);
-          console.log(`   Limit: $${limit.toFixed(6)}\n`);
+        onThresholdExceeded: (_cost, threshold) => {
+          console.log(`⚠️  Threshold Exceeded: more than $${threshold.toFixed(2)}\n`);
         },
       })
     );
 
     console.log('✓ Cost tracking middleware configured');
-    console.log('  - Pricing: Claude Sonnet ($3/$15) & Haiku ($0.25/$1.25)');
-    console.log('  - Budget limit: $1.00');
+    console.log('  - Pricing: $3 / $15 per 1M tokens');
+    console.log('  - Daily threshold: $1.00');
     console.log('  - Real-time cost reporting enabled\n');
 
     console.log('═'.repeat(60));

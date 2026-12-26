@@ -16,10 +16,7 @@ import { useChat, useCompletion, useObject } from '@johnhenry/aimatey-react-core
 import { useTokenCount } from '@johnhenry/aimatey-react-hooks';
 
 // Stream components
-import { StreamProvider, StreamText, TypeWriter } from '@johnhenry/aimatey-react-stream';
-
-// Types
-import type { IRMessage } from '@johnhenry/aimatey-types';
+import { StreamText, TypeWriter } from '@johnhenry/aimatey-react-stream';
 
 /**
  * Basic Chat Component using useChat hook
@@ -35,7 +32,7 @@ export function ChatExample() {
   } = useChat({
     api: '/api/chat',
     initialMessages: [
-      { role: 'system', content: 'You are a helpful assistant.' },
+      { id: 'system', role: 'system', content: 'You are a helpful assistant.' },
     ],
   });
 
@@ -143,7 +140,7 @@ export function StructuredOutputExample() {
       <h2>Structured Output Example</h2>
 
       <button
-        onClick={() => submit({ prompt: 'Generate a recipe for chocolate chip cookies' })}
+        onClick={() => submit('Generate a recipe for chocolate chip cookies')}
         disabled={isLoading}
       >
         {isLoading ? 'Generating...' : 'Generate Recipe'}
@@ -158,14 +155,14 @@ export function StructuredOutputExample() {
 
           <h4>Ingredients:</h4>
           <ul>
-            {object.ingredients.map((ing, i) => (
+            {object.ingredients?.map((ing, i) => (
               <li key={i}>{ing}</li>
             ))}
           </ul>
 
           <h4>Steps:</h4>
           <ol>
-            {object.steps.map((step, i) => (
+            {object.steps?.map((step, i) => (
               <li key={i}>{step}</li>
             ))}
           </ol>
@@ -180,7 +177,8 @@ export function StructuredOutputExample() {
  */
 export function TokenCounterExample() {
   const [text, setText] = React.useState('');
-  const { tokenCount, isLoading } = useTokenCount(text, {
+  const { tokenCount, isEstimating } = useTokenCount({
+    text,
     model: 'gpt-4',
     debounceMs: 300,
   });
@@ -197,7 +195,7 @@ export function TokenCounterExample() {
       />
 
       <div className="count">
-        {isLoading ? (
+        {isEstimating ? (
           'Counting...'
         ) : (
           `Tokens: ${tokenCount} / 8192 (${((tokenCount / 8192) * 100).toFixed(1)}%)`
@@ -208,29 +206,32 @@ export function TokenCounterExample() {
 }
 
 /**
- * Streaming Text Component using StreamProvider
+ * Streaming Text Component: useCompletion gets the text, StreamText shows it
  */
 export function StreamingExample() {
+  const { completion, complete, isLoading } = useCompletion({ api: '/api/stream' });
+
   return (
-    <StreamProvider endpoint="/api/stream">
-      <div className="streaming-container">
-        <h2>Streaming Text Example</h2>
+    <div className="streaming-container">
+      <h2>Streaming Text Example</h2>
 
-        {/* Basic streaming text */}
-        <StreamText
-          prompt="Tell me a short story about a robot learning to paint."
-          className="stream-output"
-        />
+      {/* Basic streaming text */}
+      <button
+        onClick={() => complete('Tell me a short story about a robot learning to paint.')}
+        disabled={isLoading}
+      >
+        Tell a story
+      </button>
+      <StreamText text={completion} isStreaming={isLoading} showCursor className="stream-output" />
 
-        {/* Typewriter effect */}
-        <h3>With Typewriter Effect:</h3>
-        <TypeWriter
-          text="This text appears character by character with a typewriter effect."
-          speed={50}
-          className="typewriter"
-        />
-      </div>
-    </StreamProvider>
+      {/* Typewriter effect */}
+      <h3>With Typewriter Effect:</h3>
+      <TypeWriter
+        text="This text appears character by character with a typewriter effect."
+        speed={50}
+        className="typewriter"
+      />
+    </div>
   );
 }
 

@@ -21,12 +21,16 @@
  */
 
 import { Anthropic } from '@johnhenry/aimatey-wrapper/anthropic';
-import { Bridge } from '@johnhenry/aimatey-core';
-import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
-import { createLoggingMiddleware } from '@johnhenry/aimatey-middleware';
 import { requireAPIKey } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
+
+/** The text of an answer: the content is a list of blocks, as in the SDK. */
+function textOf(message: { content: readonly { type: string }[] }): string {
+  return message.content
+    .map((block) => ('text' in block ? block.text : ''))
+    .join('');
+}
 
 async function main() {
   displayExampleInfo(
@@ -41,26 +45,10 @@ async function main() {
   try {
     const openaiKey = requireAPIKey('openai');
 
-    // Create bridge with OpenAI backend
-    const bridge = new Bridge(
-      new AnthropicFrontendAdapter(),
-      new OpenAIBackendAdapter({ apiKey: openaiKey })
-    );
-
-    // Add middleware
-    bridge.use(
-      createLoggingMiddleware({
-        level: 'info',
-        logRequests: false,
-        logResponses: false,
-      })
-    );
-
     // Create Anthropic SDK-compatible client
-    // Existing Anthropic SDK code works without changes!
-    const client = new Anthropic({
-      bridge, // Magic: routes through aimatey
-      apiKey: 'unused', // Not needed - bridge handles auth
+    // Code that takes an Anthropic SDK client works with it
+    const client = Anthropic({
+      backend: new OpenAIBackendAdapter({ apiKey: openaiKey }),
     });
 
     console.log('\n💡 Using Anthropic SDK syntax with OpenAI backend\n');
@@ -89,7 +77,7 @@ async function main() {
     console.log('Response:');
     console.log('─'.repeat(60));
     // Anthropic SDK returns content as array
-    console.log(message1.content[0].text);
+    console.log(textOf(message1));
     console.log('─'.repeat(60) + '\n');
 
     if (message1.usage) {
@@ -145,7 +133,7 @@ async function main() {
 
     console.log('System: "You are a concise math tutor..."');
     console.log('Question: What is the square root of 144?\n');
-    console.log('Response:', message3.content[0].text + '\n');
+    console.log('Response:', textOf(message3) + '\n');
 
     // Example 4: Multi-turn Conversation
     console.log('═'.repeat(60));
@@ -175,7 +163,7 @@ async function main() {
     console.log('  User: What is the capital of France?');
     console.log('  Claude: The capital of France is Paris.');
     console.log('  User: What is the population of that city?');
-    console.log('  Claude:', message4.content[0].text + '\n');
+    console.log('  Claude:', textOf(message4) + '\n');
 
     // Example 5: Using with existing Anthropic SDK code
     console.log('═'.repeat(60));
@@ -189,7 +177,7 @@ async function main() {
         max_tokens: 50,
         messages: [{ role: 'user', content: 'Say "Hello from Anthropic SDK wrapper!"' }],
       });
-      return msg.content[0].text;
+      return textOf(msg);
     }
 
     // Works without any code changes!
@@ -207,8 +195,8 @@ async function main() {
     console.log('🎯 Migration Path:');
     console.log('   1. Replace: import { Anthropic } from "@anthropic-ai/sdk"');
     console.log('      With: import { Anthropic } from "@johnhenry/aimatey-wrapper/anthropic"');
-    console.log('   2. Create bridge with your preferred backend');
-    console.log('   3. Pass bridge to Anthropic constructor');
+    console.log('   2. Replace: new Anthropic({ apiKey }) with: Anthropic({ backend })');
+    console.log('   3. Pass your preferred backend adapter');
     console.log('   4. All existing code works unchanged!\n');
 
     console.log('⚙️  What Works:');

@@ -24,7 +24,7 @@ async function main() {
       logRequests: true,
       logResponses: true,
       logErrors: true,
-      redactFields: ['apiKey', 'api_key', 'authorization'],
+      sanitize: true, // Replace API keys and tokens with [REDACTED] (the default)
     })
   );
 

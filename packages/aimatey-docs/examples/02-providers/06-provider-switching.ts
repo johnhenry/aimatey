@@ -20,12 +20,13 @@
  *   availability, performance, and routing strategy.
  */
 
-import { Router } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
 import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';
+import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -42,25 +43,25 @@ async function main() {
   const keys = loadAPIKeys();
 
   // Build available backends
-  const backends: any[] = [];
+  const backends: Array<{ name: string; adapter: BackendAdapter }> = [];
 
   if (keys.openai) {
-    backends.push(new OpenAIBackendAdapter({ apiKey: keys.openai }));
+    backends.push({ name: 'openai', adapter: new OpenAIBackendAdapter({ apiKey: keys.openai }) });
     console.log('✓ OpenAI backend available');
   }
 
   if (keys.anthropic) {
-    backends.push(new AnthropicBackendAdapter({ apiKey: keys.anthropic }));
+    backends.push({ name: 'anthropic', adapter: new AnthropicBackendAdapter({ apiKey: keys.anthropic }) });
     console.log('✓ Anthropic backend available');
   }
 
   if (keys.gemini) {
-    backends.push(new GeminiBackendAdapter({ apiKey: keys.gemini }));
+    backends.push({ name: 'gemini', adapter: new GeminiBackendAdapter({ apiKey: keys.gemini }) });
     console.log('✓ Google Gemini backend available');
   }
 
   if (keys.groq) {
-    backends.push(new GroqBackendAdapter({ apiKey: keys.groq }));
+    backends.push({ name: 'groq', adapter: new GroqBackendAdapter({ apiKey: keys.groq }) });
     console.log('✓ Groq backend available');
   }
 
@@ -77,9 +78,10 @@ async function main() {
   console.log('Example 1: Round-Robin Load Balancing');
   console.log('═'.repeat(60) + '\n');
 
-  const roundRobinRouter = new Router(backends, {
-    strategy: 'round-robin', // Distribute load evenly
+  const roundRobinRouter = new Router({
+    routingStrategy: 'round-robin', // Distribute load evenly
   });
+  backends.forEach(({ name, adapter }) => roundRobinRouter.register(name, adapter));
 
   const roundRobinBridge = new Bridge(
     new OpenAIFrontendAdapter(),
@@ -87,13 +89,6 @@ async function main() {
   );
 
   console.log('Strategy: Distribute requests evenly across all providers\n');
-
-  // Track which backend handles each request
-  let requestNum = 0;
-  roundRobinRouter.on('backend:selected', (event: any) => {
-    requestNum++;
-    console.log(`Request ${requestNum} → ${event.backend || 'unknown backend'}`);
-  });
 
   // Make 5 requests
   for (let i = 1; i <= Math.min(5, backends.length * 2); i++) {
@@ -108,6 +103,11 @@ async function main() {
     }
   }
 
+  // The router counts the requests of each backend
+  for (const [name, stats] of Object.entries(roundRobinRouter.getStats().backendStats)) {
+    console.log(`${name}: ${stats.totalRequests} requests`);
+  }
+
   console.log('\n💡 Round-robin ensures even load distribution\n');
 
   // Example 2: Priority-Based Routing with Fallback
@@ -115,10 +115,11 @@ async function main() {
   console.log('Example 2: Priority Routing with Fallback');
   console.log('═'.repeat(60) + '\n');
 
-  const priorityRouter = new Router(backends, {
-    strategy: 'priority', // Try in order
-    fallbackOnError: true, // Auto-fallback if primary fails
+  const priorityRouter = new Router({
+    defaultBackend: backends[0]!.name, // Try this one first
+    fallbackStrategy: 'sequential', // Then the others, in the order of their registration
   });
+  backends.forEach(({ name, adapter }) => priorityRouter.register(name, adapter));
 
   const priorityBridge = new Bridge(
     new OpenAIFrontendAdapter(),
@@ -126,14 +127,6 @@ async function main() {
   );
 
   console.log('Strategy: Try primary first, fallback to secondary if it fails\n');
-
-  let currentBackend = '';
-  priorityRouter.on('backend:switch', (event: any) => {
-    const from = event.from || 'none';
-    const to = event.to || 'unknown';
-    console.log(`🔄 Switching: ${from} → ${to}`);
-    currentBackend = to;
-  });
 
   try {
     const response = await priorityBridge.chat({
@@ -147,7 +140,10 @@ async function main() {
       max_tokens: 100
     });
 
-    console.log(`\n✓ Response from: ${currentBackend}`);
+    const used = Object.entries(priorityRouter.getStats().backendStats).find(
+      ([, stats]) => stats.successfulRequests > 0
+    );
+    console.log(`\n✓ Response from: ${used?.[0]}`);
     console.log('─'.repeat(60));
     console.log(response.choices[0].message.content);
     console.log('─'.repeat(60) + '\n');
@@ -164,19 +160,20 @@ async function main() {
   const costOptimizedBackends = [...backends].sort((a, b) => {
     // Rough cost ordering: Groq < Gemini < Anthropic < OpenAI
     const costs: Record<string, number> = {
-      'GroqBackendAdapter': 1,
-      'GeminiBackendAdapter': 2,
-      'AnthropicBackendAdapter': 3,
-      'OpenAIBackendAdapter': 4,
+      groq: 1,
+      gemini: 2,
+      anthropic: 3,
+      openai: 4,
     };
-    const costA = costs[a.constructor.name] || 5;
-    const costB = costs[b.constructor.name] || 5;
+    const costA = costs[a.name] ?? 5;
+    const costB = costs[b.name] ?? 5;
     return costA - costB;
   });
 
-  const costRouter = new Router(costOptimizedBackends, {
-    strategy: 'priority', // Use cheapest available
+  const costRouter = new Router({
+    defaultBackend: costOptimizedBackends[0]!.name, // The cheapest
   });
+  costOptimizedBackends.forEach(({ name, adapter }) => costRouter.register(name, adapter));
 
   const costBridge = new Bridge(
     new OpenAIFrontendAdapter(),
@@ -217,19 +214,21 @@ async function main() {
 
   console.log('💡 Routing Strategies:');
   console.log('─'.repeat(60));
-  console.log('round-robin:   Even load distribution');
-  console.log('priority:      Prefer specific providers');
-  console.log('random:        Random selection');
-  console.log('cost:          Optimize for cost');
-  console.log('performance:   Optimize for speed');
+  console.log('explicit:            defaultBackend first (the default)');
+  console.log('model-based:         By the name of the model');
+  console.log('round-robin:         Even load distribution');
+  console.log('random:              Random selection');
+  console.log('cost-optimized:      Optimize for cost');
+  console.log('latency-optimized:   Optimize for speed');
+  console.log('custom:              Your own function');
   console.log('─'.repeat(60) + '\n');
 
   console.log('🎯 Use Cases:');
-  console.log('   • High availability → Priority with fallback');
-  console.log('   • Cost optimization → Cost-based routing');
+  console.log('   • High availability → defaultBackend with fallback');
+  console.log('   • Cost optimization → cost-optimized');
   console.log('   • Load distribution → Round-robin');
   console.log('   • A/B testing → Random selection');
-  console.log('   • Speed-critical → Performance-based\n');
+  console.log('   • Speed-critical → latency-optimized\n');
 
   console.log('⚙️  Advanced Features:');
   console.log('   • Health checks and circuit breakers');

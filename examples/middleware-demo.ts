@@ -5,9 +5,12 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend/anthropic';
+import {
+  AnthropicFrontendAdapter,
+  type AnthropicResponse,
+} from '@johnhenry/aimatey-frontend/anthropic';
 import type { BackendAdapter } from '@johnhenry/aimatey-types';
-import type { IRChatRequest, IRChatResponse } from '@johnhenry/aimatey-types';
+import type { IRChatRequest, IRChatResponse, IRChatStream } from '@johnhenry/aimatey-types';
 import {
   createLoggingMiddleware,
   createTelemetryMiddleware,
@@ -27,19 +30,18 @@ class DemoBackendAdapter implements BackendAdapter {
   metadata = {
     name: 'demo-backend',
     version: '1.0.0',
-    provider: 'demo' as const,
+    provider: 'demo',
+    capabilities: {
+      streaming: false,
+      multiModal: false,
+      tools: false,
+      maxContextTokens: 4096,
+      systemMessageStrategy: 'in-messages' as const,
+      supportsMultipleSystemMessages: true,
+    },
   };
 
-  capabilities = {
-    streaming: false,
-    multiModal: false,
-    tools: false,
-    maxContextTokens: 4096,
-    systemMessageStrategy: 'in-messages' as const,
-    supportsMultipleSystemMessages: true,
-  };
-
-  private callCount = 0;
+  callCount = 0;
 
   async execute(request: IRChatRequest): Promise<IRChatResponse> {
     this.callCount++;
@@ -73,7 +75,7 @@ class DemoBackendAdapter implements BackendAdapter {
     };
   }
 
-  async executeStream(): Promise<never> {
+  async *executeStream(): IRChatStream {
     throw new Error('Streaming not supported in demo');
   }
 }
@@ -81,6 +83,11 @@ class DemoBackendAdapter implements BackendAdapter {
 // ============================================================================
 // Demo Runner
 // ============================================================================
+
+function textOf(response: AnthropicResponse): string {
+  const block = response.content[0];
+  return block?.type === 'text' ? block.text : 'N/A';
+}
 
 async function runDemo() {
   console.log('='.repeat(60));
@@ -166,12 +173,13 @@ async function runDemo() {
 
   const response1 = await bridge.chat({
     model: 'claude-3-opus-20240229',
+    max_tokens: 100,
     messages: [{ role: 'user', content: 'Hello, what can you help me with?' }],
   });
 
   console.log('\n[Response 1]');
-  console.log('Content:', response1.content?.[0]?.text || 'N/A');
-  console.log('Cache Hit:', response1.metadata?.custom?.cacheHit);
+  console.log('Content:', textOf(response1));
+  console.log('Backend calls so far:', backend.callCount);
   console.log('Usage:', response1.usage);
 
   // ========================================================================
@@ -184,12 +192,13 @@ async function runDemo() {
 
   const response2 = await bridge.chat({
     model: 'claude-3-opus-20240229',
+    max_tokens: 100,
     messages: [{ role: 'user', content: 'Hello, what can you help me with?' }],
   });
 
   console.log('\n[Response 2]');
-  console.log('Content:', response2.content?.[0]?.text || 'N/A');
-  console.log('Cache Hit:', response2.metadata?.custom?.cacheHit);
+  console.log('Content:', textOf(response2));
+  console.log('Backend calls so far:', backend.callCount);
   console.log('Usage:', response2.usage);
 
   // ========================================================================
@@ -202,12 +211,13 @@ async function runDemo() {
 
   const response3 = await bridge.chat({
     model: 'claude-3-opus-20240229',
+    max_tokens: 100,
     messages: [{ role: 'user', content: 'Tell me about the weather.' }],
   });
 
   console.log('\n[Response 3]');
-  console.log('Content:', response3.content?.[0]?.text || 'N/A');
-  console.log('Cache Hit:', response3.metadata?.custom?.cacheHit);
+  console.log('Content:', textOf(response3));
+  console.log('Backend calls so far:', backend.callCount);
   console.log('Usage:', response3.usage);
 
   // ========================================================================

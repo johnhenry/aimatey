@@ -67,7 +67,7 @@ async function specificErrorHandling() {
       console.log('  Suggestion: Check your internet connection');
     } else if (error instanceof ProviderError) {
       console.log('  Provider error:', error.message);
-      console.log('  Provider:', error.provider);
+      console.log('  Provider:', error.provenance?.backend);
     } else if (error instanceof AdapterError) {
       console.log('  Adapter error:', error.message);
       console.log('  Error code:', error.code);
@@ -81,25 +81,26 @@ function errorFactoryExample() {
   // Create errors from HTTP responses (useful for custom HTTP clients)
   const notFoundError = createErrorFromHttpResponse(
     404,
+    'Not Found',
     { error: { message: 'Model not found' } },
-    { provider: 'openai', endpoint: '/v1/chat/completions' }
+    { backend: 'openai-backend' }
   );
   console.log('  404 error:', notFoundError.constructor.name, '-', notFoundError.message);
 
   const rateLimitError = createErrorFromHttpResponse(
     429,
-    {
-      error: { message: 'Rate limit exceeded' },
-      retry_after: 30,
-    },
-    { provider: 'openai' }
+    'Too Many Requests',
+    { error: { message: 'Rate limit exceeded' } },
+    { backend: 'openai-backend' },
+    { 'retry-after': '30' }
   );
   console.log('  429 error:', rateLimitError.constructor.name, '-', rateLimitError.message);
 
   const serverError = createErrorFromHttpResponse(
     500,
+    'Internal Server Error',
     { error: { message: 'Internal server error' } },
-    { provider: 'anthropic' }
+    { backend: 'anthropic-backend' }
   );
   console.log('  500 error:', serverError.constructor.name, '-', serverError.message);
 }
@@ -107,21 +108,24 @@ function errorFactoryExample() {
 function errorCodeExample() {
   // Error codes provide machine-readable error classification
   console.log('  Available error codes:');
-  console.log('  - AUTHENTICATION_ERROR:', ErrorCode.AUTHENTICATION_ERROR);
-  console.log('  - RATE_LIMIT_ERROR:', ErrorCode.RATE_LIMIT_ERROR);
-  console.log('  - VALIDATION_ERROR:', ErrorCode.VALIDATION_ERROR);
+  console.log('  - INVALID_API_KEY:', ErrorCode.INVALID_API_KEY);
+  console.log('  - RATE_LIMIT_EXCEEDED:', ErrorCode.RATE_LIMIT_EXCEEDED);
+  console.log('  - INVALID_REQUEST:', ErrorCode.INVALID_REQUEST);
   console.log('  - PROVIDER_ERROR:', ErrorCode.PROVIDER_ERROR);
   console.log('  - NETWORK_ERROR:', ErrorCode.NETWORK_ERROR);
-  console.log('  - TIMEOUT_ERROR:', ErrorCode.TIMEOUT_ERROR);
+  console.log('  - PROVIDER_TIMEOUT:', ErrorCode.PROVIDER_TIMEOUT);
 
   // Use error codes in switch statements
-  const error = new RateLimitError('Too many requests', { retryAfter: 60 });
+  const error: AdapterError = new RateLimitError({
+    message: 'Too many requests',
+    rateLimitDetails: { retryAfter: 60 },
+  });
 
   switch (error.code) {
-    case ErrorCode.RATE_LIMIT_ERROR:
+    case ErrorCode.RATE_LIMIT_EXCEEDED:
       console.log('\n  Handling rate limit: wait and retry');
       break;
-    case ErrorCode.AUTHENTICATION_ERROR:
+    case ErrorCode.INVALID_API_KEY:
       console.log('\n  Handling auth error: check credentials');
       break;
     default:

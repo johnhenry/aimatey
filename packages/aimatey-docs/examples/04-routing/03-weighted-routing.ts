@@ -10,7 +10,7 @@
  *
  * Prerequisites:
  * - At least 2 API keys in web.env.local.mjs
- * - Router with custom weighted strategy
+ * - Router with a custom weighted strategy
  *
  * Run:
  *   npx tsx packages/aimatey-docs/examples/04-routing/03-weighted-routing.ts
@@ -20,11 +20,12 @@
  *   demonstrating proportional routing.
  */
 
-import { Router } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
+import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -41,7 +42,7 @@ async function main() {
   const keys = loadAPIKeys();
 
   // Build weighted backends
-  const backends: Array<{ adapter: any; weight: number; name: string }> = [];
+  const backends: Array<{ adapter: BackendAdapter; weight: number; name: string }> = [];
 
   if (keys.anthropic) {
     backends.push({
@@ -80,30 +81,19 @@ async function main() {
   });
   console.log('═'.repeat(60) + '\n');
 
-  // Create weighted router (simulated with custom logic)
-  // In production, this would use a proper weighted selection algorithm
+  // Create weighted router: a function picks the backend for each request
   const totalWeight = backends.reduce((sum, b) => sum + b.weight, 0);
-  const backendAdapters = backends.map(b => b.adapter);
 
-  const router = new Router(new OpenAIFrontendAdapter(), {
-    backends: backendAdapters,
-    strategy: 'random', // Closest to weighted without custom strategy
+  const router = new Router({
+    routingStrategy: 'custom',
+    customRouter: async () => {
+      let pick = Math.random() * totalWeight;
+      return backends.find(b => (pick -= b.weight) < 0)?.name ?? null;
+    },
   });
+  backends.forEach(b => router.register(b.name, b.adapter));
 
-  // Track actual distribution
-  const usage = new Map<string, number>();
-  backends.forEach(b => usage.set(b.name, 0));
-
-  router.on('backend:selected', (event: any) => {
-    const backend = event.backend || 'unknown';
-    // Match backend name from adapter class
-    for (const b of backends) {
-      if (backend.includes(b.name) || b.adapter.constructor.name.includes(backend)) {
-        usage.set(b.name, (usage.get(b.name) || 0) + 1);
-        break;
-      }
-    }
-  });
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
   // Make many requests to see distribution
   const numRequests = 50;
@@ -111,7 +101,7 @@ async function main() {
 
   for (let i = 1; i <= numRequests; i++) {
     try {
-      await router.chat({
+      await bridge.chat({
         model: 'gpt-3.5-turbo',
         messages: [{ role: 'user', content: `Request ${i}` }],
         max_tokens: 10
@@ -129,7 +119,8 @@ async function main() {
   console.log('Actual Distribution');
   console.log('═'.repeat(60) + '\n');
 
-  usage.forEach((count, name) => {
+  // The router counts the requests of each backend
+  Object.entries(router.getStats().backendStats).forEach(([name, { totalRequests: count }]) => {
     const percentage = ((count / numRequests) * 100).toFixed(1);
     const expected = backends.find(b => b.name === name)?.weight || 0;
     const bar = '█'.repeat(Math.floor(count / 2));

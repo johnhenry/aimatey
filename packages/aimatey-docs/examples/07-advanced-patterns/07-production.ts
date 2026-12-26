@@ -50,34 +50,22 @@ function main() {
 
   console.log(`
 // Production-grade router with multiple backends
-const router = new Router(new OpenAIFrontendAdapter(), {
-  backends: [
-    // Primary: Anthropic (most reliable for your use case)
-    new AnthropicBackendAdapter({
-      apiKey: process.env.ANTHROPIC_API_KEY,
-      timeout: 30000,
-      maxRetries: 3,
-    }),
+const router = new Router({
+  defaultBackend: 'anthropic',
+  fallbackStrategy: 'sequential',
+  healthCheckInterval: 60000, // Check every minute
+  enableCircuitBreaker: true,
+  circuitBreakerThreshold: 5, // Leave a backend out after 5 failures
+  circuitBreakerTimeout: 60000, // Try it again after 1 minute
+})
+  // Primary: Anthropic (most reliable for your use case)
+  .register('anthropic', new AnthropicBackendAdapter({ apiKey: process.env.ANTHROPIC_API_KEY }))
+  // Secondary: OpenAI (fallback)
+  .register('openai', new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY }))
+  // Tertiary: Local model (disaster recovery)
+  .register('ollama', new OllamaBackendAdapter({ baseURL: 'http://localhost:11434' }));
 
-    // Secondary: OpenAI (fallback)
-    new OpenAIBackendAdapter({
-      apiKey: process.env.OPENAI_API_KEY,
-      timeout: 30000,
-    }),
-
-    // Tertiary: Local model (disaster recovery)
-    new OllamaBackendAdapter({
-      baseUrl: 'http://localhost:11434',
-    }),
-  ],
-  strategy: 'priority',
-  fallbackOnError: true,
-  healthCheck: {
-    enabled: true,
-    interval: 60000, // Check every minute
-    timeout: 5000,
-  },
-});
+const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 `);
 
   console.log('═'.repeat(60));
@@ -85,79 +73,53 @@ const router = new Router(new OpenAIFrontendAdapter(), {
   console.log('═'.repeat(60) + '\n');
 
   console.log(`
-// Production middleware stack
-const bridge = new Bridge(
-  new OpenAIFrontendAdapter(),
-  new AnthropicBackendAdapter({ apiKey })
-);
+// Production middleware stack, for the bridge of pattern 1
 
 // 1. Logging (outermost - sees everything)
 bridge.use(
   createLoggingMiddleware({
-    level: process.env.LOG_LEVEL || 'info',
-    destination: 'file', // or winston/pino
-    redactFields: ['apiKey', 'authorization'],
-    includeTimestamps: true,
+    level: 'info',
+    sanitize: true, // Replace API keys and tokens with [REDACTED] (the default)
+    logger, // An object with debug, info, warn and error, such as pino
   })
 );
 
 // 2. Metrics collection
 bridge.use(
-  createMetricsMiddleware({
-    provider: 'prometheus', // or datadog, newrelic
-    endpoint: process.env.METRICS_ENDPOINT,
+  createTelemetryMiddleware({
+    sink: metricsSink, // Your TelemetrySink, for example for Prometheus
   })
 );
 
-// 3. Rate limiting
-bridge.use(
-  createRateLimitMiddleware({
-    maxRequests: 100,
-    windowMs: 60000, // per minute
-    strategy: 'sliding-window',
-  })
-);
-
-// 4. Retry with backoff
+// 3. Retry with backoff
 bridge.use(
   createRetryMiddleware({
     maxAttempts: 3,
     initialDelay: 1000,
     maxDelay: 10000,
     backoffMultiplier: 2,
-    jitter: true, // Add randomness
+    useJitter: true, // Add randomness (the default)
   })
 );
 
-// 5. Caching
+// 4. Caching. Pass the user with each request: bridge.chat(request, { principal: userId })
 bridge.use(
   createCachingMiddleware({
-    storage: 'redis', // or memcached
-    ttl: 3600,
-    maxSize: 10000,
-    connectionString: process.env.REDIS_URL,
+    storage: redisStorage, // Your CacheStorage, for example for Redis
+    ttl: 60 * 60 * 1000, // 1 hour, in milliseconds
   })
 );
 
-// 6. Cost tracking
+// 5. Cost tracking
 bridge.use(
   createCostTrackingMiddleware({
-    budgetLimit: parseFloat(process.env.DAILY_BUDGET),
-    alertThreshold: 0.9, // Alert at 90%
-    onBudgetExceeded: async () => {
-      await sendAlert('Budget exceeded!');
-    },
+    dailyThreshold: Number(process.env.DAILY_BUDGET), // In USD
+    onThresholdExceeded: (cost, threshold) => sendAlert(\`More than $\${threshold} today\`),
   })
 );
 
-// 7. Circuit breaker
-bridge.use(
-  createCircuitBreakerMiddleware({
-    threshold: 5, // Open after 5 failures
-    timeout: 60000, // Try again after 1 minute
-    resetTimeout: 30000,
-  })
-);
+// Rate limits belong to the HTTP server: the \`rateLimit\` option of @johnhenry/aimatey-http.
+// The circuit breaker belongs to the router: see pattern 1.
 `);
 
   console.log('═'.repeat(60));
