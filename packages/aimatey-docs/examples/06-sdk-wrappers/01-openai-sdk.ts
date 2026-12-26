@@ -21,10 +21,7 @@
  */
 
 import { OpenAI } from '@johnhenry/aimatey-wrapper/openai';
-import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
-import { createLoggingMiddleware } from '@johnhenry/aimatey-middleware';
 import { requireAPIKey } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -41,26 +38,10 @@ async function main() {
   try {
     const anthropicKey = requireAPIKey('anthropic');
 
-    // Create bridge with Anthropic backend
-    const bridge = new Bridge(
-      new OpenAIFrontendAdapter(),
-      new AnthropicBackendAdapter({ apiKey: anthropicKey })
-    );
-
-    // Add middleware (works same as before)
-    bridge.use(
-      createLoggingMiddleware({
-        level: 'info',
-        logRequests: false,
-        logResponses: false,
-      })
-    );
-
     // Create OpenAI SDK-compatible client
-    // Existing OpenAI SDK code works without changes!
-    const client = new OpenAI({
-      bridge, // Magic: routes through aimatey
-      apiKey: 'unused', // Not needed - bridge handles auth
+    // Code that takes an OpenAI SDK client works with it
+    const client = OpenAI({
+      backend: new AnthropicBackendAdapter({ apiKey: anthropicKey }),
     });
 
     console.log('\n💡 Using OpenAI SDK syntax with Anthropic backend\n');
@@ -182,8 +163,8 @@ async function main() {
     console.log('🎯 Migration Path:');
     console.log('   1. Replace: import { OpenAI } from "openai"');
     console.log('      With: import { OpenAI } from "@johnhenry/aimatey-wrapper/openai"');
-    console.log('   2. Create bridge with your preferred backend');
-    console.log('   3. Pass bridge to OpenAI constructor');
+    console.log('   2. Replace: new OpenAI({ apiKey }) with: OpenAI({ backend })');
+    console.log('   3. Pass your preferred backend adapter');
     console.log('   4. All existing code works unchanged!\n');
 
     console.log('⚙️  What Works:');

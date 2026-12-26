@@ -10,23 +10,17 @@ import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 
 async function main() {
-  // Create backends array
-  const backends = [
-    // Primary backend (might fail)
-    new AnthropicBackendAdapter({
+  // Create router and register the backends under a name
+  const router = new Router({
+    defaultBackend: 'anthropic', // Try this one first
+    fallbackStrategy: 'sequential', // Then the others, in order, on failure
+  })
+    .register('anthropic', new AnthropicBackendAdapter({
       apiKey: 'invalid-key', // Will fail
-    }),
-    // Fallback backend
-    new OpenAIBackendAdapter({
+    }))
+    .register('openai', new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY || 'sk-...',
-    }),
-  ];
-
-  // Create router with backends array as first argument
-  const router = new Router(backends, {
-    strategy: 'priority', // Try first backend first
-    fallbackStrategy: 'next', // Fall back to next on failure
-  });
+    }));
 
   // Create bridge with router backend and frontend adapter
   const bridge = new Bridge(

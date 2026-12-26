@@ -5,24 +5,15 @@
  */
 
 import { OpenAI } from '@johnhenry/aimatey-wrapper/openai';
-import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 
 async function main() {
-  // Create bridge with Anthropic backend
-  const bridge = new Bridge(
-    new OpenAIFrontendAdapter(),
-    new AnthropicBackendAdapter({
-      apiKey: process.env.ANTHROPIC_API_KEY || 'sk-ant-...',
-    })
-  );
-
   // Create OpenAI SDK-compatible client
-  // This looks like OpenAI SDK but uses your bridge!
-  const client = new OpenAI({
-    bridge,
-    apiKey: 'unused', // Not needed, bridge handles auth
+  // This looks like OpenAI SDK but uses the Anthropic backend!
+  const client = OpenAI({
+    backend: new AnthropicBackendAdapter({
+      apiKey: process.env.ANTHROPIC_API_KEY || 'sk-ant-...',
+    }),
   });
 
   console.log('Using OpenAI SDK API with Anthropic backend...\n');

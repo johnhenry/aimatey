@@ -306,7 +306,7 @@ npm pack --dry-run --workspace=ai.matey.backend
 
 7. **Meta packages last**:
    - `ai.matey.cli`
-   - `aimatey` (umbrella package)
+   - `ai.matey` (umbrella package)
 
 ## Status: READY FOR PUBLISH ✅
 

@@ -11,24 +11,20 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
 
 async function main() {
-  // Create backends array
-  const backends = [
-    new AnthropicBackendAdapter({
+  // Create router and register the backends under a name
+  const router = new Router({
+    routingStrategy: 'round-robin', // Cycle through backends
+    fallbackStrategy: 'sequential', // Try the next backend on failure
+  })
+    .register('anthropic', new AnthropicBackendAdapter({
       apiKey: process.env.ANTHROPIC_API_KEY || 'sk-ant-...',
-    }),
-    new OpenAIBackendAdapter({
+    }))
+    .register('openai', new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY || 'sk-...',
-    }),
-    new GeminiBackendAdapter({
+    }))
+    .register('gemini', new GeminiBackendAdapter({
       apiKey: process.env.GEMINI_API_KEY || 'AIza...',
-    }),
-  ];
-
-  // Create router with backends array as first argument
-  const router = new Router(backends, {
-    strategy: 'round-robin', // Cycle through backends
-    fallbackStrategy: 'next', // Try next backend on failure
-  });
+    }));
 
   // Create bridge with router backend and frontend adapter
   const bridge = new Bridge(

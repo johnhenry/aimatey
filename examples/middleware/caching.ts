@@ -27,8 +27,7 @@ async function main() {
     createCachingMiddleware({
       storage: new InMemoryCacheStorage(),
       unidentified: 'share',
-      ttl: 3600, // 1 hour
-      shouldCache: (request) => !request.stream, // Don't cache streaming requests
+      ttl: 60 * 60 * 1000, // 1 hour, in milliseconds
     })
   );
 

@@ -79,7 +79,7 @@ bridge.use(
     level: 'info',           // Log level: 'debug', 'info', 'warn', 'error'
     logRequests: true,       // Log outgoing requests
     logResponses: true,      // Log incoming responses
-    redactFields: ['apiKey'] // Don't log sensitive data
+    sanitize: true           // Replace API keys and tokens (the default)
   })
 );
 
@@ -114,9 +114,9 @@ bridge.use(createLoggingMiddleware({ level: 'info' }));
 // Add caching
 bridge.use(
   createCachingMiddleware({
-    ttl: 3600,        // Cache for 1 hour (in seconds)
-    maxSize: 1000,    // Max 1000 cached items
-    storage: 'memory' // or 'redis', 'file'
+    ttl: 60 * 60 * 1000,    // Cache for 1 hour (in milliseconds)
+    maxSize: 1000,         // Max 1000 cached items
+    unidentified: 'share'  // One user. A server passes `{ principal }` per request instead
   })
 );
 
@@ -157,7 +157,7 @@ import {
 } from '@johnhenry/aimatey-middleware';
 
 bridge.use(createLoggingMiddleware({ level: 'info' }));
-bridge.use(createCachingMiddleware({ ttl: 3600 }));
+bridge.use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }));
 
 // Add retry logic
 bridge.use(
@@ -196,14 +196,14 @@ Middleware is executed in the order you add it. The **first middleware added run
 
 ```typescript
 // ❌ Wrong order
-bridge.use(createCachingMiddleware({ ttl: 3600 }));  // Runs 1st (cache hits skip logging)
+bridge.use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }));  // Runs 1st (cache hits skip logging)
 bridge.use(createRetryMiddleware({ maxAttempts: 3 })); // Runs 2nd
 bridge.use(createLoggingMiddleware({ level: 'info' })); // Runs 3rd
 
 // ✅ Correct order
 bridge.use(createLoggingMiddleware({ level: 'info' })); // Runs 1st (logs everything)
 bridge.use(createRetryMiddleware({ maxAttempts: 3 }));  // Runs 2nd (retries if needed)
-bridge.use(createCachingMiddleware({ ttl: 3600 }));     // Runs 3rd (caches successful responses)
+bridge.use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }));     // Runs 3rd (caches successful responses)
 ```
 
 **Best practice:** Logging first, then retry, then caching.
@@ -236,8 +236,7 @@ bridge.use(
   createLoggingMiddleware({
     level: 'info',
     logRequests: true,
-    logResponses: true,
-    redactFields: ['apiKey', 'authorization']
+    logResponses: true
   })
 );
 
@@ -252,9 +251,9 @@ bridge.use(
 
 bridge.use(
   createCachingMiddleware({
-    ttl: 3600,
+    ttl: 60 * 60 * 1000,
     maxSize: 1000,
-    storage: 'memory'
+    unidentified: 'share'
   })
 );
 
@@ -283,10 +282,9 @@ import { createCostTrackingMiddleware } from '@johnhenry/aimatey-middleware';
 
 bridge.use(
   createCostTrackingMiddleware({
-    budgetLimit: 100,     // Alert when cost exceeds $100
-    alertThreshold: 0.9,  // Alert at 90% of budget
-    onBudgetExceeded: () => {
-      console.error('Budget exceeded!');
+    dailyThreshold: 100,  // Alert when a day costs more than $100
+    onThresholdExceeded: (cost, threshold) => {
+      console.error(`More than $${threshold} today!`);
       // Send alert email, Slack message, etc.
     }
   })
@@ -491,8 +489,7 @@ function createProductionBridge(apiKey) {
 
   // Middleware stack
   bridge.use(createLoggingMiddleware({
-    level: process.env.LOG_LEVEL || 'info',
-    redactFields: ['apiKey', 'authorization']
+    level: process.env.LOG_LEVEL || 'info'
   }));
 
   bridge.use(createRetryMiddleware({
@@ -502,14 +499,14 @@ function createProductionBridge(apiKey) {
   }));
 
   bridge.use(createCachingMiddleware({
-    ttl: 3600,
+    ttl: 60 * 60 * 1000,
     maxSize: 1000
   }));
 
   bridge.use(createCostTrackingMiddleware({
-    budgetLimit: 100,
-    onBudgetExceeded: () => {
-      console.error('⚠️  Budget exceeded!');
+    dailyThreshold: 100,
+    onThresholdExceeded: () => {
+      console.error('⚠️  Daily threshold exceeded!');
     }
   }));
 

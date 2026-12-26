@@ -81,8 +81,9 @@ async function main() {
     console.log('💾 Layer 3: Caching Middleware');
     bridge.use(
       createCachingMiddleware({
-        ttl: 60,    // 1 minute cache
+        ttl: 60_000, // 1 minute cache, in milliseconds
         maxSize: 100,
+        // A key of your own is the same for all users. On a server, put the user into it.
         keyGenerator: (request) => {
           return JSON.stringify({
             model: request.parameters?.model,

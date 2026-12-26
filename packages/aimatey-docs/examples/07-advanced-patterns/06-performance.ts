@@ -20,7 +20,7 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, type OpenAIRequest } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
 import { requireAPIKey } from '../_shared/env-loader.js';
@@ -70,7 +70,7 @@ async function main() {
       new AnthropicBackendAdapter({ apiKey: anthropicKey })
     );
 
-    const testQuery = {
+    const testQuery: OpenAIRequest = {
       model: 'gpt-3.5-turbo',
       messages: [{ role: 'user', content: 'What is 2+2?' }],
       max_tokens: 20,
@@ -98,7 +98,9 @@ async function main() {
 
     bridge2.use(
       createCachingMiddleware({
-        ttl: 3600, // 1 hour
+        ttl: 60 * 60 * 1000, // 1 hour, in milliseconds
+        // One user, one shared cache. A server passes `{ principal }` per request instead.
+        unidentified: 'share',
         maxSize: 100,
       })
     );

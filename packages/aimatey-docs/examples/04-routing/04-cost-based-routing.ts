@@ -20,12 +20,13 @@
  *   and budget monitoring.
  */
 
-import { Router } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
 import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';
+import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -50,7 +51,7 @@ async function main() {
   const keys = loadAPIKeys();
 
   // Build backends sorted by cost (cheapest first)
-  const backends: Array<{ adapter: any; name: string; cost: typeof PROVIDER_COSTS.Groq }> = [];
+  const backends: Array<{ adapter: BackendAdapter; name: string; cost: typeof PROVIDER_COSTS.Groq }> = [];
 
   if (keys.groq) {
     backends.push({
@@ -97,11 +98,13 @@ async function main() {
   console.log('═'.repeat(60) + '\n');
 
   // Create router with priority to cheapest
-  const router = new Router(new OpenAIFrontendAdapter(), {
-    backends: backends.map(b => b.adapter),
-    strategy: 'priority', // Try in order (cheapest first)
-    fallbackOnError: true,
+  const router = new Router({
+    defaultBackend: backends[0]!.name, // The cheapest
+    fallbackStrategy: 'sequential', // Then the others, in the order of their registration
   });
+  backends.forEach(b => router.register(b.name, b.adapter));
+
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
   // Cost tracking
   let totalCost = 0;
@@ -114,7 +117,7 @@ async function main() {
   console.log('─'.repeat(60) + '\n');
 
   try {
-    const response1 = await router.chat({
+    const response1 = await bridge.chat({
       model: 'gpt-3.5-turbo',
       messages: [{ role: 'user', content: 'What is 2 + 2?' }],
       max_tokens: 20
@@ -141,7 +144,7 @@ async function main() {
 
   for (let i = 1; i <= 10; i++) {
     try {
-      const response = await router.chat({
+      const response = await bridge.chat({
         model: 'gpt-3.5-turbo',
         messages: [{ role: 'user', content: `Request ${i}: Quick math ${i}×3 = ?` }],
         max_tokens: 15

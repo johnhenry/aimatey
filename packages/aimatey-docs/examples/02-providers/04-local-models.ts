@@ -50,7 +50,7 @@ async function main() {
       new OpenAIFrontendAdapter(),
       new OllamaBackendAdapter({
         baseURL: 'http://localhost:11434', // Default Ollama port
-        model: 'llama3.2', // or llama3, mistral, etc.
+        defaultModel: 'llama3.2', // or llama3, mistral, etc.
       })
     );
 
@@ -126,22 +126,19 @@ async function main() {
   if (keys.anthropic) {
     try {
       // Create router that tries local first, falls back to cloud
-      const backends = [
+      const router = new Router({
+        defaultBackend: 'ollama', // Try this one first
+        fallbackStrategy: 'sequential',
+      })
         // Primary: Local Ollama (fast, private, free)
-        new OllamaBackendAdapter({
+        .register('ollama', new OllamaBackendAdapter({
           baseURL: 'http://localhost:11434',
-          model: 'llama3.2',
-        }),
+          defaultModel: 'llama3.2', // The router sends this one instead of an unknown model
+        }))
         // Fallback: Anthropic cloud (reliable, but costs money)
-        new AnthropicBackendAdapter({
+        .register('anthropic', new AnthropicBackendAdapter({
           apiKey: keys.anthropic,
-        }),
-      ];
-
-      const router = new Router(backends, {
-        strategy: 'priority', // Try in order
-        fallbackOnError: true,
-      });
+        }));
 
       const hybridBridge = new Bridge(
         new OpenAIFrontendAdapter(),

@@ -21,7 +21,7 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, type OpenAIRequest } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
 import { requireAPIKey } from '../_shared/env-loader.js';
@@ -51,13 +51,14 @@ async function main() {
 
     bridge.use(
       createCachingMiddleware({
-        ttl: 3600,                    // Cache for 1 hour (in seconds)
+        ttl: 60 * 60 * 1000,          // Cache for 1 hour (in milliseconds)
         maxSize: 100,                 // Store up to 100 responses
+        // A key of your own is the same for all users. On a server, put the user into it.
         keyGenerator: (request) => {   // Custom cache key generation
           return JSON.stringify({
-            model: request.parameters.model,
-            messages: request.parameters.messages,
-            temperature: request.parameters.temperature,
+            model: request.parameters?.model,
+            messages: request.messages,
+            temperature: request.parameters?.temperature,
           });
         },
       })
@@ -68,7 +69,7 @@ async function main() {
     console.log('  - Max size: 100 responses');
     console.log('  - Key: model + messages + temperature\n');
 
-    const testRequest = {
+    const testRequest: OpenAIRequest = {
       model: 'gpt-4',
       messages: [
         {
@@ -148,10 +149,10 @@ async function main() {
 
     console.log('🔧 Advanced Configuration Options:');
     console.log('   • storage: in-memory, Redis, or custom');
-    console.log('   • ttl: per-request or global TTL');
+    console.log('   • ttl: how long an answer is kept, in milliseconds');
     console.log('   • keyGenerator: custom cache key logic');
     console.log('   • maxSize: maximum cache entries');
-    console.log('   • invalidation: manual or automatic cache clearing\n');
+    console.log('   • scopeKey, unidentified: who shares a cached answer\n');
 
     console.log('⚠️  Cache Considerations:');
     console.log('   • Only cache deterministic requests (temperature=0)');

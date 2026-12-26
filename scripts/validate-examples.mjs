@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Check that everything the examples import from the aimatey packages exists.
+ * Type check the examples against the BUILT packages (`npm run build` first), so
+ * it sees what a user of the packages sees: subpaths, names, options and types.
  *
- * Uses the TypeScript compiler on the BUILT packages (`npm run build` first), so
- * it sees what a user of the packages sees: subpaths, names and types. It does not
- * type check the examples otherwise, and it leaves other packages alone, because
- * many of them are not installed here.
+ * TypeScript examples are checked in full. In JavaScript examples only the
+ * imports are checked. Third-party packages that are not installed here are left
+ * alone; the aimatey packages, also under an old or unscoped name, are not.
  */
 
 import { readdirSync } from 'node:fs';
@@ -14,15 +14,21 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DIRECTORIES = ['examples', 'packages/aimatey-docs/examples'];
+const DIRECTORIES =
+  process.argv.length > 2 ? process.argv.slice(2) : ['examples', 'packages/aimatey-docs/examples'];
 const SOURCE = /\.(ts|tsx|mts|js|jsx|mjs)$/;
 
-/** Errors about an import that does not exist, and none about the rest of the code. */
+/** Our packages, under their present names and under names that never worked or are gone. */
+const OURS = /^(@johnhenry\/|aimatey\b|ai[.-]matey\b|\.)/;
+
+/** Errors about a module that is not there. */
 const MISSING_MODULE = new Set([
   2307, // Cannot find module
   2792, // Cannot find module, with a hint about moduleResolution
+  2882, // Cannot find module or type declarations for `import 'x'`
   7016, // No declaration file for the module
 ]);
+/** Errors about a name that a module does not have. */
 const MISSING_NAME = new Set([
   1192, // No default export
   2305, // No exported member
@@ -33,6 +39,8 @@ const MISSING_NAME = new Set([
   2694, // Namespace has no exported member (`import('x').Y` as a type)
   2724, // No exported member, with a similar name
 ]);
+/** Property does not exist, also with a similar name: a wrong name from `await import()`. */
+const MISSING_PROPERTY = new Set([2339, 2551]);
 
 /** The import, export or `import()` around a position. */
 function specifierAt(file, position) {
@@ -54,6 +62,24 @@ function specifierAt(file, position) {
   return found;
 }
 
+/** Whether to report an error. */
+function counts(file, { code, start }, text) {
+  if (MISSING_MODULE.has(code)) {
+    return OURS.test(specifierAt(file, start) ?? '');
+  }
+  // `Bun` is a global of the runtime, and its types are not installed here.
+  if (code === 2868 && text.includes("'Bun'")) {
+    return false;
+  }
+  if (!/\.(js|jsx|mjs)$/.test(file.fileName)) {
+    return true;
+  }
+  return (
+    (MISSING_NAME.has(code) && OURS.test(specifierAt(file, start) ?? '')) ||
+    (MISSING_PROPERTY.has(code) && text.includes('typeof import('))
+  );
+}
+
 const files = DIRECTORIES.flatMap((directory) =>
   readdirSync(join(ROOT, directory), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && SOURCE.test(entry.name))
@@ -70,26 +96,50 @@ const program = ts.createProgram(files, {
   allowJs: true,
   checkJs: true,
   noEmit: true,
+  noUncheckedSideEffectImports: true,
   skipLibCheck: true,
-  types: [],
+  strict: true,
+  types: ['node'],
 });
+
+const checker = program.getTypeChecker();
+
+/**
+ * Default imports of aimatey packages that do not exist. TypeScript allows them,
+ * because it takes the packages for CommonJS, but they fail in an ES module.
+ */
+function missingDefaults(file) {
+  return file.statements.filter(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      statement.importClause?.name &&
+      statement.moduleSpecifier.text.startsWith('@johnhenry/') &&
+      checker.getSymbolAtLocation(statement.moduleSpecifier)?.exports?.has('default') === false
+  );
+}
 
 const problems = [];
 let imports = 0;
 for (const path of files) {
   const file = program.getSourceFile(path);
   imports += file.imports?.filter(({ text }) => text.startsWith('@johnhenry/')).length ?? 0;
-  for (const { code, start, messageText } of program.getSemanticDiagnostics(file)) {
-    if (!MISSING_MODULE.has(code) && !MISSING_NAME.has(code)) {
+  const report = (position, text) => {
+    const { line } = file.getLineAndCharacterOfPosition(position);
+    problems.push(`${relative(ROOT, path)}:${line + 1}: ${text.replaceAll(`${ROOT}/`, '')}`);
+  };
+  for (const statement of missingDefaults(file)) {
+    report(statement.getStart(), `${statement.moduleSpecifier.text} has no default export.`);
+  }
+  const found = [
+    ...program.getSyntacticDiagnostics(file).map((diagnostic) => [diagnostic, true]),
+    ...program.getSemanticDiagnostics(file).map((diagnostic) => [diagnostic, false]),
+  ];
+  for (const [diagnostic, always] of found) {
+    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
+    if (!always && !counts(file, diagnostic, message)) {
       continue;
     }
-    const specifier = specifierAt(file, start) ?? '';
-    if (!specifier.startsWith('@johnhenry/') && !specifier.startsWith('.')) {
-      continue;
-    }
-    const { line } = file.getLineAndCharacterOfPosition(start);
-    const text = ts.flattenDiagnosticMessageText(messageText, ' ').replaceAll(`${ROOT}/`, '');
-    problems.push(`${relative(ROOT, path)}:${line + 1}: ${text}`);
+    report(diagnostic.start, message);
   }
 }
 
@@ -101,4 +151,4 @@ if (problems.length > 0) {
   console.error(`\n${problems.length} problem(s). Are the packages built? (npm run build)`);
   process.exit(1);
 }
-console.log(`${files.length} examples, ${imports} imports of aimatey packages: all exist.`);
+console.log(`${files.length} examples, ${imports} imports of aimatey packages: no type errors.`);

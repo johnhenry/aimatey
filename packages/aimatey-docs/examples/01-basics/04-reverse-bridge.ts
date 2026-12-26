@@ -23,7 +23,7 @@ import { Bridge } from '@johnhenry/aimatey-core';
 import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { requireAPIKey } from '../_shared/env-loader.js';
-import { displayExampleInfo, displayResponse, displayError } from '../_shared/helpers.js';
+import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
 async function main() {
   displayExampleInfo(
@@ -60,10 +60,10 @@ async function main() {
     console.log('📝 Making request in Anthropic format...\n');
 
     // Make a request using Anthropic's API format
-    // Notice the Anthropic-specific fields like max_tokens (not max_tokens)
+    // Notice the Anthropic-specific fields like max_tokens (required there)
     const response = await bridge.chat({
       model: 'claude-3-5-sonnet-20241022', // Will be mapped to a GPT model
-      max_tokens: 150, // Anthropic uses max_tokens, not max_tokens
+      max_tokens: 150, // Anthropic requires max_tokens
       messages: [
         {
           role: 'user',
@@ -73,7 +73,11 @@ async function main() {
       temperature: 0.7,
     });
 
-    displayResponse(response, 'OpenAI Response (via Anthropic format)');
+    // The response is in Anthropic's format too
+    const block = response.content[0];
+    console.log('📝 OpenAI Response (via Anthropic format):');
+    console.log(block?.type === 'text' ? block.text : block);
+    console.log(`📊 Usage: ${response.usage.input_tokens} + ${response.usage.output_tokens} tokens\n`);
 
     console.log('✅ Success!');
     console.log('   You just used Anthropic\'s API format to call OpenAI!\n');

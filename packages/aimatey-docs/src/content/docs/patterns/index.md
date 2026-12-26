@@ -475,8 +475,8 @@ const bridge = new Bridge(
 // Build middleware stack (order matters!)
 bridge.use(createLoggingMiddleware({ level: 'info' }));
 bridge.use(createRetryMiddleware({ maxAttempts: 3 }));
-bridge.use(createCachingMiddleware({ ttl: 3600 }));
-bridge.use(createCostTrackingMiddleware({ budgetLimit: 100 }));
+bridge.use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }));
+bridge.use(createCostTrackingMiddleware({ dailyThreshold: 100 }));
 ```
 
 ### When to Use

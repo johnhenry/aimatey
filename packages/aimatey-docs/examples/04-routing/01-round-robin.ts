@@ -20,13 +20,14 @@
  *   with statistics showing balanced usage.
  */
 
-import { Router } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
+import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
-import { displayExampleInfo, displayError } from '../_shared/helpers.js';
+import { displayExampleInfo, displayError, extractText } from '../_shared/helpers.js';
 
 async function main() {
   displayExampleInfo(
@@ -41,20 +42,20 @@ async function main() {
   const keys = loadAPIKeys();
 
   // Build available backends
-  const backends: any[] = [];
+  const backends: Array<{ name: string; adapter: BackendAdapter }> = [];
 
   if (keys.anthropic) {
-    backends.push(new AnthropicBackendAdapter({ apiKey: keys.anthropic }));
+    backends.push({ name: 'anthropic', adapter: new AnthropicBackendAdapter({ apiKey: keys.anthropic }) });
     console.log('✓ Anthropic backend added');
   }
 
   if (keys.openai) {
-    backends.push(new OpenAIBackendAdapter({ apiKey: keys.openai }));
+    backends.push({ name: 'openai', adapter: new OpenAIBackendAdapter({ apiKey: keys.openai }) });
     console.log('✓ OpenAI backend added');
   }
 
   if (keys.gemini) {
-    backends.push(new GeminiBackendAdapter({ apiKey: keys.gemini }));
+    backends.push({ name: 'gemini', adapter: new GeminiBackendAdapter({ apiKey: keys.gemini }) });
     console.log('✓ Google Gemini backend added');
   }
 
@@ -67,23 +68,17 @@ async function main() {
   console.log(`\n✓ ${backends.length} backends configured\n`);
 
   // Create router with round-robin strategy
-  const router = new Router(new OpenAIFrontendAdapter(), {
-    backends,
-    strategy: 'round-robin', // Cycle through backends in order
-    fallbackOnError: true, // Skip failed backends
+  const router = new Router({
+    routingStrategy: 'round-robin', // Cycle through backends in order
+    fallbackStrategy: 'sequential', // Try the others when one fails
   });
+  backends.forEach(({ name, adapter }) => router.register(name, adapter));
+
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
   console.log('═'.repeat(60));
   console.log('Round-Robin Strategy: Rotating through backends');
   console.log('═'.repeat(60) + '\n');
-
-  // Track backend selection
-  const backendUsage = new Map<string, number>();
-
-  router.on('backend:selected', (event: any) => {
-    const backend = event.backend || 'unknown';
-    backendUsage.set(backend, (backendUsage.get(backend) || 0) + 1);
-  });
 
   // Make multiple requests
   const numRequests = Math.max(6, backends.length * 2);
@@ -94,7 +89,7 @@ async function main() {
     try {
       console.log(`Request ${i}:`);
 
-      const response = await router.chat({
+      const response = await bridge.chat({
         model: 'gpt-3.5-turbo',
         messages: [
           {
@@ -105,7 +100,7 @@ async function main() {
         max_tokens: 50
       });
 
-      const content = response.choices[0].message.content || '';
+      const content = extractText(response);
       console.log(`  Response: ${content.substring(0, 60)}${content.length > 60 ? '...' : ''}\n`);
     } catch (error) {
       console.log(`  ✗ Failed\n`);
@@ -117,7 +112,13 @@ async function main() {
   console.log('Backend Usage Statistics');
   console.log('═'.repeat(60) + '\n');
 
-  if (backendUsage.size > 0) {
+  // The router counts the requests of each backend
+  const stats = router.getStats();
+  const backendUsage = new Map(
+    Object.entries(stats.backendStats).map(([name, s]) => [name, s.successfulRequests])
+  );
+
+  if (stats.successfulRequests > 0) {
     console.log('Distribution:');
     console.log('─'.repeat(60));
     backendUsage.forEach((count, backend) => {
@@ -137,7 +138,6 @@ async function main() {
   }
 
   // Get detailed router stats
-  const stats = router.getStats();
   console.log('Detailed Router Stats:');
   console.log('─'.repeat(60));
   console.log(JSON.stringify(stats, null, 2));
@@ -157,10 +157,10 @@ async function main() {
   console.log('   • A/B testing with equal distribution\n');
 
   console.log('⚙️  Configuration Options:');
-  console.log('   • strategy: "round-robin"');
-  console.log('   • fallbackOnError: Skip failed backends');
-  console.log('   • healthCheck: Monitor backend health');
-  console.log('   • weights: Add weight to certain backends\n');
+  console.log('   • routingStrategy: "round-robin"');
+  console.log('   • fallbackStrategy: Try the others when one fails');
+  console.log('   • healthCheckInterval: Monitor backend health');
+  console.log('   • customRouter: Weights or any other rule (see 03 and 05)\n');
 }
 
 main().catch(error => {
