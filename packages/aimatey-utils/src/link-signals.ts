@@ -9,9 +9,9 @@ export interface LinkedSignal {
   /** Aborted when one of the sources is, with its reason, or by {@link LinkedSignal.abort}. */
   readonly signal: AbortSignal;
   /** Abort `signal` without a source. */
-  abort(reason?: unknown): void;
+  readonly abort: (reason?: unknown) => void;
   /** Remove the listeners from the sources. Call it when the work has ended. */
-  release(): void;
+  readonly release: () => void;
 }
 
 /**
