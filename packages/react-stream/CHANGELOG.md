@@ -1,5 +1,13 @@
 # @johnhenry/aimatey-react-stream
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-react-core@0.1.14
+
 ## 0.1.12
 
 ### Patch Changes

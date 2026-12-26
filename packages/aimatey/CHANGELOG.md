@@ -1,5 +1,11 @@
 # @johnhenry/aimatey
 
+## 0.1.2
+
+### Patch Changes
+
+- d950930: Comments in the source and the types use the full package names (`@johnhenry/aimatey-core`, not `aimatey-core`).
+
 ## 0.1.1
 
 ### Patch Changes

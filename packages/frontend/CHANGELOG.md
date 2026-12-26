@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-frontend
 
+## 0.7.2
+
+### Patch Changes
+
+- 99f1b4f: A stream of `MistralFrontendAdapter` behind an HTTP handler is now valid SSE. The adapter yields complete events (`data: {...}` and a blank line), and the handlers wrapped each of them again as a JSON string and added a second `data: [DONE]`. The adapter now says so with `yieldsFramedEvents: true`, a new optional property of `FrontendAdapter`, and the handlers send its events as they are (`createStreamFramer('framed')`). Your own frontend can set it too. Without it, a string is still sent as JSON.
+- 74a2c68: `MistralFrontendAdapter`: a stream that fails now ends with an error object in Mistral's format, `data: {"object":"error","message":...,"type":...,"param":null,"code":...}`. Before, it ended without a sign of the failure, and a stream that threw passed the exception on. The OpenAI, Anthropic, Gemini and Ollama frontends already did this in their formats.
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+- Updated dependencies [74a2c68]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-frontend@0.7.2
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.2.10
 
 ### Patch Changes
