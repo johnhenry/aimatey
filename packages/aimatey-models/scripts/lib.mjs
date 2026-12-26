@@ -332,6 +332,10 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
         errors.push(
           `${pid}/${m.id}: pricingAsOf ${m.pricingAsOf ?? 'missing'} is ${m.pricingAsOf ? `${age} days` : 'unknown age'} old (limit ${maxPricingAgeDays})`
         );
+      if (m.priceChange && m.priceChange.from <= today)
+        warnings.push(
+          `${pid}/${m.id}: the price of ${m.priceChange.from} is in effect; make it \`pricing\``
+        );
       if (m.pricingEffectiveUntil && m.pricingEffectiveUntil < today)
         errors.push(
           `${pid}/${m.id}: pricing note expired on ${m.pricingEffectiveUntil}; re-verify`

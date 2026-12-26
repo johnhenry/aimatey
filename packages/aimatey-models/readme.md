@@ -46,4 +46,4 @@ The raw JSON is exported as `@johnhenry/aimatey-models/catalog.json` for consume
 
 `npm run check -w @johnhenry/aimatey-models` fails on: a recommended id missing from the catalog or not `current`; a provider with current models but no default; a current model whose `pricingAsOf` is older than 60 days (`--max-age`); an expired `pricingEffectiveUntil`; a dangling `successor`. With `--live` it also fails if a recommended default is absent from the provider's live list (keyed providers only). `npm run check:fresh` fails if `catalog.json` or `src/catalog-data.ts` is not byte for byte what `overrides.json` and `live-snapshot.json` produce.
 
-Prices are estimates from public provider pages on `pricingAsOf`; tiered or scheduled changes are described in `pricingNote`.
+Prices are estimates from public provider pages on `pricingAsOf`; tiers are described in `pricingNote`. A price that a provider announced for a later day is in `priceChange`. From that day on (UTC), the package returns it as `pricing`; if you read `catalog.json` yourself, compare the date.

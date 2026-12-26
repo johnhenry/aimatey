@@ -20,6 +20,20 @@ import type {
   RecommendedRole,
 } from './types.js';
 
+for (const { models } of Object.values(CATALOG.providers)) {
+  for (const model of Object.values(models)) {
+    const { pricing, priceChange } = model;
+    if (priceChange) {
+      const from = Date.parse(priceChange.from);
+      Object.defineProperty(model, 'pricing', {
+        get: () => (Date.now() < from ? pricing : priceChange.pricing),
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
+}
+
 export { CATALOG };
 export type * from './types.js';
 

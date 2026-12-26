@@ -40,7 +40,13 @@ export interface CatalogModel {
   readonly contextWindow?: number;
   /** Max output tokens per response. */
   readonly maxOutputTokens?: number;
+  /** The price of today: a model with a `priceChange` returns the new one from its date on. */
   readonly pricing?: CatalogPricing;
+  /**
+   * A price that the provider announced, and its first day (ISO date, UTC). In `catalog.json`
+   * `pricing` is the price before it.
+   */
+  readonly priceChange?: { readonly from: string; readonly pricing: CatalogPricing };
   /** ISO date the pricing was last verified. Present whenever pricing is. */
   readonly pricingAsOf?: string;
   /** Free-text caveat, e.g. scheduled price changes or tiers. */
