@@ -62,7 +62,7 @@ describe('estimateCost of the backend adapters', () => {
     ['AWSBedrock', 'us.anthropic.claude-opus-5-6'],
     ['Cloudflare', '@cf/meta/llama-3.1-8b-instruct'],
     ['Cohere', 'command-r'],
-    ['Fireworks', 'accounts/fireworks/models/deepseek-v3'],
+    ['FireworksAI', 'accounts/fireworks/models/deepseek-v3'],
     ['Groq', 'unknown'],
     ['HuggingFace', 'Qwen/Qwen3.5-9B'],
     ['Mistral', 'unknown'],
