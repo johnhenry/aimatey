@@ -45,12 +45,8 @@
  * @module
  */
 
-import type {
-  IRChatRequest,
-  IRWarning,
-  Middleware,
-  MessageContent,
-} from '@johnhenry/aimatey-types';
+import { readableContentText } from '@johnhenry/aimatey-utils';
+import type { IRChatRequest, IRWarning, Middleware } from '@johnhenry/aimatey-types';
 import { createWarning } from '@johnhenry/aimatey-utils';
 import {
   createValidationMiddleware,
@@ -335,26 +331,11 @@ export function getSecurityHeaders(request: IRChatRequest): Record<string, strin
 }
 
 /**
- * Extract plain text from message content.
- * @internal
- */
-function extractText(content: string | readonly MessageContent[]): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-
-  return content
-    .filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('\n');
-}
-
-/**
  * Concatenated text of every message in a request.
  * @internal
  */
 function allText(request: IRChatRequest): string {
-  return request.messages.map((message) => extractText(message.content)).join('\n');
+  return request.messages.map((message) => readableContentText(message.content)).join('\n');
 }
 
 /**

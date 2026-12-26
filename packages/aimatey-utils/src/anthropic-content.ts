@@ -63,8 +63,9 @@ export function foreignAnthropicBlockToIR(block: ForeignBlock): TextContent {
 }
 
 /**
- * The block that `foreignAnthropicBlockToIR()` kept, if any. When the text was changed since,
- * for example to redact it, the block has what was removed, and is not given back.
+ * The block that `foreignAnthropicBlockToIR()` kept, if any. When only the text was changed
+ * since, for example to redact it, the block has what was removed, and is not given back;
+ * `mapContentText()` changes both.
  */
 export function foreignAnthropicBlock(content: MessageContent): ForeignBlock | undefined {
   if (content.type !== 'text') {
@@ -72,4 +73,87 @@ export function foreignAnthropicBlock(content: MessageContent): ForeignBlock | u
   }
   const { block } = (content.providerMetadata?.anthropic ?? {}) as { block?: ForeignBlock };
   return block && readable(block) === content.text ? block : undefined;
+}
+
+type Change = (text: string) => string;
+
+/** Changes the parts of a kept block that `readable()` shows. */
+function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
+  const mapText = (content: unknown): unknown =>
+    typeof content === 'string'
+      ? change(content)
+      : Array.isArray(content)
+        ? content.map((part: { type?: string; text?: string }) =>
+            typeof part.text === 'string' ? { ...part, text: change(part.text) } : part
+          )
+        : content;
+  const { title, context, source, content } = block;
+  const inner = source as ForeignSource | undefined;
+  return {
+    ...block,
+    ...(title && { title: change(title) }),
+    ...(context && { context: change(context) }),
+    ...(content !== undefined && { content: mapText(content) }),
+    ...(typeof source === 'string' && { source: change(source) }),
+    ...(inner?.type === 'text' && inner.data && { source: { ...inner, data: change(inner.data) } }),
+    ...(inner?.type === 'content' && { source: { ...inner, content: mapText(inner.content) } }),
+  };
+}
+
+/**
+ * Apply `change` to every text of a block that a model reads, for example to redact it: text,
+ * the results of tools, the name and context of a document, and the transcript of audio. Not
+ * changed are files, addresses, and the input of tool calls.
+ */
+export function mapContentText<T extends MessageContent>(block: T, change: Change): T;
+export function mapContentText(block: MessageContent, change: Change): MessageContent {
+  switch (block.type) {
+    case 'text': {
+      const foreign = foreignAnthropicBlock(block);
+      return foreign
+        ? foreignAnthropicBlockToIR(mapForeignBlock(foreign, change))
+        : { ...block, text: change(block.text) };
+    }
+    case 'tool_result':
+      return {
+        ...block,
+        content:
+          typeof block.content === 'string'
+            ? change(block.content)
+            : block.content.map((part) => mapContentText(part, change)),
+      };
+    case 'document': {
+      const { filename, providerMetadata } = block;
+      const anthropic = providerMetadata?.anthropic as { context?: string } | undefined;
+      return {
+        ...block,
+        ...(filename && { filename: change(filename) }),
+        ...(anthropic?.context && {
+          providerMetadata: {
+            ...providerMetadata,
+            anthropic: { ...anthropic, context: change(anthropic.context) },
+          },
+        }),
+      };
+    }
+    case 'audio':
+      return block.transcript ? { ...block, transcript: change(block.transcript) } : block;
+    default:
+      return block;
+  }
+}
+
+/** Every text that `mapContentText()` can change, one per line. */
+export function readableContentText(content: string | readonly MessageContent[]): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  const texts: string[] = [];
+  for (const block of content) {
+    mapContentText(block, (text) => {
+      texts.push(text);
+      return text;
+    });
+  }
+  return texts.join('\n');
 }

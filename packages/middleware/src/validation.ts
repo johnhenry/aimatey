@@ -24,7 +24,12 @@ import type { Middleware } from '@johnhenry/aimatey-types';
 import type { IRChatRequest, MessageContent } from '@johnhenry/aimatey-types';
 import { ValidationError, ErrorCode } from '@johnhenry/aimatey-errors';
 import type { ErrorProvenance } from '@johnhenry/aimatey-types';
-import { validateIRChatRequest, validateTemperature } from '@johnhenry/aimatey-utils';
+import {
+  mapContentText,
+  readableContentText,
+  validateIRChatRequest,
+  validateTemperature,
+} from '@johnhenry/aimatey-utils';
 
 /**
  * Helper to create a structured validation error from simple field/value/message
@@ -169,7 +174,10 @@ export interface ValidationConfig {
   blockEmptyMessages?: boolean;
 
   /**
-   * Detect and handle PII (Personally Identifiable Information)
+   * Detect and handle PII (Personally Identifiable Information).
+   *
+   * Looks at the text of messages, at the results of tools, and at the name, context and text of
+   * documents. Not at the input of tool calls, at thinking, or inside files such as PDFs.
    * @default false
    */
   detectPII?: boolean;
@@ -894,9 +902,11 @@ export async function validateRequest(
 
     // Detect PII
     if (config.detectPII) {
+      // Also in what tools and documents say, not only in the text of the message
+      const allText = readableContentText(message.content);
       const piiResult = config.piiDetector
-        ? await config.piiDetector(text)
-        : detectPII(text, config.piiPatterns);
+        ? await config.piiDetector(allText)
+        : detectPII(allText, config.piiPatterns);
 
       // Recorded for every action, not just the blocking ones: `redact` needs
       // these so that a custom detector can drive `sanitizeRequest` (#67).
@@ -1039,10 +1049,7 @@ export function sanitizeRequest(
       ...message,
       content: message.content.map((content) => {
         if (content.type === 'text') {
-          return {
-            ...content,
-            text: sanitizer(content.text),
-          };
+          return mapContentText(content, sanitizer);
         }
         return content;
       }),
@@ -1100,15 +1107,7 @@ export function sanitizeRequest(
 
         return {
           ...message,
-          content: message.content.map((content) => {
-            if (content.type === 'text') {
-              return {
-                ...content,
-                text: redact(content.text),
-              };
-            }
-            return content;
-          }),
+          content: message.content.map((content) => mapContentText(content, redact)),
         };
       }),
     };
