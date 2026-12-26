@@ -7,11 +7,12 @@
  * @module
  */
 
-import { useState, useCallback, useRef, useId, useEffect } from 'react';
-import { Chat, createChat, type ChatResponse } from '@johnhenry/aimatey-wrapper';
+import { useState, useCallback, useId } from 'react';
+import { createChat, type ChatResponse } from '@johnhenry/aimatey-wrapper';
 import type { IRMessage } from '@johnhenry/aimatey-types';
 import { readText } from '@johnhenry/aimatey-utils';
 import { readTexts } from './stream-events.js';
+import { useRequests } from './use-requests.js';
 import type { Message, UseChatOptions, UseChatReturn, ChatRequestOptions } from './types.js';
 
 /**
@@ -125,32 +126,9 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
   // State
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState<string>(initialInput);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const { isLoading, begin, end, stop } = useRequests();
   const [error, setError] = useState<Error | undefined>(undefined);
   const [data, _setData] = useState<unknown[] | undefined>(undefined);
-
-  // Refs
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const chatRef = useRef<Chat | null>(null);
-
-  // Create Chat instance for direct mode
-  useEffect(() => {
-    if (isDirectMode && direct) {
-      chatRef.current = createChat({
-        backend: direct.backend,
-        systemPrompt: direct.systemPrompt,
-        defaultParameters: direct.defaultParameters,
-        tools: direct.tools,
-        onToolCall: direct.onToolCall,
-        autoExecuteTools: direct.autoExecuteTools,
-        maxToolRounds: direct.maxToolRounds ?? maxToolRoundtrips,
-      });
-    }
-
-    return () => {
-      chatRef.current = null;
-    };
-  }, [isDirectMode, direct, maxToolRoundtrips]);
 
   /**
    * Handle input change from form elements.
@@ -163,16 +141,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
   );
 
   /**
-   * Stop current streaming request.
-   */
-  const stop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-  }, []);
-
-  /**
    * Send request in direct mode using wrapper-ir Chat.
    */
   const sendDirectRequest = useCallback(
@@ -180,21 +148,25 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       messagesToSend: Message[],
       _requestOptions?: ChatRequestOptions
     ): Promise<string | null | undefined> => {
-      const chat = chatRef.current;
-      if (!chat) {
-        throw new Error('Chat instance not initialized');
+      if (!direct) {
+        throw new Error('Direct mode needs a backend');
       }
 
+      const request = begin();
+      const { signal } = request;
       try {
-        setIsLoading(true);
         setError(undefined);
 
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-        const { signal } = abortControllerRef.current;
-
-        // Clear chat and restore messages
-        chat.clear();
+        // A chat of its own, so that a request that was stopped cannot add to this one
+        const chat = createChat({
+          backend: direct.backend,
+          systemPrompt: direct.systemPrompt,
+          defaultParameters: direct.defaultParameters,
+          tools: direct.tools,
+          onToolCall: direct.onToolCall,
+          autoExecuteTools: direct.autoExecuteTools,
+          maxToolRounds: direct.maxToolRounds ?? maxToolRoundtrips,
+        });
         for (const msg of messagesToSend.slice(0, -1)) {
           chat.addMessage(messageToIR(msg));
         }
@@ -220,11 +192,15 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         const response = (await chat.stream(lastMessage.content, {
           signal,
           onChunk: ({ accumulated }: { accumulated: string; delta: string; sequence: number }) => {
+            if (signal.aborted) {
+              return;
+            }
             setMessages((prev) =>
               prev.map((msg) => (msg.id === assistantId ? { ...msg, content: accumulated } : msg))
             );
           },
         })) as ChatResponse;
+        signal.throwIfAborted();
 
         // Finalize message
         const finalMessage: Message = {
@@ -239,7 +215,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         onFinish?.(finalMessage);
         return response.content;
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           return null;
         }
 
@@ -253,11 +229,10 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
         return undefined;
       } finally {
-        setIsLoading(false);
-        abortControllerRef.current = null;
+        end(request);
       }
     },
-    [generateId, onFinish, onError, keepLastMessageOnError]
+    [begin, direct, end, generateId, keepLastMessageOnError, maxToolRoundtrips, onError, onFinish]
   );
 
   /**
@@ -268,13 +243,10 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       messagesToSend: Message[],
       requestOptions?: ChatRequestOptions
     ): Promise<string | null | undefined> => {
+      const request = begin();
+      const { signal } = request;
       try {
-        setIsLoading(true);
         setError(undefined);
-
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-        const { signal } = abortControllerRef.current;
 
         // Prepare request body
         const requestBody = {
@@ -297,6 +269,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           body: JSON.stringify(requestBody),
           signal,
         });
+        signal.throwIfAborted();
 
         // Call onResponse callback
         onResponse?.(response);
@@ -326,15 +299,18 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         // Read stream
         const texts =
           streamProtocol === 'data'
-            ? readTexts(response.body, (event) => event.content)
+            ? readTexts(response.body, (event) => event.content, request)
             : readText(response.body);
         for await (const text of texts) {
+          signal.throwIfAborted();
           assistantContent += text;
           const content = assistantContent;
           setMessages((prev) =>
             prev.map((msg) => (msg.id === assistantId ? { ...msg, content } : msg))
           );
         }
+
+        signal.throwIfAborted();
 
         // Finalize message
         const finalMessage: Message = {
@@ -350,7 +326,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
         return assistantContent;
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           // Request was aborted, not an error
           return null;
         }
@@ -366,14 +342,15 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
         return undefined;
       } finally {
-        setIsLoading(false);
-        abortControllerRef.current = null;
+        end(request);
       }
     },
     [
       api,
+      begin,
       body,
       chatId,
+      end,
       generateId,
       headers,
       keepLastMessageOnError,

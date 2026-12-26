@@ -6,9 +6,10 @@
  * @module
  */
 
-import { useState, useCallback, useRef, useId } from 'react';
+import { useState, useCallback, useId } from 'react';
 import { readText } from '@johnhenry/aimatey-utils';
 import { readTexts, type StreamEvent } from './stream-events.js';
+import { useRequests } from './use-requests.js';
 import type {
   UseCompletionOptions,
   UseCompletionReturn,
@@ -66,12 +67,9 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
   // State
   const [completion, setCompletion] = useState<string>(initialCompletion);
   const [input, setInput] = useState<string>(initialInput);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const { isLoading, begin, end, stop } = useRequests();
   const [error, setError] = useState<Error | undefined>(undefined);
   const [data, _setData] = useState<unknown[] | undefined>(undefined);
-
-  // Refs for abort control
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   /**
    * Handle input change from form elements.
@@ -84,16 +82,6 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
   );
 
   /**
-   * Stop current streaming request.
-   */
-  const stop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-  }, []);
-
-  /**
    * Send a completion request and handle streaming response.
    */
   const complete = useCallback(
@@ -101,14 +89,11 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
       prompt: string,
       requestOptions?: CompletionRequestOptions
     ): Promise<string | null | undefined> => {
+      const request = begin();
+      const { signal } = request;
       try {
-        setIsLoading(true);
         setError(undefined);
         setCompletion('');
-
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-        const { signal } = abortControllerRef.current;
 
         // Prepare request body
         const requestBody = {
@@ -129,6 +114,7 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
           body: JSON.stringify(requestBody),
           signal,
         });
+        signal.throwIfAborted();
 
         // Call onResponse callback
         onResponse?.(response);
@@ -146,17 +132,21 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
 
         // Read stream
         const texts =
-          streamProtocol === 'data' ? readTexts(response.body, ownText) : readText(response.body);
+          streamProtocol === 'data'
+            ? readTexts(response.body, ownText, request)
+            : readText(response.body);
         for await (const text of texts) {
+          signal.throwIfAborted();
           completionText += text;
           setCompletion(completionText);
         }
 
+        signal.throwIfAborted();
         onFinish?.(prompt, completionText);
 
         return completionText;
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           // Request was aborted, not an error
           return null;
         }
@@ -167,11 +157,10 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
 
         return undefined;
       } finally {
-        setIsLoading(false);
-        abortControllerRef.current = null;
+        end(request);
       }
     },
-    [api, body, completionId, headers, onError, onFinish, onResponse, streamProtocol]
+    [api, begin, body, completionId, end, headers, onError, onFinish, onResponse, streamProtocol]
   );
 
   /**

@@ -6,8 +6,9 @@
  * @module
  */
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { readEvents, textOf } from './stream-events.js';
+import { useRequests } from './use-requests.js';
 import type { UseObjectOptions, UseObjectReturn } from './types.js';
 
 /**
@@ -60,35 +61,19 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
 
   // State
   const [object, setObject] = useState<Partial<T> | undefined>(initialValue);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const { isLoading, begin, end, stop } = useRequests();
   const [error, setError] = useState<Error | undefined>(undefined);
-
-  // Refs for abort control
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  /**
-   * Stop current streaming request.
-   */
-  const stop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-  }, []);
 
   /**
    * Submit a prompt to generate an object.
    */
   const submit = useCallback(
     async (prompt: string): Promise<void> => {
+      const request = begin();
+      const { signal } = request;
       try {
-        setIsLoading(true);
         setError(undefined);
         setObject(undefined);
-
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-        const { signal } = abortControllerRef.current;
 
         // Prepare request body
         const requestBody = {
@@ -107,6 +92,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
           body: JSON.stringify(requestBody),
           signal,
         });
+        signal.throwIfAborted();
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -127,7 +113,8 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
 
         // Read stream. Once it has used a format of its own server, only that is read.
         let isOwn = false;
-        for await (const event of readEvents(response.body)) {
+        for await (const event of readEvents(response.body, request)) {
+          signal.throwIfAborted();
           if (typeof event !== 'string') {
             if (event.object && typeof event.object === 'object') {
               // Direct object update
@@ -156,6 +143,8 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
           }
         }
 
+        signal.throwIfAborted();
+
         // Try to parse final object
         let finalObject: T | undefined;
         if (jsonBuffer) {
@@ -169,7 +158,7 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
 
         onFinish?.({ object: finalObject, error: undefined });
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
           // Request was aborted
           return;
         }
@@ -179,11 +168,10 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
         onError?.(error);
         onFinish?.({ object: undefined, error });
       } finally {
-        setIsLoading(false);
-        abortControllerRef.current = null;
+        end(request);
       }
     },
-    [api, body, headers, onError, onFinish, schema]
+    [api, begin, body, end, headers, onError, onFinish, schema]
   );
 
   return {
