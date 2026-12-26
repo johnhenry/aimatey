@@ -1,5 +1,57 @@
 # @johnhenry/aimatey-backend
 
+## 0.11.0
+
+### Minor Changes
+
+- 08aab3d: **Behaviour change:** a tool call whose arguments are not a JSON object is no longer delivered with the input `{}`, so a tool never runs with input that the model did not send (#361).
+  - A stream with such a call ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`, also when the provider ends the stream normally. Before, it ended in `done`. `execute()` throws a retryable `ProviderError`.
+  - If the token limit or a content filter cut the answer, it stays `done` (or a response) with its finish reason, and the call that was cut is left out of the message.
+  - A tool without arguments is not affected: no arguments, blank text, `null` and `{}` are still the input `{}`.
+  - Arguments that are an object instead of text are accepted, for every adapter: Mistral documents both, and some servers send `{}` for a tool without arguments. Ollama also takes text.
+  - Several tool calls in a stream without an `index` are now all delivered by the OpenAI adapter and those built on it. Before, all but one were lost.
+  - `accumulatorToMessage` and the Ollama and Gemini frontends leave such a call out.
+  - New in `aimatey-utils`: `parseToolArguments`; in `aimatey-backend`: `toolArgumentsText`. `safeParseJSON` in `aimatey-backend` is unchanged.
+
+  The `tool_use` chunks still have the raw text of the arguments, for callers that repair it.
+
+- 410d3dc: **Behaviour change:** the OpenAI-style adapters no longer report an answer as `stop` when its finish reason says that it failed or was cut off (#362).
+  - A stream that ends with `insufficient_system_resource` or `aborted` (DeepSeek), `network_error` (Z.ai), `abort` (vLLM) or an upper-case `ERROR` ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`. Its message has the reason.
+  - `execute()` returns such an answer with its text and with `finishReason: 'error'`, or `'cancelled'` for `abort`. The finish reason `error` itself, which Mistral documents, is now `'error'` too.
+  - `model_context_window_exceeded` (Z.ai) is `length`, and so is `model_length` for every adapter, not only Mistral. `sensitive` (Z.ai) is `content_filter`.
+  - `content_filter` stays `content_filter` in every OpenAI-style adapter. Before, only OpenAI, the adapters built on it, and Hugging Face reported it; the others, Azure OpenAI and OpenRouter among them, gave `stop`. **Clients of the Anthropic and Mistral frontends** therefore now get `null` for such an answer, where they got `end_turn` or `stop`, because these frontends have no value for it.
+  - Exception: a stream of the GitHub Models adapter, whose service was retired, ends in `done` with `error` or `cancelled` instead of an `error` chunk.
+  - A reason that is not known is still `stop`.
+  - New: `mapOpenAICompatFinishReason`.
+
+- 040073f: **Behaviour change:** the Gemini adapter sends its API key in the `x-goog-api-key` header instead of the `?key=` query parameter, so that the key is no longer in the URLs that proxies and servers log. Google's API accepts both.
+  - **If you set `baseURL` to your own proxy, check how it gets the key.** A proxy that reads, checks or replaces `?key=` must do that with the `x-goog-api-key` request header. A proxy that forwards only certain headers must also forward this one. If browsers call the proxy from another origin, its `Access-Control-Allow-Headers` must list it.
+  - If `headers` in the config has its own `x-goog-api-key`, it replaces `apiKey` for chat requests and for `listModels()`. `embed()` and `healthCheck()` always send `apiKey`, as before.
+
+- e3a5016: Streams of eleven more adapters report token usage on the `done` chunk: AI21, Anyscale, Azure OpenAI, Cerebras, Cloudflare, DashScope, DeepInfra, Mistral, Perplexity, Together AI and xAI (#341). Four of them now send a new request parameter, `stream_options: { include_usage: true }`: Azure OpenAI, Cloudflare, DashScope and xAI. Azure OpenAI sends it only with `apiVersion` 2024-09-01-preview or later, because older versions do not have the parameter, and the adapter's default version is older. The `done` chunk of these adapters now comes when the provider ends the stream, not at its finish reason.
+
+  A stream that breaks after the finish reason (connection reset, malformed line, provider error) now ends in `done`, for every adapter that reads an OpenAI-style stream and for Cohere, because the answer is complete and a retry would pay for it again. The new optional field `interrupted` of the `done` chunk says what happened. It still ends in `error` when more of the answer had followed the finish reason, when another choice was not finished, or when the arguments of a tool call are not valid JSON. When more text followed the finish reason and `[DONE]` comes without another one, `done` has `interrupted` too. With the eleven adapters above, a provider that sends the finish reason but never ends the stream is waited for 30 seconds at most, unless more text follows. `[DONE]` ends the stream without waiting for the connection to close. The finish reason `error` no longer counts as a normal end.
+
+  On Bun before 1.3.14, which sends a request again by itself when a reused connection is reset, a stream in which a second response follows the first now ends in `error` instead of doubled text.
+
+### Patch Changes
+
+- 1cdf328: The Anthropic, AWS Bedrock, Gemini, GitHub Models and Ollama adapters no longer yield `error` after `done` when the connection is lost, or for Anthropic an error event arrives, once the answer is complete.
+- c031f26: Stopping a stream early now closes the connection to the provider. Before, after a `break` in the loop, or after a malformed line or an error event, the connection stayed open: the provider could keep generating, and a Node process could stay alive. Every backend adapter that sends an HTTP request now aborts it when its stream ends for any reason, also when the consumer stops at the `start` chunk, before any text. The Chrome AI adapter cancels its prompt stream when the consumer stops.
+- c76f13b: Streams that end early or in an unusual way.
+  - **OpenAI-style adapters, several choices:** whether a tool call was cut by the token limit or a content filter is now decided by the finish reason of its own choice, not by the last one in the stream. Before, half a tool call with `tool_calls` could end in `done` because another choice ended with `length`.
+  - **OpenAI-style adapters and Cohere:** an answer that the token limit or a content filter cut in the middle of a tool call stays `done` when the connection breaks after the finish reason, with `interrupted`, as for every other complete answer. Before, it was a retryable error.
+  - **Anthropic, Gemini and Ollama:** a body that ends before the last event of the answer now ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`. Before, there was no last chunk. A last line without a newline is now read.
+  - **Anthropic:** nothing follows an `error` event any more. Before, a `done` or a second `error` could.
+  - **Gemini and Ollama:** an error that the provider sends in the stream, and a prompt that Gemini blocked, end in an `error` chunk with code `PROVIDER_ERROR` and the provider's message.
+
+- Updated dependencies [08aab3d]
+- Updated dependencies [e3a5016]
+- Updated dependencies [e28da2b]
+  - @johnhenry/aimatey-utils@0.8.0
+  - @johnhenry/aimatey-types@0.13.0
+  - @johnhenry/aimatey-errors@0.5.5
+
 ## 0.10.4
 
 ### Patch Changes

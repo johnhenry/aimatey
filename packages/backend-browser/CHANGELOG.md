@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-backend-browser
 
+## 0.2.6
+
+### Patch Changes
+
+- c031f26: Stopping a stream early now closes the connection to the provider. Before, after a `break` in the loop, or after a malformed line or an error event, the connection stayed open: the provider could keep generating, and a Node process could stay alive. Every backend adapter that sends an HTTP request now aborts it when its stream ends for any reason, also when the consumer stops at the `start` chunk, before any text. The Chrome AI adapter cancels its prompt stream when the consumer stops.
+- Updated dependencies [08aab3d]
+- Updated dependencies [e3a5016]
+- Updated dependencies [e28da2b]
+  - @johnhenry/aimatey-utils@0.8.0
+  - @johnhenry/aimatey-types@0.13.0
+  - @johnhenry/aimatey-errors@0.5.5
+
 ## 0.2.5
 
 ### Patch Changes
