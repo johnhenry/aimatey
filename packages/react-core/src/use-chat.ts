@@ -109,7 +109,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
     onFinish,
     onError,
     keepLastMessageOnError = true,
-    maxToolRoundtrips = 0,
+    maxToolRoundtrips,
     sendExtraMessageFields = false,
   } = options;
 
