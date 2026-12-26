@@ -17,7 +17,9 @@ import {
   GenericFrontendAdapter,
   OpenAIFrontendAdapter,
 } from '@johnhenry/aimatey-frontend';
+import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
 import type { IRChatRequest, IRMessage, IRStreamChunk } from '@johnhenry/aimatey-types';
+import { restoreAnthropicThinking } from '@johnhenry/aimatey-utils';
 
 const thought = (thinking: string, signature: string) => ({
   type: 'thinking',
@@ -256,4 +258,58 @@ describe('others', () => {
     });
     expect(backend().fromIR(ir).messages).toEqual([{ role: 'user', content: [text('Hi')] }]);
   });
+});
+
+it('only thinking comes back from a stored message', () => {
+  const block = thought('Hm', 'SIG');
+  const thinking = [null, { index: 0, block: null }, { index: 0, block: text('x') }];
+  const restore = (list: unknown[]) =>
+    restoreAnthropicThinking(
+      { role: 'assistant', content: 'Hi', metadata: { anthropic: { thinking: list } } },
+      [text('Hi')]
+    );
+  expect(restore(thinking)).toEqual([text('Hi')]);
+  expect(restore([...thinking, { index: 0, block }])).toEqual([block, text('Hi')]);
+});
+
+it('the Router can fall back after a long thinking', async () => {
+  const [start, open, delta] = events([thought('Hm', 'SIG')]);
+  const error = { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } };
+  const cut = [start, open, ...Array(50).fill(delta), error];
+  const bodies = [cut, events([text('Noon')])];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        bodies
+          .shift()!
+          .map((e) => `data: ${JSON.stringify(e)}\n\n`)
+          .join('')
+      )
+    )
+  );
+  const router = new Router({ fallbackStrategy: 'sequential' })
+    .register('a', backend())
+    .register('b', backend());
+  router.setFallbackChain(['a', 'b']);
+  const chunks: IRStreamChunk[] = [];
+  for await (const chunk of router.executeStream({
+    messages: [question],
+    stream: true,
+    metadata: { requestId: 'r', timestamp: 0 },
+  })) {
+    chunks.push(chunk);
+  }
+  expect(chunks.at(-1)).toMatchObject({ type: 'done', message: { content: 'Noon' } });
+  expect(chunks.some(({ type }) => type === 'metadata')).toBe(false);
+});
+
+it('the cache keeps answers with another thinking setting apart', async () => {
+  const fetch = api([text('Noon')]);
+  const bridge = new Bridge(new AnthropicFrontendAdapter(), backend());
+  bridge.use(createCachingMiddleware({ unidentified: 'share' }));
+  for (const type of ['adaptive', 'disabled', 'adaptive']) {
+    const thinking = { type };
+    await bridge.chat({ model: 'claude', max_tokens: 9, thinking, messages: [question] });
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

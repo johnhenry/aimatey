@@ -179,6 +179,8 @@ function defaultCacheKey(request: IRChatRequest, scope: string | undefined): str
     stopSequences: request.parameters?.stopSequences,
     tools: request.tools,
     toolChoice: request.toolChoice,
+    // Claude answers otherwise with another setting
+    thinking: request.parameters?.custom?.thinking,
   };
 
   // Generate hash.
