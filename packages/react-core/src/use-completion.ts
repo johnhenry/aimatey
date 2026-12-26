@@ -7,11 +7,16 @@
  */
 
 import { useState, useCallback, useRef, useId } from 'react';
+import { readText } from '@johnhenry/aimatey-utils';
+import { readTexts, type StreamEvent } from './stream-events.js';
 import type {
   UseCompletionOptions,
   UseCompletionReturn,
   CompletionRequestOptions,
 } from './types.js';
+
+/** `{ text }` of a server of your own, or `choices[0].text` of OpenAI's completions. */
+const ownText = (event: StreamEvent): unknown => event.text || event.choices?.[0]?.text;
 
 /**
  * useCompletion - React hook for text completion.
@@ -137,49 +142,13 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
         }
 
         // Handle streaming response
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         let completionText = '';
 
         // Read stream
-        while (true) {
-          const { done, value } = await reader.read();
-
-          if (done) {
-            break;
-          }
-
-          const chunk = decoder.decode(value, { stream: true });
-
-          if (streamProtocol === 'data') {
-            // Parse SSE data format
-            const lines = chunk.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                const data = line.slice(6);
-                if (data === '[DONE]') {
-                  break;
-                }
-                try {
-                  const parsed = JSON.parse(data);
-                  if (parsed.text) {
-                    completionText += parsed.text;
-                  } else if (parsed.choices?.[0]?.text) {
-                    completionText += parsed.choices[0].text;
-                  } else if (parsed.choices?.[0]?.delta?.content) {
-                    completionText += parsed.choices[0].delta.content;
-                  }
-                } catch {
-                  // Ignore parse errors for incomplete JSON
-                }
-              }
-            }
-          } else {
-            // Raw text protocol
-            completionText += chunk;
-          }
-
-          // Update completion
+        const texts =
+          streamProtocol === 'data' ? readTexts(response.body, ownText) : readText(response.body);
+        for await (const text of texts) {
+          completionText += text;
           setCompletion(completionText);
         }
 
