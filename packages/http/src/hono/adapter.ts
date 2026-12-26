@@ -227,9 +227,9 @@ export class HonoResponseAdapter implements GenericResponse {
       this.c.header(name, value);
     }
 
-    // `c.res` has the headers that the application set. Up to Hono 4.0 it does not have
-    // those of `c.header()`, but the `text/plain` of a response that Hono made up.
-    const headers = new Headers(this.c.res?.headers);
+    // A new response has the headers that the application set, on `c.res` and with
+    // `c.header()`. Up to Hono 4.0, `c.res` does not have those of `c.header()`.
+    const headers = new Headers(this.c.newResponse(null).headers);
     for (const [name, value] of own) {
       headers.set(name, value);
     }
