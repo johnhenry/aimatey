@@ -25,7 +25,8 @@ export type TrimStrategy = 'fifo' | 'smart';
  * @param strategy - Trimming strategy
  *                   - 'fifo': First-in-first-out, remove oldest messages
  *                   - 'smart': Preserve system messages, trim user/assistant pairs
- * @returns Trimmed history
+ * @returns Trimmed history. It starts with a message of the user that is no result of a tool,
+ *          so it can have fewer messages than the maximum, or more when the last turn is longer
  *
  * @example
  * ```typescript
@@ -70,18 +71,41 @@ export function trimHistory(
   return trimHistoryFifo(history, maxHistorySize);
 }
 
+/** A turn starts with a message of the user, not with the result of a tool. */
+const startsTurn = ({ role, content }: IRMessage): boolean =>
+  role === 'user' &&
+  (typeof content === 'string' || content.every(({ type }) => type !== 'tool_result'));
+
+/**
+ * Where to cut a history to keep at most `maxMessages`. Providers refuse a request that starts
+ * with an answer, or with the result of a call that is not there, so the cut is before a turn.
+ * The last turn stays whole, even when it is longer.
+ *
+ * @internal
+ */
+export function historyCut(history: readonly IRMessage[], maxMessages: number): number {
+  const earliest = Math.max(0, history.length - maxMessages);
+  if (earliest === 0) {
+    return 0;
+  }
+  // System messages right before a turn belong to it
+  const isCut = (index: number): boolean => {
+    const next = history.slice(index).find(({ role }) => role !== 'system');
+    return next !== undefined && startsTurn(next);
+  };
+  let cut = history.findIndex((_, index) => index >= earliest && isCut(index));
+  if (cut < 0) {
+    cut = history.findLastIndex(startsTurn);
+  }
+  // Without any message of the user only the number counts
+  return cut < 0 ? earliest : cut;
+}
+
 /**
  * FIFO trimming: Keep last N message pairs
  */
 function trimHistoryFifo(history: readonly IRMessage[], maxPairs: number): IRMessage[] {
-  const maxMessages = maxPairs * 2;
-
-  if (history.length <= maxMessages) {
-    return Array.from(history);
-  }
-
-  // Keep last 2N messages
-  return Array.from(history.slice(-maxMessages));
+  return history.slice(historyCut(history, maxPairs * 2));
 }
 
 /**
@@ -101,11 +125,9 @@ function trimHistorySmart(history: readonly IRMessage[], maxPairs: number): IRMe
   }
 
   // Trim conversation to last N pairs
-  const maxConversationMessages = maxPairs * 2;
-  const trimmedConversation =
-    conversationMessages.length <= maxConversationMessages
-      ? conversationMessages
-      : conversationMessages.slice(-maxConversationMessages);
+  const trimmedConversation = conversationMessages.slice(
+    historyCut(conversationMessages, maxPairs * 2)
+  );
 
   // Combine: system messages first, then conversation
   return [...systemMessages, ...trimmedConversation];
