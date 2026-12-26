@@ -41,7 +41,7 @@ import {
   StreamError,
   ValidationError,
 } from '@johnhenry/aimatey-errors';
-import { createWarning, linkSignals } from '@johnhenry/aimatey-utils';
+import { createWarning, linkSignals, validateMaxTokens } from '@johnhenry/aimatey-utils';
 
 // Dynamic import to handle node-llama-cpp
 let getLlama: any;
@@ -636,6 +636,8 @@ function toTask(engine: Engine, request: IRChatRequest): Task {
       message: 'No messages in request',
     });
   }
+  // As the Bridge does. The library takes 0, a negative number and NaN as "no limit".
+  validateMaxTokens(request.parameters?.maxTokens, { backend: 'node-llamacpp-backend' });
 
   const system = request.messages
     .filter((message) => message.role === 'system')
@@ -668,7 +670,8 @@ function toTask(engine: Engine, request: IRChatRequest): Task {
       code: ErrorCode.CONTEXT_LENGTH_EXCEEDED,
       message:
         `The request does not fit into the context of the model: the system message and the last ` +
-        `question have ${tokens} tokens, the context has ${engine.contextSize}. ` +
+        `question have ${tokens} tokens and leave no room for an answer, the context has ` +
+        `${engine.contextSize}. ` +
         'Shorten them or set a larger `contextSize`.',
       validationDetails: [
         {

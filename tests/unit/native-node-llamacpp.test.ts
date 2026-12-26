@@ -266,6 +266,22 @@ describe('native-node-llamacpp', () => {
     });
   });
 
+  it.each([0, -1, Number.NaN, 1.5, Infinity])('refuses maxTokens %s', async (maxTokens) => {
+    const invalid = { ...request('hi'), parameters: { maxTokens } };
+    await expect(backend.execute(invalid)).rejects.toMatchObject({
+      code: ErrorCode.INVALID_PARAMETERS,
+    });
+    expect(await collect(backend.executeStream(invalid))).toMatchObject([
+      { type: 'error', error: { code: ErrorCode.INVALID_PARAMETERS } },
+    ]);
+    expect(llama.seen).toEqual([]);
+  });
+
+  it('uses 512 without maxTokens', async () => {
+    await backend.execute({ ...request('hi'), parameters: { maxTokens: undefined } });
+    expect(llama.maxTokens).toBe(512);
+  });
+
   it('streams while the model writes, not after it', async () => {
     llama.answer = endless;
     const stream = backend.executeStream(request('go'));

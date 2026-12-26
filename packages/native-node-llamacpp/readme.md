@@ -66,8 +66,13 @@ console.log(response.choices[0]?.message.content);
 - Each request is a conversation of its own, so send all of its messages every time. The backend
   remembers nothing between requests.
 - A conversation that is longer than `contextSize` loses its oldest exchanges, and the response has a
-  `token-limit-exceeded` warning in `metadata.warnings`. The system message and the last question
-  always stay; if they alone do not fit, the request fails with `CONTEXT_LENGTH_EXCEEDED`.
+  `token-limit-exceeded` warning in `metadata.warnings`. Middleware and callers of the backend see it;
+  the answer in OpenAI's format that a `Bridge` returns does not have it.
+- The system message and the last question always stay. If they alone leave no room for an answer
+  (`maxTokens`, but at most a tenth of the context), the request fails with `CONTEXT_LENGTH_EXCEEDED`.
+- An exchange is a question with everything up to the next one that follows an answer. A long run of
+  tool calls after one question is one exchange, and so are many user messages in a row. It is not
+  shortened, so as the last one it can be too long.
 - The model reads the whole conversation again for each request, so a long chat gets slower with every
   turn. Measured once with a 0.6B model on a busy laptop: 0.1 s before a short answer without a
   history, about 10 s with 4,700 tokens and 22 s with 8,200. A smaller `contextSize` sets a limit.
