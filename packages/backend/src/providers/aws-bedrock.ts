@@ -18,8 +18,10 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  IRUsage,
   IRWarning,
   FinishReason,
+  StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
@@ -31,10 +33,17 @@ import {
   estimateTokens,
   failedFinishFailure,
   isFailedFinishReason,
+  readWithin,
+  STREAM_DONE_DRAIN_MS,
+  STREAM_FINISH_GRACE_MS,
+  streamedErrorDetails,
+  streamedErrorText,
   streamErrorDetails,
   streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
-import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { CorruptEventStreamError, EventStreamDecoder } from '../event-stream.js';
+import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { resolveClaudeSampling } from './anthropic.js';
 
@@ -126,6 +135,101 @@ export interface BedrockStreamChunk {
       latencyMs: number;
     };
   };
+}
+
+/**
+ * The HTTP status that each error of a stream has. For `modelStreamErrorException`
+ * AWS says to retry, although the status does not.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ConverseStream.html
+ */
+const BEDROCK_STREAM_ERRORS: ReadonlyMap<string, number> = new Map([
+  ['validationexception', 400],
+  ['modeltimeoutexception', 408],
+  ['modelstreamerrorexception', 424],
+  ['throttlingexception', 429],
+  ['internalserverexception', 500],
+  ['internalfailure', 500],
+  ['serviceunavailableexception', 503],
+]);
+
+/** Marks an event as an error when its name does not say so. */
+const ERROR_PREFIX = 'error:';
+
+const isStreamError = (name: string): boolean =>
+  name.startsWith(ERROR_PREFIX) || name.endsWith('Exception');
+
+/** The failure for an error that Bedrock sent inside a stream. */
+function streamError(
+  backendName: string,
+  name: string,
+  value: unknown,
+  redactor: Redactor
+): Parameters<typeof streamFailureChunk>[0] {
+  const type = name.replace(ERROR_PREFIX, '');
+  const status = BEDROCK_STREAM_ERRORS.get(type.toLowerCase());
+  return {
+    code: ErrorCode.PROVIDER_ERROR,
+    message: `${backendName} stream error: ${redactor.text(`${type}: ${streamedErrorText(value)}`)}`,
+    details: { ...streamedErrorDetails(status), ...(status === 424 && { retryable: true }) },
+  };
+}
+
+/** The events of a binary message: its name is in the headers, the payload has no wrapper. */
+function readMessage(
+  headers: ReadonlyMap<string, string>,
+  payload: string
+): Array<[string, unknown]> {
+  switch (headers.get(':message-type')) {
+    case 'event':
+      return [[headers.get(':event-type') ?? '', JSON.parse(payload)]];
+    case 'exception':
+      return [
+        [ERROR_PREFIX + (headers.get(':exception-type') ?? 'exception'), JSON.parse(payload)],
+      ];
+    case 'error':
+      return [
+        [
+          ERROR_PREFIX + (headers.get(':error-code') ?? 'error'),
+          headers.get(':error-message') ?? '',
+        ],
+      ];
+    default:
+      return [];
+  }
+}
+
+/** The events of a line of JSON, which has each event under its name. */
+function readLine(line: string): Array<[string, unknown]> {
+  return Object.entries(JSON.parse(line) as object);
+}
+
+/**
+ * Whether the body has the binary messages of AWS. Some proxies send a line of JSON for
+ * each event instead, and say so in the content type.
+ */
+function isEventStream(response: Response): boolean {
+  const type = response.headers.get('content-type');
+  return !type || /^application\/(vnd\.amazon\.eventstream|octet-stream)\b/i.test(type.trim());
+}
+
+/** Given to a decoder at the end of the body, for a last line without a line break. */
+const END_OF_LINE = new Uint8Array(0);
+
+/** Splits a body into lines. */
+class JSONLines {
+  private readonly decoder = new TextDecoder();
+  private buffer = '';
+  readonly incomplete = false;
+
+  push(bytes: Uint8Array): Array<{ line: string }> {
+    const ended = bytes === END_OF_LINE;
+    this.buffer += ended
+      ? `${this.decoder.decode()}\n`
+      : this.decoder.decode(bytes, { stream: true });
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop() ?? '';
+    return lines.filter((line) => line.trim()).map((line) => ({ line }));
+  }
 }
 
 export interface AWSBedrockConfig extends BackendAdapterConfig {
@@ -643,98 +747,132 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         },
       };
 
+      const redactor = redactorOf(response);
       const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      // Sequence number of the `done` chunk, once it was sent.
-      let doneAt: number | undefined;
+      const decoder = isEventStream(response) ? new EventStreamDecoder() : new JSONLines();
+      /** The answer is complete, and only the usage should follow. */
+      let finished: { reason: FinishReason; until: number } | undefined;
+      let usage: IRUsage | undefined;
+
+      const done = (interrupted?: StreamDoneChunk['interrupted']): IRStreamChunk => ({
+        type: 'done',
+        sequence: sequence++,
+        finishReason: finished!.reason,
+        message: { role: 'assistant', content: contentBuffer },
+        ...(usage && { usage }),
+        ...(interrupted && { interrupted }),
+      });
+      const broken = (failure: Parameters<typeof streamFailureChunk>[0]): IRStreamChunk =>
+        finished
+          ? done({ code: failure.code, message: failure.message })
+          : streamFailureChunk(failure, sequence++);
+      const interruption = (reason: string) => ({
+        code: ErrorCode.STREAM_INTERRUPTED,
+        message: `${this.metadata.name} stream was interrupted: ${reason}`,
+        details: { partialLength: contentBuffer.length },
+      });
 
       try {
         while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
+          const read = finished
+            ? await readWithin(reader, Math.max(0, finished.until - performance.now()))
+            : await reader.read();
+          if (!read) {
+            yield broken(interruption(`not ended within ${STREAM_FINISH_GRACE_MS} ms`));
+            return;
           }
 
-          buffer += decoder.decode(value, { stream: true });
-
-          // AWS event stream format is binary, but for simplicity we'll parse as JSON lines
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (!line.trim()) {
+          for (const message of decoder.push(read.value ?? END_OF_LINE)) {
+            let events: Array<[string, unknown]>;
+            const text =
+              'line' in message ? message.line : new TextDecoder().decode(message.payload);
+            try {
+              events = 'line' in message ? readLine(text) : readMessage(message.headers, text);
+            } catch (parseError) {
+              console.warn(
+                'Failed to parse Bedrock stream chunk:',
+                redactor.text(text),
+                redactor.unreadable(parseError, text)
+              );
               continue;
             }
 
-            try {
-              const chunk = JSON.parse(line) as BedrockStreamChunk;
+            for (const [name, value] of events) {
+              if (isStreamError(name)) {
+                yield broken(streamError(this.metadata.name, name, value, redactor));
+                return;
+              }
+              const event = { [name]: value } as BedrockStreamChunk;
 
-              if (chunk.contentBlockDelta?.delta?.text) {
-                const delta = chunk.contentBlockDelta.delta.text;
+              const delta = event.contentBlockDelta?.delta?.text;
+              if (delta) {
+                // The answer goes on, so it was not finished.
+                finished = undefined;
                 contentBuffer += delta;
-
                 const contentChunk: IRStreamChunk = {
                   type: 'content',
                   sequence: sequence++,
-                  delta: delta,
+                  delta,
                   role: 'assistant',
                 };
-
-                if (includeBoth) {
-                  (contentChunk as any).accumulated = contentBuffer;
-                }
-
-                yield contentChunk;
+                yield includeBoth
+                  ? ({ ...contentChunk, accumulated: contentBuffer } as IRStreamChunk)
+                  : contentChunk;
               }
 
-              if (chunk.messageStop) {
-                const { stopReason } = chunk.messageStop;
-                const finishReason = BEDROCK_FINISH_REASONS.get(stopReason) ?? 'stop';
-                if (isFailedFinishReason(finishReason)) {
+              if (event.messageStop) {
+                const { stopReason } = event.messageStop;
+                const reason = BEDROCK_FINISH_REASONS.get(stopReason) ?? 'stop';
+                if (isFailedFinishReason(reason)) {
                   yield streamFailureChunk(
                     failedFinishFailure(
                       this.metadata.name,
-                      redactorOf(response).text(stopReason),
+                      redactor.text(stopReason),
                       contentBuffer.length
                     ),
                     sequence++
                   );
                   return;
                 }
-
-                doneAt = sequence;
-                const doneChunk: IRStreamChunk = {
-                  type: 'done',
-                  sequence: sequence++,
-                  finishReason,
-                  message: { role: 'assistant', content: contentBuffer },
-                };
-
-                // Include usage if present
-                if (chunk.metadata?.usage) {
-                  (doneChunk as any).usage = {
-                    promptTokens: chunk.metadata.usage.inputTokens,
-                    completionTokens: chunk.metadata.usage.outputTokens,
-                    totalTokens: chunk.metadata.usage.totalTokens,
-                  };
-                }
-
-                yield doneChunk;
+                finished = { reason, until: performance.now() + STREAM_FINISH_GRACE_MS };
               }
-            } catch (parseError) {
-              const redactor = redactorOf(response);
-              console.warn(
-                'Failed to parse Bedrock stream chunk:',
-                redactor.text(line),
-                redactor.unreadable(parseError, line)
-              );
+
+              if (event.metadata?.usage) {
+                const { inputTokens, outputTokens, totalTokens } = event.metadata.usage;
+                usage = {
+                  promptTokens: inputTokens,
+                  completionTokens: outputTokens,
+                  totalTokens,
+                };
+              }
             }
+            // The usage is the last event.
+            if (finished && usage) {
+              yield done();
+              // Read the end of the body, so that the connection can be used again.
+              await readWithin(reader, STREAM_DONE_DRAIN_MS).catch(() => undefined);
+              return;
+            }
+          }
+
+          if (read.done) {
+            if (decoder.incomplete) {
+              yield broken(interruption('it ended inside a message'));
+            } else if (finished) {
+              yield done();
+            } else {
+              yield broken(streamInterruptedFailure(this.metadata.name, contentBuffer.length));
+            }
+            return;
           }
         }
       } catch (error) {
-        // Lost after `done` was the last chunk: the answer is complete.
-        if (doneAt !== sequence - 1) {
+        if (error instanceof CorruptEventStreamError) {
+          yield broken(interruption(error.message));
+        } else if (finished) {
+          // Lost after the end of the answer: a retry would pay for it again.
+          yield broken(interruption(error instanceof Error ? error.message : String(error)));
+        } else {
           throw error;
         }
       } finally {

@@ -167,17 +167,17 @@ describe.each(adapters)('%s, finish reasons', (_, create, stream, response, reas
   });
 });
 
-it('Gemini: a failure that the same request has again cannot be retried', async () => {
-  expect(
-    await lastChunk(
-      new GeminiBackendAdapter(config),
-      sse(geminiAnswer('MISSING_THOUGHT_SIGNATURE'))
-    )
-  ).toMatchObject({
-    type: 'error',
-    error: { code: 'PROVIDER_ERROR', details: { retryable: false } },
-  });
-});
+it.each(['MISSING_THOUGHT_SIGNATURE', 'UNEXPECTED_TOOL_CALL'])(
+  'Gemini: %s, which the same request has again, cannot be retried',
+  async (reason) => {
+    expect(
+      await lastChunk(new GeminiBackendAdapter(config), sse(geminiAnswer(reason)))
+    ).toMatchObject({
+      type: 'error',
+      error: { code: 'PROVIDER_ERROR', details: { retryable: false } },
+    });
+  }
+);
 
 it('Gemini: execute() names the reason of a blocked prompt', async () => {
   replies({ promptFeedback: { blockReason: 'SAFETY' } });
@@ -253,6 +253,13 @@ describe('an error inside a stream', () => {
     ['Gemini 503', gemini, event(503), 503, true],
     ['Gemini 408', gemini, event(408), 408, true],
     ['Gemini 400', gemini, event(400), 400, false],
+    [
+      'Gemini 400 over several lines',
+      gemini,
+      JSON.stringify({ error: { code: 400, message: 'Busy' } }, null, 2),
+      400,
+      false,
+    ],
     ['OpenAI 429', openai, event(429), 429, true],
     ['OpenRouter 502', openrouter, event(502), 502, true],
     ['OpenAI 401', openai, event(401), 401, false],
@@ -316,6 +323,18 @@ describe('an error inside a stream', () => {
     ['Gemini without a message', gemini, sse({ error: {} }), 'stream error: {}'],
     ['Gemini with a status', gemini, sse({ error: { status: 'INTERNAL' } }), 'error: INTERNAL'],
     ['Gemini without data:', gemini, line({ error: { code: 503, message: 'Busy' } }), 'Busy'],
+    [
+      'Gemini without data:, over several lines',
+      gemini,
+      JSON.stringify({ error: { code: 503, message: 'Busy', details: [{ a: {} }] } }, null, 2),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, in an array',
+      gemini,
+      `${JSON.stringify([{ error: { code: 503, message: 'Busy' } }], null, 2)}\r\n`,
+      'Busy',
+    ],
     [
       'Ollama as an object',
       () => new OllamaBackendAdapter({}),

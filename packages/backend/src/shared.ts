@@ -1445,13 +1445,13 @@ export type OpenAICompatSSEEvent =
  * more text can follow a finish reason after a pause (a gateway that runs a
  * tool between two steps). Only time spent waiting for the provider counts.
  */
-const STREAM_FINISH_GRACE_MS = 30_000;
+export const STREAM_FINISH_GRACE_MS = 30_000;
 
 /**
  * How long to wait for the end of the body after `[DONE]`. Reading up to it
  * lets the connection be used again; nothing more is expected.
  */
-const STREAM_DONE_DRAIN_MS = 50;
+export const STREAM_DONE_DRAIN_MS = 50;
 
 type StreamChoice = {
   index?: number;
@@ -1649,6 +1649,30 @@ function dropFailedFinish(value: unknown): { chunk: unknown; failed?: string } {
   };
 }
 
+/** One read, or undefined when it takes longer than `ms`; the body is then cancelled. */
+export async function readWithin(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  ms: number
+): Promise<{ done: boolean; value?: Uint8Array } | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = reader.read();
+  read.catch(() => {});
+  try {
+    const result = await Promise.race([
+      read,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), ms);
+      }),
+    ]);
+    if (!result) {
+      void reader.cancel().catch(() => {});
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Read an OpenAI-style `text/event-stream` body (`data: {json}` lines ended by
  * `data: [DONE]`) and yield one event per data line. `[DONE]` ends the read.
@@ -1709,27 +1733,6 @@ export async function* readOpenAICompatSSE(
   /** The last finish reason that said that the answer failed. */
   let failedFinish: string | undefined;
 
-  /** One read, or undefined when it takes longer than `ms`; the body is then cancelled. */
-  const readWithin = async (ms: number) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = reader.read();
-    read.catch(() => {});
-    try {
-      const result = await Promise.race([
-        read,
-        new Promise<undefined>((resolve) => {
-          timer = setTimeout(() => resolve(undefined), ms);
-        }),
-      ]);
-      if (!result) {
-        void reader.cancel().catch(() => {});
-      }
-      return result;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
   const interruption = (reason: string): OpenAICompatSSEFailure => ({
     type: 'failure',
     code: ErrorCode.STREAM_INTERRUPTED,
@@ -1767,7 +1770,7 @@ export async function* readOpenAICompatSSE(
         const start = performance.now();
         try {
           const limited = Number.isFinite(graceMs) && !completion.resumed;
-          result = await (limited ? readWithin(graceLeft) : reader.read());
+          result = await (limited ? readWithin(reader, graceLeft) : reader.read());
         } catch (error) {
           yield broken(interruption(error instanceof Error ? error.message : String(error)));
           return;
@@ -1811,7 +1814,9 @@ export async function* readOpenAICompatSSE(
           const until = performance.now() + STREAM_DONE_DRAIN_MS;
           let rest: { done: boolean } | undefined = { done };
           while (rest && !rest.done) {
-            rest = await readWithin(Math.max(0, until - performance.now())).catch(() => undefined);
+            rest = await readWithin(reader, Math.max(0, until - performance.now())).catch(
+              () => undefined
+            );
           }
           return;
         }

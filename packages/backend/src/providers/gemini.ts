@@ -156,7 +156,41 @@ const GEMINI_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
 const NOT_RETRYABLE_FINISH_REASONS: ReadonlySet<string> = new Set([
   'MISSING_THOUGHT_SIGNATURE',
   'PUP_LIMITED_DISABLED',
+  'UNEXPECTED_TOOL_CALL',
 ]);
+
+/** An error that came as plain JSON is not longer than this. */
+const MAX_PLAIN_ERROR_LENGTH = 65_536;
+
+/**
+ * Finds an error that Gemini sends as plain JSON, without `data:`: in one line, printed
+ * over several, or in an array. Takes the lines in turn, and returns the JSON text of
+ * the object with the `error` once it is complete.
+ */
+function plainErrorReader(): (line: string) => string | undefined {
+  let text = '';
+  return (line) => {
+    if (!text && !/^\s*[[{]/.test(line)) {
+      return undefined;
+    }
+    text += `${line}\n`;
+    if (text.length > MAX_PLAIN_ERROR_LENGTH) {
+      text = '';
+    }
+    if (!/[\]}]\s*$/.test(line)) {
+      return undefined;
+    }
+    try {
+      const parsed = JSON.parse(text) as GeminiResponse | GeminiResponse[];
+      text = '';
+      const value = Array.isArray(parsed) ? parsed[0] : parsed;
+      return value?.error ? JSON.stringify(value) : undefined;
+    } catch {
+      // More lines follow.
+      return undefined;
+    }
+  };
+}
 
 /** Gemini-keyed `providerMetadata` for a tool call, or undefined when there is nothing to keep. */
 function geminiToolMetadata(
@@ -373,6 +407,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const toolAssembler = new ToolCallAssembler();
       const signatures = new Map<number, string>();
       const nativeIds = new Set<number>();
+      const plainError = plainErrorReader();
 
       try {
         while (true) {
@@ -383,12 +418,10 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
-            // An error can also come as plain JSON, without `data:`.
-            const plainError = line.startsWith('{"error"');
-            if (!plainError && !line.startsWith('data:')) {
+            const data = line.startsWith('data:') ? line.slice(5).trim() : plainError(line);
+            if (data === undefined) {
               continue;
             }
-            const data = (plainError ? line : line.slice(5)).trim();
 
             try {
               const chunk: GeminiResponse = JSON.parse(data);
