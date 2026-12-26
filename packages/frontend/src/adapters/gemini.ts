@@ -32,7 +32,7 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
+import { urlToSource, createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Gemini API Types
@@ -494,7 +494,7 @@ export class GeminiFrontendAdapter implements FrontendAdapter<
             const mediaType = field<string>(file, 'mimeType', 'mime_type');
             blocks.push({
               type: blockKind(mediaType),
-              source: { type: 'url', url: str(field(file, 'fileUri', 'file_uri')) },
+              source: urlToSource(str(field(file, 'fileUri', 'file_uri'))),
             });
           } else if (call) {
             const name = str(call.name);

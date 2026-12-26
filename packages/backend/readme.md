@@ -173,6 +173,7 @@ On newer models, thinking is [bound to what came before it](https://platform.cla
 
 - Keep the system prompt and the tools the same in a conversation. A `systemPrompt` function with the time in it changes them each time.
 - Limit a history rarely and in large steps. When `historyLimit` of `createChat()` or `maxHistorySize` of the history middleware is reached, each new turn cuts again.
+- Keep a `systemPrompt` function stable. When it gives another text on each call, for example the time, thinking is never sent back.
 
 A client of the Anthropic format keeps its own history. Its thinking is sent as it is, and it gets the error of the API when it changed something. The one exception is a system message after the start: the adapter moves it to `system`, so the thinking before it is left out.
 

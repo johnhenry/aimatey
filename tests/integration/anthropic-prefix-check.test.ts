@@ -222,6 +222,17 @@ describe('backend', () => {
     expect(kept()).toEqual(['S1', 'S2']);
   });
 
+  it('leaves out what is before an answer whose metadata the caller did not keep', async () => {
+    const history = await talk(4);
+    delete (history[3] as { metadata?: unknown }).metadata;
+    const next = request([...history, user('Q5')]);
+    const { message } = await backend().execute(next);
+    expect(kept()).toEqual(['S3', 'S4']);
+    // It stays so
+    await backend().execute(request([...next.messages, message, user('Q6')]));
+    expect(kept()).toEqual(['S3', 'S4', 'S5']);
+  });
+
   it('leaves it out when the tools change', async () => {
     const history = await talk(2, { tools });
     const changed = [{ ...tools[0]!, description: 'The time of day' }];

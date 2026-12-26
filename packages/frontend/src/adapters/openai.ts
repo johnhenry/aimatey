@@ -18,7 +18,7 @@ import type {
 import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { convertStreamMode, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import { urlToSource, convertStreamMode, requireResolvedContent } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // OpenAI API Types
@@ -810,10 +810,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
         } else {
           return {
             type: 'image',
-            source: {
-              type: 'url',
-              url: block.image_url.url,
-            },
+            source: urlToSource(block.image_url.url),
           };
         }
       });

@@ -187,6 +187,23 @@ export function requireResolvedContent<T extends { readonly type: string }>(
   return block as ResolvedContent<T>;
 }
 
+/**
+ * The source for a URL of a client. A `data:` URL is the file itself, and most providers take
+ * one only as `base64`.
+ */
+export function urlToSource(
+  url: string
+):
+  | { readonly type: 'url'; readonly url: string }
+  | { readonly type: 'base64'; readonly mediaType: string; readonly data: string } {
+  // The data is not in the regular expression, as it can have many MB
+  const comma = url.indexOf(',');
+  const head = /^data:([^;,]+)(?:;[^;,]*)*;base64$/i.exec(url.slice(0, Math.min(comma, 300)));
+  return head
+    ? { type: 'base64', mediaType: head[1]!.toLowerCase(), data: url.slice(comma + 1) }
+    : { type: 'url', url };
+}
+
 /** The content that has a media source. */
 export type MediaContent = Extract<MessageContent, { source: unknown }>;
 
