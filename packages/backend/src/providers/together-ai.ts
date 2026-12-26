@@ -33,7 +33,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -56,6 +55,10 @@ import {
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4-Pro';
 
 // ============================================================================
 // Together AI API Types (OpenAI-compatible)
@@ -156,7 +159,6 @@ export interface TogetherAIStreamChunk {
  * - OpenAI-compatible API
  * - Vision model support
  * - Function calling support
- * - Budget pricing starting at $0.06 per 1M tokens
  */
 export class TogetherAIBackendAdapter implements BackendAdapter<
   TogetherAIRequest,
@@ -222,7 +224,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
     ) as TogetherAIMessage[];
 
     const togetherRequest: TogetherAIRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'deepseek-ai/DeepSeek-V4-Pro',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: togetherMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -665,30 +667,11 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'deepseek-ai/DeepSeek-V4-Pro': { input: 0.1, output: 0.1 },
-      'meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo': { input: 0.88, output: 0.88 },
-      'meta-llama/Llama-4-Scout-17B-16E-Instruct': { input: 0.2, output: 0.2 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('together', model, request);
   }
 }
 

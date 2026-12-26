@@ -40,7 +40,6 @@ import {
   type OpenAICompatWireMessage,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatSSE,
   streamFailureChunk,
@@ -48,6 +47,10 @@ import {
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'command-r7b-12-2024';
 
 // ============================================================================
 // Cohere v2 API Types
@@ -205,7 +208,6 @@ function resolveBaseURL(baseURL: string | undefined): string {
  * - Native tool calling (`tools`, `tool_calls`, `role: 'tool'` results, streamed tool calls)
  * - Document support and citation generation (RAG)
  * - Text-only (no vision support)
- * - Pricing from $0.15 per 1M tokens
  */
 export class CohereBackendAdapter implements BackendAdapter<CohereRequest, CohereResponse> {
   readonly metadata: AdapterMetadata;
@@ -282,7 +284,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     }
 
     const cohereRequest: CohereRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'command-r7b-12-2024',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: wireMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -676,31 +678,11 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'command-r': { input: 0.15, output: 0.6 },
-      'command-r-plus': { input: 3.0, output: 15.0 },
-      command: { input: 1.0, output: 2.0 },
-      'command-light': { input: 0.3, output: 0.6 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('cohere', model, request);
   }
 
   /**

@@ -30,7 +30,6 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  estimateTokens,
   failedFinishFailure,
   isFailedFinishReason,
   readWithin,
@@ -45,6 +44,7 @@ import {
 import { CorruptEventStreamError, EventStreamDecoder } from '../event-stream.js';
 import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+import { estimateListedCost } from '../pricing.js';
 import { resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
@@ -1001,32 +1001,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
   }
 
   /**
-   * Estimate cost.
-   * AWS Bedrock pricing varies by model and region.
+   * Estimate cost at the prices of us-east-1. A global inference profile costs the same as
+   * the model; there is no estimate for other profiles.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'anthropic.claude-3-haiku-20240307-v1:0': { input: 0.25, output: 1.25 },
-      'anthropic.claude-3-sonnet-20240229-v1:0': { input: 3.0, output: 15.0 },
-      'anthropic.claude-3-opus-20240229-v1:0': { input: 15.0, output: 75.0 },
-      'meta.llama3-1-8b-instruct-v1:0': { input: 0.3, output: 0.6 },
-      'meta.llama3-1-70b-instruct-v1:0': { input: 1.0, output: 2.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = this.resolveModelId(request).replace(/^global\./, '');
+    return estimateListedCost('aws-bedrock', model, request);
   }
 }

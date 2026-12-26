@@ -13,7 +13,6 @@ import type {
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
-import { estimateTokens } from '../shared.js';
 import { safeFetch } from '../safe-fetch.js';
 
 /**
@@ -133,28 +132,9 @@ export class NVIDIABackendAdapter
   }
 
   /**
-   * Estimate cost for NVIDIA NIM.
+   * NVIDIA publishes no price for each token, so there is no estimate.
    */
-  estimateCost(request: IRChatRequest): Promise<number | null> {
-    // NVIDIA NIM pricing varies by model and deployment
-    // For cloud API, estimate based on token usage
-    //
-    // Note: super.estimateCost() (OpenAIBackendAdapter) already returns a
-    // dollar amount, not a token count -- re-multiplying it here would be
-    // off by orders of magnitude. Use estimateTokens() directly instead.
-    const estimatedInputTokens = estimateTokens(request);
-    const estimatedOutputTokens = Math.min(request.parameters?.maxTokens || 1000, 4000);
-
-    // Rough estimate for NVIDIA cloud API (varies by model)
-    // Self-hosted NIM is free (just compute costs)
-    const baseURL = (this.metadata.config as { baseURL: string }).baseURL;
-    if (baseURL.includes('integrate.api.nvidia.com')) {
-      const inputCost = (estimatedInputTokens / 1_000_000) * 0.2; // Rough estimate
-      const outputCost = (estimatedOutputTokens / 1_000_000) * 0.2;
-      return Promise.resolve(inputCost + outputCost);
-    }
-
-    // Self-hosted or custom endpoint
+  estimateCost(_request: IRChatRequest): Promise<number | null> {
     return Promise.resolve(null);
   }
 }

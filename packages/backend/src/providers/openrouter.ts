@@ -30,7 +30,6 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  estimateTokens,
   buildStreamDoneMessage,
   buildOpenAICompatToolFields,
   buildOpenAICompatResponseMessage,
@@ -45,6 +44,10 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'anthropic/claude-haiku-4.5';
 
 // ============================================================================
 // OpenRouter API Types (OpenAI-compatible with extensions)
@@ -237,7 +240,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // on Bedrock Sept 2026; anthropic/claude-haiku-4.5 is the current
       // fast/cheap Claude tier (exact OpenRouter slug not independently
       // verified against their live catalog - confirm before relying on it).
-      model: request.parameters?.model || this.config.defaultModel || 'anthropic/claude-haiku-4.5',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: openrouterMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -617,35 +620,10 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost.
-   * OpenRouter pricing varies by model.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'anthropic/claude-3-haiku': { input: 0.25, output: 1.25 },
-      'anthropic/claude-3-sonnet': { input: 3.0, output: 15.0 },
-      'anthropic/claude-3-opus': { input: 15.0, output: 75.0 },
-      'openai/gpt-4o': { input: 2.5, output: 10.0 },
-      'openai/gpt-4o-mini': { input: 0.15, output: 0.6 },
-      'meta-llama/llama-3.1-8b-instruct': { input: 0.05, output: 0.05 },
-      'meta-llama/llama-3.1-70b-instruct': { input: 0.35, output: 0.4 },
-      'google/gemini-pro-1.5': { input: 1.25, output: 5.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('openrouter', model, request);
   }
 }

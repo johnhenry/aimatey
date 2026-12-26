@@ -93,7 +93,8 @@ are not in that list go in `custom` or `headers`.
 Pricing changes often enough that a static table here goes stale fast (this
 page's previous one did) — check [OpenAI's own pricing page](https://openai.com/api/pricing/)
 for current per-model rates, or call `backend.estimateCost(request)`, which
-prices against the same model registry the adapter itself uses.
+prices against the same model registry the adapter itself uses. It returns
+`null` for a model without a known price, on most providers.
 
 ## Anthropic Backend
 

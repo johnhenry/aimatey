@@ -15,13 +15,13 @@ import type {
   IRDecisionRequest,
   IRDecisionResponse,
 } from '@johnhenry/aimatey-types';
-import { estimateTokens } from '../shared.js';
 import {
   buildImageDroppedWarning,
   decideViaSystemOne,
   estimateSystemOneCost,
 } from '../decisions/systemone-client.js';
 import { safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
 
 /**
  * Backend adapter for Inception Labs (Mercury) API.
@@ -169,30 +169,11 @@ export class InceptionBackendAdapter
   }
 
   /**
-   * Estimate cost for Inception Labs.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
-  // eslint-disable-next-line @typescript-eslint/require-await -- BackendAdapter interface is async
-  async estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'mercury-coder-small': { input: 0.25, output: 1.0 },
-      'mercury-coder': { input: 1.0, output: 5.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return null;
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return inputCost + outputCost;
+  estimateCost(request: IRChatRequest): Promise<number | null> {
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('inception', model, request);
   }
 }
 

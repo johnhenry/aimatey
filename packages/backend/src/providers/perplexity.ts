@@ -28,7 +28,6 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -38,6 +37,10 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'sonar';
 
 // ============================================================================
 // Perplexity AI API Types (OpenAI-compatible with search extensions)
@@ -115,7 +118,6 @@ export interface PerplexityStreamChunk {
  * - OpenAI-compatible API
  * - Online and offline models
  * - Domain filtering and recency filtering
- * - Pricing around $1 per 1M tokens
  */
 export class PerplexityBackendAdapter implements BackendAdapter<
   PerplexityRequest,
@@ -193,7 +195,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       model:
         // 'llama-3.1-sonar-*-online' models were retired when Perplexity
         // renamed its lineup to the plain 'sonar' family.
-        request.parameters?.model || this.config.defaultModel || 'sonar',
+        request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: perplexityMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -523,31 +525,10 @@ export class PerplexityBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'llama-3.1-sonar-small-128k-online': { input: 0.2, output: 0.2 },
-      'llama-3.1-sonar-large-128k-online': { input: 1.0, output: 1.0 },
-      'llama-3.1-sonar-huge-128k-online': { input: 5.0, output: 5.0 },
-      'llama-3.1-sonar-small-128k-chat': { input: 0.2, output: 0.2 },
-      'llama-3.1-sonar-large-128k-chat': { input: 1.0, output: 1.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('perplexity', model, request);
   }
 }

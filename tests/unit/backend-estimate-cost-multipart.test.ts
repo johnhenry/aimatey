@@ -8,7 +8,8 @@
  * multiple text blocks, etc.) as zero-length text, undercounting cost to
  * (near) zero. The fix routes all of them through the existing
  * `estimateTokens()` helper (packages/backend/src/shared.ts), which already
- * walks structured content blocks correctly.
+ * walks structured content blocks correctly. They now reach it through
+ * `estimateListedCost()` (packages/backend/src/pricing.ts).
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -41,7 +42,7 @@ const AFFECTED_PROVIDER_FILES = [
   'mistral.ts',
 ];
 
-function multiPartRequest(text: string): IRChatRequest {
+function multiPartRequest(text: string, model = 'jamba-mini'): IRChatRequest {
   return {
     messages: [
       {
@@ -52,7 +53,7 @@ function multiPartRequest(text: string): IRChatRequest {
         ],
       },
     ],
-    parameters: { model: 'jamba-instruct' },
+    parameters: { model },
     metadata: { requestId: 'req-1', timestamp: Date.now(), provenance: {} },
   };
 }
@@ -68,12 +69,12 @@ describe('estimateCost multi-part content regression (static source check)', () 
     }
   });
 
-  it('every previously-affected provider file now delegates to the shared estimateTokens() helper', () => {
+  it('every previously-affected provider file now delegates to the shared estimateListedCost() helper', () => {
     for (const file of AFFECTED_PROVIDER_FILES) {
       const source = readFileSync(join(PROVIDERS_DIR, file), 'utf8');
       expect(
-        /estimateTokens\(request\)/.test(source),
-        `${file} should call estimateTokens(request) in its cost estimation`
+        /estimateListedCost\(/.test(source),
+        `${file} should call estimateListedCost() in its cost estimation`
       ).toBe(true);
     }
   });
@@ -118,16 +119,16 @@ describe('MistralBackendAdapter.estimateCost with multi-part content', () => {
 
   it('counts tokens from a multi-part message instead of treating it as empty', async () => {
     const longText = 'Mistral multi-part regression test content. '.repeat(20);
-    const cost = await adapter.estimateCost(multiPartRequest(longText));
+    const cost = await adapter.estimateCost(multiPartRequest(longText, 'mistral-small-2603'));
 
     expect(cost).not.toBeNull();
     expect(cost).toBeGreaterThan(0);
   });
 
   it('scales with content length (proves it is not always returning ~0)', async () => {
-    const shortCost = await adapter.estimateCost(multiPartRequest('Hi'));
+    const shortCost = await adapter.estimateCost(multiPartRequest('Hi', 'mistral-small-2603'));
     const longCost = await adapter.estimateCost(
-      multiPartRequest('Mistral multi-part regression test content. '.repeat(50))
+      multiPartRequest('Mistral multi-part regression test content. '.repeat(50), 'mistral-small-2603')
     );
 
     expect(shortCost).not.toBeNull();
