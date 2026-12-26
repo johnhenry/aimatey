@@ -537,11 +537,12 @@ export class Chat {
    */
   private async runToolRound(response: ChatResponse, rounds: number): Promise<boolean> {
     const { autoExecuteTools, maxToolRounds, onToolCall } = this.config;
-    if (!response.toolCalls?.length || !autoExecuteTools || !onToolCall || maxToolRounds <= 0) {
+    // Compared so that NaN means no rounds, not a loop without an end
+    if (!response.toolCalls?.length || !autoExecuteTools || !onToolCall || !(maxToolRounds > 0)) {
       return false;
     }
 
-    if (rounds >= maxToolRounds) {
+    if (!(rounds < maxToolRounds)) {
       // A tool call without a result would make a provider refuse the next message
       if (this._messages.at(-1) === response.message) {
         this._messages.pop();

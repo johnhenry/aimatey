@@ -144,16 +144,19 @@ describe.each([
   });
 });
 
-it('createChat() with maxToolRounds: 0 gives the tool calls back', async () => {
-  const onToolCall = vi.fn();
-  const chat = createChat({
-    backend: createBackend(),
-    tools,
-    onToolCall,
-    autoExecuteTools: true,
-    maxToolRounds: 0,
-  });
-  const response = await chat.send('What time is it?');
-  expect(response.toolCalls).toMatchObject([{ name: 'time' }]);
-  expect(onToolCall).not.toHaveBeenCalled();
-});
+it.each([0, NaN])(
+  'createChat() with maxToolRounds: %s gives the tool calls back',
+  async (maxToolRounds) => {
+    const onToolCall = vi.fn();
+    const chat = createChat({
+      backend: createBackend(true),
+      tools,
+      onToolCall,
+      autoExecuteTools: true,
+      maxToolRounds,
+    });
+    const response = await chat.send('What time is it?');
+    expect(response.toolCalls).toMatchObject([{ name: 'time' }]);
+    expect(onToolCall).not.toHaveBeenCalled();
+  }
+);
