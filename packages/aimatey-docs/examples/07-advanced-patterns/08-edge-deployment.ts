@@ -48,7 +48,7 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         headers: {
-          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Origin': 'https://app.example.com',
           'Access-Control-Allow-Methods': 'POST',
           'Access-Control-Allow-Headers': 'Content-Type',
         },
@@ -91,7 +91,7 @@ export default {
       return new Response(readable, {
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
-          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Origin': 'https://app.example.com',
         },
       });
     } catch (error) {
@@ -236,7 +236,7 @@ export const handler = async (event: any) => {
     statusCode: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': 'https://app.example.com',
     },
     body: JSON.stringify(response),
   };

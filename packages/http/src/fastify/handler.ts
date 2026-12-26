@@ -29,7 +29,7 @@ import { FastifyRequestAdapter, FastifyResponseAdapter } from './adapter.js';
  *
  * // Add AI chat route
  * fastify.post('/v1/messages', FastifyHandler(bridge, {
- *   cors: true,
+ *   cors: { origin: ['https://app.example.com'] },
  *   streaming: true,
  * }));
  *
@@ -41,12 +41,9 @@ export function FastifyHandler(
   options: HTTPListenerOptions = {}
 ): (request: FastifyRequest, reply: FastifyReply) => Promise<void> {
   // Create core handler with all business logic
-  const { cors, ...restOptions } = options;
-
   const coreHandler = new CoreHTTPHandler({
     bridge,
-    cors: cors === false || cors === undefined ? undefined : cors === true ? {} : cors,
-    ...(restOptions as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
   });
 
   // Return Fastify route handler

@@ -130,6 +130,10 @@ export class DenoResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    return this._headers.get(name) ?? undefined;
+  }
+
   send(data: any): void {
     if (this._sent) {
       return;

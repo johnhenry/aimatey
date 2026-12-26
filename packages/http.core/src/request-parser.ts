@@ -10,6 +10,7 @@ import type { IncomingMessage } from 'node:http';
 import type { ParsedRequest } from './types.js';
 import { AdapterError, ValidationError } from '@johnhenry/aimatey-errors';
 import { ErrorCode } from '@johnhenry/aimatey-types';
+import { escapeControlCharacters } from '@johnhenry/aimatey-utils';
 
 const PARSER_PROVENANCE = { middleware: 'http-request-parser' } as const;
 
@@ -94,7 +95,10 @@ export async function parseRequest(
           body = JSON.parse(rawBody);
         } catch (error) {
           throw invalidRequest(
-            `Invalid JSON body: ${error instanceof Error ? error.message : String(error)}`
+            // The message quotes the body, and it is logged.
+            escapeControlCharacters(
+              `Invalid JSON body: ${error instanceof Error ? error.message : String(error)}`
+            )
           );
         }
       } else if (contentType.includes('application/x-www-form-urlencoded')) {

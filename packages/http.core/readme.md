@@ -31,7 +31,6 @@ const bridge = new Bridge(
 const handler = new CoreHTTPHandler({
   bridge,
   timeout: 30000,
-  cors: true,
 });
 
 // Framework-agnostic: adapt your server's request/response to the generic shape,
@@ -57,7 +56,8 @@ handler.dispose(): void
 | Option | Type | Description |
 |--------|------|-------------|
 | `bridge` | `Bridge` | Required. The bridge that executes requests. |
-| `cors` | `CORSOptions \| boolean` | CORS configuration. |
+| `cors` | `CORSOptions \| boolean` | Which pages of other origins may use the handler, for example `{ origin: ['https://app.example.com'] }`. Default: none, they get a 403. `true` allows every website, without credentials. |
+| `allowedHosts` | `string[]` | Host names of a server that is only for your computer or network; `[]` for localhost. Other names get a 403, which stops DNS rebinding. Default: not checked. |
 | `validateAuth` | `GenericAuthValidator` | Authentication callback. |
 | `onError` | `GenericErrorHandler` | Custom error handling. |
 | `headers` | `Record<string, string>` | Extra response headers. |

@@ -16,7 +16,17 @@
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import type { BackendAdapter } from '@johnhenry/aimatey-types';
 import type { IRChatRequest } from '@johnhenry/aimatey-types';
-import { supportsChat, supportsChatStream, supportsDecisions } from '@johnhenry/aimatey-utils';
+import {
+  allowsEveryOrigin,
+  createRequestGuard,
+  escapeControlCharacters,
+  isAllowedOrigin,
+  normalizeOrigins,
+  supportsChat,
+  supportsChatStream,
+  supportsDecisions,
+  type AllowedOrigins,
+} from '@johnhenry/aimatey-utils';
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { loadBackend } from './utils/backend-loader.js';
 import { success, error as errorLog, info } from './utils/output-formatter.js';
@@ -49,6 +59,16 @@ interface ProxyOptions {
   host?: string;
   help?: boolean;
   verbose?: boolean;
+  corsOrigins: string[];
+  allowedHosts: string[];
+}
+
+/** Who may use the proxy, besides programs on this computer. */
+export interface ProxyAccessOptions {
+  /** Origins whose web pages may use the proxy, or `'*'` for every website. Default: none. */
+  corsOrigins?: AllowedOrigins;
+  /** Names, besides `localhost` and IP addresses, under which the proxy can be reached. */
+  allowedHosts?: readonly string[];
 }
 
 // ============================================================================
@@ -66,7 +86,12 @@ async function readBody(req: IncomingMessage): Promise<any> {
   }
 
   const body = Buffer.concat(chunks).toString('utf-8');
-  return JSON.parse(body);
+  try {
+    return JSON.parse(body);
+  } catch (error) {
+    // The message quotes the body, and it is logged.
+    throw new SyntaxError(escapeControlCharacters((error as Error).message));
+  }
 }
 
 /**
@@ -192,7 +217,20 @@ export function providerRequestToIR(data: any, format: string): IRChatRequest {
 /**
  * Create request handler for the proxy server.
  */
-export function createHandler(backend: BackendAdapter, format: string, verbose: boolean) {
+export function createHandler(
+  backend: BackendAdapter,
+  format: string,
+  verbose: boolean,
+  access: ProxyAccessOptions = {}
+) {
+  const corsOrigins = normalizeOrigins(access.corsOrigins);
+  const guard = createRequestGuard({
+    allowedOrigins: corsOrigins,
+    allowedHosts: access.allowedHosts ?? [],
+    originSetting: (origin) => `start the proxy with --cors-origin ${origin}`,
+    hostSetting: (host) => `start the proxy with --allowed-host ${host}`,
+    warn: (message) => console.error(message),
+  });
   const chatEnabled = supportsChat(backend) && supportsChatStream(backend);
   const decisionsEnabled = supportsDecisions(backend);
   if (!chatEnabled && !decisionsEnabled) {
@@ -211,6 +249,11 @@ export function createHandler(backend: BackendAdapter, format: string, verbose: 
     dialect: DecisionDialect
   ): Promise<void> {
     const sendError = (status: number, message: string) => {
+      // A second `writeHead()` throws, and nobody would catch it.
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(decisionErrorToWire(dialect, status, message)));
     };
@@ -235,11 +278,12 @@ export function createHandler(backend: BackendAdapter, format: string, verbose: 
       }
       const request = wireToDecisionRequest(body, dialect);
       const response = await backend.decide(request);
+      const answer = JSON.stringify(decisionResponseToWire(response, request, dialect));
       res.writeHead(200, {
         'Content-Type': 'application/json',
         ...decisionEscalationHeaders(response),
       });
-      res.end(JSON.stringify(decisionResponseToWire(response, request, dialect)));
+      res.end(answer);
     } catch (err) {
       const status = decisionErrorStatus(err);
       if (status >= 500) {
@@ -250,10 +294,25 @@ export function createHandler(backend: BackendAdapter, format: string, verbose: 
   }
 
   return async (req: IncomingMessage, res: ServerResponse) => {
+    if (corsOrigins && !allowsEveryOrigin(corsOrigins)) {
+      res.setHeader('Vary', 'Origin');
+    }
+    const { origin, refused: message } = guard(req);
+    if (message) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { message, type: 'forbidden' } }));
+      return;
+    }
+
     // CORS headers
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (origin && isAllowedOrigin(origin, corsOrigins)) {
+      res.setHeader('Access-Control-Allow-Origin', allowsEveryOrigin(corsOrigins) ? '*' : origin);
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        req.headers['access-control-request-headers'] ?? 'Content-Type, Authorization'
+      );
+    }
 
     // Handle OPTIONS
     if (req.method === 'OPTIONS') {
@@ -389,21 +448,29 @@ export function createHandler(backend: BackendAdapter, format: string, verbose: 
         }
 
         // Send response
+        const answer = JSON.stringify(providerResponse);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(providerResponse));
+        res.end(answer);
       }
     } catch (err) {
       console.error('Request error:', err);
 
+      const answer = JSON.stringify({
+        error: {
+          message: err instanceof Error ? err.message : String(err),
+          type: 'internal_error',
+        },
+      });
+      // Only a stream has sent its headers here. A second `writeHead()` throws, and nobody
+      // would catch it.
+      if (res.headersSent) {
+        if (!res.writableEnded) {
+          res.end(`data: ${answer}\n\n`);
+        }
+        return;
+      }
       res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          error: {
-            message: err instanceof Error ? err.message : String(err),
-            type: 'internal_error',
-          },
-        })
-      );
+      res.end(answer);
     }
   };
 }
@@ -428,6 +495,13 @@ Options:
   --host <host>            Host to bind to (default: localhost)
   --format <format>        Provider format to emulate (default: openai)
                            Supported: openai, anthropic, gemini, ollama, mistral
+  --cors-origin <origin>   Let web pages of this origin use the proxy, for example
+                           https://app.example.com or http://localhost:5173. Can be
+                           repeated. '*' lets every website that you visit use it.
+                           (default: no web pages)
+  --allowed-host <name>    Another name under which the proxy is reached, for example
+                           in a Docker network. Can be repeated. (default: localhost,
+                           the value of --host and every IP address)
   --verbose, -v            Verbose logging
   --help, -h               Show this help
 
@@ -469,6 +543,8 @@ function parseArgs(args: string[]): ProxyOptions {
     host: 'localhost',
     format: 'openai',
     verbose: false,
+    corsOrigins: [],
+    allowedHosts: [],
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -486,6 +562,20 @@ function parseArgs(args: string[]): ProxyOptions {
       case '--format':
         options.format = args[++i] || 'openai';
         break;
+      case '--cors-origin': {
+        const origin = args[++i];
+        if (origin) {
+          options.corsOrigins.push(origin);
+        }
+        break;
+      }
+      case '--allowed-host': {
+        const host = args[++i];
+        if (host) {
+          options.allowedHosts.push(host);
+        }
+        break;
+      }
       case '--verbose':
       case '-v':
         options.verbose = true;
@@ -522,9 +612,15 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     success(`✓ Backend loaded: ${backend.metadata.name} (${backend.metadata.provider})`);
 
     // Create server
-    const handler = createHandler(backend, options.format || 'openai', options.verbose || false);
+    const handler = createHandler(backend, options.format || 'openai', options.verbose || false, {
+      corsOrigins: options.corsOrigins,
+      allowedHosts: [...options.allowedHosts, ...(options.host ? [options.host] : [])],
+    });
     const server = createServer((req, res) => {
-      void handler(req, res);
+      handler(req, res).catch((err: unknown) => {
+        console.error('Request error:', err);
+        res.destroy();
+      });
     });
 
     // Start listening

@@ -21,7 +21,8 @@ import type { FrontendAdapter } from '@johnhenry/aimatey-types';
  */
 export interface CORSOptions {
   /**
-   * Allowed origins (default: '*')
+   * Allowed origins (default: '*', every website). A function has to return `true`, not a
+   * promise. Regular expressions are not supported; use a function.
    */
   origin?: string | string[] | ((origin: string) => boolean);
 
@@ -41,7 +42,8 @@ export interface CORSOptions {
   exposedHeaders?: string | string[];
 
   /**
-   * Allow credentials (default: true)
+   * Allow credentials, such as cookies (default: true). Only sent for origins from a list
+   * or a function, never when `origin` allows every website.
    */
   credentials?: boolean;
 
@@ -165,6 +167,11 @@ export interface GenericResponse {
   header(name: string, value: string): void;
 
   /**
+   * Get a response header, also one that the application set before the handler
+   */
+  getHeader?(name: string): string | undefined;
+
+  /**
    * Send JSON response
    */
   send(data: any): void;
@@ -285,9 +292,22 @@ export interface CoreHandlerOptions {
   bridge: Bridge;
 
   /**
-   * CORS configuration
+   * Which pages of other origins may use the handler. Off by default: a request from such
+   * a page is answered with 403, unless the application already set
+   * `Access-Control-Allow-Origin` for it. See {@link HTTPListenerOptions.cors}.
    */
-  cors?: CORSOptions;
+  cors?: boolean | CORSOptions;
+
+  /**
+   * Host names of the server, for a server that only programs and pages on your computer or
+   * in your network use. A request under another name gets a 403. `localhost` and IP
+   * addresses are always allowed, so `[]` is enough for a server on localhost.
+   *
+   * Without it, a website can give a name of its own the address of your server (DNS
+   * rebinding), and its pages count as pages of the server. Off by default, because a
+   * deployed server needs its public name here.
+   */
+  allowedHosts?: readonly string[];
 
   /**
    * Authentication validator
@@ -463,9 +483,29 @@ export interface RateLimitOptions {
  */
 export interface HTTPListenerOptions {
   /**
-   * CORS configuration (default: enabled with sensible defaults)
+   * Which pages of other origins may use the server (default: none)
+   *
+   * - Without it, or `false`: no CORS headers. A request from a page of another origin is
+   *   answered with 403, unless the application already set `Access-Control-Allow-Origin`
+   *   for it, for example with a CORS middleware before this handler.
+   * - `{ origin: ['https://app.example.com'] }`: pages of these origins.
+   * - `true`: every website that a user of the server visits. They can send requests and
+   *   read the answers, also on localhost, so only with authentication or for a public API.
+   *
+   * Requests that do not come from a web page are not affected.
    */
   cors?: boolean | CORSOptions;
+
+  /**
+   * Host names of the server, for a server that only programs and pages on your computer or
+   * in your network use. A request under another name gets a 403. `localhost` and IP
+   * addresses are always allowed, so `[]` is enough for a server on localhost.
+   *
+   * Without it, a website can give a name of its own the address of your server (DNS
+   * rebinding), and its pages count as pages of the server. Off by default, because a
+   * deployed server needs its public name here.
+   */
+  allowedHosts?: readonly string[];
 
   /**
    * Authentication validator (accepts both Node.js and generic types)

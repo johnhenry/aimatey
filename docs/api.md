@@ -1682,6 +1682,54 @@ interface RateLimitOptions {
 }
 ```
 
+#### Web pages of other origins
+
+The server uses your API keys. A browser sends requests to it for any page, also to a server on
+localhost. So by default the handlers answer pages of the server's own origin and requests that do not
+come from a web page (SDKs, curl, other servers), and nothing else: a request from a page of another
+origin gets a 403 before the backend runs. The text of the answer says what to set.
+
+| `cors` | Pages of other origins | Headers |
+|---|---|---|
+| not set, or `false` | 403, unless the application set `Access-Control-Allow-Origin` for them before the handler, for example with a CORS middleware | none; those of the application stay |
+| `{ origin: ['https://app.example.com'] }`, or a function | only these | the origin, with credentials (`credentials: false` turns them off) |
+| `true`, or `'*'` as or in `origin` | every website | `*`, without credentials |
+
+With `true`, every website that a user of the server visits can send requests with your keys and read the
+answers. Use it only together with authentication, or for a public API.
+
+- A page on another port or subdomain has another origin, so also set `http://localhost:5173` for the
+  dev server of a frontend.
+- Behind a reverse proxy that changes the `Host` header, keep it (nginx: `proxy_set_header Host $host;`),
+  or also set the public origin of the server. Browsers with `Sec-Fetch-Site` do not need it for HTTP
+  requests on https, but Chromium does not send that header with WebSockets. `X-Forwarded-Host` is not
+  used, because a client can set it.
+- CORS headers that are added after the handler, for example by nginx, a gateway or `next.config.js`, do
+  not allow anything: the handler does not see them. Set the origin here too.
+- A CORS middleware of your own decides, also when it allows every website, as `app.use(cors())` of
+  the `cors` package does. Give it a list of origins.
+- A function gets the origin and has to return `true`, not a promise. When it throws an error, the origin is
+  not allowed; that can happen with `new URL(origin)`, because an origin can be `null`. A regular expression is refused when
+  the handler is created; use `(origin) => /pattern/.test(origin)`.
+- Pages from files and sandboxed frames have the origin `null`. Do not allow it, because every website
+  can have it. Open the page from a web server instead.
+- Browser extensions and apps in a webview have an origin of their own, for example
+  `chrome-extension://<id>`, `capacitor://localhost` or `http://localhost`. Set that one.
+- For a server that is only for your own computer or network, also set `allowedHosts: []`, or the names
+  under which it is reached, such as `['my-mac.local']`. Then only these names, `localhost` and IP
+  addresses get an answer. Without it, a website can give a name of its own the address of your server
+  (DNS rebinding), and its pages count as pages of the server. It is off by default, because a deployed
+  server needs its public name in the list. `ai-matey proxy` always checks it.
+- This is not authentication. Any program that is not a browser can leave the headers out. Use
+  `validateAuth` if others can reach the server.
+
+CORS does not apply to WebSockets. `createWebSocketHandler()` checks the origin of the upgrade request,
+with the options `allowedOrigins` and `allowedHosts`. It needs the request as the second argument; `ws`
+passes it. In Deno and Bun, check it before the upgrade with
+`isWebSocketRequestAllowed(request, allowedOrigins, allowedHosts)`. Connections that are not allowed are
+closed with the code 1008, and the reason is logged. The `id` of a stream can be used again when the stream
+has ended or was cancelled. `maxConcurrentStreams` counts the streams of one connection.
+
 ### HTTP Examples
 
 #### Node.js HTTP Server
@@ -1699,7 +1747,7 @@ const bridge = new Bridge(
 );
 
 const listener = NodeHTTPListener(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true,
   rateLimit: {
     max: 100,
@@ -1719,7 +1767,7 @@ import { ExpressMiddleware } from '@johnhenry/aimatey-http/express';
 const app = express();
 app.use(express.json());
 app.use('/v1/messages', ExpressMiddleware(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true
 }));
 app.listen(3000);
@@ -1735,7 +1783,7 @@ import { KoaMiddleware } from '@johnhenry/aimatey-http/koa';
 const app = new Koa();
 app.use(bodyParser());
 app.use(KoaMiddleware(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true
 }));
 app.listen(3000);
@@ -1749,7 +1797,7 @@ import { HonoMiddleware } from '@johnhenry/aimatey-http/hono';
 
 const app = new Hono();
 app.post('/v1/messages', HonoMiddleware(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true
 }));
 export default app;
@@ -1763,7 +1811,7 @@ import { FastifyHandler } from '@johnhenry/aimatey-http/fastify';
 
 const fastify = Fastify();
 fastify.post('/v1/messages', FastifyHandler(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true
 }));
 fastify.listen({ port: 3000 });
@@ -1775,7 +1823,7 @@ fastify.listen({ port: 3000 });
 import { DenoHandler } from '@johnhenry/aimatey-http/deno';
 
 const handler = DenoHandler(bridge, {
-  cors: true,
+  cors: { origin: ['https://app.example.com'] },
   streaming: true
 });
 
@@ -1798,7 +1846,7 @@ curl http://localhost:8080/v1/chat/completions \
 
 - **OpenAI-Compatible API** - Works with OpenAI SDKs and tools
 - **Streaming Support** - Server-Sent Events (SSE) for real-time responses
-- **CORS** - Cross-origin resource sharing
+- **CORS** - Off by default; web pages of other origins only with the `cors` option
 - **Rate Limiting** - Request throttling
 - **Authentication** - Custom auth validators
 - **Error Handling** - Consistent error responses

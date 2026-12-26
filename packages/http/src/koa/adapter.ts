@@ -112,6 +112,10 @@ export class KoaResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    return this.ctx.response?.get?.(name) || undefined;
+  }
+
   send(data: any): void {
     if (!this.canStartResponse()) {
       return;

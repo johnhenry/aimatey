@@ -18,12 +18,18 @@ import { GenericRateLimiter } from './rate-limiter.js';
 import { RouteMatcher, applyPathPrefix } from './route-matcher.js';
 import { createHealthCheck, createReadinessCheck, createLivenessCheck } from './health.js';
 import { createMetricsHandler } from './metrics.js';
-import { openaiEmbedRequestToIR, irToOpenAIEmbedResponse } from '@johnhenry/aimatey-utils';
-import { normalizeCORSOptions } from './cors.js';
+import {
+  createRequestGuard,
+  irToOpenAIEmbedResponse,
+  openaiEmbedRequestToIR,
+} from '@johnhenry/aimatey-utils';
+import { corsHeaders, normalizeCORSOptions, preflightHeaders } from './cors.js';
 import { detectProviderFormat, sanitizeErrorMessage } from './response-formatter.js';
 import { detectStreamFraming, geminiModelFromURL, requestWantsStream } from './stream-framing.js';
 import { getHTTPStatusCode } from './status-mapping.js';
 import { toUserMessage } from '@johnhenry/aimatey-errors';
+
+const pathOf = (url: string | undefined): string => (url || '').split('?')[0] ?? '';
 
 /**
  * Core HTTP request handler (framework-agnostic)
@@ -38,6 +44,7 @@ export class CoreHTTPHandler {
       | 'rateLimit'
       | 'routes'
       | 'cors'
+      | 'allowedHosts'
       | 'health'
       | 'metrics'
       | 'embeddings'
@@ -61,6 +68,7 @@ export class CoreHTTPHandler {
     live: (req: GenericRequest, res: GenericResponse) => Promise<void> | void;
   } | null;
   private readonly metricsHandler: ((req: GenericRequest, res: GenericResponse) => void) | null;
+  private readonly guard: ReturnType<typeof createRequestGuard>;
 
   constructor(options: CoreHandlerOptions) {
     this.bridge = options.bridge;
@@ -92,6 +100,15 @@ export class CoreHTTPHandler {
       metrics: options.metrics,
       embeddings: options.embeddings,
     };
+
+    this.guard = createRequestGuard({
+      allowedHosts: options.allowedHosts,
+      originSetting: (origin) =>
+        `set the \`cors\` option of the handler: \`cors: { origin: [${origin}] }\``,
+      hostSetting: (host) =>
+        `set the \`allowedHosts\` option of the handler: \`allowedHosts: [${host}]\``,
+      warn: this.options.logging ? this.options.log : undefined,
+    });
 
     // Create rate limiter if configured
     this.rateLimiter = this.options.rateLimit
@@ -145,81 +162,9 @@ export class CoreHTTPHandler {
    */
   async handle(req: GenericRequest, res: GenericResponse): Promise<void> {
     try {
-      // Handle CORS if enabled
-      if (this.options.corsOptions) {
-        const origin = req.headers.origin || req.headers['Origin'] || '';
-
-        // Check if origin is allowed
-        if (!this.isOriginAllowed(origin, this.options.corsOptions.origin)) {
-          res.status(403);
-          res.send({ error: 'Origin not allowed' });
-          return;
-        }
-
-        // Set CORS headers
-        if (
-          typeof this.options.corsOptions.origin === 'string' &&
-          this.options.corsOptions.origin === '*'
-        ) {
-          res.header('Access-Control-Allow-Origin', '*');
-        } else if (origin) {
-          res.header('Access-Control-Allow-Origin', origin);
-          res.header('Vary', 'Origin');
-        }
-
-        if (this.options.corsOptions.credentials) {
-          res.header('Access-Control-Allow-Credentials', 'true');
-        }
-
-        if (
-          this.options.corsOptions.exposedHeaders &&
-          this.options.corsOptions.exposedHeaders.length > 0
-        ) {
-          res.header(
-            'Access-Control-Expose-Headers',
-            Array.isArray(this.options.corsOptions.exposedHeaders)
-              ? this.options.corsOptions.exposedHeaders.join(', ')
-              : this.options.corsOptions.exposedHeaders
-          );
-        }
-
-        // Handle preflight
-        const isPreflightRequest =
-          req.method === 'OPTIONS' &&
-          origin &&
-          (req.headers['access-control-request-method'] ||
-            req.headers['Access-Control-Request-Method']);
-
-        if (isPreflightRequest) {
-          // Set preflight headers
-          res.header(
-            'Access-Control-Allow-Methods',
-            Array.isArray(this.options.corsOptions.methods)
-              ? this.options.corsOptions.methods.join(', ')
-              : this.options.corsOptions.methods
-          );
-
-          const requestHeaders =
-            req.headers['access-control-request-headers'] ||
-            req.headers['Access-Control-Request-Headers'];
-          if (requestHeaders) {
-            res.header('Access-Control-Allow-Headers', requestHeaders);
-          } else if (this.options.corsOptions.allowedHeaders) {
-            res.header(
-              'Access-Control-Allow-Headers',
-              Array.isArray(this.options.corsOptions.allowedHeaders)
-                ? this.options.corsOptions.allowedHeaders.join(', ')
-                : this.options.corsOptions.allowedHeaders
-            );
-          }
-
-          res.header('Access-Control-Max-Age', String(this.options.corsOptions.maxAge));
-
-          // Send successful preflight response
-          res.status(204);
-          res.send('');
-          return;
-        }
+      // Before anything else: CORS headers, and no answer for pages of other websites
+      if (!this.acceptOrigin(req, res)) {
+        return;
       }
 
       // Check rate limit
@@ -375,8 +320,74 @@ export class CoreHTTPHandler {
   }
 
   /**
-   * Handle errors
+   * Set the CORS headers, and answer a preflight request and a request from a page whose
+   * origin is not allowed.
+   *
+   * @returns false when the request was answered
    */
+  private acceptOrigin(req: GenericRequest, res: GenericResponse): boolean {
+    const cors = this.options.corsOptions;
+    // Adapters pass lower-case names, an application that calls this class can have others.
+    const headers = Object.fromEntries(
+      Object.entries(req.headers).map(([name, value]) => [name.toLowerCase(), value])
+    );
+    // Without the `cors` option, the application can have CORS of its own, and that decides.
+    const allowed = cors
+      ? cors.origin
+      : (res.getHeader?.('access-control-allow-origin') ??
+        Object.entries(this.options.headers).find(
+          ([name]) => name.toLowerCase() === 'access-control-allow-origin'
+        )?.[1]);
+    const { origin, refused } = this.guard(
+      { headers, url: req.url },
+      this.isLinkToBuiltinPage(req, headers) ? '*' : allowed
+    );
+
+    if (refused) {
+      res.status(403);
+      res.send(
+        this.formatErrorResponse(new Error(refused), 403, detectProviderFormat(req.url || ''))
+      );
+      return false;
+    }
+
+    if (!cors) {
+      return true;
+    }
+
+    for (const [name, value] of corsHeaders(cors, origin, res.getHeader?.('vary'))) {
+      res.header(name, value);
+    }
+
+    if (req.method === 'OPTIONS' && origin && headers['access-control-request-method']) {
+      for (const [name, value] of preflightHeaders(
+        cors,
+        headers['access-control-request-headers']
+      )) {
+        res.header(name, value);
+      }
+      res.status(204);
+      res.send('');
+      return false;
+    }
+
+    return true;
+  }
+
+  /** Whether the user followed a link to a health or metrics page. */
+  private isLinkToBuiltinPage(req: GenericRequest, headers: Record<string, unknown>): boolean {
+    const path = pathOf(req.url);
+    const health = this.options.health?.path ?? '/health';
+    return (
+      req.method === 'GET' &&
+      headers['sec-fetch-mode'] === 'navigate' &&
+      headers['sec-fetch-dest'] === 'document' &&
+      ((this.healthHandlers !== null &&
+        [health, `${health}/live`, `${health}/ready`].includes(path)) ||
+        (this.metricsHandler !== null && path === (this.options.metrics?.path ?? '/metrics')))
+    );
+  }
+
   /**
    * Serve built-in health/metrics/embeddings endpoints.
    *
@@ -386,7 +397,7 @@ export class CoreHTTPHandler {
     req: GenericRequest,
     res: GenericResponse
   ): Promise<boolean> {
-    const path = (req.url || '').split('?')[0] ?? '';
+    const path = pathOf(req.url);
 
     // Health endpoints (GET, unauthenticated by design: probes need access)
     if (this.healthHandlers && req.method === 'GET') {
@@ -484,44 +495,27 @@ export class CoreHTTPHandler {
 
     // Call error handler
     if (this.options.onError) {
-      await this.options.onError(error, req, res);
-    } else {
-      // Use built-in error formatting
-      const format = detectProviderFormat(req.url || '');
-      // The shared mapper, not a private copy. handler.ts used to carry its
-      // own, and the two disagreed about identical input -- a timeout was 408
-      // here and 504 there, among others (#105).
-      const statusCode = getHTTPStatusCode(error);
-
-      res.status(statusCode);
-      res.send(this.formatErrorResponse(error, statusCode, format));
-    }
-  }
-
-  /**
-   * Check if origin is allowed
-   */
-  private isOriginAllowed(
-    origin: string,
-    allowedOrigin: string | string[] | ((origin: string) => boolean)
-  ): boolean {
-    if (!origin) {
-      return true; // Allow requests without origin header
+      try {
+        await this.options.onError(error, req, res);
+        return;
+      } catch (handlerError) {
+        // The client still gets an answer: the built-in one, unless `onError` has sent one.
+        console.error('The onError function failed:', handlerError);
+        if (!res.isWritable()) {
+          return;
+        }
+      }
     }
 
-    if (typeof allowedOrigin === 'string') {
-      return allowedOrigin === '*' || allowedOrigin === origin;
-    }
+    // Use built-in error formatting
+    const format = detectProviderFormat(req.url || '');
+    // The shared mapper, not a private copy. handler.ts used to carry its
+    // own, and the two disagreed about identical input -- a timeout was 408
+    // here and 504 there, among others (#105).
+    const statusCode = getHTTPStatusCode(error);
 
-    if (Array.isArray(allowedOrigin)) {
-      return allowedOrigin.includes(origin) || allowedOrigin.includes('*');
-    }
-
-    if (typeof allowedOrigin === 'function') {
-      return allowedOrigin(origin);
-    }
-
-    return false;
+    res.status(statusCode);
+    res.send(this.formatErrorResponse(error, statusCode, format));
   }
 
   /**

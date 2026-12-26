@@ -32,7 +32,7 @@ import { ExpressRequestAdapter, ExpressResponseAdapter } from './adapter.js';
  *
  * // Add AI chat middleware
  * app.use('/v1/messages', ExpressMiddleware(bridge, {
- *   cors: true,
+ *   cors: { origin: ['https://app.example.com'] },
  *   streaming: true,
  * }));
  *
@@ -44,12 +44,9 @@ export function ExpressMiddleware(
   options: HTTPListenerOptions = {}
 ): (req: Request, res: Response, next: NextFunction) => Promise<void> {
   // Create core handler with all business logic
-  const { cors, ...restOptions } = options;
-
   const coreHandler = new CoreHTTPHandler({
     bridge,
-    cors: cors === false || cors === undefined ? undefined : cors === true ? {} : cors,
-    ...(restOptions as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
   });
 
   // Return Express middleware

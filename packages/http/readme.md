@@ -30,6 +30,21 @@ This package provides HTTP framework integrations for serving Aimatey bridges as
 
 For core HTTP utilities (auth, CORS, rate limiting), see [`@johnhenry/aimatey-http-core`](https://www.npmjs.com/package/@johnhenry/aimatey-http-core).
 
+## Web pages of other origins
+
+By default a request from a page of another origin gets a 403 before the backend runs, because the server
+uses your API keys. Requests from the server's own pages, SDKs and other servers are not affected. Allow
+the origins of your apps with the `cors` option:
+
+```typescript
+ExpressMiddleware(bridge, { cors: { origin: ['https://app.example.com'] } });
+```
+
+`cors: true` allows every website that a user of the server visits. For a server that is only for your
+own computer, also set `allowedHosts: []`, so that a website cannot reach it under a name of its own. See
+[the API documentation](../../docs/api.md#web-pages-of-other-origins),
+also for WebSockets and reverse proxies.
+
 ## Usage
 
 ### Express

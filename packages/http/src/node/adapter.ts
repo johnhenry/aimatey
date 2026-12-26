@@ -146,6 +146,11 @@ export class NodeResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    const value = this.res.getHeader?.(name);
+    return value === undefined ? undefined : String(value);
+  }
+
   send(data: any): void {
     if (!this.canStartResponse()) {
       return;

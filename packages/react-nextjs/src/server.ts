@@ -7,7 +7,13 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
-import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
+import {
+  createRequestGuard,
+  escapeControlCharacters,
+  linkSignals,
+  type AllowedOrigins,
+  type LinkedSignal,
+} from '@johnhenry/aimatey-utils';
 
 /**
  * Streaming response options.
@@ -180,7 +186,19 @@ export interface CreateChatHandlerOptions {
   /** Transform response chunks */
   transformChunk?: (chunk: string) => string;
   /** Error handler */
-  onError?: (error: Error) => Response;
+  onError?: (error: Error) => Response | Promise<Response>;
+  /**
+   * Origins whose pages may use the route, besides those of the app itself. Requests from
+   * other pages are answered with 403. The handler does not send CORS headers: for a page
+   * that has to read the answers, also set them, for example in `next.config.js`.
+   */
+  allowedOrigins?: AllowedOrigins;
+  /**
+   * Host names of the app, if it is only for your computer or your network; `[]` for one on
+   * localhost. Requests under another name are answered with 403, see `allowedHosts` of the
+   * HTTP handlers in `@johnhenry/aimatey-http`. Not checked by default.
+   */
+  allowedHosts?: readonly string[];
 }
 
 /**
@@ -227,9 +245,32 @@ export interface ChatRequestBody {
  * ```
  */
 export function createChatHandler(options: CreateChatHandlerOptions) {
-  const { bridge: bridgeOrFactory, validate, transformRequest, transformChunk, onError } = options;
+  const {
+    bridge: bridgeOrFactory,
+    validate,
+    transformRequest,
+    transformChunk,
+    onError,
+    allowedOrigins,
+    allowedHosts,
+  } = options;
+  const guard = createRequestGuard({
+    allowedOrigins,
+    allowedHosts,
+    originSetting: (origin) =>
+      `set the option \`allowedOrigins: [${origin}]\` of createChatHandler()`,
+    hostSetting: (host) => `set the option \`allowedHosts: [${host}]\` of createChatHandler()`,
+  });
 
   return async function handler(request: Request): Promise<Response> {
+    const { refused: error } = guard(request);
+    if (error) {
+      return new Response(JSON.stringify({ error }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     // Aborted when the client disconnects: the runtime aborts the request, or cancels the body.
     const link = linkSignals(request.signal);
     const { signal } = link;
@@ -237,7 +278,12 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
 
     try {
       // Parse request body
-      const body = (await request.json()) as ChatRequestBody;
+      const body = (await request.json().catch((error: unknown) => {
+        // The message quotes the body, and it is logged.
+        throw error instanceof SyntaxError
+          ? new SyntaxError(escapeControlCharacters(error.message))
+          : error;
+      })) as ChatRequestBody;
 
       // Validate if provided
       if (validate && !validate(body)) {
@@ -307,7 +353,12 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       }
 
       if (onError) {
-        return onError(error instanceof Error ? error : new Error(String(error)));
+        try {
+          return await onError(error instanceof Error ? error : new Error(String(error)));
+        } catch (handlerError) {
+          // The client still gets the answer below.
+          console.error('The onError function failed:', handlerError);
+        }
       }
 
       console.error('Chat handler error:', error);

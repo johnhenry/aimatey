@@ -131,6 +131,10 @@ export class HonoResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    return this.responseHeaders(this._headers).get(name) ?? undefined;
+  }
+
   send(data: any): void {
     if (this._sent) {
       return;

@@ -20,7 +20,7 @@ import { createHandler } from '../../packages/cli/src/proxy.js';
 
 function createMockRequest(body: string, url: string, method = 'POST'): IncomingMessage {
   const readable = Readable.from([Buffer.from(body, 'utf-8')]);
-  Object.assign(readable, { method, url });
+  Object.assign(readable, { method, url, headers: {} });
   return readable as unknown as IncomingMessage;
 }
 

@@ -29,7 +29,8 @@ app.get('/health', (c) => {
 app.post(
   '/v1/chat/completions',
   HonoMiddleware(bridge, {
-    cors: true,
+    // Web pages of other origins that may use the server. Default: none
+    cors: { origin: ['http://localhost:5173'] },
     streaming: true,
   })
 );

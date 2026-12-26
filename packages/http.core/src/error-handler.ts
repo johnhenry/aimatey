@@ -63,7 +63,8 @@ export function createReportingErrorHandler(
 ): ErrorHandler {
   return async (error: Error, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Report error asynchronously (don't wait)
-    reporter(error, req).catch((reportError) => {
+    // In an async function, so that an error thrown at once is caught too.
+    (async () => reporter(error, req))().catch((reportError) => {
       console.error('Error reporting failed:', reportError);
     });
 

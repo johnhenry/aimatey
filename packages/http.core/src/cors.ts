@@ -7,6 +7,7 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { allowsEveryOrigin, isAllowedOrigin, normalizeOrigins } from '@johnhenry/aimatey-utils';
 import type { CORSOptions } from './types.js';
 
 /**
@@ -21,22 +22,27 @@ const DEFAULT_CORS_OPTIONS: Required<CORSOptions> = {
   maxAge: 86400, // 24 hours
 };
 
+const join = (value: string | string[]): string =>
+  Array.isArray(value) ? value.join(', ') : value;
+
 /**
- * Normalize CORS options
+ * Normalize CORS options. Null, without CORS, for `false` and undefined; `true` allows
+ * every origin.
  */
 export function normalizeCORSOptions(
   options: boolean | CORSOptions | undefined
 ): Required<CORSOptions> | null {
-  if (options === false) {
+  if (!options) {
     return null;
   }
 
-  if (options === true || options === undefined) {
+  if (options === true) {
     return DEFAULT_CORS_OPTIONS;
   }
 
+  const origin = normalizeOrigins(options.origin ?? DEFAULT_CORS_OPTIONS.origin);
   return {
-    origin: options.origin ?? DEFAULT_CORS_OPTIONS.origin,
+    origin: allowsEveryOrigin(origin) ? '*' : origin,
     methods: options.methods ?? DEFAULT_CORS_OPTIONS.methods,
     allowedHeaders: options.allowedHeaders ?? DEFAULT_CORS_OPTIONS.allowedHeaders,
     exposedHeaders: options.exposedHeaders ?? DEFAULT_CORS_OPTIONS.exposedHeaders,
@@ -46,6 +52,58 @@ export function normalizeCORSOptions(
 }
 
 /**
+ * The CORS headers of an answer to a page of `origin`.
+ *
+ * @param vary The `Vary` header that the answer already has
+ */
+export function corsHeaders(
+  options: Required<CORSOptions>,
+  origin: string | undefined,
+  vary?: string
+): Array<[string, string]> {
+  const headers: Array<[string, string]> = [];
+  const every = allowsEveryOrigin(options.origin);
+
+  if (!every) {
+    // Also without a match, so that a cache does not give this answer to another origin.
+    const names = vary?.toLowerCase().split(/\s*,\s*/) ?? [];
+    if (!names.includes('origin') && !names.includes('*')) {
+      headers.push(['Vary', vary ? `${vary}, Origin` : 'Origin']);
+    }
+    if (!origin || !isAllowedOrigin(origin, options.origin)) {
+      return headers;
+    }
+  }
+
+  headers.push(['Access-Control-Allow-Origin', every ? '*' : origin!]);
+  // Never for origins that every website can have.
+  if (options.credentials && !every && origin !== 'null') {
+    headers.push(['Access-Control-Allow-Credentials', 'true']);
+  }
+  if (options.exposedHeaders.length > 0) {
+    headers.push(['Access-Control-Expose-Headers', join(options.exposedHeaders)]);
+  }
+  return headers;
+}
+
+/** The further headers of an answer to a preflight request. */
+export function preflightHeaders(
+  options: Required<CORSOptions>,
+  requestedHeaders: string | undefined
+): Array<[string, string]> {
+  return [
+    ['Access-Control-Allow-Methods', join(options.methods)],
+    ['Access-Control-Allow-Headers', requestedHeaders || join(options.allowedHeaders)],
+    ['Access-Control-Max-Age', String(options.maxAge)],
+  ];
+}
+
+const varyOf = (res: ServerResponse): string | undefined => {
+  const vary = res.getHeader?.('Vary');
+  return vary === undefined ? undefined : join(vary as string | string[]);
+};
+
+/**
  * Handle CORS headers
  */
 export function handleCORS(
@@ -53,34 +111,15 @@ export function handleCORS(
   res: ServerResponse,
   options: Required<CORSOptions>
 ): boolean {
-  const origin = req.headers.origin || '';
+  const { origin } = req.headers;
 
-  // Check if origin is allowed
-  if (!isOriginAllowed(origin, options.origin)) {
+  // Requests without an origin are not from another website, or cannot read the answer
+  if (origin && !isAllowedOrigin(origin, options.origin)) {
     return false;
   }
 
-  // Set Access-Control-Allow-Origin
-  if (typeof options.origin === 'string' && options.origin === '*') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-  }
-
-  // Set Access-Control-Allow-Credentials
-  if (options.credentials) {
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-  }
-
-  // Set Access-Control-Expose-Headers
-  if (options.exposedHeaders.length > 0) {
-    res.setHeader(
-      'Access-Control-Expose-Headers',
-      Array.isArray(options.exposedHeaders)
-        ? options.exposedHeaders.join(', ')
-        : options.exposedHeaders
-    );
+  for (const [name, value] of corsHeaders(options, origin, varyOf(res))) {
+    res.setHeader(name, value);
   }
 
   return true;
@@ -94,79 +133,22 @@ export function handlePreflight(
   res: ServerResponse,
   options: Required<CORSOptions>
 ): void {
-  const origin = req.headers.origin || '';
-
-  // Check if origin is allowed
-  if (!isOriginAllowed(origin, options.origin)) {
+  if (!handleCORS(req, res, options)) {
     res.statusCode = 403;
     res.end('Origin not allowed');
     return;
   }
 
-  // Set Access-Control-Allow-Origin
-  if (typeof options.origin === 'string' && options.origin === '*') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
+  for (const [name, value] of preflightHeaders(
+    options,
+    req.headers['access-control-request-headers']
+  )) {
+    res.setHeader(name, value);
   }
-
-  // Set Access-Control-Allow-Methods
-  res.setHeader(
-    'Access-Control-Allow-Methods',
-    Array.isArray(options.methods) ? options.methods.join(', ') : options.methods
-  );
-
-  // Set Access-Control-Allow-Headers
-  const requestHeaders = req.headers['access-control-request-headers'];
-  if (requestHeaders) {
-    res.setHeader('Access-Control-Allow-Headers', requestHeaders);
-  } else {
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      Array.isArray(options.allowedHeaders)
-        ? options.allowedHeaders.join(', ')
-        : options.allowedHeaders
-    );
-  }
-
-  // Set Access-Control-Allow-Credentials
-  if (options.credentials) {
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-  }
-
-  // Set Access-Control-Max-Age
-  res.setHeader('Access-Control-Max-Age', String(options.maxAge));
 
   // Send successful preflight response
   res.statusCode = 204;
   res.end();
-}
-
-/**
- * Check if origin is allowed
- */
-function isOriginAllowed(
-  origin: string,
-  allowedOrigin: string | string[] | ((origin: string) => boolean)
-): boolean {
-  if (!origin) {
-    return true; // Allow requests without origin header
-  }
-
-  if (typeof allowedOrigin === 'string') {
-    return allowedOrigin === '*' || allowedOrigin === origin;
-  }
-
-  if (Array.isArray(allowedOrigin)) {
-    return allowedOrigin.includes(origin) || allowedOrigin.includes('*');
-  }
-
-  if (typeof allowedOrigin === 'function') {
-    return allowedOrigin(origin);
-  }
-
-  return false;
 }
 
 /**
