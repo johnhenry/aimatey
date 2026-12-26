@@ -118,21 +118,36 @@ export function onClientDisconnect(res: ServerResponse, callback: () => void): v
  * A signal that is aborted when the client disconnects before the response has
  * ended. Unlike {@link createAbortController}, it stays quiet after a response
  * that was sent completely. Undefined for a response without events (a mock).
+ *
+ * When Node.js closes the connection because it was idle for too long
+ * (`server.setTimeout()`, `res.setTimeout()`), the client was still waiting. The
+ * reason is then a `TimeoutError`, which a `Router` counts as a failure.
  */
 export function createDisconnectSignal(res: ServerResponse): AbortSignal | undefined {
   if (typeof res.once !== 'function') {
     return undefined;
   }
   const controller = new AbortController();
-  const abort = (): void => {
+  // Not `res.on('timeout')`: with a listener there, Node.js leaves the connection open.
+  const socket = res.req?.socket;
+  const onTimeout = (): void => {
+    // Not destroyed: the application handles the timeout, and the response goes on.
+    if (socket.destroyed && !res.writableEnded) {
+      controller.abort(new DOMException('The connection was idle for too long', 'TimeoutError'));
+    }
+  };
+  const onClose = (): void => {
+    // A connection that is kept alive serves more responses.
+    socket?.removeListener('timeout', onTimeout);
     if (!res.writableEnded) {
       controller.abort(new DOMException('The client disconnected', 'AbortError'));
     }
   };
   if (res.closed) {
-    abort();
+    onClose();
   } else {
-    res.once('close', abort);
+    socket?.on('timeout', onTimeout);
+    res.once('close', onClose);
   }
   return controller.signal;
 }
