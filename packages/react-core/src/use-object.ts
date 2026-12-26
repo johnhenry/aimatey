@@ -125,16 +125,19 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
           }
         };
 
-        // Read stream
+        // Read stream. Once it has used a format of its own server, only that is read.
+        let isOwn = false;
         for await (const event of readEvents(response.body)) {
           if (typeof event !== 'string') {
             if (event.object && typeof event.object === 'object') {
               // Direct object update
+              isOwn = true;
               setObject(event.object);
               continue;
             }
             if (event.partial && typeof event.partial === 'string') {
               // Partial JSON string
+              isOwn = true;
               jsonBuffer = event.partial;
               showPartial(jsonBuffer);
               continue;
@@ -143,7 +146,10 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
 
           // Text of the JSON - append to buffer
           const own: unknown = typeof event === 'string' ? undefined : event.delta;
-          const text = typeof own === 'string' ? own : textOf(event);
+          const hasOwn = typeof own === 'string';
+          // The Generic frontend has a `delta` too, and its other events have no text.
+          isOwn ||= hasOwn;
+          const text = hasOwn ? own : isOwn ? '' : textOf(event);
           if (text) {
             jsonBuffer += text;
             showPartial(jsonBuffer);

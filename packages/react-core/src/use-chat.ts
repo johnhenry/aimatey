@@ -11,7 +11,7 @@ import { useState, useCallback, useRef, useId, useEffect } from 'react';
 import { Chat, createChat, type ChatResponse } from '@johnhenry/aimatey-wrapper';
 import type { IRMessage } from '@johnhenry/aimatey-types';
 import { readText } from '@johnhenry/aimatey-utils';
-import { readEvents, textOf } from './stream-events.js';
+import { readTexts } from './stream-events.js';
 import type { Message, UseChatOptions, UseChatReturn, ChatRequestOptions } from './types.js';
 
 /**
@@ -29,17 +29,6 @@ function messageToIR(message: Message): IRMessage {
     role: message.role,
     content: message.content,
   };
-}
-
-/** The texts of the events of an answer; `{ content }` is the format of an own server. */
-async function* readChatText(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  for await (const event of readEvents(body)) {
-    const own: unknown = typeof event === 'string' ? undefined : event.content;
-    const text = typeof own === 'string' && own ? own : textOf(event);
-    if (text) {
-      yield text;
-    }
-  }
 }
 
 /**
@@ -336,7 +325,9 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
         // Read stream
         const texts =
-          streamProtocol === 'data' ? readChatText(response.body) : readText(response.body);
+          streamProtocol === 'data'
+            ? readTexts(response.body, (event) => event.content)
+            : readText(response.body);
         for await (const text of texts) {
           assistantContent += text;
           const content = assistantContent;

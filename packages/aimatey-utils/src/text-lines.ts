@@ -36,7 +36,10 @@ export async function* readText(
 /**
  * The lines of a body, without their line breaks (`\n` or `\r\n`). The pieces in which
  * the network delivers a body can end anywhere, so a line is only yielded when its line
- * break has arrived, or at the end of the body.
+ * break has arrived, or at the end of the body. A `\r` alone is not a line break here.
+ *
+ * @param onUnfinished Called just before a last line that has no line break. It can be
+ *   whole, or cut off anywhere
  *
  * @example
  * ```typescript
@@ -46,7 +49,8 @@ export async function* readText(
  * ```
  */
 export async function* readLines(
-  body: ReadableStream<Uint8Array>
+  body: ReadableStream<Uint8Array>,
+  { onUnfinished }: { onUnfinished?: () => void } = {}
 ): AsyncGenerator<string, void, undefined> {
   /** The start of a line whose end has not arrived. */
   let parts: string[] = [];
@@ -66,6 +70,7 @@ export async function* readLines(
   }
   const last = line();
   if (last) {
+    onUnfinished?.();
     yield last;
   }
 }

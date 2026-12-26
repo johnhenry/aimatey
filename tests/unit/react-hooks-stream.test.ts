@@ -138,6 +138,44 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     expect(await run()).toEqual({ text: first, finished: [], errors: ['The answer was cut off'] });
   });
 
+  it.each(['data: "Zo', 'data: ', 'data', 'event: x', 'event: x\n', 'event: x\nid: 1\n', ': pi'])(
+    'reports a body that ends with %j',
+    async (end) => {
+      respond([`${delta(first)}\n\n`, end]);
+      expect(await run()).toEqual({
+        text: first,
+        finished: [],
+        errors: ['The answer was cut off'],
+      });
+    }
+  );
+
+  it.each(['\r', ' ', 'data: ping\n', 'event: ping\ndata: ping\n', `${DONE}\n\nevent: x`])(
+    'takes a body that ends with %j as whole',
+    async (end) => {
+      respond([`${delta(TEXT)}\n\n`, end]);
+      expect(await run()).toEqual(complete);
+    }
+  );
+
+  it.each([
+    { done: true, message: { content: TEXT } },
+    { done: true, response: TEXT },
+    { choices: [{ delta: { content: TEXT } }] },
+  ])('reads only the field of an own server once it was used, not %j', async (last) => {
+    const own = (text: string) => JSON.stringify({ content: text, text });
+    const events = [own(first), own(second), JSON.stringify(last)];
+    respond(events.map((event) => `data: ${event}\n\n`));
+    expect(await run()).toEqual(complete);
+  });
+
+  it.each([[null], ['x', null], null, 'x', {}])('takes the Gemini parts %j', async (...args) => {
+    const parts = args.length > 1 ? args : args[0];
+    const event = JSON.stringify({ candidates: [{ content: { parts } }] });
+    respond([`data: ${event}\n\n${delta(TEXT)}\n\n`]);
+    expect(await run()).toEqual(complete);
+  });
+
   it('with the text protocol, takes the body as it is', async () => {
     respond(Array.from(encoder.encode(TEXT), (byte) => Uint8Array.of(byte)));
     expect(await run('text')).toEqual(complete);
@@ -202,6 +240,26 @@ async function bodyOf(
 }
 
 describe.each(frontends)('the events of %s', (frontend, create, framing) => {
+  it.each(Object.keys(hooks))('%s takes no part of an event for an end', async (name) => {
+    const whole = Buffer.concat(await bodyOf(create, framing, [first, second]));
+    const wrong: string[] = [];
+    for (let at = 1; at < whole.length; at++) {
+      const body = whole.subarray(0, at);
+      const last = body.toString('latin1').split('\n').at(-1)!.trim();
+      // Between two lines, or after a whole line that only lacks its line break, nothing
+      // shows that more was to come, unless an event was named and has no data.
+      const isWhole =
+        (last === '' && !/(^|\n)event:[^\n]*\n$/.test(body.toString('latin1'))) ||
+        ((last.startsWith('data:') || last.startsWith('{')) && [10, 13].includes(whole[at]!));
+      respond([body]);
+      const { errors } = await hooks[name]!();
+      if (errors[0] !== (isWhole ? undefined : 'The answer was cut off')) {
+        wrong.push(body.toString().slice(-40));
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it.each(Object.keys(hooks))('%s gets the text', async (name) => {
     respond(await bodyOf(create, framing, [first, second]));
     expect(await hooks[name]!()).toEqual({ text: TEXT, finished: [TEXT], errors: [] });
@@ -229,6 +287,15 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
 });
 
 describe('useObject, with events of an own server', () => {
+  it.each(['object', 'partial', 'delta'])('reads only `%s` once it was used', async (field) => {
+    const json = '{"a":"x"}';
+    const own = { [field]: field === 'object' ? JSON.parse(json) : json };
+    respond(
+      [own, { done: true, response: '{"a":"y"}' }].map((e) => `data: ${JSON.stringify(e)}\n\n`)
+    );
+    expect((await runObject()).object).toEqual({ a: 'x' });
+  });
+
   it.each([
     ['object', ['{"object":{"a":"x"}}'], undefined],
     ['partial', ['{"partial":"{\\"a\\":"}', '{"partial":"{\\"a\\":\\"x\\"}"}'], { a: 'x' }],

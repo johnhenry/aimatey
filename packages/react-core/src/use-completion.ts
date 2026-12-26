@@ -8,27 +8,15 @@
 
 import { useState, useCallback, useRef, useId } from 'react';
 import { readText } from '@johnhenry/aimatey-utils';
-import { readEvents, textOf } from './stream-events.js';
+import { readTexts, type StreamEvent } from './stream-events.js';
 import type {
   UseCompletionOptions,
   UseCompletionReturn,
   CompletionRequestOptions,
 } from './types.js';
 
-/**
- * The texts of the events of an answer; `{ text }` is the format of an own server, and
- * `choices[0].text` that of OpenAI's completions.
- */
-async function* readCompletionText(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  for await (const event of readEvents(body)) {
-    const own: unknown =
-      typeof event === 'string' ? undefined : event.text || event.choices?.[0]?.text;
-    const text = typeof own === 'string' && own ? own : textOf(event);
-    if (text) {
-      yield text;
-    }
-  }
-}
+/** `{ text }` of a server of your own, or `choices[0].text` of OpenAI's completions. */
+const ownText = (event: StreamEvent): unknown => event.text || event.choices?.[0]?.text;
 
 /**
  * useCompletion - React hook for text completion.
@@ -158,7 +146,7 @@ export function useCompletion(options: UseCompletionOptions = {}): UseCompletion
 
         // Read stream
         const texts =
-          streamProtocol === 'data' ? readCompletionText(response.body) : readText(response.body);
+          streamProtocol === 'data' ? readTexts(response.body, ownText) : readText(response.body);
         for await (const text of texts) {
           completionText += text;
           setCompletion(completionText);

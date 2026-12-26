@@ -93,7 +93,7 @@ export async function createTextStream(
  * This async generator reads a streaming response body conforming to the
  * Server-Sent Events specification and yields parsed event objects. It handles
  * SSE event delimiters (double newlines), parses event fields (event, data, id,
- * retry), and buffers incomplete events. Supports cancellation via abort signal.
+ * retry), and buffers incomplete events. A `\r` alone is not a line break here. Supports cancellation via abort signal.
  *
  * @param response - Fetch Response object with SSE formatted body
  * @param options - Configuration including optional abort signal

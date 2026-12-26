@@ -144,7 +144,9 @@ useChat({
 With `streamProtocol: 'data'` the hooks read the events of every frontend of
 `@johnhenry/aimatey-frontend`, as our HTTP and Next.js handlers send them, and `{ "content": "..." }`
 (`useChat`), `{ "text": "..." }` (`useCompletion`) or `{ "object" | "partial" | "delta": ... }`
-(`useObject`) of a server of your own.
+(`useObject`) of a server of your own. Once an answer has used such a field of its own, only that is
+read, so that a last event with the whole answer does not show it twice. A `\r` alone is not a line
+break here, only `\n` and `\r\n` are.
 
 An event with an error (`{ "error": "..." }` or `{ "error": { "message": "..." } }`), or a body that
 stops in the middle of an event, ends the answer: `onError` is called and `error` is set, not
