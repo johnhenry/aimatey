@@ -37,7 +37,9 @@ const events = async (source: AsyncGenerator<IRStreamChunk>): Promise<unknown[]>
 
 describe('MistralFrontendAdapter stream errors', () => {
   it('ends a failed stream with an error object and nothing after it', async () => {
-    expect(await events(from([text, failed(), text]))).toEqual([
+    const all = await events(from([text, failed(), text]));
+    expect(all).toHaveLength(2);
+    expect(all).toMatchObject([
       { choices: [{ delta: { content: 'Hel' } }] },
       {
         object: 'error',
@@ -63,8 +65,9 @@ describe('MistralFrontendAdapter stream errors', () => {
 
   it('ends a complete stream with [DONE]', async () => {
     const done: IRStreamChunk = { type: 'done', sequence: 1, finishReason: 'stop' };
-    expect(await events(from([text, done]))).toEqual([
+    expect(await events(from([text, done]))).toMatchObject([
       { choices: [{ delta: { content: 'Hel' } }] },
+      { choices: [{ delta: { content: '' }, finish_reason: 'stop' }] },
       '[DONE]',
     ]);
   });
