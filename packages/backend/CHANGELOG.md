@@ -1,5 +1,22 @@
 # @johnhenry/aimatey-backend
 
+## 0.13.1
+
+### Patch Changes
+
+- 8aec91b: `GitHubModelsBackendAdapter`: a stream with an error event, with a frame that cannot be read, or that ends early now ends with an `error` chunk. Before, it ended without `done` and without an error, so a cut answer looked complete. The `done` chunk now has the token usage when the server sends it.
+- 62befd8: A stream that fails with an error event in Mistral's format, `data: {"object":"error","message":...}`, now ends with a `PROVIDER_ERROR` that has the message, `type` and `code` of the provider. Before, the event was ignored, and the error only said that the stream was interrupted. It can still be retried, unless the event has the status of a permanent error.
+- d950930: Comments in the source and the types use the full package names (`@johnhenry/aimatey-core`, not `aimatey-core`).
+- 139f657: `ReplicateBackendAdapter`: `executeStream()` now waits for the prediction, like `execute()`, and gives its output as one chunk. Before, it gave the JSON of the prediction as the text of the answer, and a failed prediction looked like a complete answer. A failed or canceled prediction now ends the stream with an error.
+
+  An abort now takes effect at once while the adapter waits for a prediction, and the prediction is canceled at Replicate, also when the adapter gives up after 60 polls. This applies to `execute()` too. A prediction that has ended at the last poll is no longer reported as timed out.
+
+- 22896ee: A stream of the Anthropic, Gemini, Ollama and Bedrock backends that has a frame which is not JSON now ends with a `STREAM_PARSE_ERROR`, as with the OpenAI-style backends. Before, the frame was logged and left out, so an answer with a part missing looked complete. Empty lines, comments that keep the connection open and `[DONE]` are skipped as before, now without a warning. A body that ends in the middle of a frame stays a `STREAM_INTERRUPTED`, which can be retried.
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.13.0
 
 ### Minor Changes

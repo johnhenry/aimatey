@@ -1,5 +1,18 @@
 # @johnhenry/aimatey-native-apple
 
+## 0.1.16
+
+### Patch Changes
+
+- 4a3d5d0: The abort signal ends a request or a stream at once for the caller; before, it was ignored. The session is closed after an error and when the reader of a stream stops early. A failure to close it no longer replaces the answer.
+
+  The library has no way to stop the model, which may finish its answer in the background.
+
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.1.15
 
 ### Patch Changes

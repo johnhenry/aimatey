@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-react-hooks
 
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-utils@0.9.1
+  - @johnhenry/aimatey-react-core@0.1.14
+
 ## 0.2.7
 
 ### Patch Changes

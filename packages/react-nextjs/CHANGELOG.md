@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-react-nextjs
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+- Updated dependencies [6e4d614]
+- Updated dependencies [fd42029]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-core@0.11.1
+  - @johnhenry/aimatey-utils@0.9.1
+  - @johnhenry/aimatey-react-core@0.1.14
+
 ## 0.3.0
 
 ### Minor Changes

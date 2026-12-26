@@ -1,5 +1,15 @@
 # @johnhenry/aimatey-backend-browser
 
+## 0.2.8
+
+### Patch Changes
+
+- d950930: Comments in the source and the types use the full package names (`@johnhenry/aimatey-core`, not `aimatey-core`).
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.2.7
 
 ### Patch Changes

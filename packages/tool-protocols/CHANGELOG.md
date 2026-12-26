@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-tool-protocols
 
+## 0.3.0
+
+### Minor Changes
+
+- d874709: `codeProtocol({ silentHint: true })`: when a snippet called tools but showed nothing, the feedback names the calls that gave a result and asks for `console.log` or `return`. Off by default, not measured yet (#252).
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.2.2
 
 ### Patch Changes

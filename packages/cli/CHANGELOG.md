@@ -1,5 +1,38 @@
 # @johnhenry/aimatey-cli
 
+## 0.3.1
+
+### Patch Changes
+
+- 08a9640: The help of `convert-response` starts the CLI with `npx @johnhenry/aimatey-cli`, the name of the package.
+- 14d4b56: `ai-matey create-backend` writes modules that load. Before, every module imported from `@johnhenry/aimatey/adapters/backend`, which does not exist; now it imports the adapter from its own package (`@johnhenry/aimatey-backend/groq`, `@johnhenry/aimatey-native-apple`, ...), and the command prints which package to install.
+
+  Also fixed in the generated modules:
+  - Anthropic: the base URL had no `/v1`, so every request failed.
+  - OpenAI: the organization is sent as the `OpenAI-Organization` header, and `OPENAI_ORG` is read even without an answer in the wizard. It had no effect before.
+  - node-llamacpp: the wizard always asks for the model path, and a module without one reads `LLAMACPP_MODEL_PATH`.
+  - Apple: the sampling mode `default` does not exist and is no longer written.
+  - Quotes and backslashes in an answer no longer break the module.
+
+  The wizard accepts decimal numbers and 0, `--base-url` works for Hugging Face and is refused for providers without a base URL, and options that no adapter reads (`maxRetries`, and `timeout` for Hugging Face) are gone. `timeout` is now described as what it is: the timeout for listing models.
+
+- 3483a1c: `ai-matey proxy` stops the request to the backend when the client disconnects, for chat, streams and decisions. Before, the backend went on until its answer was complete. A disconnect is not logged as an error.
+- Updated dependencies [8aec91b]
+- Updated dependencies [99f1b4f]
+- Updated dependencies [62befd8]
+- Updated dependencies [74a2c68]
+- Updated dependencies [d950930]
+- Updated dependencies [139f657]
+- Updated dependencies [6e4d614]
+- Updated dependencies [fd42029]
+- Updated dependencies [22896ee]
+  - @johnhenry/aimatey-backend@0.13.1
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-frontend@0.7.2
+  - @johnhenry/aimatey-core@0.11.1
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.3.0
 
 ### Minor Changes
