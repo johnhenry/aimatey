@@ -44,6 +44,8 @@ describe('estimateCost of the backend adapters', () => {
     ['AzureOpenAI', 'gpt-6-luna', 'openai', 'gpt-6-luna'],
     ['Cerebras', 'gpt-oss-120b', 'cerebras', 'gpt-oss-120b'],
     ['DeepInfra', 'deepseek-ai/DeepSeek-V3', 'deepinfra', 'deepseek-ai/DeepSeek-V3'],
+    ['Gemini', 'gemini-3.8-flash', 'gemini', 'gemini-3.8-flash'],
+    ['Gemini', 'gemini-4-carbon', 'gemini', 'gemini-4-carbon'],
     ['Groq', 'openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b'],
     ['Inception', 'mercury-3', 'inception', 'mercury-3'],
     ['Mistral', 'mistral-large-4-0', 'mistral', 'mistral-large-4-0'],
@@ -62,6 +64,8 @@ describe('estimateCost of the backend adapters', () => {
     ['AWSBedrock', 'us.anthropic.claude-opus-5-6'],
     ['Cloudflare', '@cf/meta/llama-3.1-8b-instruct'],
     ['Cohere', 'command-r'],
+    // Its prices depend on the length of the request and the region.
+    ['DashScope', 'qwen3.7-flash'],
     ['FireworksAI', 'accounts/fireworks/models/deepseek-v3'],
     ['Groq', 'unknown'],
     ['HuggingFace', 'Qwen/Qwen3.5-9B'],
@@ -98,6 +102,12 @@ describe('estimateCost of the backend adapters', () => {
     } else {
       expect(cost).toBeCloseTo(price, 3);
     }
+  });
+
+  it('Gemini: a request without a model costs what its default model does', async () => {
+    const unnamed = { ...request(''), parameters: { maxTokens: 1_000_000 } };
+    const cost = await adapter('Gemini').estimateCost?.(unnamed);
+    expect(cost).toBeCloseTo(getModel('gemini', 'gemini-3.6-flash')!.pricing!.outputPer1M, 3);
   });
 
   it('expects 1024 tokens when the request does not limit the output', async () => {
