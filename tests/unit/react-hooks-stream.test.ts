@@ -138,25 +138,39 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     expect(await run()).toEqual({ text: first, finished: [], errors: ['The answer was cut off'] });
   });
 
-  it.each(['data: "Zo', 'data: ', 'data', 'event: x', 'event: x\n', 'event: x\nid: 1\n', ': pi'])(
-    'reports a body that ends with %j',
-    async (end) => {
-      respond([`${delta(first)}\n\n`, end]);
-      expect(await run()).toEqual({
-        text: first,
-        finished: [],
-        errors: ['The answer was cut off'],
-      });
-    }
-  );
+  it.each([
+    'data: "Zo',
+    'data: ',
+    'data',
+    'event: x',
+    'event: x\n',
+    'event: x\nid: 1\n',
+    'event: x\nid: 1',
+    'data: finished',
+    'i',
+  ])('reports a body that ends with %j', async (end) => {
+    respond([`${delta(first)}\n\n`, end]);
+    expect(await run()).toEqual({
+      text: first,
+      finished: [],
+      errors: ['The answer was cut off'],
+    });
+  });
 
-  it.each(['\r', ' ', 'data: ping\n', 'event: ping\ndata: ping\n', `${DONE}\n\nevent: x`])(
-    'takes a body that ends with %j as whole',
-    async (end) => {
-      respond([`${delta(TEXT)}\n\n`, end]);
-      expect(await run()).toEqual(complete);
-    }
-  );
+  it.each([
+    '\r',
+    ' ',
+    ': ping',
+    ':',
+    'id: 1',
+    'retry: 10',
+    'data: ping\n',
+    'event: ping\ndata: ping\n',
+    `${DONE}\n\nevent: x`,
+  ])('takes a body that ends with %j as whole', async (end) => {
+    respond([`${delta(TEXT)}\n\n`, end]);
+    expect(await run()).toEqual(complete);
+  });
 
   it.each([
     { done: true, message: { content: TEXT } },
@@ -167,6 +181,19 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     const events = [own(first), own(second), JSON.stringify(last)];
     respond(events.map((event) => `data: ${event}\n\n`));
     expect(await run()).toEqual(complete);
+  });
+
+  it('reads only the format of a frontend once it was used, not the own field', async () => {
+    const formats = [
+      (content: string) => ({ message: { content }, done: false }),
+      (response: string) => ({ response, done: false }),
+      (text: string) => ({ type: 'content', delta: text }),
+    ];
+    for (const format of formats) {
+      const events = [format(first), format(second), { done: true, content: TEXT, text: TEXT }];
+      respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+      expect(await run()).toEqual(complete);
+    }
   });
 
   it.each([[null], ['x', null], null, 'x', {}])('takes the Gemini parts %j', async (...args) => {

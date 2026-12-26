@@ -26,8 +26,8 @@ function errorOf(event: StreamEvent): string | undefined {
  * `[DONE]`.
  *
  * @throws {Error} At an event that says that the answer failed, and at the end of a body
- *   that stops in the middle of an event: its last line has no line break and is not a whole
- *   event, or it names an event that never came
+ *   that stops in the middle of an event: its last line has no line break and is neither a
+ *   whole event nor a comment, an id or a retry time, or it names an event that never came
  */
 export async function* readEvents(
   body: ReadableStream<Uint8Array>
@@ -43,7 +43,7 @@ export async function* readEvents(
     } else if (!line || line.startsWith('data:')) {
       cut = false;
     }
-    cut ||= unfinished && line.trim() !== '';
+    cut ||= unfinished && line.trim() !== '' && !/^(:|id:|retry:)/.test(line);
     const data = line.startsWith('data:') ? line.slice(5).trim() : line.startsWith('{') ? line : '';
     // The rest is read, not cut off: a server could take that for a client that left.
     ended ||= data === '[DONE]';
@@ -81,21 +81,21 @@ function geminiText(parts: unknown): string | undefined {
 
 /**
  * The texts of the events of an answer. A server of your own has the text in a field of
- * its own, which `ownText` reads. When it has used that once, no event is read in the
- * format of our frontends any more: its last event can have the whole answer again, in a
- * field that means a piece of text there.
+ * its own, which `ownText` reads. The first text decides whether the answer uses that, or
+ * the format of one of our frontends, and only that is read from then on: the last event
+ * can have the whole answer again, in the other one.
  */
 export async function* readTexts(
   body: ReadableStream<Uint8Array>,
   ownText: (event: StreamEvent) => unknown
 ): AsyncGenerator<string, void, undefined> {
-  let isOwn = false;
+  let isOwn: boolean | undefined;
   for await (const event of readEvents(body)) {
     const own = typeof event === 'string' ? undefined : ownText(event);
-    const usesOwn = typeof own === 'string' && own !== '';
-    isOwn ||= usesOwn;
-    const text = usesOwn ? own : isOwn ? '' : textOf(event);
+    const hasOwn = typeof own === 'string' && own !== '';
+    const text = (isOwn ?? hasOwn) ? (hasOwn ? own : '') : textOf(event);
     if (text) {
+      isOwn ??= hasOwn;
       yield text;
     }
   }
