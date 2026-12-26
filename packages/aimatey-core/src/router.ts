@@ -66,6 +66,11 @@ import { inferCapabilities } from './capability-inference.js';
 // Internal Types
 // ============================================================================
 
+/** Whether an error says of itself that a retry can help. Read like the retry middleware does. */
+function isRetryableError(error: unknown): boolean {
+  return (error as { isRetryable?: unknown } | undefined)?.isRetryable === true;
+}
+
 /**
  * The default `countAsFailure`: every failure counts toward the breaker except a
  * backend saying it is warming up (`MODEL_LOADING`). Works for a thrown error
@@ -2614,9 +2619,9 @@ export class Router implements IRouter {
     const strategy = this.config.fallbackStrategy ?? 'sequential';
 
     if (strategy === 'sequential') {
-      return this.fallbackSequential(request, attemptedBackends, signal);
+      return this.fallbackSequential(request, attemptedBackends, error, signal);
     } else if (strategy === 'parallel') {
-      return this.fallbackParallel(request, attemptedBackends, signal);
+      return this.fallbackParallel(request, attemptedBackends, error, signal);
     } else if (strategy === 'custom' && this.config.customFallback) {
       const available = this.getAvailableBackends().filter(
         (name) => !attemptedBackends.includes(name)
@@ -2701,6 +2706,8 @@ export class Router implements IRouter {
       error: {
         code: error instanceof AdapterError ? error.code : 'UNKNOWN_ERROR',
         message: error instanceof Error ? error.message : String(error),
+        // As the backends' own error chunks do, so that a retry can tell (#420).
+        ...(isRetryableError(error) && { details: { retryable: true } }),
       },
     };
   }
@@ -2851,6 +2858,7 @@ export class Router implements IRouter {
   private async fallbackSequential(
     request: IRChatRequest,
     attemptedBackends: string[],
+    primaryError: Error,
     signal?: AbortSignal
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
@@ -2882,16 +2890,19 @@ export class Router implements IRouter {
       }
     }
 
-    // Only reached when `candidates` was empty - every attempt sets
-    // `lastError` and that is thrown as-is - so no backend was invoked and
-    // there is nothing to derive a classification from. Non-retryable, the
-    // value this site already had (#70).
+    // The composite is only thrown when `candidates` was empty - every attempt
+    // sets `lastError` and that is thrown as-is. The one failure there is to
+    // report is then the primary's, and it decides whether a retry can help
+    // (#70, #420). With no backend at all that is a selection error, which is
+    // not retryable.
     throw (
       lastError ??
       new RouterError({
         code: ErrorCode.ALL_BACKENDS_FAILED,
         message: 'All fallback backends failed',
         attemptedBackends,
+        backendErrors: [primaryError],
+        cause: primaryError,
         provenance: { router: this.metadata.name },
       })
     );
@@ -2903,6 +2914,7 @@ export class Router implements IRouter {
   private async fallbackParallel(
     request: IRChatRequest,
     attemptedBackends: string[],
+    primaryError: Error,
     signal?: AbortSignal
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
@@ -2913,8 +2925,10 @@ export class Router implements IRouter {
       throw new AdapterError({
         code: ErrorCode.NO_BACKEND_AVAILABLE,
         message: 'No available fallback backends',
-        isRetryable: false,
+        // The primary failed and there is nobody else: its failure decides.
+        isRetryable: isRetryableError(primaryError),
         provenance: { router: this.metadata.name },
+        cause: primaryError,
       });
     }
 

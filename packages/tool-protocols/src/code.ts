@@ -18,7 +18,13 @@ import type {
   ToolProtocolOutcome,
   ToolProtocolResult,
 } from '@johnhenry/aimatey-types';
-import { buildCodePrompt, buildOnDemandCodePrompt, describeTool, searchTools } from './code-api.js';
+import {
+  buildCodePrompt,
+  buildOnDemandCodePrompt,
+  describeTool,
+  searchTools,
+  toolAccess,
+} from './code-api.js';
 
 export {
   generateToolsInterface,
@@ -112,6 +118,16 @@ export interface CodeProtocolOptions {
    */
   retryHint?: boolean | string;
   /**
+   * When a snippet called tools without an error but showed nothing, say so: the
+   * feedback names the tools that gave a result and asks for `console.log` or `return`.
+   * Not when no call gave a result: a tool such as `send` has none to show, and must
+   * not run again for it.
+   * By default it says only that there was no output, which a small model took
+   * for a failed call (#252). Experimental: not measured yet.
+   * @default false
+   */
+  silentHint?: boolean;
+  /**
    * Load tools on demand: when `runTools` gets MORE tools than this number,
    * the system prompt no longer lists them. It declares `tools.search(query)`
    * and `tools.describe(name)` instead ({@link buildOnDemandCodePrompt}), and
@@ -144,6 +160,15 @@ const DEFAULT_MAX_LOG_CHARS = 4000;
 /** The line `retryHint: true` adds after a failed tool call. */
 export const DEFAULT_RETRY_HINT =
   'A tool call in your code failed. If the error shows how to fix the call (for example a wrongly formatted argument), reply with ONE new code block that makes the corrected call. Do not ask the user for something the error message already tells you.';
+
+/** The feedback of `silentHint`. `names` are the tools that gave a result. */
+function silentFeedback(names: readonly string[]): string {
+  const listed = [...new Set(names)].map(toolAccess).join(', ');
+  return (
+    `The code ran without an error, and these calls gave a result: ${listed}. But it did not show the results, so you cannot see them. ` +
+    'Do not change the arguments. Reply with ONE code block that makes the calls you need again and shows the result with console.log(...) or return.'
+  );
+}
 
 /** First js/javascript/ts fenced block (or an untagged one); tolerates a missing closing fence. */
 export function extractCodeBlock(text: string): string | undefined {
@@ -246,6 +271,8 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
 
       const calls: ToolProtocolCall[] = [];
       const results: ToolProtocolResult[] = [];
+      /** Tools that gave something to show. */
+      const answered: string[] = [];
       const lookups = onDemand(context.tools);
       const callTool = async (name: string, input: unknown): Promise<unknown> => {
         if (lookups && name === 'search') {
@@ -284,6 +311,9 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         results.push(result);
         if (result.isError) {
           throw new Error(show(result.result));
+        }
+        if (result.result !== undefined) {
+          answered.push(name);
         }
         return result.result;
       };
@@ -329,7 +359,15 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         parts.push(`Returned: ${show(run.result)}`);
       }
       if (parts.length === 0) {
-        parts.push('The code ran and produced no output and no return value.');
+        // Not when a call failed and the snippet caught the error, or did not wait for a call.
+        parts.push(
+          options.silentHint &&
+            answered.length > 0 &&
+            results.length === calls.length &&
+            !results.some((r) => r.isError)
+            ? silentFeedback(answered)
+            : 'The code ran and produced no output and no return value.'
+        );
       }
 
       let feedback = truncate(parts.join('\n\n'), maxLogChars);

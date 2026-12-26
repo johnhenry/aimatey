@@ -345,10 +345,7 @@ describe('code protocol (fake executor)', () => {
     });
 
     it('accepts custom text and survives truncation of the output', async () => {
-      const b = backend([
-        fence('console.log("x".repeat(500)); await tools.boom({})'),
-        'sorry',
-      ]);
+      const b = backend([fence('console.log("x".repeat(500)); await tools.boom({})'), 'sorry']);
       await bridgeOf(b).runTools({
         prompt: 'p',
         tools,
@@ -361,6 +358,58 @@ describe('code protocol (fake executor)', () => {
       const fb = lastUser(b, 1);
       expect(fb).toMatch(/\n\[truncated: only the first 100 of \d+ characters are shown/);
       expect(fb.endsWith('Fix the call and try again.')).toBe(true);
+    });
+  });
+
+  describe('silentHint (#252)', () => {
+    const NOTHING = 'The code ran and produced no output and no return value.';
+    const slow = {
+      ...tools.add,
+      execute: () => new Promise<number>((resolve) => setTimeout(() => resolve(1), 20)),
+    };
+    const send = { ...tools.add, execute: () => undefined };
+    const feedback = async (code: string, silentHint?: boolean) => {
+      const b = backend([fence(code), 'ok']);
+      await bridgeOf(b).runTools({
+        prompt: 'p',
+        tools: { ...tools, slow, send, 'get-x': tools.add },
+        protocol: codeProtocol({ executor: fakeExecutor(), silentHint }),
+      });
+      return String(b.requests[1].messages.at(-1)?.content);
+    };
+    const silent = 'await tools.add({ a: 1, b: 2 }); await tools.add({ a: 3, b: 4 });';
+
+    it('is off by default', async () => {
+      expect(await feedback(silent)).toBe(NOTHING);
+    });
+
+    it('names the calls that worked, each once, and asks to show the result', async () => {
+      const text = await feedback(silent, true);
+      expect(text).toContain('these calls gave a result: tools.add. ');
+      expect(text).toContain('console.log(...) or return');
+    });
+
+    it('does not name a tool without a result, and writes names as code can use them', async () => {
+      const text = await feedback(
+        'await tools.send({ a: 1, b: 2 }); await tools["get-x"]({ a: 1, b: 2 });',
+        true
+      );
+      expect(text).toContain('these calls gave a result: tools["get-x"]. ');
+    });
+
+    it.each([
+      ['no tool was called', 'const x = 1;'],
+      ['the snippet hides that a call failed', 'try { await tools.boom({}) } catch {}'],
+      ['a call is still running', 'tools.slow({ a: 1, b: 2 });'],
+      ['no call gave a result', 'await tools.send({ a: 1, b: 2 });'],
+    ])('says only that there was no output when %s', async (_what, code) => {
+      expect(await feedback(code, true)).toBe(NOTHING);
+    });
+
+    it('says nothing when the snippet showed something', async () => {
+      expect(await feedback('console.log(await tools.add({ a: 1, b: 2 }))', true)).toBe(
+        'Output:\n3'
+      );
     });
   });
 
@@ -517,7 +566,11 @@ describe('code prompt v2', () => {
 
   it('default prompt is v2', async () => {
     const b = backend(['done']);
-    await bridgeOf(b).runTools({ prompt: 'hi', tools, protocol: codeProtocol({ executor: fakeExecutor() }) });
+    await bridgeOf(b).runTools({
+      prompt: 'hi',
+      tools,
+      protocol: codeProtocol({ executor: fakeExecutor() }),
+    });
     const sys = b.requests[0].messages.find((m) => m.role === 'system');
     expect(JSON.stringify(sys?.content)).toMatch(/same snippet/);
   });

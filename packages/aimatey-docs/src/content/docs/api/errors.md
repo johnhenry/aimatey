@@ -482,12 +482,14 @@ try {
 
 ### `RouterError`
 
-Routing failures, carrying the backends that were tried. `isRetryable` is
-computed: `true` only when the code is `ALL_BACKENDS_FAILED`.
+Routing failures, carrying the backends that were tried and their errors.
+`isRetryable` is computed: `true` only when the code is `ALL_BACKENDS_FAILED`
+and at least one of `backendErrors` is retryable.
 
 ```typescript
 class RouterError extends AdapterError {
   readonly attemptedBackends?: string[];
+  readonly backendErrors?: readonly Error[];
 }
 
 new RouterError({
@@ -495,17 +497,21 @@ new RouterError({
   //   | NO_BACKEND_AVAILABLE | ROUTING_FAILED
   message: 'All backends failed',
   attemptedBackends: ['openai', 'anthropic', 'groq'],
+  backendErrors: [openaiError, anthropicError, groqError],
   provenance: { router: 'my-router' },
   cause: originalError,
   irState: { request: partialRequest },
 });
 ```
 
-:::caution[The shipped `Router` throws `AdapterError`, not `RouterError`]
-`RouterError` is exported and available for your own routers, but the built-in
-`Router` raises plain `AdapterError` instances carrying the routing codes
-(`NO_BACKEND_AVAILABLE`, `ROUTING_FAILED`, `ALL_BACKENDS_FAILED`). Match on
-`error.code` or `error.category` rather than `error instanceof RouterError`.
+:::note[What the built-in `Router` throws]
+`ALL_BACKENDS_FAILED` is a `RouterError`. When a fallback was tried and failed as
+well, `chat()` throws the error of the last backend instead. The other routing
+codes (`NO_BACKEND_AVAILABLE`, `ROUTING_FAILED`) come as plain `AdapterError`s, so
+match on `error.code` or `error.category`.
+
+A stream ends with an `error` chunk instead. Its `error.details.retryable` is `true`
+when a retry can help, and the retry middleware uses it.
 :::
 
 **Example:**
@@ -882,7 +888,7 @@ maps every code to its category.
 | `STREAM_CANCELLED` | `streaming` | `StreamError` |
 | `NO_BACKEND_AVAILABLE` | `routing` | `AdapterError` / `RouterError` |
 | `ROUTING_FAILED` | `routing` | `AdapterError` / `RouterError` |
-| `ALL_BACKENDS_FAILED` | `routing` | `AdapterError` / `RouterError` (retryable) |
+| `ALL_BACKENDS_FAILED` | `routing` | `RouterError` (retryable if one of its causes is) |
 | `MIDDLEWARE_ERROR` | `middleware` | `MiddlewareError` |
 | `UNKNOWN_ERROR` | `unknown` | `AdapterError` |
 | `INTERNAL_ERROR` | `unknown` | `AdapterError` |

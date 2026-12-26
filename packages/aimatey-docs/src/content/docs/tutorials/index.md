@@ -49,7 +49,7 @@ Use the Router to automatically switch between multiple AI providers.
 ---
 
 ### [04 - Building a Chat API](/tutorials/beginner/building-chat-api)
-Create a production-ready HTTP API server with Express and aimatey.
+Create an HTTP API server with Express and aimatey.
 
 **You'll learn:**
 - Setting up an Express server
