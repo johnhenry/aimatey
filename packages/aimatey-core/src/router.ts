@@ -2075,11 +2075,7 @@ export class Router implements IRouter {
           }
         }
         if (this.config.trackCost && adapter.estimateEmbedCost) {
-          const cost = await adapter.estimateEmbedCost(request);
-          if (cost !== null) {
-            state.totalCost += cost;
-            state.pricedRequests++;
-          }
+          this.addCost(state, await adapter.estimateEmbedCost(request));
         }
         if (state.circuitBreakerState === 'half-open') {
           state.circuitBreakerState = 'closed';
@@ -2245,11 +2241,7 @@ export class Router implements IRouter {
           }
         }
         if (this.config.trackCost && adapter.estimateDecisionCost) {
-          const cost = await adapter.estimateDecisionCost(request);
-          if (cost !== null) {
-            state.totalCost += cost;
-            state.pricedRequests++;
-          }
+          this.addCost(state, await adapter.estimateDecisionCost(request));
         }
         if (state.circuitBreakerState === 'half-open') {
           state.circuitBreakerState = 'closed';
@@ -2338,6 +2330,17 @@ export class Router implements IRouter {
   }
 
   /**
+   * Count the cost of a request, if the backend knows it. A custom backend can also return
+   * undefined or NaN.
+   */
+  private addCost(state: BackendState, cost: number | null | undefined): void {
+    if (typeof cost === 'number' && Number.isFinite(cost)) {
+      state.totalCost += cost;
+      state.pricedRequests++;
+    }
+  }
+
+  /**
    * Record a completed backend call that produced no fault.
    *
    * Shared by the streaming and non-streaming paths so that both report the
@@ -2376,11 +2379,7 @@ export class Router implements IRouter {
 
     // Track cost
     if (this.config.trackCost && state.adapter.estimateCost) {
-      const cost = await state.adapter.estimateCost(request);
-      if (cost !== null) {
-        state.totalCost += cost;
-        state.pricedRequests++;
-      }
+      this.addCost(state, await state.adapter.estimateCost(request));
     }
 
     // Update circuit breaker

@@ -63,6 +63,13 @@ describe('cost-optimized routing', () => {
     expect(await send(5)).toEqual(['unknown', 'dear', 'cheap', 'cheap', 'cheap']);
   });
 
+  it.each([undefined, NaN, Infinity])('takes a cost of %s for unknown', async (cost) => {
+    const { router, send } = routerWith({ custom: cost as never, known: 0.5 });
+    expect(await send(4)).toEqual(['custom', 'known', 'known', 'known']);
+    expect(router.getBackendStats('custom')?.totalCost).toBeUndefined();
+    expect(router.getBackendStats('known')?.averageCost).toBe(0.5);
+  });
+
   it('prefers a free backend to one of unknown cost', async () => {
     const { send } = routerWith({ unknown: null, free: 0 });
     expect(await send(4)).toEqual(['unknown', 'free', 'free', 'free']);

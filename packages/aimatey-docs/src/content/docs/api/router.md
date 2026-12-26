@@ -774,8 +774,9 @@ Selects the backend with the lowest observed average cost. Requires
 strategy selects nothing and the router falls through to `defaultBackend`.
 
 A backend without requests is tried first. A backend that has answered requests, but none with a known
-cost (`estimateCost()` returned `null`), comes after all backends with a known cost. Set the price of its
-model with `overrideModelPricing()` from `@johnhenry/aimatey-utils` to include it. Backends that run
+cost (`estimateCost()` returned `null`), comes after all backends with a known cost. So a backend whose first
+request had an unknown price is not chosen again while another one has a known price, until `resetStats()`.
+Set the price of its model with `overrideModelPricing()` from `@johnhenry/aimatey-utils` before that. Backends that run
 locally, such as Ollama, cost 0.
 
 ```typescript
