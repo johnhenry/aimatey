@@ -10,6 +10,7 @@
 import type {
   FrontendAdapter,
   BackendAdapter,
+  BackendCallOptions,
   InferFrontendRequest,
   InferFrontendResponse,
   InferFrontendStreamChunk,
@@ -67,6 +68,8 @@ import {
   createWarning,
   supportsChat,
   supportsChatStream,
+  transformResponseText,
+  transformStreamText,
   supportsChatFrontend,
   supportsDecisionFrontend,
   supportsDecisions,
@@ -297,7 +300,12 @@ export class Bridge<
             this.backend,
             enrichedRequest.metadata.requestId,
             options?.signal,
-            () => this.backend.execute!(context.request, options?.signal)
+            () =>
+              this.backend.execute!(
+                context.request,
+                options?.signal,
+                ...this.backendCallOptions(enrichedRequest)
+              )
           );
           this.narrowContextBackend(context, response.metadata.provenance?.backend);
           return response;
@@ -307,7 +315,11 @@ export class Bridge<
         const enrichedResponse = this.enrichResponse(irResponse, enrichedRequest);
 
         // Step 7: Convert IR response to frontend format
-        const frontendResponse = await this.requireChatFrontend().fromIR(enrichedResponse);
+        const frontendResponse = await this.requireChatFrontend().fromIR(
+          options?.transformText
+            ? transformResponseText(enrichedResponse, options.transformText)
+            : enrichedResponse
+        );
 
         // Track success
         this._successfulRequests++;
@@ -472,7 +484,9 @@ export class Bridge<
       // request rewrites a middleware performed actually reach the backend.
       const irStream = await this.middlewareStack.executeStream(context, () =>
         // Call backend adapter streaming
-        Promise.resolve(this.dispatchStream(context, options?.signal))
+        Promise.resolve(
+          this.dispatchStream(context, options?.signal, ...this.backendCallOptions(enrichedRequest))
+        )
       );
 
       // Step 7: Stamp provenance, then convert IR stream to frontend format.
@@ -487,13 +501,16 @@ export class Bridge<
       const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
+      const finalStream = this.captureStreamBackend(
+        this.enrichStream(this.guardStream(primedStream, options?.signal)),
+        (name) => {
+          servedBy = name;
+        }
+      );
       const frontendStream = this.requireChatFrontend().fromIRStream(
-        this.captureStreamBackend(
-          this.enrichStream(this.guardStream(primedStream, options?.signal)),
-          (name) => {
-            servedBy = name;
-          }
-        )
+        options?.transformText
+          ? transformStreamText(finalStream, options.transformText)
+          : finalStream
       );
 
       // Step 8: Yield chunks to caller
@@ -741,14 +758,16 @@ export class Bridge<
   /**
    * Register an event listener.
    *
-   * Six {@link BridgeEventType} values are emitted: `request:start`,
-   * `request:success` and `request:error` from {@link chat}, and `stream:start`,
-   * `stream:complete` and `stream:error` from {@link chatStream}. A `'*'` listener
-   * receives all six.
+   * Eight {@link BridgeEventType} values are emitted: `request:start`,
+   * `request:success` and `request:error` from {@link chat}, `stream:start`,
+   * `stream:complete` and `stream:error` from {@link chatStream}, and from both, if the
+   * backend is a `Router`, `backend:selected` for each backend that is tried and
+   * `backend:failover` before it when it takes over from another. A `'*'` listener
+   * receives all eight.
    *
    * The remaining values are declared on the type but nothing emits them, so a
-   * listener registered for `request:cancelled`, `stream:chunk`, `backend:selected`,
-   * `backend:failover` or `middleware:executed` never fires.
+   * listener registered for `request:cancelled`, `stream:chunk` or
+   * `middleware:executed` never fires.
    *
    * `executeIR()` and `executeIRStream()` are deliberately silent, so a `runTools()`
    * loop reports as the one request the caller made rather than one event per turn.
@@ -980,7 +999,10 @@ export class Bridge<
       return response;
     });
 
-    return this.enrichResponse(irResponse, enrichedRequest);
+    const response = this.enrichResponse(irResponse, enrichedRequest);
+    return options?.transformText
+      ? transformResponseText(response, options.transformText)
+      : response;
   }
 
   /**
@@ -1023,7 +1045,10 @@ export class Bridge<
       Promise.resolve(this.dispatchStream(context, options?.signal))
     );
 
-    for await (const chunk of this.enrichStream(this.guardStream(irStream, options?.signal))) {
+    const stream = this.enrichStream(this.guardStream(irStream, options?.signal));
+    for await (const chunk of options?.transformText
+      ? transformStreamText(stream, options.transformText)
+      : stream) {
       if (options?.signal?.aborted) {
         break;
       }
@@ -1636,7 +1661,11 @@ export class Bridge<
    * -- when {@link BridgeConfig.onContractViolation} is set -- text
    * consistency and resumption are checked as the chunks pass (#119, #125).
    */
-  private dispatchStream(context: MiddlewareContext, signal?: AbortSignal): IRChatStream {
+  private dispatchStream(
+    context: MiddlewareContext,
+    signal?: AbortSignal,
+    ...callOptions: [] | [BackendCallOptions]
+  ): IRChatStream {
     this.assertBlobRefsResolved(context.request);
     const { onContractViolation } = this.config;
     // Non-null: chatStream() and executeIRStream() both check
@@ -1645,7 +1674,7 @@ export class Bridge<
       this.backend,
       context.request.metadata.requestId,
       signal,
-      this.backend.executeStream!(context.request, signal)
+      this.backend.executeStream!(context.request, signal, ...callOptions)
     );
     const watched = onContractViolation ? monitorStreamContract(raw, onContractViolation) : raw;
     return this.trackContextBackend(
@@ -1967,6 +1996,18 @@ export class Bridge<
    * one of the two).
    */
   streamObject = createStreamObject(this);
+
+  /**
+   * Have a router report the backends that it tries for this request, if somebody listens.
+   */
+  private backendCallOptions(request: IRChatRequest): [] | [BackendCallOptions] {
+    const { BACKEND_SELECTED, BACKEND_FAILOVER } = BridgeEventType;
+    if (![BACKEND_SELECTED, BACKEND_FAILOVER, '*'].some((e) => this._eventListeners.get(e)?.size)) {
+      return [];
+    }
+    const { requestId } = request.metadata;
+    return [{ onBackendEvent: (event) => this.emit({ ...event, requestId }) }];
+  }
 
   /**
    * Emit an event to all registered listeners.

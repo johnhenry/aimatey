@@ -721,11 +721,8 @@ bridge.on('stream:error', (event) => {
 Use `bridge.off(event, listener)` to unsubscribe, `bridge.once(event, listener)`
 for a one-shot listener, and `'*'` with `on()`/`off()` to receive every event.
 
-:::caution[Only six event types are actually emitted]
-`Bridge` emits `'request:start'`, `'request:success'`, `'request:error'`,
-`'stream:start'`, `'stream:complete'` and `'stream:error'`. The
-`BridgeEventType` union additionally declares `'request:cancelled'`,
-`'stream:chunk'`, `'backend:selected'`, `'backend:failover'` and
+:::caution[Three event types are not emitted]
+The `BridgeEventType` union also declares `'request:cancelled'`, `'stream:chunk'` and
 `'middleware:executed'`, but nothing emits them today - subscribing to those
 names is valid TypeScript that never fires.
 :::

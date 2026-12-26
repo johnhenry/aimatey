@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { BackendAdapter, AdapterMetadata } from './adapters.js';
+import type { BackendAdapter, AdapterMetadata, BackendCallOptions } from './adapters.js';
 import type { IRChatRequest, IRChatResponse, IRChatStream, IRWarning } from './ir.js';
 import type { AdapterError } from './errors.js';
 import type { ModelTranslationConfig, ModelMapping } from './model-translation.js';
@@ -937,12 +937,20 @@ export interface Router extends BackendAdapter<unknown, unknown> {
   /**
    * Execute request with automatic backend selection and fallback.
    */
-  execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse>;
+  execute(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): Promise<IRChatResponse>;
 
   /**
    * Execute streaming request with automatic backend selection and fallback.
    */
-  executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream;
+  executeStream(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): IRChatStream;
 
   /**
    * Dispatch request to multiple backends in parallel.

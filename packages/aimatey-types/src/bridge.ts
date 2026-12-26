@@ -18,6 +18,7 @@ import type {
 import type { Router, RouterConfig } from './router.js';
 import type { Middleware, StreamingMiddleware } from './middleware.js';
 import type { IRChatRequest, IRChatResponse, StreamContractViolation } from './ir.js';
+import type { ErrorCode } from './errors.js';
 
 // ============================================================================
 // Bridge Configuration
@@ -136,6 +137,23 @@ export interface RequestOptions {
   readonly throwBeforeFirstChunk?: boolean;
 
   /**
+   * Changes the text of the answer, after all middleware and before the
+   * frontend converts it, so it works the same with every frontend.
+   *
+   * `chat()` gives it the whole text, `chatStream()` the text of each chunk,
+   * which can end anywhere, also in the middle of a word. A simple
+   * `text.replace(...)` is therefore no safe filter for a stream: a word that
+   * comes in two chunks passes.
+   *
+   * Tool calls, their arguments, and reasoning do not pass through it. Middleware
+   * and bridge events, for example for a cache or a log, get the text from before.
+   * `raw` is not in the answer then, because it has the old text.
+   *
+   * It must return a string. Anything else, also a promise, fails the request.
+   */
+  readonly transformText?: (text: string) => string;
+
+  /**
    * Additional metadata to attach to request.
    */
   readonly metadata?: Record<string, unknown>;
@@ -234,15 +252,30 @@ export interface StreamEvent extends BridgeEvent {
 }
 
 /**
- * Backend event with backend details.
+ * A router tries a backend for a request.
+ *
+ * Each attempt gives one `backend:selected`, just before it. If the backend takes over
+ * from one that failed, a `backend:failover` comes first.
+ *
+ * The event has names and codes only, so that it can go to a log as it is: no request, no
+ * error object and no text of an error, which can quote a message or a key.
  */
 export interface BackendEvent extends BridgeEvent {
   readonly type: typeof BridgeEventType.BACKEND_SELECTED | typeof BridgeEventType.BACKEND_FAILOVER;
+  /** The name under which the backend is registered in the router. */
   readonly backend: string;
+  /**
+   * `backend:failover`: the backend that was tried before. Not set if no backend could be
+   * selected at first.
+   */
   readonly previousBackend?: string;
-  readonly reason?: string;
+  /** `backend:failover`: the code of the failure, `UNKNOWN_ERROR` if it had none. */
+  readonly reason?: ErrorCode;
+  /** Never set. */
   readonly request?: IRChatRequest;
+  /** Never set. */
   readonly response?: IRChatResponse;
+  /** Never set, see `reason`. */
   readonly error?: Error;
 }
 

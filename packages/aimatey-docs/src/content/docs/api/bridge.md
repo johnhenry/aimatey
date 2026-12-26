@@ -290,7 +290,7 @@ Subscribe to bridge events.
 **Events:**
 
 `BridgeEventType` declares eleven event names (see [BridgeEventType](#bridgeeventtype)),
-but only these six are emitted by `Bridge` today:
+but only these eight are emitted by `Bridge` today:
 
 - `request:start` - Fired before a non-streaming request is sent
 - `request:success` - Fired after a successful non-streaming response
@@ -298,9 +298,39 @@ but only these six are emitted by `Bridge` today:
 - `stream:start` - Fired when streaming starts
 - `stream:complete` - Fired when streaming finishes
 - `stream:error` - Fired when a stream fails
+- `backend:selected` - Fired for each backend that a `Router` tries for the request
+- `backend:failover` - Fired before that when the backend takes over from one that failed
 
-The remaining names (`request:cancelled`, `stream:chunk`, `backend:selected`,
-`backend:failover`, `middleware:executed`) are reserved and never fire.
+The remaining names (`request:cancelled`, `stream:chunk`, `middleware:executed`) are
+reserved and never fire.
+
+**The backends of a request:**
+
+The two `backend:` events need a bridge whose backend is a [`Router`](/api/router).
+They come for `chat()` and `chatStream()`, whatever the routing and fallback strategy.
+
+```typescript
+bridge.on('*', (event) => {
+  if (event.type === 'backend:selected') {
+    console.log(event.requestId, 'tries', event.backend);
+  } else if (event.type === 'backend:failover') {
+    console.log(event.requestId, event.previousBackend, 'failed:', event.reason);
+  }
+});
+// 7c1e... tries openai
+// 7c1e... openai failed: RATE_LIMIT_EXCEEDED
+// 7c1e... tries anthropic
+```
+
+- `backend` and `previousBackend` are the names from `router.register()`.
+- `reason` is an [`ErrorCode`](/api/errors), `UNKNOWN_ERROR` if the failure had none.
+- `requestId` is the one of `request:start` and `stream:start`.
+- The number of `backend:selected` events is the number of attempts. A retry, of the bridge or
+  of a middleware, is a new attempt. With `fallbackStrategy: 'parallel'` each backend that is
+  tried at the same time has its own two events.
+- `previousBackend` is not set if the router could not select a backend at first.
+- The events have no request, no error object and no text of an error, so they can go to a log
+  as they are. Use `request:error` for the details.
 
 **Example:**
 
@@ -412,6 +442,9 @@ interface RequestOptions {
   /** Backend override, by registered name (router only) */
   backend?: string;
 
+  /** Changes the text of the answer, before the frontend converts it */
+  transformText?: (text: string) => string;
+
   /** Additional metadata merged into `metadata.custom` */
   metadata?: Record<string, unknown>;
 
@@ -422,6 +455,31 @@ interface RequestOptions {
   custom?: Record<string, unknown>;
 }
 ```
+
+#### Changing the text of an answer
+
+`transformText` runs after all middleware and before the frontend converts the answer, so it
+works the same with every frontend. `chat()` gives it the whole text, `chatStream()` the text of
+each chunk:
+
+```typescript
+for await (const chunk of bridge.chatStream(request, {
+  transformText: (text) => text.replaceAll('—', '-'),
+})) {
+  // ...
+}
+```
+
+- **It is not a safe filter for a stream.** A chunk can end in the middle of a word, so
+  `text.replace('secret', '***')` misses a word that comes in two chunks. A filter has to hold text
+  back until the word is whole, or work on the answer of `chat()`.
+- Tool calls, their arguments, and reasoning are not changed.
+- Middleware and bridge events, for example for a cache or a log, get the text from before the
+  change.
+- `raw`, the answer of the provider, is left out, because it has the old text in it.
+- The function must return a string. Anything else, also a promise, fails the request.
+
+`transformChunk` of `createChatHandler()` for Next.js uses it.
 
 #### Per-request backend selection
 
@@ -482,8 +540,7 @@ type BridgeEventType =
   | 'middleware:executed';
 ```
 
-Only `request:start`, `request:success`, `request:error`, `stream:start`,
-`stream:complete` and `stream:error` are actually emitted.
+`request:cancelled`, `stream:chunk` and `middleware:executed` are not emitted.
 
 ---
 

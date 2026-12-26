@@ -390,6 +390,21 @@ export class OpenAIClient {
 // ============================================================================
 
 /**
+ * The type of {@link OpenAI}, which can be called with or without `new`. The type of a plain
+ * function has no construct signature, so `new OpenAI(...)` would not type check.
+ */
+export interface OpenAIConstructor {
+  (
+    backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & OpenAISDKConfig),
+    config?: OpenAISDKConfig
+  ): OpenAIClient;
+  new (
+    backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & OpenAISDKConfig),
+    config?: OpenAISDKConfig
+  ): OpenAIClient;
+}
+
+/**
  * Create an OpenAI SDK-compatible client using any backend adapter.
  *
  * Supports both calling styles:
@@ -419,7 +434,7 @@ export class OpenAIClient {
  * console.log(completion.choices[0].message.content);
  * ```
  */
-export function OpenAI(
+export const OpenAI = function (
   backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & OpenAISDKConfig),
   config?: OpenAISDKConfig
 ): OpenAIClient {
@@ -431,4 +446,4 @@ export function OpenAI(
     return new OpenAIClient(backend, restConfig);
   }
   return new OpenAIClient(backendOrConfig, config);
-}
+} as OpenAIConstructor;

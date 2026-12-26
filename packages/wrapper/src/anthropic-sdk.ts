@@ -332,6 +332,21 @@ export class AnthropicClient {
 // ============================================================================
 
 /**
+ * The type of {@link Anthropic}, which can be called with or without `new`. The type of a plain
+ * function has no construct signature, so `new Anthropic(...)` would not type check.
+ */
+export interface AnthropicConstructor {
+  (
+    backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & AnthropicSDKConfig),
+    config?: AnthropicSDKConfig
+  ): AnthropicClient;
+  new (
+    backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & AnthropicSDKConfig),
+    config?: AnthropicSDKConfig
+  ): AnthropicClient;
+}
+
+/**
  * Create an Anthropic SDK-compatible client using any backend adapter.
  *
  * Supports both calling styles:
@@ -362,7 +377,7 @@ export class AnthropicClient {
  * console.log(message.content[0].text);
  * ```
  */
-export function Anthropic(
+export const Anthropic = function (
   backendOrConfig: BackendAdapter | ({ backend: BackendAdapter } & AnthropicSDKConfig),
   config?: AnthropicSDKConfig
 ): AnthropicClient {
@@ -374,4 +389,4 @@ export function Anthropic(
     return new AnthropicClient(backend, restConfig);
   }
   return new AnthropicClient(backendOrConfig, config);
-}
+} as AnthropicConstructor;

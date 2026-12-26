@@ -8,7 +8,13 @@
  * @module
  */
 
-import type { BackendAdapter, AdapterMetadata } from '@johnhenry/aimatey-types';
+import { BridgeEventType } from '@johnhenry/aimatey-types';
+import type {
+  AdapterMetadata,
+  BackendAdapter,
+  BackendCallOptions,
+  BackendEvent,
+} from '@johnhenry/aimatey-types';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -211,6 +217,63 @@ const MAX_HELD_STREAM_CHUNKS = 32;
 /** Backends can throw anything. What is not an Error has no classification. */
 function asError(thrown: unknown): Error {
   return thrown instanceof Error ? thrown : new Error(String(thrown));
+}
+
+/** Tells the caller which backend is tried next, and what it takes over from. */
+type AttemptReporter = (
+  backend: string,
+  failover?: { readonly from: string | undefined; readonly errors: readonly unknown[] }
+) => void;
+
+/**
+ * The code of the first of these errors that has one: thrown, or in an error chunk. Only
+ * codes that we know, because a provider can put any text there.
+ */
+function failureCode(errors: readonly unknown[]): ErrorCode {
+  for (const error of errors) {
+    const { code, name, details } = (error ?? {}) as {
+      code?: unknown;
+      name?: unknown;
+      details?: { errorCode?: unknown };
+    };
+    for (const candidate of [details?.errorCode, code, name]) {
+      if (candidate === 'TimeoutError') {
+        return ErrorCode.PROVIDER_TIMEOUT;
+      }
+      if (typeof candidate === 'string' && Object.hasOwn(ErrorCode, candidate)) {
+        return candidate as ErrorCode;
+      }
+    }
+  }
+  return ErrorCode.UNKNOWN_ERROR;
+}
+
+/** See {@link BackendCallOptions.onBackendEvent}. */
+function attemptReporter(request: IRChatRequest, options?: BackendCallOptions): AttemptReporter {
+  const listener = options?.onBackendEvent;
+  if (!listener) {
+    return () => {};
+  }
+  const requestId = request.metadata?.requestId;
+  const send = (event: BackendEvent): void => {
+    try {
+      listener(event);
+    } catch {
+      // A listener cannot fail the request.
+    }
+  };
+  return (backend, failover) => {
+    const base = { timestamp: Date.now(), requestId, backend };
+    if (failover) {
+      send({
+        ...base,
+        type: BridgeEventType.BACKEND_FAILOVER,
+        previousBackend: failover.from,
+        reason: failureCode(failover.errors),
+      });
+    }
+    send({ ...base, type: BridgeEventType.BACKEND_SELECTED });
+  };
 }
 
 /**
@@ -1193,9 +1256,16 @@ export class Router implements IRouter {
 
   /**
    * Execute request with automatic backend selection and fallback.
+   *
+   * `options.onBackendEvent` is told about each backend that is tried.
    */
-  async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+  async execute(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): Promise<IRChatResponse> {
     this.stats.totalRequests++;
+    const report = attemptReporter(request, options);
 
     const preferredBackend = request.metadata?.custom?.backend as string | undefined;
     const attemptedBackends: string[] = [];
@@ -1204,6 +1274,7 @@ export class Router implements IRouter {
       // Select primary backend
       const primaryBackend = await this.selectBackend(request, preferredBackend);
       attemptedBackends.push(primaryBackend);
+      report(primaryBackend);
 
       // Translate model for this backend (attaches substitution warnings)
       const translatedRequest = this.applyModelTranslation(request, primaryBackend);
@@ -1230,6 +1301,7 @@ export class Router implements IRouter {
           request,
           attemptedBackends,
           primaryError as AdapterError,
+          report,
           signal
         );
         this.stats.successfulRequests++;
@@ -1278,9 +1350,16 @@ export class Router implements IRouter {
    *
    * An aborted request is never failed over: the caller asked to stop, not
    * for a different backend.
+   *
+   * `options.onBackendEvent` is told about each backend that is tried.
    */
-  async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+  async *executeStream(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): IRChatStream {
     this.stats.totalRequests++;
+    const report = attemptReporter(request, options);
 
     const preferredBackend = request.metadata?.custom?.backend as string | undefined;
     const attemptedBackends: string[] = [];
@@ -1289,6 +1368,8 @@ export class Router implements IRouter {
     /** A backend's own error chunk, preferred over a synthesized one. */
     let lastErrorChunk: StreamErrorChunk | undefined;
     let currentBackend: string | null;
+    /** Why the next attempt is a failover. Not set for the first one. */
+    let failover: Parameters<AttemptReporter>[1];
     /**
      * Highest `sequence` handed to the consumer, so the terminal error chunk
      * continues this stream's numbering instead of restarting at 0 (#120).
@@ -1300,6 +1381,7 @@ export class Router implements IRouter {
     } catch (selectionError) {
       // execute() falls back when selection itself fails, so this does too.
       lastError = selectionError;
+      failover = { from: undefined, errors: [selectionError] };
       currentBackend = await this.nextStreamFallbackBackend(
         request,
         attemptedBackends,
@@ -1310,6 +1392,7 @@ export class Router implements IRouter {
     while (currentBackend !== null) {
       const backendName = currentBackend;
       attemptedBackends.push(backendName);
+      report(backendName, failover);
 
       /** Preamble chunks withheld while fallback is still possible. */
       const held: IRStreamChunk[] = [];
@@ -1388,6 +1471,7 @@ export class Router implements IRouter {
 
         lastError = error;
         lastErrorChunk = attemptErrorChunk;
+        failover = { from: backendName, errors: [attemptErrorChunk?.error, error] };
 
         // A committed stream cannot be moved, and a cancelled request is not
         // a backend failure. Neither may be failed over.
@@ -2619,14 +2703,15 @@ export class Router implements IRouter {
     request: IRChatRequest,
     attemptedBackends: string[],
     error: AdapterError,
+    report: AttemptReporter,
     signal?: AbortSignal
   ): Promise<IRChatResponse> {
     const strategy = this.config.fallbackStrategy ?? 'sequential';
 
     if (strategy === 'sequential') {
-      return this.fallbackSequential(request, attemptedBackends, asError(error), signal);
+      return this.fallbackSequential(request, attemptedBackends, asError(error), report, signal);
     } else if (strategy === 'parallel') {
-      return this.fallbackParallel(request, attemptedBackends, asError(error), signal);
+      return this.fallbackParallel(request, attemptedBackends, asError(error), report, signal);
     } else if (strategy === 'custom' && this.config.customFallback) {
       const available = this.getAvailableBackends().filter(
         (name) => !attemptedBackends.includes(name)
@@ -2640,6 +2725,7 @@ export class Router implements IRouter {
       );
 
       if (nextBackend && !attemptedBackends.includes(nextBackend)) {
+        report(nextBackend, { from: attemptedBackends.at(-1), errors: [error] });
         attemptedBackends.push(nextBackend);
         return this.executeOnBackend(nextBackend, request, signal);
       }
@@ -2864,6 +2950,7 @@ export class Router implements IRouter {
     request: IRChatRequest,
     attemptedBackends: string[],
     primaryError: Error,
+    report: AttemptReporter,
     signal?: AbortSignal
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
@@ -2880,6 +2967,10 @@ export class Router implements IRouter {
 
     for (const backendName of candidates) {
       try {
+        report(backendName, {
+          from: attemptedBackends.at(-1),
+          errors: [lastError ?? primaryError],
+        });
         attemptedBackends.push(backendName);
 
         // Translate model for this backend (attaches substitution warnings)
@@ -2920,6 +3011,7 @@ export class Router implements IRouter {
     request: IRChatRequest,
     attemptedBackends: string[],
     primaryError: Error,
+    report: AttemptReporter,
     signal?: AbortSignal
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
@@ -2938,7 +3030,9 @@ export class Router implements IRouter {
     }
 
     // Create promises with model translation for each backend
+    const from = attemptedBackends.at(-1);
     const promises = available.map((backendName) => {
+      report(backendName, { from, errors: [primaryError] });
       const translatedRequest = this.applyModelTranslation(request, backendName);
       return this.executeOnBackend(backendName, translatedRequest, signal);
     });
