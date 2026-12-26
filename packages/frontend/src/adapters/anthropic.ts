@@ -14,6 +14,7 @@ import type {
   IRChatStream,
   IRMessage,
   MessageContent,
+  ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
@@ -90,7 +91,7 @@ export type AnthropicContentBlock =
   | {
       type: 'tool_result';
       tool_use_id: string;
-      content: string | { type: 'text'; text: string }[];
+      content?: string | AnthropicContentBlock[];
       is_error?: boolean;
     }
   | { type: 'thinking'; thinking: string; signature: string }
@@ -314,6 +315,8 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+type ToolResultPart = Exclude<ToolResultContent['content'], string>[number];
 
 // ============================================================================
 // Anthropic Frontend Adapter
@@ -828,7 +831,10 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           content:
             typeof block.content === 'string'
               ? block.content
-              : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+              : (block.content ?? []).map(
+                  // Any other type of part becomes text
+                  (part) => this.convertContentBlockToIR(part) as ToolResultPart
+                ),
           isError: block.is_error,
         };
 
@@ -922,7 +928,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             content:
               typeof block.content === 'string'
                 ? block.content
-                : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+                : this.convertContentFromIR(block.content),
             is_error: block.isError,
           };
 

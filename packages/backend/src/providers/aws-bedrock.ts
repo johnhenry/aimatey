@@ -24,7 +24,11 @@ import type {
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, parseToolArguments } from '@johnhenry/aimatey-utils';
+import {
+  normalizeSystemMessages,
+  parseToolArguments,
+  toolResultText,
+} from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
   buildOpenAICompatResponseMessage,
@@ -622,10 +626,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
               }
               if (block.type === 'tool_result') {
-                const text =
-                  typeof block.content === 'string'
-                    ? block.content
-                    : block.content.map((part) => part.text).join('');
+                const text = toolResultText(block.content);
                 return {
                   toolResult: {
                     toolUseId: block.toolUseId,

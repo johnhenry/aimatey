@@ -14,6 +14,7 @@ import type {
   IRMessage,
   IRTool,
   JSONSchema,
+  ToolResultContent,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
 
@@ -71,6 +72,28 @@ export function createToolResultMessage(
       isError: result.isError,
     })),
   };
+}
+
+/**
+ * The result of a tool as text, for a provider that takes nothing else there. An image or a
+ * document becomes a note, so that the model knows that there was one.
+ */
+export function toolResultText(content: ToolResultContent['content']): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  return content
+    .map((part) => {
+      switch (part.type) {
+        case 'text':
+          return part.text;
+        case 'image':
+          return '[Image]';
+        case 'document':
+          return part.filename ? `[Document: ${part.filename}]` : '[Document]';
+      }
+    })
+    .join('');
 }
 
 // ============================================================================

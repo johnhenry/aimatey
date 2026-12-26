@@ -294,7 +294,12 @@ export interface ToolUseContent {
 export interface ToolResultContent {
   readonly type: 'tool_result';
   readonly toolUseId: string;
-  readonly content: string | TextContent[];
+  /**
+   * The result. Not every provider takes images and documents here; an adapter for one that
+   * does not writes a note such as `[Image]` in the text (`toolResultText()` in
+   * `@johnhenry/aimatey-utils`).
+   */
+  readonly content: string | Array<TextContent | ImageContent | DocumentContent>;
   readonly isError?: boolean;
 }
 

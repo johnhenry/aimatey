@@ -33,6 +33,7 @@ import {
 import {
   normalizeSystemMessages,
   requireResolvedContent,
+  toolResultText,
   type ResolvedContent,
 } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
@@ -1014,8 +1015,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             provenance: { backend: this.metadata.name },
           });
         }
-        const text =
-          typeof c.content === 'string' ? c.content : c.content.map((t) => t.text).join('');
+        const text = toolResultText(c.content);
         let response: Record<string, unknown>;
         const parsed = safeParseJSON(text);
         if (Object.keys(parsed).length > 0 || text.trim() === '{}') {

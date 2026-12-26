@@ -59,6 +59,10 @@ function scanContent(
     if (ref) {
       out.push({ path: `${base}[${i}]`, kind: (block as { type: string }).type, ref });
     }
+    // The images and documents of a tool's result
+    if (block?.type === 'tool_result') {
+      scanContent(block.content ?? [], `${base}[${i}].content`, out);
+    }
   });
 }
 

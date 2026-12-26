@@ -32,6 +32,7 @@ import {
   normalizeSystemMessages,
   createWarning,
   parseToolArguments,
+  toolResultText,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
@@ -765,10 +766,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         const toolName = toolNames.get(result.toolUseId);
         out.push({
           role: 'tool',
-          content:
-            typeof result.content === 'string'
-              ? result.content
-              : result.content.map((t) => t.text).join(''),
+          content: toolResultText(result.content),
           ...(toolName ? { tool_name: toolName } : {}),
         });
       }

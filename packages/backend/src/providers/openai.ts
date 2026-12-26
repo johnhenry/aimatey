@@ -32,7 +32,11 @@ import {
   ErrorCode,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import {
+  normalizeSystemMessages,
+  requireResolvedContent,
+  toolResultText,
+} from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
@@ -958,10 +962,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       messages.push({
         role: 'tool',
         tool_call_id: block.toolUseId,
-        content:
-          typeof block.content === 'string'
-            ? block.content
-            : block.content.map((text) => text.text).join(''),
+        content: toolResultText(block.content),
       });
     }
 

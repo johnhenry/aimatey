@@ -12,6 +12,7 @@ import {
   servedByForBaseURL,
   mediaSourceToUrl,
   parseToolArguments,
+  toolResultText,
 } from '@johnhenry/aimatey-utils';
 import type {
   IRChatRequest,
@@ -370,10 +371,7 @@ export function convertIRMessageToOpenAICompat(
       out.push({
         role: 'tool',
         tool_call_id: block.toolUseId,
-        content:
-          typeof block.content === 'string'
-            ? block.content
-            : block.content.map((text) => text.text).join(''),
+        content: toolResultText(block.content),
       });
     }
   }
@@ -961,10 +959,7 @@ export function toolBlocksToText(messages: readonly IRMessage[]): IRMessage[] {
         return { type: 'text', text: `[Called ${block.name}: ${JSON.stringify(block.input)}]` };
       }
       if (block.type === 'tool_result') {
-        const text =
-          typeof block.content === 'string'
-            ? block.content
-            : block.content.map((part) => part.text).join('');
+        const text = toolResultText(block.content);
         const name = names.get(block.toolUseId) ?? 'the tool';
         return {
           type: 'text',
