@@ -42,6 +42,7 @@ export function DenoHandler(
   const coreHandler = new CoreHTTPHandler({
     bridge,
     ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    answerFailedOnError: true,
   });
 
   // Return Deno HTTP handler

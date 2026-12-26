@@ -87,6 +87,7 @@ export class CoreHTTPHandler {
       corsOptions,
       validateAuth: options.validateAuth,
       onError: options.onError,
+      answerFailedOnError: options.answerFailedOnError ?? false,
       headers: options.headers || {},
       timeout: options.timeout ?? 30000,
       pathPrefix: options.pathPrefix ?? '',
@@ -499,6 +500,9 @@ export class CoreHTTPHandler {
         await this.options.onError(error, req, res);
         return;
       } catch (handlerError) {
+        if (!this.options.answerFailedOnError || res.headersSent) {
+          throw handlerError;
+        }
         // The client still gets an answer: the built-in one, unless `onError` has sent one.
         console.error('The onError function failed:', handlerError);
         if (!res.isWritable()) {

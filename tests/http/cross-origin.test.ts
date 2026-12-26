@@ -373,7 +373,7 @@ it.each([
   expect((await send(from(APP))).headers['access-control-allow-origin']).toBe(APP);
 });
 
-it.each(Object.keys(adapters))('%s survives an onError that throws', async (name) => {
+it.each(['node', 'hono', 'deno'])('%s survives an onError that throws', async (name) => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   chat.mockRejectedValueOnce(new Error('backend'));
   const onError = vi.fn(async () => {
@@ -384,6 +384,80 @@ it.each(Object.keys(adapters))('%s survives an onError that throws', async (name
   expect(onError).toHaveBeenCalledOnce();
   expect((await send(json)).status).toBe(200);
 });
+
+describe('an onError that throws reaches the error handling of the framework', () => {
+  const onError = () => {
+    throw new Error('app');
+  };
+  const page = (error: Error) => `own page: ${error.message}`;
+
+  it.each<[string, () => Promise<Listener> | Listener]>([
+    [
+      'express',
+      () => {
+        const app = express();
+        app.use(express.json(), ExpressMiddleware(bridge, { onError }) as never);
+        app.use(((error, _req, res, _next) => {
+          res.status(418).send(page(error as Error));
+        }) as express.ErrorRequestHandler);
+        return app;
+      },
+    ],
+    [
+      'fastify',
+      async () => {
+        const app = Fastify();
+        app.setErrorHandler((error, _req, reply) => reply.code(418).send(page(error as Error)));
+        app.post('/*', FastifyHandler(bridge, { onError }) as never);
+        await app.ready();
+        return app.routing.bind(app) as Listener;
+      },
+    ],
+    [
+      'koa',
+      () => async (req, res) => {
+        try {
+          await (koa({ onError })(req, res) as unknown as Promise<void>);
+        } catch (error) {
+          res.statusCode = 418;
+          res.end(page(error as Error));
+        }
+      },
+    ],
+  ])('%s', async (_name, make) => {
+    chat.mockRejectedValueOnce(new Error('backend'));
+    const send = await serve(await make());
+    expect(await send(json)).toMatchObject({ status: 418, body: 'own page: app' });
+  });
+});
+
+it.each(['node', 'express'])(
+  '%s ends the response of an onError that throws after the headers',
+  async (name) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    chat.mockRejectedValueOnce(new Error('backend'));
+    const onError = (_error: Error, _req: unknown, res: unknown) => {
+      const { raw } = res as { raw: http.ServerResponse };
+      raw.writeHead(502);
+      raw.write('part');
+      throw new Error('app');
+    };
+    const server = http.createServer(await adapters[name]!({ onError } as HTTPListenerOptions));
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+      method: 'POST',
+      headers: json,
+      body: '{"model":"m","messages":[{"role":"user","content":"Hi"}]}',
+      signal: AbortSignal.timeout(2000),
+    });
+    expect(response.status).toBe(502);
+    // Node ends the response, Express closes the connection. Before, it stayed open.
+    const end = await response.text().catch((error: Error) => error.name);
+    expect(end).toBe(name === 'node' ? 'part' : 'TypeError');
+  }
+);
 
 it('does not log control characters of a body that is not JSON', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});

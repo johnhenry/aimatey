@@ -193,6 +193,11 @@ export interface GenericResponse {
   isWritable(): boolean;
 
   /**
+   * Whether the status and the headers are sent, also by code that does not use this object
+   */
+  readonly headersSent?: boolean;
+
+  /**
    * Aborted when the client disconnects before the response is complete. The
    * handler passes it to the provider request, which then stops at once.
    * Without it, a disconnect is noticed only when the next chunk is written.
@@ -318,6 +323,13 @@ export interface CoreHandlerOptions {
    * Error handler
    */
   onError?: GenericErrorHandler;
+
+  /**
+   * When `onError` throws an error: log it and send the built-in answer. Without it, `handle()`
+   * rejects with that error, for a framework that has error handling of its own. It also
+   * rejects when the headers are sent already. Default: `false`.
+   */
+  answerFailedOnError?: boolean;
 
   /**
    * Custom response headers

@@ -236,6 +236,10 @@ export class NodeResponseAdapter implements GenericResponse {
     return this.res.writable && !this.res.writableEnded && !this.res.destroyed;
   }
 
+  get headersSent(): boolean {
+    return this.res.headersSent;
+  }
+
   /**
    * Get the underlying Node.js response object
    */

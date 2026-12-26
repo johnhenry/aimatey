@@ -18,7 +18,7 @@ Security: web pages of other origins can no longer use a server without being al
 - New option `allowedHosts` for the HTTP handlers: for a server on localhost, `allowedHosts: []` refuses requests under any other name, so that a website cannot reach it with DNS rebinding. Off by default.
 - WebSocket: a client could end the server process with an invalid message. Each message is now checked, and an invalid one gets an answer of the type `error`.
 - WebSocket: `maxConcurrentStreams` did not count streams with the same `id`, and most of them went on after the connection was closed. An `id` that is in use is now refused, and a closed connection stops all its streams.
-- An error in your `onError` is logged, and no longer ends the process of a WebSocket server. The HTTP and Next.js handlers then send the built-in answer. Before, Express, Fastify and Koa passed such an error on to their own error handling, so if you use that, send the answer in `onError` instead.
+- An error in your `onError` is logged, and no longer ends the process of a WebSocket server. The handlers for Node, Hono, Deno and Next.js then send the built-in answer, or end the response when `onError` has sent the headers. With Express, Fastify and Koa the error goes to the error handling of the framework, as before. `CoreHTTPHandler` has the new option `answerFailedOnError` for this, off by default.
 - Next.js: `onError` can be async.
 - The log of a body that is not JSON no longer has control characters of the client in it.
 - An origin in the `cors` option can have a slash at the end. A regular expression throws an error when the handler is created. A function has to return `true`; the promise of an async function is a no, and so is an error in it, which is logged once.
