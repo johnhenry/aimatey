@@ -162,29 +162,46 @@ const NOT_RETRYABLE_FINISH_REASONS: ReadonlySet<string> = new Set([
 /** An error that came as plain JSON is not longer than this. */
 const MAX_PLAIN_ERROR_LENGTH = 65_536;
 
+/** How many characters of one stream are parsed in the search for such an error. */
+const MAX_PLAIN_ERROR_PARSED = 1_000_000;
+
 /**
  * Finds an error that Gemini sends as plain JSON, without `data:`: in one line, printed
  * over several, or in an array. Takes the lines in turn, and returns the JSON text of
  * the object with the `error` once it is complete.
  */
 function plainErrorReader(): (line: string) => string | undefined {
+  let previous = '';
   let text = '';
+  let left = MAX_PLAIN_ERROR_PARSED;
   return (line) => {
-    if (!text && !/^\s*[[{]/.test(line)) {
+    if (left < 0) {
       return undefined;
     }
-    text += `${line}\n`;
+    if (text && !/^\[?\{\s*"error"/.test(line)) {
+      text += `\n${line}`;
+    } else {
+      // The brace can be at the end of the line before.
+      const lines = `${previous}\n${line}`;
+      const start = lines.search(/\{\s*"error"\s*:/);
+      text = start < 0 ? '' : lines.slice(start);
+      previous = !text && line.trimEnd().endsWith('{') ? '{' : '';
+    }
     if (text.length > MAX_PLAIN_ERROR_LENGTH) {
       text = '';
     }
-    if (!/[\]}]\s*$/.test(line)) {
+
+    const end = line.trimEnd().at(-1);
+    if (!text || (end !== '}' && end !== ']')) {
       return undefined;
     }
+    left -= text.length;
+    // Without the bracket that closes an array around the object.
+    const json = end === ']' ? text.slice(0, text.lastIndexOf(']')) : text;
     try {
-      const parsed = JSON.parse(text) as GeminiResponse | GeminiResponse[];
+      JSON.parse(json);
       text = '';
-      const value = Array.isArray(parsed) ? parsed[0] : parsed;
-      return value?.error ? JSON.stringify(value) : undefined;
+      return json;
     } catch {
       // More lines follow.
       return undefined;

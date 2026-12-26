@@ -166,12 +166,22 @@ function streamError(
   redactor: Redactor
 ): Parameters<typeof streamFailureChunk>[0] {
   const type = name.replace(ERROR_PREFIX, '');
+  const text = streamedErrorText(value).trim();
   const status = BEDROCK_STREAM_ERRORS.get(type.toLowerCase());
   return {
     code: ErrorCode.PROVIDER_ERROR,
-    message: `${backendName} stream error: ${redactor.text(`${type}: ${streamedErrorText(value)}`)}`,
+    message: `${backendName} stream error: ${redactor.text(text ? `${type}: ${text}` : type)}`,
     details: { ...streamedErrorDetails(status), ...(status === 424 && { retryable: true }) },
   };
+}
+
+/** The payload of an exception. Its name says what failed, also when this is not JSON. */
+function errorValue(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return payload;
+  }
 }
 
 /** The events of a binary message: its name is in the headers, the payload has no wrapper. */
@@ -184,7 +194,7 @@ function readMessage(
       return [[headers.get(':event-type') ?? '', JSON.parse(payload)]];
     case 'exception':
       return [
-        [ERROR_PREFIX + (headers.get(':exception-type') ?? 'exception'), JSON.parse(payload)],
+        [ERROR_PREFIX + (headers.get(':exception-type') ?? 'exception'), errorValue(payload)],
       ];
     case 'error':
       return [
@@ -204,12 +214,15 @@ function readLine(line: string): Array<[string, unknown]> {
 }
 
 /**
- * Whether the body has the binary messages of AWS. Some proxies send a line of JSON for
- * each event instead, and say so in the content type.
+ * The decoder for a body that starts with `first`. Some proxies send a line of JSON for
+ * each event instead of the binary messages of AWS. A message starts with its length, so
+ * its first byte is at most 2, and that is no way to start a line.
  */
-function isEventStream(response: Response): boolean {
-  const type = response.headers.get('content-type');
-  return !type || /^application\/(vnd\.amazon\.eventstream|octet-stream)\b/i.test(type.trim());
+function decoderFor(response: Response, first: Uint8Array): EventStreamDecoder | JSONLines {
+  const declared = /^\s*application\/vnd\.amazon\.eventstream\b/i;
+  return declared.test(response.headers.get('content-type') ?? '') || first[0]! <= 2
+    ? new EventStreamDecoder()
+    : new JSONLines();
 }
 
 /** Given to a decoder at the end of the body, for a last line without a line break. */
@@ -713,7 +726,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           headers: await this.getHeaders(
             'POST',
             `/model/${bedrockRequest.modelId}/converse-stream`,
-            JSON.stringify(bedrockRequest)
+            JSON.stringify(bedrockRequest),
+            'application/vnd.amazon.eventstream'
           ),
           body: JSON.stringify(bedrockRequest),
           signal: link.signal,
@@ -749,7 +763,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
 
       const redactor = redactorOf(response);
       const reader = response.body.getReader();
-      const decoder = isEventStream(response) ? new EventStreamDecoder() : new JSONLines();
+      let decoder: EventStreamDecoder | JSONLines | undefined;
       /** The answer is complete, and only the usage should follow. */
       let finished: { reason: FinishReason; until: number } | undefined;
       let usage: IRUsage | undefined;
@@ -782,7 +796,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             return;
           }
 
-          for (const message of decoder.push(read.value ?? END_OF_LINE)) {
+          const bytes = read.value ?? END_OF_LINE;
+          if (!read.done && bytes.length === 0) {
+            continue;
+          }
+          decoder ??= decoderFor(response, bytes);
+          for (const message of decoder.push(bytes)) {
             let events: Array<[string, unknown]>;
             const text =
               'line' in message ? message.line : new TextDecoder().decode(message.payload);
@@ -917,11 +936,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
   private async getHeaders(
     method: string,
     path: string,
-    body: string
+    body: string,
+    accept = 'application/json'
   ): Promise<Record<string, string>> {
     const defaultHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
-      Accept: 'application/json',
+      Accept: accept,
     };
 
     // Kept separate from the defaults so it can be applied *after* the caller's

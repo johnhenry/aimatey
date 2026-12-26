@@ -139,6 +139,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('asks for an event stream', async () => {
+  await stream({ parts: [encodedByAWS] });
+  const [, init] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+  expect(new Headers(init!.headers).get('accept')).toBe('application/vnd.amazon.eventstream');
+});
+
 describe('a complete answer', () => {
   it.each([1, 2, 7, 11, 12, 13, 100, 10_000])('is read in parts of %i bytes', async (size) => {
     const { text, last } = await stream({ parts: inPartsOf(size, encodedByAWS) });
@@ -303,6 +309,20 @@ describe('an error inside the stream', () => {
     });
   });
 
+  it.each([
+    ['', 'validationException'],
+    ['<html>', 'validationException: <html>'],
+  ])('with the payload "%s", which is not JSON, has its name and status', async (payload, text) => {
+    expect(await lastError({ parts: [exception('validationException', payload)] })).toMatchObject({
+      code: 'PROVIDER_ERROR',
+      message: `aws-bedrock-backend stream error: ${text}`,
+      details: { statusCode: 400, retryable: false },
+    });
+    expect(await lastError({ parts: [exception('throttlingException', payload)] })).toMatchObject({
+      details: { statusCode: 429, retryable: true },
+    });
+  });
+
   it('does not show a secret of the request', async () => {
     const parts = [exception('validationException', { message: `bad ${secret}` })];
     expect(JSON.stringify(await lastError({ parts }))).not.toContain(secret);
@@ -327,6 +347,27 @@ describe('lines of JSON from a proxy', () => {
       });
     }
   });
+
+  it.each([null, 'application/octet-stream', 'text/plain'])(
+    'are told from binary messages by the first byte (content type %s)',
+    async (type) => {
+      const whole = lines(
+        { contentBlockDelta: { delta: { text: 'Hi' } } },
+        { messageStop: { stopReason: 'end_turn' } }
+      );
+      const answers: Uint8Array[][] = [
+        [whole],
+        [new Uint8Array(0), ...inPartsOf(1, whole)],
+        [bytes('\r\n '), whole],
+      ];
+      for (const parts of answers) {
+        expect(await stream({ parts, type })).toMatchObject({ text: 'Hi', last: { type: 'done' } });
+      }
+      for (const parts of [[encodedByAWS], [new Uint8Array(0), ...inPartsOf(1, encodedByAWS)]]) {
+        expect((await stream({ parts, type })).last).toMatchObject({ type: 'done', usage });
+      }
+    }
+  );
 
   it('that end without messageStop are an error', async () => {
     const parts = [lines({ contentBlockDelta: { delta: { text: 'Hi' } } })];

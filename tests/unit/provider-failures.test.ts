@@ -325,6 +325,18 @@ describe('an error inside a stream', () => {
       'Busy',
     ],
     [
+      'Gemini without data:, after lines that look like JSON',
+      gemini,
+      `[junk\n{\n[1]\n{"error": junk\n${JSON.stringify({ error: { message: 'Busy' } }, null, 2)}`,
+      'Busy',
+    ],
+    [
+      'Gemini without data:, in an array in one line',
+      gemini,
+      line([{ error: { message: 'Busy' } }]),
+      'Busy',
+    ],
+    [
       'Gemini without data:, in an array',
       gemini,
       `${JSON.stringify([{ error: { code: 503, message: 'Busy' } }], null, 2)}\r\n`,
@@ -363,4 +375,16 @@ it.each<[string, () => BackendAdapter, string]>([
   const chunk = await lastChunk(create(), body);
   expect(chunk).toMatchObject({ type: 'error' });
   expect(JSON.stringify(chunk)).not.toContain(KEY);
+});
+
+it.each([
+  ['closed arrays', '{"error":[\n', '[\n', ']\n'],
+  ['objects', '', '{"a":1}\n', '{"a":1}\n'],
+  ['starts', '', '{"error":[]\n', '{"error":[]\n'],
+])('Gemini: many lines that look like JSON take no time (%s)', async (_, start, open, close) => {
+  const block = start + open.repeat(5_000) + close.repeat(5_000);
+  const body = block.repeat(Math.ceil(800_000 / block.length));
+  const before = performance.now();
+  expect(await lastChunk(gemini(), body)).toMatchObject({ type: 'error' });
+  expect(performance.now() - before).toBeLessThan(1000);
 });

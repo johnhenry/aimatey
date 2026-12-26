@@ -71,7 +71,7 @@ beforeAll(async () => {
   // Sends `body`, then resets the connection.
   server = createServer(async (req, res) => {
     req.resume();
-    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.writeHead(200);
     res.write(body);
     await sleep(30);
     res.socket?.resetAndDestroy();
