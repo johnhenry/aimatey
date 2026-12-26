@@ -64,3 +64,6 @@ export * from './content-sources.js';
 
 // Which web pages may use a server
 export * from './request-origin.js';
+
+// Text and lines of a streamed body
+export * from './text-lines.js';

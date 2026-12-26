@@ -141,6 +141,16 @@ useChat({
 });
 ```
 
+With `streamProtocol: 'data'` the hooks read the events of every frontend of
+`@johnhenry/aimatey-frontend`, as our HTTP and Next.js handlers send them, and `{ "content": "..." }`
+(`useChat`), `{ "text": "..." }` (`useCompletion`) or `{ "object" | "partial" | "delta": ... }`
+(`useObject`) of a server of your own.
+
+An event with an error (`{ "error": "..." }` or `{ "error": { "message": "..." } }`), or a body that
+stops in the middle of an event, ends the answer: `onError` is called and `error` is set, not
+`onFinish` (`useObject` calls its `onFinish` with the error, as for other errors). The text up to
+there stays, unless `useChat` has `keepLastMessageOnError: false`.
+
 #### Direct Mode Options
 
 ```tsx

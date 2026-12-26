@@ -37,7 +37,8 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.13.0",
-    "@johnhenry/aimatey-react-core": "^0.1.12"
+    "@johnhenry/aimatey-react-core": "^0.1.12",
+    "@johnhenry/aimatey-utils": "^0.9.0"
   },
   "peerDependencies": {
     "react": ">=18.0.0"

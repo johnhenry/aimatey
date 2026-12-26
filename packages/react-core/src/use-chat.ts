@@ -10,6 +10,8 @@
 import { useState, useCallback, useRef, useId, useEffect } from 'react';
 import { Chat, createChat, type ChatResponse } from '@johnhenry/aimatey-wrapper';
 import type { IRMessage } from '@johnhenry/aimatey-types';
+import { readText } from '@johnhenry/aimatey-utils';
+import { readEvents, textOf } from './stream-events.js';
 import type { Message, UseChatOptions, UseChatReturn, ChatRequestOptions } from './types.js';
 
 /**
@@ -27,6 +29,17 @@ function messageToIR(message: Message): IRMessage {
     role: message.role,
     content: message.content,
   };
+}
+
+/** The texts of the events of an answer; `{ content }` is the format of an own server. */
+async function* readChatText(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  for await (const event of readEvents(body)) {
+    const own: unknown = typeof event === 'string' ? undefined : event.content;
+    const text = typeof own === 'string' && own ? own : textOf(event);
+    if (text) {
+      yield text;
+    }
+  }
 }
 
 /**
@@ -308,8 +321,6 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         }
 
         // Handle streaming response
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         let assistantContent = '';
         const assistantId = generateId();
 
@@ -324,46 +335,13 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         setMessages((prev) => [...prev, assistantMessage]);
 
         // Read stream
-        while (true) {
-          const { done, value } = await reader.read();
-
-          if (done) {
-            break;
-          }
-
-          const chunk = decoder.decode(value, { stream: true });
-
-          if (streamProtocol === 'data') {
-            // Parse SSE data format
-            const lines = chunk.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                const data = line.slice(6);
-                if (data === '[DONE]') {
-                  break;
-                }
-                try {
-                  const parsed = JSON.parse(data);
-                  if (parsed.content) {
-                    assistantContent += parsed.content;
-                  } else if (parsed.choices?.[0]?.delta?.content) {
-                    assistantContent += parsed.choices[0].delta.content;
-                  }
-                } catch {
-                  // Ignore parse errors for incomplete JSON
-                }
-              }
-            }
-          } else {
-            // Raw text protocol
-            assistantContent += chunk;
-          }
-
-          // Update message content
+        const texts =
+          streamProtocol === 'data' ? readChatText(response.body) : readText(response.body);
+        for await (const text of texts) {
+          assistantContent += text;
+          const content = assistantContent;
           setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantId ? { ...msg, content: assistantContent } : msg
-            )
+            prev.map((msg) => (msg.id === assistantId ? { ...msg, content } : msg))
           );
         }
 
