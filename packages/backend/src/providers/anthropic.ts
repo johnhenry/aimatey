@@ -21,6 +21,8 @@ import type {
   IRWarning,
   FinishReason,
   MessageContent,
+  TextContent,
+  ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import {
@@ -34,8 +36,12 @@ import {
 import {
   normalizeSystemMessages,
   createWarning,
+  isAnthropicThinking,
   parseToolArguments,
   requireResolvedContent,
+  restoreAnthropicThinking,
+  takeAnthropicThinking,
+  type AnthropicThinkingBlock,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
@@ -160,7 +166,9 @@ export type AnthropicContentBlock =
       tool_use_id: string;
       content: string | { type: 'text'; text: string }[];
       is_error?: boolean;
-    };
+    }
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string };
 
 /**
  * Anthropic message.
@@ -212,6 +220,8 @@ export interface AnthropicRequest {
   top_k?: number;
   stop_sequences?: string[];
   stream?: boolean;
+  /** From `parameters.custom.thinking`. */
+  thinking?: Record<string, unknown>;
   metadata?: {
     user_id?: string;
   };
@@ -268,7 +278,9 @@ export type AnthropicStreamEvent =
       index: number;
       delta:
         | { type: 'text_delta'; text: string }
-        | { type: 'input_json_delta'; partial_json: string };
+        | { type: 'input_json_delta'; partial_json: string }
+        | { type: 'thinking_delta'; thinking: string }
+        | { type: 'signature_delta'; signature: string };
     }
   | { type: 'content_block_stop'; index: number }
   | {
@@ -278,6 +290,50 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+/** A block of thinking with a `thinking_delta` or `signature_delta` added. */
+function addThinking(
+  block: AnthropicThinkingBlock,
+  delta: { type: string; [field: string]: unknown }
+): AnthropicThinkingBlock {
+  const field = delta.type.replace(/_delta$/, '');
+  const added = delta[field];
+  // Another delta only counts tokens, for example.
+  return (field === 'thinking' || field === 'signature') && typeof added === 'string' && added
+    ? { ...block, [field]: ((block[field] as string | undefined) ?? '') + added }
+    : block;
+}
+
+/** The message of a stream with thinking. Its blocks stay in the order of the API. */
+function messageWithThinking(
+  thinking: ReadonlyMap<number, AnthropicThinkingBlock>,
+  texts: ReadonlyMap<number, string>,
+  calls: ReadonlyMap<number, StreamedToolCall>
+): IRMessage {
+  const indexes = [...thinking.keys(), ...texts.keys(), ...calls.keys()].sort((a, b) => a - b);
+  const { blocks, metadata } = takeAnthropicThinking(
+    indexes.flatMap((index): Array<AnthropicThinkingBlock | TextContent | ToolUseContent> => {
+      const thought = thinking.get(index);
+      if (thought) {
+        return [thought];
+      }
+      const call = calls.get(index);
+      if (call) {
+        const input = parseToolArguments(call.args);
+        // Without readable input, the answer was cut there.
+        return input ? [{ type: 'tool_use', id: call.id, name: call.name, input }] : [];
+      }
+      const text = texts.get(index);
+      return text ? [{ type: 'text', text }] : [];
+    })
+  );
+  const [first] = blocks;
+  return {
+    role: 'assistant',
+    content: blocks.length === 1 && first?.type === 'text' ? first.text : blocks,
+    ...(metadata && { metadata }),
+  };
+}
 
 /**
  * The HTTP status of each error type, for an `error` event in a stream.
@@ -446,6 +502,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Tool calls accumulated by Anthropic content-block index
       const toolCallsByBlockIndex = new Map<number, StreamedToolCall>();
 
+      // The text and thinking of each content block, to keep their order
+      const textByBlockIndex = new Map<number, string>();
+      const thinkingByBlockIndex = new Map<number, AnthropicThinkingBlock>();
+      const thinkingChunk = (
+        event: Extract<AnthropicStreamEvent, { type: `content_block_${string}` }>
+      ): IRStreamChunk => ({
+        type: 'metadata',
+        sequence: sequence++,
+        providerMetadata: { anthropic: { event } },
+      });
+
       // Read stream
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -550,6 +617,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         inputDelta: '',
                         index: toolCall.index,
                       };
+                    } else if (isAnthropicThinking(event.content_block)) {
+                      thinkingByBlockIndex.set(event.index, event.content_block);
+                      yield thinkingChunk(event);
                     }
                     break;
 
@@ -557,6 +627,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Content delta
                     if (event.delta.type === 'text_delta') {
                       contentBuffer += event.delta.text;
+                      textByBlockIndex.set(
+                        event.index,
+                        (textByBlockIndex.get(event.index) ?? '') + event.delta.text
+                      );
 
                       // Build content chunk with optional accumulated field
                       const contentChunk: IRStreamChunk = {
@@ -587,11 +661,20 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           index: toolCall.index,
                         };
                       }
+                    } else {
+                      const block = thinkingByBlockIndex.get(event.index);
+                      if (block) {
+                        thinkingByBlockIndex.set(event.index, addThinking(block, event.delta));
+                        yield thinkingChunk(event);
+                      }
                     }
                     break;
 
                   case 'content_block_stop':
                     // Content block completed
+                    if (thinkingByBlockIndex.has(event.index)) {
+                      yield thinkingChunk(event);
+                    }
                     break;
 
                   case 'message_delta':
@@ -638,9 +721,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     }
 
                     // Build final message (structured content when tools were streamed)
-                    const message: IRMessage = buildStreamDoneMessage(contentBuffer, [
-                      ...toolCallsByBlockIndex.values(),
-                    ]);
+                    const message: IRMessage =
+                      thinkingByBlockIndex.size > 0
+                        ? messageWithThinking(
+                            thinkingByBlockIndex,
+                            textByBlockIndex,
+                            toolCallsByBlockIndex
+                          )
+                        : buildStreamDoneMessage(contentBuffer, [
+                            ...toolCallsByBlockIndex.values(),
+                          ]);
 
                     doneAt = sequence;
                     yield {
@@ -927,6 +1017,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           ? [...request.parameters.stopSequences].slice(0, 4) // Anthropic max is 4
           : undefined,
         stream: request.stream,
+        thinking: request.parameters?.custom?.thinking as AnthropicRequest['thinking'],
         metadata:
           request.metadata.custom?.userId !== undefined &&
           (typeof request.metadata.custom.userId === 'string' ||
@@ -996,8 +1087,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Extract text content from content blocks
       let textContent = '';
       const contentBlocks: MessageContent[] = [];
+      const { blocks, metadata } = takeAnthropicThinking(response.content);
 
-      for (const block of response.content) {
+      for (const block of blocks) {
         if (block.type === 'text') {
           textContent += block.text;
           contentBlocks.push({ type: 'text', text: block.text });
@@ -1017,6 +1109,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         role: 'assistant',
         content:
           contentBlocks.length === 1 && firstBlock?.type === 'text' ? textContent : contentBlocks,
+        ...(metadata && { metadata }),
       };
 
       // Map stop reason
@@ -1083,10 +1176,15 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     let content: string | AnthropicContentBlock[];
 
     if (typeof message.content === 'string') {
-      content = message.content;
+      const text = message.content;
+      const blocks = restoreAnthropicThinking<AnthropicContentBlock>(
+        message,
+        text ? [{ type: 'text', text }] : []
+      ) as AnthropicContentBlock[];
+      content = blocks.some(isAnthropicThinking) ? blocks : text;
     } else {
       // Convert content blocks
-      content = message.content.map((rawBlock) => {
+      const blocks = message.content.map((rawBlock): AnthropicContentBlock => {
         const block = requireResolvedContent(rawBlock, 'anthropic-backend');
         switch (block.type) {
           case 'text':
@@ -1171,6 +1269,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             return { type: 'text', text: JSON.stringify(block) };
         }
       });
+      content = restoreAnthropicThinking(message, blocks) as AnthropicContentBlock[];
     }
 
     return {
