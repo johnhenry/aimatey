@@ -416,6 +416,9 @@ interface FrontendAdapter<TRequest = unknown, TResponse = unknown, TStreamChunk 
   /** Identification and capabilities (there is no bare `name` field) */
   readonly metadata: AdapterMetadata;
 
+  /** `true` when fromIRStream yields complete server-sent events as strings, the end included */
+  readonly yieldsFramedEvents?: boolean;
+
   /** Convert a provider-specific request to IR (async) */
   toIR(request: TRequest): Promise<IRChatRequest>;
 

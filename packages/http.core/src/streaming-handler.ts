@@ -9,13 +9,8 @@
 import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Bridge } from '@johnhenry/aimatey-core';
-import {
-  sendSSEHeaders,
-  sendSSEChunk,
-  sendSSEDone,
-  sendSSEError,
-  sendSSEEvent,
-} from './response-formatter.js';
+import { sendSSEHeaders, sendSSEError } from './response-formatter.js';
+import { createStreamFramer } from './stream-framing.js';
 
 /**
  * Handle streaming request
@@ -27,6 +22,8 @@ export async function handleStreamingRequest(
   format: 'openai' | 'anthropic' | 'generic' = 'generic',
   headers: Record<string, string> = {}
 ): Promise<void> {
+  const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
+
   // Send SSE headers
   sendSSEHeaders(res, headers);
 
@@ -41,38 +38,18 @@ export async function handleStreamingRequest(
         break;
       }
 
-      // Format and send chunk based on provider format
-      if (format === 'anthropic') {
-        // Anthropic uses named events
-        sendAnthropicChunk(res, chunk);
-      } else {
-        // OpenAI and generic use data-only format
-        sendSSEChunk(res, chunk);
-      }
+      res.write(framer.frame(chunk));
     }
 
-    // Send done marker (OpenAI style)
-    if (format === 'openai' || format === 'generic') {
-      sendSSEDone(res);
-    } else {
-      // Anthropic doesn't use [DONE] marker, just end the stream
-      res.end();
+    // `data: [DONE]` for OpenAI-style SSE, nothing for Anthropic
+    const end = framer.end();
+    if (end) {
+      res.write(end);
     }
+    res.end();
   } catch (error) {
     // Send error in stream
     sendSSEError(res, error instanceof Error ? error : new Error(String(error)), format);
-  }
-}
-
-/**
- * Send Anthropic-formatted SSE chunk
- */
-function sendAnthropicChunk(res: ServerResponse, chunk: any): void {
-  // Anthropic uses event types
-  if (chunk.type) {
-    sendSSEEvent(res, chunk.type, chunk);
-  } else {
-    sendSSEChunk(res, chunk);
   }
 }
 

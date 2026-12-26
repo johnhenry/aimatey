@@ -50,6 +50,20 @@ describe('createStreamFramer', () => {
     }
   });
 
+  it('framed: strings are sent as they are, with nothing after them', () => {
+    const events = ['data: {"n":1}\n\n', 'data: [DONE]\n\n'];
+    expect(createStreamFramer('framed').contentType).toBe('text/event-stream');
+    expect(frameAll('framed', events)).toBe(events.join(''));
+    // A failed stream ends with the frontend's own error event.
+    expect(frameAll('framed', events.slice(0, 1))).toBe(events[0]);
+  });
+
+  it.each(['openai', 'generic'] as const)('%s: a string that looks like an event is data', (f) => {
+    for (const text of ['data: {"n":1}\n\n', 'data: [DONE]\n\n']) {
+      expect(frameAll(f, [text])).toBe(`data: ${JSON.stringify(text)}\n\ndata: [DONE]\n\n`);
+    }
+  });
+
   it('gemini (alt=sse): SSE data lines, no [DONE]', () => {
     expect(createStreamFramer('gemini').contentType).toBe('text/event-stream');
     const out = frameAll('gemini', [a, b]);

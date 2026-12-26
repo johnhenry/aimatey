@@ -165,6 +165,9 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
     },
   };
 
+  /** The stream is ready for the wire: an HTTP handler must not frame it again. */
+  readonly yieldsFramedEvents = true;
+
   /**
    * Convert Mistral API request to Universal IR format.
    *

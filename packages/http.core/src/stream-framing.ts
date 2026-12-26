@@ -14,6 +14,11 @@
  * | `gemini`       | `text/event-stream`      | `data: <json>\r\n\r\n`          | (nothing)      |
  * | `gemini-array` | `application/json`       | a JSON array, element by element| `]`            |
  * | `ollama`       | `application/x-ndjson`   | `<json>\n`                      | (nothing)      |
+ * | `framed`       | `text/event-stream`      | as it is                        | (nothing)      |
+ *
+ * `framed` is for a frontend with `yieldsFramedEvents` (Mistral): its chunks are
+ * complete SSE events, the end included. It is never guessed from a chunk, which
+ * can be text of a model.
  *
  * `gemini` is `streamGenerateContent?alt=sse`; without `alt=sse` Gemini
  * streams one JSON array (`gemini-array`).
@@ -28,7 +33,8 @@ export type StreamFraming =
   | 'gemini'
   | 'gemini-array'
   | 'ollama'
-  | 'generic';
+  | 'generic'
+  | 'framed';
 
 /** Turns stream chunks into wire text for one response. Create one per response. */
 export interface StreamFramer {
@@ -92,6 +98,14 @@ export function createStreamFramer(framing: StreamFraming = 'generic'): StreamFr
       return {
         contentType: 'application/x-ndjson',
         frame: (chunk) => `${JSON.stringify(chunk)}\n`,
+        end: () => '',
+      };
+
+    case 'framed':
+      return {
+        contentType: 'text/event-stream',
+        frame: (chunk) =>
+          typeof chunk === 'string' ? chunk : `data: ${JSON.stringify(chunk)}\n\n`,
         end: () => '',
       };
 
