@@ -169,10 +169,6 @@ export class InceptionBackendAdapter
   }
 
   /**
-   * Estimate cost for Inception Labs.
-   */
-  // eslint-disable-next-line @typescript-eslint/require-await -- BackendAdapter interface is async
-  /**
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {

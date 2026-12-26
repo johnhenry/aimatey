@@ -559,7 +559,7 @@ export const CATALOG: ModelCatalog = {
         "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/us-east-1/index.json (Llama prices)",
         "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-meta-llama-3-1-8b-instruct.html"
       ],
-      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter: on demand in us-east-1, from the older AWS price list. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "recommended": {
         "default": "anthropic.claude-sonnet-5-5",
         "fast": "anthropic.claude-haiku-5-5",

@@ -122,10 +122,6 @@ export class MoonshotBackendAdapter
   }
 
   /**
-   * Estimate cost for Moonshot AI.
-   */
-  // eslint-disable-next-line @typescript-eslint/require-await -- BackendAdapter interface is async
-  /**
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
