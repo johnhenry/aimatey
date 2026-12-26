@@ -224,7 +224,7 @@ export function contentToNote(block: MessageContent): string {
   const name = block.type === 'document' ? block.filename : undefined;
   // A `data:` URL is the file itself
   if (source.type === 'url' && !/^data:/i.test(source.url)) {
-    return `[${kind}: ${name || source.url}]`;
+    return `[${kind}: ${name ? `${name} (${source.url})` : source.url}]`;
   }
   const mediaType = 'mediaType' in source ? source.mediaType : undefined;
   return `[${kind}: ${name || 'attachment'}${mediaType ? ` (${mediaType})` : ''}]`;
