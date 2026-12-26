@@ -73,7 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HTTP 400 if these sampling params are set to non-default values
 
 ### Changed
-- **BREAKING**: Renamed package `ai.matey.http-core` to `ai.matey.http.core` for naming consistency with other multi-word packages. Its name is now `@johnhenry/aimatey-http-core`
+- **BREAKING**: Renamed package `ai.matey.http-core` (never published on npm) to `ai.matey.http.core` for naming consistency with other multi-word packages. Its name is now `@johnhenry/aimatey-http-core`
 - Removed deprecated root-level `src/` directory (all code now in `packages/`)
 - Added explicit `implements BackendAdapter` interface declarations to Groq, DeepSeek, LMStudio, and NVIDIA backend adapters for consistency
 

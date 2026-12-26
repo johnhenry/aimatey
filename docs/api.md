@@ -225,7 +225,7 @@ use(middleware: Middleware, options?: { name?: string }): Bridge
 bridge
   .use(createLoggingMiddleware({ level: 'info' }), { name: 'logging' })
   .use(createRetryMiddleware({ maxAttempts: 3 }), { name: 'retry' })
-  .use(createCachingMiddleware({ ttl: 3600 }), { name: 'caching' });
+  .use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }), { name: 'caching' });
 ```
 
 A middleware that fails is reported as `Middleware "<name>" failed: ...`, which
@@ -819,7 +819,8 @@ const middleware = createLoggingMiddleware({
   logRequests?: boolean,
   logResponses?: boolean,
   logErrors?: boolean,
-  redactFields?: string[]
+  sanitize?: boolean,
+  prefix?: string
 });
 ```
 
@@ -829,13 +830,14 @@ const middleware = createLoggingMiddleware({
 - `logRequests` - Log incoming requests (default: `true`)
 - `logResponses` - Log outgoing responses (default: `true`)
 - `logErrors` - Log errors (default: `true`)
-- `redactFields` - Fields to redact in logs (default: `['apiKey', 'api_key']`)
+- `sanitize` - Replace the values of API keys, tokens and the like with `[REDACTED]` (default: `true`)
+- `prefix` - Text before each log line
 
 **Example:**
 ```typescript
 const loggingMiddleware = createLoggingMiddleware({
   level: 'info',
-  redactFields: ['apiKey', 'password', 'token']
+  logResponses: false
 });
 
 bridge.use(loggingMiddleware);
@@ -847,9 +849,13 @@ bridge.use(loggingMiddleware);
 import { createTelemetryMiddleware, ConsoleTelemetrySink, InMemoryTelemetrySink } from '@johnhenry/aimatey-middleware';
 
 const middleware = createTelemetryMiddleware({
-  sink?: TelemetrySink,
-  metrics?: string[],
-  events?: string[]
+  sink: TelemetrySink,
+  trackCounts?: boolean,
+  trackLatencies?: boolean,
+  trackErrors?: boolean,
+  trackTokens?: boolean,
+  tags?: Record<string, string>,
+  sampleRate?: number
 });
 ```
 
@@ -861,7 +867,7 @@ const middleware = createTelemetryMiddleware({
 ```typescript
 interface TelemetrySink {
   recordMetric(name: string, value: number, tags?: Record<string, string>): void;
-  recordEvent(name: string, data?: Record<string, any>): void;
+  recordEvent(name: string, data?: Record<string, unknown>): void;
 }
 ```
 
@@ -882,23 +888,30 @@ import { createCachingMiddleware, InMemoryCacheStorage } from '@johnhenry/aimate
 const middleware = createCachingMiddleware({
   storage?: CacheStorage,
   ttl?: number,
+  maxSize?: number,
   keyGenerator?: (request: IRChatRequest) => string,
-  shouldCache?: (request: IRChatRequest) => boolean
+  scopeKey?: string | ((request: IRChatRequest) => string | undefined),
+  unidentified?: 'bypass' | 'share',
+  cacheStreaming?: boolean
 });
 ```
 
 **Options:**
 - `storage` - Cache storage implementation (default: `InMemoryCacheStorage`)
-- `ttl` - Time to live in seconds (default: `3600`)
+- `ttl` - Time to live in milliseconds (default: `3600000`, 1 hour)
+- `maxSize` - Maximum number of answers in the default storage
 - `keyGenerator` - Custom cache key function
-- `shouldCache` - Predicate to determine if request should be cached
+- `scopeKey` - Who shares a cached answer (default: the `principal` of the request)
+- `unidentified` - Requests without a `principal`: `'bypass'` the cache (default) or `'share'` one cache
+- `cacheStreaming` - Also cache streams (default: `false`)
 
 **Custom Storage:**
 ```typescript
 interface CacheStorage {
-  get(key: string): Promise<IRChatResponse | null>;
+  get(key: string): Promise<IRChatResponse | undefined>;
   set(key: string, value: IRChatResponse, ttl?: number): Promise<void>;
-  delete(key: string): Promise<void>;
+  has(key: string): Promise<boolean>;
+  delete(key: string): Promise<boolean>;
   clear(): Promise<void>;
 }
 ```
@@ -906,8 +919,8 @@ interface CacheStorage {
 **Example:**
 ```typescript
 const caching = createCachingMiddleware({
-  ttl: 3600,
-  shouldCache: (request) => !request.stream
+  ttl: 60 * 60 * 1000, // 1 hour
+  unidentified: 'share' // One user. A server passes `{ principal }` per request instead.
 });
 
 bridge.use(caching);

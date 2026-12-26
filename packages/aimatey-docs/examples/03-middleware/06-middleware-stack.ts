@@ -82,9 +82,8 @@ async function main() {
     bridge.use(
       createCachingMiddleware({
         ttl: 60_000, // 1 minute cache, in milliseconds
-        // One user, one shared cache. A server passes `{ principal }` per request instead.
-        unidentified: 'share',
         maxSize: 100,
+        // A key of your own is the same for all users. On a server, put the user into it.
         keyGenerator: (request) => {
           return JSON.stringify({
             model: request.parameters?.model,
