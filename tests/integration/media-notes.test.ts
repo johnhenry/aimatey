@@ -18,6 +18,8 @@ const files: MessageContent[] = [
   { type: 'document', source: base64('application/pdf'), filename: 'a.pdf' },
   { type: 'video', source: base64('video/mp4') },
 ];
+const url = 'https://example.test/file';
+const linked = files.map(({ type }) => ({ type, source: { type: 'url', url } }) as MessageContent);
 const request = (content: MessageContent[]): IRChatRequest => ({
   messages: [{ role: 'user', content: [{ type: 'text', text: 'Look' }, ...content] }],
   metadata: { requestId: 'r', timestamp: 0 },
@@ -70,11 +72,12 @@ describe.each(adapters)('%s', (_, adapter) => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
       Promise.resolve(new Response(`data: ${start}\n\n`))
     );
-    for (const block of files) {
+    for (const block of [...files, ...linked]) {
       const body = JSON.stringify(adapter.fromIR(request([block])));
       const noted = body.includes(JSON.stringify(contentToNote(block)).slice(1, -1));
       // Either the file is in the body, or a note
-      expect(noted).toBe(!body.includes(data));
+      const sent = files.includes(block) ? body.includes(data) : body.includes(`"${url}"`);
+      expect(noted).toBe(!sent);
 
       const first = (await adapter.executeStream(request([block])).next()).value;
       expect(first).toMatchObject({ type: 'start' });
@@ -116,5 +119,9 @@ it('an unknown block of a client keeps its text, without files', async () => {
   });
   const { text } = (ir.messages[0]!.content as Array<{ text: string }>)[0]!;
   expect(JSON.parse(text)).toEqual({ ...block, encrypted_content: `[${data.length} characters]` });
+  // A repetition in a regular expression overflows the stack here
+  for (const file of ['SkZJ'.repeat(5e6), `data:;base64,${'a'.repeat(2e7)}`]) {
+    expect(stringifyWithoutFiles({ file })).toBe(`{"file":"[${file.length} characters]"}`);
+  }
   expect(stringifyWithoutFiles({ data: 'c2hvcnQ=' })).toBe('{"data":"c2hvcnQ="}');
 });
