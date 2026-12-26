@@ -1836,9 +1836,11 @@ export async function* readOpenAICompatSSE(
           return;
         }
 
+        // Mistral sends the error as the whole event: `{"object":"error","message":...}`.
+        const whole = (parsed as { object?: unknown } | null)?.object === 'error';
         const err =
           parsed && typeof parsed === 'object'
-            ? ((parsed as { error?: unknown }).error as
+            ? (((parsed as { error?: unknown }).error ?? (whole ? parsed : undefined)) as
                 | Record<string, unknown>
                 | string
                 | undefined)
@@ -1852,7 +1854,9 @@ export async function* readOpenAICompatSSE(
               typeof err === 'object'
                 ? {
                     ...redactor.value({ type: err.type, code: err.code }),
-                    ...streamedErrorDetails(err.code),
+                    // Without a status it stays what it is for a broken stream: worth a retry.
+                    ...(whole && { retryable: true }),
+                    ...streamedErrorDetails(err.raw_status_code ?? err.code),
                   }
                 : {},
           });
