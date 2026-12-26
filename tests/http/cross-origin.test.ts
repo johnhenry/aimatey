@@ -12,6 +12,8 @@ import { Hono } from 'hono';
 import { cors as honoCors } from 'hono/cors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { ValidationError } from '@johnhenry/aimatey-errors';
+import { ErrorCode } from '@johnhenry/aimatey-types';
 import {
   createLoggingListener,
   createSecureListener,
@@ -383,6 +385,31 @@ it.each(['node', 'hono', 'deno'])('%s survives an onError that throws', async (n
   expect((await send(json)).status).toBe(500);
   expect(onError).toHaveBeenCalledOnce();
   expect((await send(json)).status).toBe(200);
+});
+
+it.each(['node', 'hono', 'deno'])('%s hides the error when onError throws', async (name) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const refused = new ValidationError({
+    code: ErrorCode.INVALID_REQUEST,
+    message: 'backend secret',
+    validationDetails: [],
+    provenance: {},
+  });
+  const app = new Error('app');
+  const onError = () => {
+    throw app;
+  };
+  chat.mockRejectedValueOnce(refused);
+  const failed = await (await serve(await adapters[name]!({ onError })))(json);
+  expect(failed.status).toBe(400);
+  expect(failed.body).toContain('Bad Request');
+  expect(failed.body).not.toMatch(/secret|app/);
+  expect(log.mock.calls.flat()).toEqual(expect.arrayContaining([app, refused]));
+
+  // Without `onError`, the text of a 4xx error is sent.
+  chat.mockRejectedValueOnce(refused);
+  const plain = await (await serve(await adapters[name]!()))(json);
+  expect(plain).toMatchObject({ status: 400, body: expect.stringContaining('secret') as string });
 });
 
 describe('an onError that throws reaches the error handling of the framework', () => {

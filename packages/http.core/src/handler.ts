@@ -494,6 +494,8 @@ export class CoreHTTPHandler {
       return;
     }
 
+    let described = error;
+
     // Call error handler
     if (this.options.onError) {
       try {
@@ -504,10 +506,12 @@ export class CoreHTTPHandler {
           throw handlerError;
         }
         // The client still gets an answer: the built-in one, unless `onError` has sent one.
-        console.error('The onError function failed:', handlerError);
+        console.error('The onError function failed:', handlerError, 'It was called for:', error);
         if (!res.isWritable()) {
           return;
         }
+        // `onError` can be there to hide the text of the error, so send only the one of the status.
+        described = new Error('');
       }
     }
 
@@ -519,7 +523,7 @@ export class CoreHTTPHandler {
     const statusCode = getHTTPStatusCode(error);
 
     res.status(statusCode);
-    res.send(this.formatErrorResponse(error, statusCode, format));
+    res.send(this.formatErrorResponse(described, statusCode, format));
   }
 
   /**

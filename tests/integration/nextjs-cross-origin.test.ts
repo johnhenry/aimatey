@@ -76,8 +76,23 @@ it.each([
     })
   );
   expect(response.status).toBe(500);
-  expect(error).toHaveBeenCalledWith('The onError function failed:', expect.any(Error));
+  // Not the text of the backend, which `onError` can be there to hide
+  expect(await response.json()).toEqual({ error: 'Internal server error' });
+  expect(error).toHaveBeenCalledWith('The onError function failed:', new Error('app'));
+  expect(error).toHaveBeenCalledWith('Chat handler error:', new Error('backend'));
   error.mockRestore();
+});
+
+it('answers with the text of the error without onError', async () => {
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+  const bridge = { chat: () => Promise.reject(new Error('backend')) };
+  const response = await createChatHandler({ bridge: bridge as unknown as Bridge })(
+    new Request('http://localhost:3000/api/chat', {
+      method: 'POST',
+      body: '{"messages":[{"role":"user","content":"Hi"}],"stream":false}',
+    })
+  );
+  expect(await response.json()).toEqual({ error: 'backend' });
 });
 
 it('does not log control characters of a body that is not JSON', async () => {

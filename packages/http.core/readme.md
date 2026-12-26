@@ -60,6 +60,7 @@ handler.dispose(): void
 | `allowedHosts` | `string[]` | Host names of a server that is only for your computer or network; `[]` for localhost. Other names get a 403, which stops DNS rebinding. Default: not checked. |
 | `validateAuth` | `GenericAuthValidator` | Authentication callback. |
 | `onError` | `GenericErrorHandler` | Custom error handling. |
+| `answerFailedOnError` | `boolean` | When `onError` throws: log the error and send the built-in answer, with a general text. Default `false`: `handle()` rejects with that error. It also rejects, with either setting, when the headers are already sent. Always catch the promise of `handle()`; in Node.js an unhandled rejection ends the process. |
 | `headers` | `Record<string, string>` | Extra response headers. |
 | `timeout` | `number` | Request timeout in milliseconds. |
 | `pathPrefix` | `string` | Prefix applied to all routes. |

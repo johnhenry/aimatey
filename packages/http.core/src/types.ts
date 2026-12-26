@@ -325,9 +325,10 @@ export interface CoreHandlerOptions {
   onError?: GenericErrorHandler;
 
   /**
-   * When `onError` throws an error: log it and send the built-in answer. Without it, `handle()`
-   * rejects with that error, for a framework that has error handling of its own. It also
-   * rejects when the headers are sent already. Default: `false`.
+   * When `onError` throws an error: log it and send the built-in answer, with a general text.
+   * Default `false`: `handle()` rejects with that error, for a framework that has error handling
+   * of its own. It also rejects, with either setting, when the headers are already sent.
+   * Always catch the promise of `handle()`; in Node.js an unhandled rejection ends the process.
    */
   answerFailedOnError?: boolean;
 

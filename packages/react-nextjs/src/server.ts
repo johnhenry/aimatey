@@ -352,25 +352,22 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return new Response(null, { status: 499 });
       }
 
+      let message = error instanceof Error ? error.message : 'Internal server error';
       if (onError) {
         try {
           return await onError(error instanceof Error ? error : new Error(String(error)));
         } catch (handlerError) {
-          // The client still gets the answer below.
+          // The client still gets the answer below, but `onError` can be there to hide the text.
+          message = 'Internal server error';
           console.error('The onError function failed:', handlerError);
         }
       }
 
       console.error('Chat handler error:', error);
-      return new Response(
-        JSON.stringify({
-          error: error instanceof Error ? error.message : 'Internal server error',
-        }),
-        {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
+      return new Response(JSON.stringify({ error: message }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      });
     } finally {
       // A stream releases it at its end.
       if (!streaming) {
