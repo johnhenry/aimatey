@@ -152,6 +152,12 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: false },
   },
   {
+    id: 'gpt-5.5-cyber-preview',
+    provider: 'openai',
+    family: 'gpt-5',
+    pricing: { inputPer1M: 12.5, outputPer1M: 75, cachedInputPer1M: 1.25 },
+  },
+  {
     id: 'gpt-5.6-cyber',
     provider: 'openai',
     family: 'gpt-5',
@@ -173,8 +179,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-07-09',
     contextWindow: 1050000,
     maxOutputTokens: 128000,
-    // $4/$20 from 2026-08-21 was a promotion "at least through November 21,
-    // 2026". The pricing page had $5/$30 again on 2026-12-25.
+    // The pricing page had $5/$30 on 2026-12-25 ($4/$20 before).
     // Above 272K input tokens the whole session bills at 2x input / 1.5x
     // output, which this flat schema cannot express.
     pricing: { inputPer1M: 5.0, outputPer1M: 30.0, cachedInputPer1M: 0.5 },
@@ -1199,7 +1204,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     id: 'mistral-large-4-0',
     provider: 'mistral',
     family: 'mistral',
-    aliases: ['mistral-large-4', 'mistral-large', 'mistral-large-latest'],
+    aliases: ['mistral-large-4', 'mistral-large-latest'],
     releaseDate: '2026-10-05',
     contextWindow: 1000000,
     pricing: { inputPer1M: 0.7, outputPer1M: 2.1, cachedInputPer1M: 0.07 },
@@ -1390,9 +1395,9 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-08-21',
     contextWindow: 1000000,
     maxOutputTokens: 384000,
-    // Peak; off-peak is 0.22 / 0.66 / 0.007. Images bill up to 384 tokens
-    // each at V4-Flash pricing. The id is explicitly experimental.
-    pricing: { inputPer1M: 0.44, outputPer1M: 1.32, cachedInputPer1M: 0.014 },
+    // A name of a retired model. DeepSeek serves it with `deepseek-flash` and
+    // bills the price of that. Peak; off-peak is 0.15 / 0.6 / 0.003.
+    pricing: { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
     // Vision (OpenAI-style image_url). As of the 2026-08 vision guide this is
     // the ONLY DeepSeek model that accepts images; the others return 400.
     capabilities: { streaming: true, vision: true, tools: true, json: true },
@@ -1404,9 +1409,9 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-04-24',
     contextWindow: 1000000,
     maxOutputTokens: 384000,
-    // Repriced by DeepSeek at 16:00 UTC on 2026-08-16 (was 0.14 / 0.28 /
-    // 0.003, correct when recorded). Peak; off-peak is 0.22 / 0.66 / 0.007.
-    pricing: { inputPer1M: 0.44, outputPer1M: 1.32, cachedInputPer1M: 0.014 },
+    // A name of a retired model. DeepSeek serves it with `deepseek-flash` and
+    // bills the price of that. Peak; off-peak is 0.15 / 0.6 / 0.003.
+    pricing: { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
     // vision:false as of DeepSeek's 2026-08 vision guide, which states only
     // vision models (deepseek-v4-flash-vision-exp) accept images and others
     // return a 400. The file's previous `true` was SOURCED in July - the
@@ -1653,6 +1658,16 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // Moonshot AI
   // ==========================================================================
   {
+    // The page says that Moonshot gives access to it on request only.
+    id: 'kimi-k3.2-flash',
+    provider: 'moonshot',
+    family: 'moonshot',
+    aliases: ['moonshotai/kimi-k3.2-flash'],
+    contextWindow: 1048576,
+    pricing: { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
     id: 'kimi-k3.1-pro',
     provider: 'moonshot',
     family: 'moonshot',
@@ -1666,6 +1681,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     id: 'kimi-k3.1-pro-highspeed',
     provider: 'moonshot',
     family: 'moonshot',
+    aliases: ['moonshotai/kimi-k3.1-pro-highspeed'],
     contextWindow: 1048576,
     pricing: { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
@@ -1707,6 +1723,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     id: 'kimi-k2.7-code-highspeed',
     provider: 'moonshot',
     family: 'moonshot',
+    aliases: ['moonshotai/kimi-k2.7-code-highspeed'],
     contextWindow: 262144,
     pricing: { inputPer1M: 1.9, outputPer1M: 8.0, cachedInputPer1M: 0.38 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
