@@ -1,5 +1,20 @@
 # @johnhenry/aimatey-http
 
+## 0.4.1
+
+### Patch Changes
+
+- f39f4e1: The Hono adapter no longer keeps a `Content-Length` that the application set before the handler. It was the length of another body, so clients cut off or refused the answer.
+- 2140f05: Hono 3 and 4.0: a streamed answer keeps the headers that a middleware set with `c.header()` before the handler, such as cookies. Later versions of Hono already kept them.
+- d22c489: Hono: JSON answers, error answers and CORS preflight answers keep the headers that the application set with `c.header()` before the handler. Only streams kept them before.
+- Updated dependencies [a47740e]
+- Updated dependencies [62710fd]
+- Updated dependencies [91e1952]
+  - @johnhenry/aimatey-utils@0.9.0
+  - @johnhenry/aimatey-core@0.11.0
+  - @johnhenry/aimatey-http-core@0.6.1
+  - @johnhenry/aimatey-types@0.13.1
+
 ## 0.4.0
 
 ### Minor Changes
