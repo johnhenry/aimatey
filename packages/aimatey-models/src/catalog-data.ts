@@ -2968,8 +2968,7 @@ export const CATALOG: ModelCatalog = {
       "notes": "Models are per-deployment names chosen by the account; nothing to curate. maxTools carried over from clawser #411.",
       "recommended": {},
       "limits": {
-        "maxTools": 128,
-        "unsupportedTools": true
+        "maxTools": 128
       },
       "models": {}
     },
@@ -2982,9 +2981,6 @@ export const CATALOG: ModelCatalog = {
       ],
       "notes": "The OpenAI-compatible endpoint is current and serves most text generation models. No model is curated; models come from the live list (needs a token + account id).",
       "recommended": {},
-      "limits": {
-        "unsupportedTools": true
-      },
       "models": {}
     },
     "ollama": {
