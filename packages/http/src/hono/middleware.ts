@@ -52,21 +52,21 @@ export function HonoMiddleware(
   // Return Hono middleware
   return async (c: Context): Promise<Response> => {
     try {
+      const genericReq = new HonoRequestAdapter(c);
+
       // Parse JSON body if present (but not for OPTIONS requests)
       const contentType = c.req.header('content-type') || '';
       const method = c.req.method;
 
       if (method !== 'OPTIONS' && contentType.includes('application/json')) {
         try {
-          (c as any).body = await c.req.json();
+          genericReq.setBody(await c.req.json());
         } catch {
           // If JSON parsing fails, leave body as null
-          (c as any).body = null;
+          genericReq.setBody(null);
         }
       }
 
-      // Create adapters
-      const genericReq = new HonoRequestAdapter(c);
       const genericRes = new HonoResponseAdapter(c);
 
       // Handle request through core handler
