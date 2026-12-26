@@ -8,6 +8,7 @@ export default defineConfig({
       '@johnhenry/aimatey-types': path.resolve(__dirname, 'packages/aimatey-types/src'),
       '@johnhenry/aimatey-errors': path.resolve(__dirname, 'packages/aimatey-errors/src'),
       '@johnhenry/aimatey-utils': path.resolve(__dirname, 'packages/aimatey-utils/src'),
+      '@johnhenry/aimatey-models': path.resolve(__dirname, 'packages/aimatey-models/src'),
       '@johnhenry/aimatey-core': path.resolve(__dirname, 'packages/aimatey-core/src'),
       '@johnhenry/aimatey-testing': path.resolve(__dirname, 'packages/aimatey-testing/src'),
       '@johnhenry/aimatey': path.resolve(__dirname, 'packages/aimatey/src'),

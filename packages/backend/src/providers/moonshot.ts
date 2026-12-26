@@ -13,8 +13,8 @@ import type {
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
-import { estimateTokens } from '../shared.js';
 import { safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
 
 /**
  * Backend adapter for Moonshot AI (Kimi) API.
@@ -125,29 +125,12 @@ export class MoonshotBackendAdapter
    * Estimate cost for Moonshot AI.
    */
   // eslint-disable-next-line @typescript-eslint/require-await -- BackendAdapter interface is async
-  async estimateCost(request: IRChatRequest): Promise<number | null> {
-    // Moonshot AI pricing per 1M tokens (USD)
-    const pricing: Record<string, { input: number; output: number }> = {
-      'moonshot-v1-8k': { input: 1.63, output: 1.63 },
-      'moonshot-v1-32k': { input: 3.26, output: 3.26 },
-      'moonshot-v1-128k': { input: 8.15, output: 8.15 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return null;
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return inputCost + outputCost;
+  /**
+   * Estimate cost at the listed price of the model; null when none is known.
+   */
+  estimateCost(request: IRChatRequest): Promise<number | null> {
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('moonshot', model, request);
   }
 }
 

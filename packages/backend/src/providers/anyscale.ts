@@ -26,7 +26,6 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -35,6 +34,7 @@ import {
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+import { estimateListedCost } from '../pricing.js';
 
 // ============================================================================
 // Anyscale API Types (OpenAI-compatible)
@@ -105,7 +105,6 @@ export interface AnyscaleStreamChunk {
  * - Platform-oriented features
  * - Text-only (no vision support)
  * - No function calling
- * - Pricing around $1.00 per 1M tokens
  */
 export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, AnyscaleResponse> {
   readonly metadata: AdapterMetadata;
@@ -437,29 +436,10 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'meta-llama/Llama-2-70b-chat-hf': { input: 1.0, output: 1.0 },
-      'meta-llama/Llama-2-7b-chat-hf': { input: 0.15, output: 0.15 },
-      'codellama/CodeLlama-34b-Instruct-hf': { input: 1.0, output: 1.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('anyscale', model, request);
   }
 }

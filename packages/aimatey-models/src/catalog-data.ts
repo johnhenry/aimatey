@@ -555,9 +555,11 @@ export const CATALOG: ModelCatalog = {
       "verifiedOn": "2026-12-24",
       "sources": [
         "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (model ids)",
-        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json (AWS price list, us-east-1)"
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json (AWS price list, us-east-1)",
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/us-east-1/index.json (Llama prices)",
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-meta-llama-3-1-8b-instruct.html"
       ],
-      "notes": "Only the recommended and newest Claude ids are listed. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "recommended": {
         "default": "anthropic.claude-sonnet-5-5",
         "fast": "anthropic.claude-haiku-5-5",
@@ -707,6 +709,44 @@ export const CATALOG: ModelCatalog = {
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "meta.llama3-1-8b-instruct-v1:0": {
+          "id": "meta.llama3-1-8b-instruct-v1:0",
+          "name": "Llama 3.1 8B Instruct (Bedrock)",
+          "family": "llama-3.1",
+          "status": "deprecated",
+          "retiresOn": "2027-03-30",
+          "contextWindow": 128000,
+          "capabilities": {
+            "tools": false,
+            "vision": false,
+            "json": true,
+            "streaming": true
+          },
+          "pricing": {
+            "inputPer1M": 0.22,
+            "outputPer1M": 0.22
+          },
+          "pricingAsOf": "2026-12-25"
+        },
+        "meta.llama3-1-70b-instruct-v1:0": {
+          "id": "meta.llama3-1-70b-instruct-v1:0",
+          "name": "Llama 3.1 70B Instruct (Bedrock)",
+          "family": "llama-3.1",
+          "status": "deprecated",
+          "retiresOn": "2027-03-30",
+          "contextWindow": 128000,
+          "capabilities": {
+            "tools": false,
+            "vision": false,
+            "json": true,
+            "streaming": true
+          },
+          "pricing": {
+            "inputPer1M": 0.72,
+            "outputPer1M": 0.72
+          },
+          "pricingAsOf": "2026-12-25"
         }
       }
     },
@@ -2406,6 +2446,82 @@ export const CATALOG: ModelCatalog = {
           },
           "contextWindow": 1000000,
           "maxOutputTokens": 128000
+        },
+        "openai/gpt-4o": {
+          "id": "openai/gpt-4o",
+          "name": "OpenAI: GPT-4o",
+          "family": "gpt-4o",
+          "status": "legacy",
+          "contextWindow": 128000,
+          "pricing": {
+            "inputPer1M": 2.5,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 1.25
+          },
+          "pricingAsOf": "2026-12-25",
+          "capabilities": {
+            "tools": true,
+            "json": true,
+            "vision": true,
+            "streaming": true
+          },
+          "maxOutputTokens": 16384
+        },
+        "openai/gpt-4o-mini": {
+          "id": "openai/gpt-4o-mini",
+          "name": "OpenAI: GPT-4o-mini",
+          "family": "gpt-4o",
+          "status": "legacy",
+          "contextWindow": 128000,
+          "pricing": {
+            "inputPer1M": 0.15,
+            "outputPer1M": 0.6,
+            "cachedInputPer1M": 0.075
+          },
+          "pricingAsOf": "2026-12-25",
+          "capabilities": {
+            "tools": true,
+            "json": true,
+            "vision": true,
+            "streaming": true
+          },
+          "maxOutputTokens": 16384
+        },
+        "meta-llama/llama-3.1-8b-instruct": {
+          "id": "meta-llama/llama-3.1-8b-instruct",
+          "name": "Meta: Llama 3.1 8B Instruct",
+          "family": "llama-3.1",
+          "status": "legacy",
+          "contextWindow": 131072,
+          "capabilities": {
+            "tools": true,
+            "vision": false,
+            "json": true,
+            "streaming": true
+          },
+          "pricing": {
+            "inputPer1M": 0.02,
+            "outputPer1M": 0.04
+          },
+          "pricingAsOf": "2026-12-25"
+        },
+        "meta-llama/llama-3.1-70b-instruct": {
+          "id": "meta-llama/llama-3.1-70b-instruct",
+          "name": "Meta: Llama 3.1 70B Instruct",
+          "family": "llama-3.1",
+          "status": "legacy",
+          "contextWindow": 131072,
+          "capabilities": {
+            "tools": true,
+            "vision": false,
+            "json": true,
+            "streaming": true
+          },
+          "pricing": {
+            "inputPer1M": 0.72,
+            "outputPer1M": 0.72
+          },
+          "pricingAsOf": "2026-12-25"
         }
       }
     },
@@ -2623,7 +2739,8 @@ export const CATALOG: ModelCatalog = {
       "verifiedOn": "2026-12-24",
       "sources": [
         "https://docs.deepinfra.com/chat/tool-calling",
-        "https://deepinfra.com/deepseek-ai/DeepSeek-V4-Flash-0731"
+        "https://deepinfra.com/deepseek-ai/DeepSeek-V4-Flash-0731",
+        "https://api.deepinfra.com/v1/openai/models"
       ],
       "notes": "Only the recommended model is curated; others come from the live list. DeepInfra's tool-calling docs use this model in their examples against https://api.deepinfra.com/v1/openai, and its model page tags it with Function calling. Pricing is the default tier (priority and flex tiers differ).",
       "recommended": {
@@ -2646,6 +2763,38 @@ export const CATALOG: ModelCatalog = {
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "Qwen/Qwen2.5-72B-Instruct": {
+          "id": "Qwen/Qwen2.5-72B-Instruct",
+          "name": "Qwen2.5 72B Instruct",
+          "family": "qwen2.5",
+          "status": "legacy",
+          "contextWindow": 32768,
+          "pricing": {
+            "inputPer1M": 0.36,
+            "outputPer1M": 0.4
+          },
+          "pricingAsOf": "2026-12-25",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
+        "deepseek-ai/DeepSeek-V3": {
+          "id": "deepseek-ai/DeepSeek-V3",
+          "name": "DeepSeek V3",
+          "family": "deepseek-v3",
+          "status": "legacy",
+          "contextWindow": 163840,
+          "pricing": {
+            "inputPer1M": 0.32,
+            "outputPer1M": 0.89
+          },
+          "pricingAsOf": "2026-12-25",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
         }
       }
     },

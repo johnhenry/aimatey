@@ -25,7 +25,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatSSE,
   streamFailureChunk,
@@ -46,6 +45,7 @@ import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
 
 // ============================================================================
 // Fireworks AI API Types (OpenAI-compatible with extensions)
@@ -143,7 +143,6 @@ export interface FireworksAIStreamChunk {
  * - Vision model support
  * - Function calling support
  * - Reasoning models with reasoning_effort parameter
- * - Pricing from $0.10 per 1M tokens
  */
 export class FireworksAIBackendAdapter implements BackendAdapter<
   FireworksAIRequest,
@@ -515,30 +514,10 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'accounts/fireworks/models/deepseek-v4-flash': { input: 0.2, output: 0.2 },
-      'accounts/fireworks/models/llama-v3p1-70b-instruct': { input: 0.9, output: 0.9 },
-      'accounts/fireworks/models/qwen2p5-72b-instruct': { input: 0.9, output: 0.9 },
-      'accounts/fireworks/models/deepseek-v3': { input: 0.9, output: 2.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('fireworks', model, request);
   }
 }

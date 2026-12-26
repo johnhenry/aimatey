@@ -33,7 +33,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -42,6 +41,7 @@ import {
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+import { estimateListedCost } from '../pricing.js';
 
 // ============================================================================
 // Cerebras API Types (OpenAI-compatible)
@@ -141,7 +141,6 @@ export interface CerebrasStreamChunk {
  * - Specialized hardware acceleration
  * - Seed support for reproducibility
  * - Timing information in responses
- * - Competitive pricing starting at $0.10 per 1M tokens
  */
 export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, CerebrasResponse> {
   readonly metadata: AdapterMetadata;
@@ -484,29 +483,10 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'llama3.1-8b': { input: 0.1, output: 0.1 },
-      'llama3.1-70b': { input: 0.6, output: 0.6 },
-      'llama-3.3-70b': { input: 0.6, output: 0.6 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('cerebras', model, request);
   }
 }

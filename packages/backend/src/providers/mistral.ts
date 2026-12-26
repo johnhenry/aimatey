@@ -46,7 +46,6 @@ import {
   ToolCallAssembler,
   type ToolCallDelta,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -56,6 +55,7 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
 
 // ============================================================================
 // Mistral API Types (OpenAI-compatible)
@@ -343,9 +343,12 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     }
   }
 
+  /**
+   * Estimate cost at the listed price of the model; null when none is known.
+   */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const estimatedTokens = estimateTokens(request);
-    return Promise.resolve((estimatedTokens / 1000) * 0.002); // Rough estimate: $0.002 per 1K tokens
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('mistral', model, request);
   }
 
   /**
