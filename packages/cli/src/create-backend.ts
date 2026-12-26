@@ -26,6 +26,8 @@ interface BackendPreset {
   defaultModel?: string;
   envVarPrefix?: string;
   isNative?: boolean;
+  /** Packages that the adapter needs and npm does not install with it. */
+  peers?: string[];
   /** Runs in a web page only: the other commands cannot use it. */
   browserOnly?: boolean;
   platformRequirements?: string;
@@ -251,6 +253,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-native-node-llamacpp',
     requiresApiKey: false,
     isNative: true,
+    peers: ['node-llama-cpp'],
     platformRequirements: 'Node.js, node-llama-cpp installed',
     configOptions: [
       {
@@ -300,9 +303,9 @@ interface Declaration {
   fallback?: string | number | boolean;
 }
 
-/** The npm package of a preset, without the subpath of its import. */
-function packageOf(preset: BackendPreset): string {
-  return preset.importPath.split('/').slice(0, 2).join('/');
+/** The npm packages of a preset: the one that it imports, without the subpath, and its peers. */
+function packagesOf(preset: BackendPreset): string {
+  return [preset.importPath.split('/').slice(0, 2).join('/'), ...(preset.peers ?? [])].join(' ');
 }
 
 function generateBackendFile(
@@ -367,7 +370,7 @@ function generateBackendFile(
     '',
     preset.description,
     '',
-    `Install: npm install ${packageOf(preset)}`,
+    `Install: npm install ${packagesOf(preset)}`,
     ...(preset.platformRequirements
       ? ['', `Platform Requirements: ${preset.platformRequirements}`]
       : []),
@@ -399,7 +402,7 @@ ${properties.map((property) => `  ${property},\n`).join('')}});
 function nextSteps(preset: BackendPreset, outputPath: string): string[] {
   const required = (preset.configOptions ?? []).filter((option) => option.required);
   return [
-    `Install the adapter next to the file: npm install ${packageOf(preset)}`,
+    `Install the adapter next to the file: npm install ${packagesOf(preset)}`,
     ...(preset.requiresApiKey
       ? [`Set the ${preset.envVarPrefix}_API_KEY environment variable`]
       : []),

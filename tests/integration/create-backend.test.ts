@@ -123,7 +123,7 @@ describe.each(providers)('create-backend: %s', (provider) => {
     }
     // It says what to install, and what is missing when a variable is not set.
     const packageName = preset.importPath.split('/').slice(0, 2).join('/');
-    expect(printed.join('\n')).toContain(`npm install ${packageName}\n`);
+    expect(printed.join('\n')).toContain(`npm install ${packageName}`);
     for (const name of Object.keys(env)) {
       expect(readFileSync(file, 'utf8')).toContain(name);
       expect(() => load(file, { ...env, [name]: '' })).toThrow(`Set the ${name} environment`);
