@@ -193,9 +193,14 @@ export interface CreateChatHandlerOptions {
   /** Transform request before processing */
   transformRequest?: (body: ChatRequestBody) => ChatRequestBody;
   /**
-   * Changes the text of a streamed answer. It gets the text of each chunk, whatever the
-   * frontend of the bridge is, and returns the new one. A chunk can end in the middle of a
-   * word. A request with `stream: false` does not use it.
+   * Changes the text of the answer, whatever the frontend of the bridge is. It gets the text
+   * of each chunk, or the whole text for a request with `stream: false`, and returns the new
+   * one. Anything but a string, also a promise, fails the request.
+   *
+   * A chunk can end in the middle of a word, so a simple `text.replace(...)` is no safe
+   * filter: a word that comes in two chunks passes. Tool calls and their arguments are not
+   * changed. Middleware of the bridge, for example a cache or a log, gets the text from
+   * before the change.
    */
   transformChunk?: (text: string) => string;
   /** Error handler */
@@ -350,7 +355,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
             temperature: processedBody.temperature,
             maxTokens: processedBody.maxTokens,
           },
-          { signal }
+          { signal, transformText: transformChunk }
         );
 
         return new Response(JSON.stringify(response), {

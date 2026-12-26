@@ -136,10 +136,19 @@ export interface RequestOptions {
   readonly throwBeforeFirstChunk?: boolean;
 
   /**
-   * `chatStream()` only: changes the text of the answer, after all middleware
-   * and before the frontend converts it, so it works the same with every
-   * frontend. It gets the text of each chunk, which can end anywhere, also in
-   * the middle of a word. Tool calls and reasoning do not pass through it.
+   * Changes the text of the answer, after all middleware and before the
+   * frontend converts it, so it works the same with every frontend.
+   *
+   * `chat()` gives it the whole text, `chatStream()` the text of each chunk,
+   * which can end anywhere, also in the middle of a word. A simple
+   * `text.replace(...)` is therefore no safe filter for a stream: a word that
+   * comes in two chunks passes.
+   *
+   * Tool calls, their arguments, and reasoning do not pass through it. Middleware
+   * and bridge events, for example for a cache or a log, get the text from before.
+   * `raw` is not in the answer then, because it has the old text.
+   *
+   * It must return a string. Anything else, also a promise, fails the request.
    */
   readonly transformText?: (text: string) => string;
 

@@ -412,7 +412,7 @@ interface RequestOptions {
   /** Backend override, by registered name (router only) */
   backend?: string;
 
-  /** chatStream() only: changes the text of each chunk, before the frontend converts it */
+  /** Changes the text of the answer, before the frontend converts it */
   transformText?: (text: string) => string;
 
   /** Additional metadata merged into `metadata.custom` */
@@ -425,6 +425,31 @@ interface RequestOptions {
   custom?: Record<string, unknown>;
 }
 ```
+
+#### Changing the text of an answer
+
+`transformText` runs after all middleware and before the frontend converts the answer, so it
+works the same with every frontend. `chat()` gives it the whole text, `chatStream()` the text of
+each chunk:
+
+```typescript
+for await (const chunk of bridge.chatStream(request, {
+  transformText: (text) => text.replaceAll('—', '-'),
+})) {
+  // ...
+}
+```
+
+- **It is not a safe filter for a stream.** A chunk can end in the middle of a word, so
+  `text.replace('secret', '***')` misses a word that comes in two chunks. A filter has to hold text
+  back until the word is whole, or work on the answer of `chat()`.
+- Tool calls, their arguments, and reasoning are not changed.
+- Middleware and bridge events, for example for a cache or a log, get the text from before the
+  change.
+- `raw`, the answer of the provider, is left out, because it has the old text in it.
+- The function must return a string. Anything else, also a promise, fails the request.
+
+`transformChunk` of `createChatHandler()` for Next.js uses it.
 
 #### Per-request backend selection
 
