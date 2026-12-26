@@ -553,6 +553,15 @@ export function streamedErrorDetails(status: unknown): Record<string, unknown> {
 }
 
 /**
+ * Whether a line of a stream with a JSON object per line carries nothing: it is
+ * blank, or a proxy added it, a comment that keeps the connection open or the
+ * `[DONE]` of OpenAI.
+ */
+export function isIdleLine(line: string): boolean {
+  return !line.trim() || line.startsWith(':') || /^(data:\s*)?\[DONE\]\s*$/.test(line);
+}
+
+/**
  * The failure for a frame of a stream that is not JSON. A part of the answer is
  * missing then, so the stream cannot go on.
  */

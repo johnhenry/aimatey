@@ -47,6 +47,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   unreadableFrameFailure,
+  isIdleLine,
   toolArgumentsText,
   streamErrorDetails,
 } from '../shared.js';
@@ -432,8 +433,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
-            // Blank, or a comment that a proxy sends to keep the connection open.
-            if (!line.trim() || line.startsWith(':')) {
+            if (isIdleLine(line)) {
               continue;
             }
 

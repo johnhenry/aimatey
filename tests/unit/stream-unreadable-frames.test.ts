@@ -62,7 +62,7 @@ const cases: Record<string, Case> = {
     text: line({ message: { role: 'assistant', content: 'Hi' }, done: false }),
     end: [line({ message: { role: 'assistant', content: '' }, done: true })],
     bad: '{"message":{"cont\n',
-    idle: [': ping\n', '\n', '\r\n'],
+    idle: [': ping\n', '\n', '\r\n', '[DONE]\n', 'data: [DONE]\r\n'],
   },
   'Bedrock, with lines of JSON': {
     create: () => new AWSBedrockBackendAdapter({ awsAccessKeyId: 'a', awsSecretAccessKey: 's' }),
@@ -72,7 +72,7 @@ const cases: Record<string, Case> = {
       line({ metadata: { usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } } }),
     ],
     bad: '{"contentBlockDelta":{"del\n',
-    idle: [': ping\n', '\n', '\r\n'],
+    idle: [': ping\n', '\n', '\r\n', '[DONE]\n', 'data: [DONE]\r\n'],
   },
 };
 
@@ -96,6 +96,12 @@ describe.each(Object.entries(cases))('%s', (_, { create, text, end, bad, idle })
     const { chunks, warn } = await runStream(create(), [...idle, text, ...idle, ...end]);
     expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a line with null is left out', async () => {
+    const empty = bad.startsWith('data:') ? 'data: null\n\n' : 'null\n';
+    const { chunks } = await runStream(create(), [text, empty, ...end]);
+    expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
   });
 
   it('a body that ends inside a frame was interrupted, and can be retried', async () => {
@@ -128,3 +134,15 @@ it('the error does not repeat the key', async () => {
   expect(chunks.at(-1)).toMatchObject({ error: { code: 'STREAM_PARSE_ERROR' } });
   expect(JSON.stringify(chunks)).not.toContain(config.apiKey);
 });
+
+it.each(['[DONE]', 'data: [DONE]'])(
+  'Bedrock: %s right after the stop reason leaves the answer complete',
+  async (marker) => {
+    const { create, text, end } = cases['Bedrock, with lines of JSON']!;
+    for (const lines of [`${marker}\n`, marker]) {
+      const { chunks } = await runStream(create(), [text, end[0]!, lines]);
+      expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'done']);
+      expect(chunks.at(-1)).not.toHaveProperty('interrupted');
+    }
+  }
+);
