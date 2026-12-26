@@ -3,7 +3,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReplicateBackendAdapter } from '@johnhenry/aimatey-backend';
+import { ReplicateBackendAdapter, type ReplicateConfig } from '@johnhenry/aimatey-backend';
+import { Router } from '@johnhenry/aimatey-core';
 import type { IRChatRequest, IRStreamChunk } from '@johnhenry/aimatey-types';
 
 const base = 'https://api.replicate.com/v1/predictions';
@@ -28,12 +29,14 @@ function predictions(...states: Array<Record<string, unknown> | Response>) {
   });
 }
 
-async function run(signal?: AbortSignal, onStart?: () => void): Promise<IRStreamChunk[]> {
+async function run(
+  signal?: AbortSignal,
+  onStart?: () => void,
+  config: Partial<ReplicateConfig> = {}
+): Promise<IRStreamChunk[]> {
   const chunks: IRStreamChunk[] = [];
-  for await (const chunk of new ReplicateBackendAdapter({ apiKey: 'k' }).executeStream(
-    request,
-    signal
-  )) {
+  const adapter = new ReplicateBackendAdapter({ apiKey: 'k', ...config });
+  for await (const chunk of adapter.executeStream(request, signal)) {
     chunks.push(chunk);
     onStart?.();
   }
@@ -42,7 +45,7 @@ async function run(signal?: AbortSignal, onStart?: () => void): Promise<IRStream
 
 beforeEach(() => {
   calls = [];
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -111,12 +114,15 @@ describe('Replicate executeStream', () => {
 
 describe.each(['execute', 'executeStream'] as const)('Replicate %s', (method) => {
   /** The message of the failure. */
-  const failure = async (signal?: AbortSignal): Promise<string> => {
+  const failure = async (
+    signal?: AbortSignal,
+    config?: Partial<ReplicateConfig>
+  ): Promise<string> => {
     if (method === 'executeStream') {
-      const last = (await run(signal)).at(-1)!;
+      const last = (await run(signal, undefined, config)).at(-1)!;
       return last.type === 'error' ? last.error.message : last.type;
     }
-    return new ReplicateBackendAdapter({ apiKey: 'k' }).execute(request, signal).then(
+    return new ReplicateBackendAdapter({ apiKey: 'k', ...config }).execute(request, signal).then(
       () => 'done',
       (error: Error) => error.message
     );
@@ -162,4 +168,92 @@ describe.each(['execute', 'executeStream'] as const)('Replicate %s', (method) =>
     expect(await result).toBe('done');
     expect(names()).toHaveLength(61);
   });
+
+  it('waits as long as `maxWaitMs` says', async () => {
+    predictions(...Array.from({ length: 90 }, () => ({ status: 'starting' })), {
+      status: 'succeeded',
+      output: 'Hi',
+    });
+    const result = failure(undefined, { maxWaitMs: 120_000 });
+    await vi.advanceTimersByTimeAsync(91_000);
+    expect(await result).toBe('done');
+  });
+
+  it('polls a last time at the deadline', async () => {
+    predictions({ status: 'processing' });
+    const result = failure(undefined, { maxWaitMs: 1500 });
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(names()).toEqual([created, polled]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toContain('timed out (');
+    expect(names()).toEqual([created, polled, polled, cancelled]);
+  });
+
+  it('counts the time of slow polls', async () => {
+    predictions({ status: 'processing' });
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (init!.method === 'GET') await new Promise((resolve) => setTimeout(resolve, 2000));
+      return answer(url, init);
+    });
+    const result = failure(undefined, { maxWaitMs: 5000 });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toContain('timed out');
+    expect(names()).toEqual([created, polled, polled, cancelled]);
+  });
+});
+
+describe('Replicate, a model that is still starting at the deadline', () => {
+  const config = { apiKey: 'k', maxWaitMs: 1000 };
+
+  it('fails execute as MODEL_LOADING, and another failure not', async () => {
+    predictions({ status: 'starting' });
+    const starting = expect(new ReplicateBackendAdapter(config).execute(request)).rejects;
+    const loading = starting.toMatchObject({ code: 'MODEL_LOADING', isRetryable: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    await loading;
+
+    predictions({ status: 'processing' });
+    const running = expect(new ReplicateBackendAdapter(config).execute(request)).rejects;
+    const failed = running.toMatchObject({ code: 'PROVIDER_ERROR', isRetryable: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    await failed;
+  });
+
+  it('ends a stream with that code', async () => {
+    predictions({ status: 'starting' });
+    const result = run(undefined, undefined, config);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await result).at(-1)).toMatchObject({
+      type: 'error',
+      error: { code: 'MODEL_LOADING', details: { errorCode: 'MODEL_LOADING', retryable: true } },
+    });
+  });
+
+  it.each(['execute', 'executeStream'] as const)(
+    'does not open the breaker of a router in %s',
+    async (method) => {
+      const router = new Router({ enableCircuitBreaker: true, circuitBreakerThreshold: 1 });
+      router.register('replicate', new ReplicateBackendAdapter(config));
+      const once = async (): Promise<void> => {
+        if (method === 'execute') await router.execute(request).catch(() => {});
+        else for await (const _ of router.executeStream(request));
+      };
+      predictions({ status: 'starting' });
+      let result = once();
+      await vi.advanceTimersByTimeAsync(1000);
+      await result;
+      expect(router.isCircuitBreakerOpen('replicate')).toBe(false);
+
+      predictions({ status: 'processing' });
+      result = once();
+      await vi.advanceTimersByTimeAsync(1000);
+      await result;
+      expect(router.isCircuitBreakerOpen('replicate')).toBe(true);
+    }
+  );
+});
+
+it.each([0, -1, NaN, '90000' as unknown as number])('refuses a `maxWaitMs` of %j', (maxWaitMs) => {
+  expect(() => new ReplicateBackendAdapter({ apiKey: 'k', maxWaitMs })).toThrow(RangeError);
 });
