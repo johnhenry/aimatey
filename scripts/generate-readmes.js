@@ -211,7 +211,7 @@ const client = createCompatibleClient({
       content += `## Usage
 
 \`\`\`bash
-npx ai-matey --help
+npx @johnhenry/aimatey-cli --help
 \`\`\`
 
 ## Commands
