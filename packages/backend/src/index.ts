@@ -6,9 +6,9 @@
  * API calls and responses.
  *
  * Note: Browser-compatible adapters (chrome-ai, function, mock) are in the
- * separate aimatey-backend.browser package for use in browser environments.
+ * separate @johnhenry/aimatey-backend-browser package for use in browser environments.
  *
- * @module aimatey-backend
+ * @module
  */
 
 // Shared utilities
@@ -49,7 +49,7 @@ export * from './providers/typesafe.js';
 export * from './providers/systemone.js';
 export * from './decisions/index.js';
 
-// Note: The following adapters have been moved to aimatey-backend.browser:
+// Note: The following adapters have been moved to @johnhenry/aimatey-backend-browser:
 // - chrome-ai (Chrome's built-in AI)
 // - function (custom function-based backends)
 // - mock (testing/development mocks)

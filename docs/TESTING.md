@@ -22,7 +22,7 @@ Comprehensive testing strategy and coverage for aimatey.
 | aimatey-http | ✅ Yes | ✅ Yes (6/6 tests) | 100% | Production-ready |
 | aimatey-wrapper | ✅ Yes | ✅ Yes (28/28) | 100% | Production-ready |
 | aimatey-cli | ✅ Yes | ✅ Yes (9/9) | 100% | Production-ready |
-| aimatey-react.hooks | ✅ Yes | ✅ Yes (build) | 100% | Production-ready |
+| aimatey-react-hooks | ✅ Yes | ✅ Yes (build) | 100% | Production-ready |
 | aimatey-utils | ✅ Yes | ✅ Yes (50+ utils) | 100% | Production-ready |
 | aimatey-types | ✅ Yes | ✅ Yes | 100% | Production-ready |
 

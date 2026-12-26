@@ -1,4 +1,6 @@
-# aimatey-universal Tutorial Video Synopses
+# aimatey Tutorial Video Synopses
+
+> Archived plan. The videos were not made from this version of the API, so the code may not run as it is.
 
 **Date:** October 26, 2025
 **Purpose:** Detailed synopses for external video production
@@ -8,13 +10,13 @@
 
 ## Getting Started Series (5 videos)
 
-### 1. Introduction to aimatey-universal
+### 1. Introduction to @johnhenry/aimatey
 **Duration:** 8-10 minutes
 **Target Audience:** Developers new to aimatey
 **Difficulty:** Beginner
 
 **Learning Objectives:**
-- Understand what aimatey-universal is and why it exists
+- Understand what @johnhenry/aimatey is and why it exists
 - Learn the core value proposition (unified API, provider independence)
 - See the problem it solves (vendor lock-in, API fragmentation)
 
@@ -24,13 +26,13 @@
    - Each has different API formats, authentication, error handling
    - Switching providers = rewriting code
 
-2. "Enter aimatey-universal" (3 min)
+2. "Enter @johnhenry/aimatey" (3 min)
    - Unified intermediate representation (IR)
    - Write once, run on any provider
    - Automatic fallbacks, cost optimization, routing
 
 3. Quick Demo (3 min)
-   - Install: `npm install aimatey-universal`
+   - Install: `npm install @johnhenry/aimatey`
    - Simple example: Send same request to OpenAI and Anthropic
    - Show how easy it is to switch providers
 
@@ -62,7 +64,7 @@ const response = await bridge.execute(request);
 **Difficulty:** Beginner
 
 **Learning Objectives:**
-- Install aimatey-universal
+- Install @johnhenry/aimatey
 - Set up API keys securely
 - Create first Bridge
 - Run first AI request
@@ -93,11 +95,11 @@ const response = await bridge.execute(request);
 
 **Code Examples:**
 ```bash
-npm install aimatey-universal dotenv
+npm install @johnhenry/aimatey dotenv
 ```
 
 ```typescript
-import { Bridge, OpenAIBackendAdapter, AnthropicBackendAdapter } from 'aimatey-universal';
+import { Bridge, OpenAIBackendAdapter, AnthropicBackendAdapter } from '@johnhenry/aimatey';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -594,7 +596,7 @@ console.log('Attempts:', response.metadata.custom?.attempts);
 
 **Code Examples:**
 ```typescript
-import type { Middleware, IRChatRequest, IRChatResponse } from 'aimatey-universal';
+import type { Middleware, IRChatRequest, IRChatResponse } from '@johnhenry/aimatey';
 
 class ContentFilterMiddleware implements Middleware {
   name = 'content-filter';
@@ -681,7 +683,7 @@ const bridge = new Bridge(frontend, backend, {
 
 **Code Examples:**
 ```typescript
-import { Router, CostTrackingMiddleware } from 'aimatey-universal';
+import { Router, CostTrackingMiddleware } from '@johnhenry/aimatey';
 
 const costTracker = new CostTrackingMiddleware({
   budget: {
@@ -1159,7 +1161,7 @@ for (const model of result.models) {
 
 **Code Examples:**
 ```typescript
-import type { BackendAdapter, IRChatRequest, IRChatResponse, IRStreamChunk } from 'aimatey-universal';
+import type { BackendAdapter, IRChatRequest, IRChatResponse, IRStreamChunk } from '@johnhenry/aimatey';
 
 export class CustomBackendAdapter implements BackendAdapter {
   name = 'custom-backend';
@@ -1323,7 +1325,7 @@ export class CustomBackendAdapter implements BackendAdapter {
 **Code Examples:**
 ```typescript
 import { describe, it, expect } from 'vitest';
-import { Bridge, MockBackendAdapter } from 'aimatey-universal';
+import { Bridge, MockBackendAdapter } from '@johnhenry/aimatey';
 
 describe('Chat Application', () => {
   it('should handle basic chat request', async () => {
@@ -1465,7 +1467,7 @@ describe('Chat Application', () => {
 
 **Code Examples:**
 ```typescript
-import { Router, LoggingMiddleware, CostTrackingMiddleware, createOpenTelemetryMiddleware } from 'aimatey-universal';
+import { Router, LoggingMiddleware, CostTrackingMiddleware, createOpenTelemetryMiddleware } from '@johnhenry/aimatey';
 
 // Production configuration
 const router = new Router({
@@ -1778,7 +1780,7 @@ console.log(result);
 
 **Code Examples:**
 ```typescript
-import { Router, CachingMiddleware } from 'aimatey-universal';
+import { Router, CachingMiddleware } from '@johnhenry/aimatey';
 import Redis from 'ioredis';
 
 // Redis cache backend
@@ -1893,7 +1895,7 @@ setInterval(() => {
 
 **Code Examples:**
 ```typescript
-import { Router, RateLimitMiddleware } from 'aimatey-universal';
+import { Router, RateLimitMiddleware } from '@johnhenry/aimatey';
 
 const rateLimiter = new RateLimitMiddleware({
   // Per-backend limits
@@ -2003,7 +2005,7 @@ app.get('/api/rate-limit-status', (req, res) => {
 
 **Code Examples:**
 ```typescript
-import { Router, ErrorHandlingMiddleware } from 'aimatey-universal';
+import { Router, ErrorHandlingMiddleware } from '@johnhenry/aimatey';
 
 const errorHandler = new ErrorHandlingMiddleware({
   // Retry config
@@ -2156,7 +2158,7 @@ app.post('/api/chat', async (req, res) => {
 
 **Code Examples:**
 ```typescript
-import { Router, ProfilerMiddleware } from 'aimatey-universal';
+import { Router, ProfilerMiddleware } from '@johnhenry/aimatey';
 
 const profiler = new ProfilerMiddleware({
   enabled: true,
@@ -2272,7 +2274,7 @@ const responses = await Promise.all(
 
 **Code Examples:**
 ```typescript
-import { Router, PIIFilterMiddleware, AuditLogMiddleware } from 'aimatey-universal';
+import { Router, PIIFilterMiddleware, AuditLogMiddleware } from '@johnhenry/aimatey';
 
 // PII filtering middleware
 const piiFilter = new PIIFilterMiddleware({
@@ -2351,7 +2353,7 @@ const anthropicKey = await getApiKey('prod/anthropic-api-key');
 **Script Outline:**
 1. Project Setup (2 min)
    - Create Next.js app
-   - Install aimatey-universal
+   - Install @johnhenry/aimatey
    - Configure environment variables
 
 2. API Routes (3 min)
@@ -2639,7 +2641,7 @@ async def chat_stream(request: ChatRequest):
 **Code Examples:**
 ```typescript
 import { Client, GatewayIntentBits, SlashCommandBuilder } from 'discord.js';
-import { Bridge, OpenAIBackendAdapter, AnthropicBackendAdapter } from 'aimatey-universal';
+import { Bridge, OpenAIBackendAdapter, AnthropicBackendAdapter } from '@johnhenry/aimatey';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 const bridge = new Bridge(
@@ -2911,7 +2913,7 @@ const sdk = new NodeSDK({
 sdk.start();
 
 // Use with aimatey
-import { Router, createOpenTelemetryMiddleware } from 'aimatey-universal';
+import { Router, createOpenTelemetryMiddleware } from '@johnhenry/aimatey';
 
 const router = new Router({
   middleware: [
@@ -3088,7 +3090,7 @@ export default function () {
 
 **Code Examples:**
 ```typescript
-import { Router, CostTrackingMiddleware, CostAnalyzer } from 'aimatey-universal';
+import { Router, CostTrackingMiddleware, CostAnalyzer } from '@johnhenry/aimatey';
 
 const costTracker = new CostTrackingMiddleware({
   budget: {
@@ -3205,8 +3207,8 @@ const completion = await openai.chat.completions.create({
 
 console.log(completion.choices[0].message.content);
 
-// AFTER: aimatey-universal
-import { Bridge, OpenAIBackendAdapter } from 'aimatey-universal';
+// AFTER: @johnhenry/aimatey
+import { Bridge, OpenAIBackendAdapter } from '@johnhenry/aimatey';
 
 const bridge = new Bridge(
   new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY })
@@ -3275,7 +3277,7 @@ console.log(response.message.content[0].text);
 
 ## Bonus: Behind the Scenes (2 videos)
 
-### 41. aimatey-universal Architecture Deep Dive
+### 41. @johnhenry/aimatey Architecture Deep Dive
 **Duration:** 18-22 minutes
 **Target Audience:** Contributors, advanced developers
 **Difficulty:** Advanced
@@ -3357,4 +3359,4 @@ Each synopsis includes:
 - Code examples
 - Visual aids suggestions
 
-This comprehensive tutorial series will cover every aspect of aimatey-universal from beginner basics to advanced production deployment patterns.
+This comprehensive tutorial series will cover every aspect of @johnhenry/aimatey from beginner basics to advanced production deployment patterns.
