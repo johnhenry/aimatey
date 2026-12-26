@@ -51,18 +51,29 @@ describe.each([
     expect(await response.text()).toContain('data: {"echo":"Hi"}');
   });
 
-  it('streams with the headers of the middleware and of the response before it', async () => {
-    const other = new Hono().post('/', async (c, next) => {
-      c.res = new Response('', { headers: { 'x-before': '1', 'content-type': 'text/html' } });
-      return HonoMiddleware(bridge, { cors: true })(c, next);
-    });
-    const { headers } = await other.request(url, post(json(true)));
-    expect(headers.get('x-before')).toBe('1');
-    expect(headers.get('access-control-allow-origin')).toBeTruthy();
-    expect(headers.get('content-type')).toBe('text/event-stream');
-  });
+  it.each([
+    [true, 'text/event-stream'],
+    [false, 'application/json'],
+  ])(
+    'has the headers of the middleware and of the response before it (stream: %s)',
+    async (stream, contentType) => {
+      const other = new Hono().post('/', async (c, next) => {
+        c.res = new Response('old', {
+          headers: { 'x-before': '1', 'content-type': 'text/html', 'content-length': '3' },
+        });
+        return HonoMiddleware(bridge, { cors: true })(c, next);
+      });
+      const { headers } = await other.request(url, post(json(stream)));
+      expect(headers.get('x-before')).toBe('1');
+      expect(headers.get('access-control-allow-origin')).toBeTruthy();
+      expect(headers.get('content-type')).toBe(contentType);
+      // It is about the body before.
+      expect(headers.get('content-length')).toBeNull();
+    }
+  );
 
-  it('streams with the headers that a middleware set before and after it', async () => {
+  /** With a middleware that sets headers before and after the handler. */
+  const withHeaders = () => {
     const other = new Hono();
     other.use('*', async (c, next) => {
       c.header('x-before', '1');
@@ -72,15 +83,27 @@ describe.each([
       await next();
       c.header('x-after', '1');
     });
-    other.post('/', HonoMiddleware(bridge));
-    const { status, headers } = await other.request(url, post(json(true)));
-    expect(status).toBe(200);
-    expect(headers.get('x-before')).toBe('1');
-    expect(headers.getSetCookie()).toEqual(['a=1', 'b=2']);
-    expect(headers.get('x-after')).toBe('1');
-    expect(headers.get('cache-control')).toBe('no-cache');
-    expect(headers.get('content-type')).toBe('text/event-stream');
-  });
+    other.all('/', HonoMiddleware(bridge, { cors: true }));
+    return other;
+  };
+
+  it.each([
+    ['a stream', post(json(true)), 200, 'text/event-stream', 'no-cache'],
+    ['JSON', post(json(false)), 200, 'application/json', 'max-age=9'],
+    ['an error', post('{"model"'), 400, 'application/json', 'max-age=9'],
+    ['a preflight', { method: 'OPTIONS' }, 204, null, 'max-age=9'],
+  ])(
+    'answers %s with the headers that a middleware set before and after it',
+    async (_what, init, code, contentType, cacheControl) => {
+      const { status, headers } = await withHeaders().request(url, init);
+      expect(status).toBe(code);
+      expect(headers.get('x-before')).toBe('1');
+      expect(headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+      expect(headers.get('x-after')).toBe('1');
+      expect(headers.get('cache-control')).toBe(cacheControl);
+      expect(headers.get('content-type')).toBe(contentType);
+    }
+  );
 
   it.each([
     ['is not JSON', '{"model"', undefined],
