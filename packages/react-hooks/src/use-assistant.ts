@@ -6,7 +6,7 @@
  * @module
  */
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type { Message } from '@johnhenry/aimatey-react-core';
 
 /**
@@ -105,6 +105,13 @@ export interface UseAssistantReturn {
   error: Error | undefined;
 }
 
+function abortAll(requests: Set<AbortController>): void {
+  for (const request of requests) {
+    request.abort();
+  }
+  requests.clear();
+}
+
 /**
  * useAssistant - React hook for OpenAI Assistants API.
  *
@@ -153,8 +160,8 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
   const [status, setStatus] = useState<AssistantStatus>('awaiting_message');
   const [error, setError] = useState<Error | undefined>(undefined);
 
-  // Refs for abort control
-  const abortControllerRef = useRef<AbortController | null>(null);
+  // The requests that run now
+  const [running] = useState(() => new Set<AbortController>());
 
   /**
    * Update status and call callback.
@@ -181,12 +188,13 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
    * Stop current run.
    */
   const stop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
+    if (running.size > 0) {
+      abortAll(running);
       updateStatus('cancelled');
     }
-  }, [updateStatus]);
+  }, [running, updateStatus]);
+
+  useEffect(() => () => abortAll(running), [running]);
 
   /**
    * Generate unique ID.
@@ -200,13 +208,13 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
    */
   const append = useCallback(
     async (message: string | Message): Promise<void> => {
+      const request = new AbortController();
+      const { signal } = request;
+      running.add(request);
+
       try {
         setError(undefined);
         updateStatus('in_progress');
-
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-        const { signal } = abortControllerRef.current;
 
         // Create user message
         const userMessage: AssistantMessage =
@@ -245,6 +253,7 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
         }
 
         const data = await response.json();
+        signal.throwIfAborted();
 
         // Update thread ID if new
         if (data.threadId && !threadId) {
@@ -268,7 +277,8 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
 
         updateStatus('completed');
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        // Stopped, or the component is gone: the status is not this request's any more
+        if (signal.aborted) {
           return;
         }
 
@@ -277,10 +287,10 @@ export function useAssistant(options: UseAssistantOptions = {}): UseAssistantRet
         onError?.(error);
         updateStatus('failed');
       } finally {
-        abortControllerRef.current = null;
+        running.delete(request);
       }
     },
-    [api, assistantId, body, generateId, headers, onError, threadId, updateStatus]
+    [api, assistantId, body, generateId, headers, onError, running, threadId, updateStatus]
   );
 
   /**
