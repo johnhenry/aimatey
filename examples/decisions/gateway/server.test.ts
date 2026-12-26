@@ -513,6 +513,29 @@ describe('GET /v1/models and /health', () => {
   });
 });
 
+describe('websites', () => {
+  // `fetch` does not send another host
+  const status = (base: string, headers: http.OutgoingHttpHeaders) =>
+    new Promise((resolve, reject) => {
+      http
+        .get(`${base}/v1/models`, { headers }, (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        })
+        .on('error', reject);
+    });
+
+  it('may not use the gateway, not even under a name that they gave to its address', async () => {
+    const { base } = await start({ backends: { primary: mock() } });
+    const { port } = new URL(base);
+    expect(await status(base, { origin: 'https://other.example' })).toBe(403);
+    const sameOrigin = { 'sec-fetch-site': 'same-origin' };
+    expect(await status(base, { ...sameOrigin, host: `rebind.example:${port}` })).toBe(403);
+    expect(await status(base, { ...sameOrigin, host: `localhost:${port}` })).toBe(200);
+    expect(await status(base, {})).toBe(200);
+  });
+});
+
 describe('delegation to the core HTTP handler', () => {
   it('hands non-decision paths to CoreHTTPHandler instead of answering them itself', async () => {
     const { get, post } = await start({ backends: { primary: mock() } });

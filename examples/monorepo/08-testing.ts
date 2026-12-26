@@ -1,181 +1,123 @@
 /**
  * Testing Example - Using Testing Package
  *
- * Shows how to use the testing utilities package for
- * unit and integration testing with aimatey.
+ * Shows how to test code that uses aimatey without an API key:
+ * - a mock backend with fixed or computed answers
+ * - assertions and builders from the testing package
  */
 
 // Testing utilities
 import {
-  MockBackendAdapter,
-  createMockResponse,
-  createMockStreamResponse,
-  assertChatRequest,
-  assertStreamChunk,
+  assertValidChatRequest,
+  assertValidStreamChunk,
+  buildChatRequest,
 } from '@johnhenry/aimatey-testing';
+import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser';
 
 // Core imports
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, type OpenAIResponse } from '@johnhenry/aimatey-frontend/openai';
 
-// Types
-import type { IRChatRequest, IRChatResponse } from '@johnhenry/aimatey-types';
+/** The text of an answer, whether it is a string or a list of parts. */
+function textOf(response: OpenAIResponse): string {
+  const content = response.choices[0]?.message.content ?? '';
+  return typeof content === 'string'
+    ? content
+    : content.map((part) => (part.type === 'text' ? part.text : '')).join('');
+}
 
 async function main() {
   console.log('=== Testing Examples ===\n');
 
-  // Example 1: Basic mock testing
   console.log('1. Basic Mock Testing:');
   await basicMockTest();
 
-  // Example 2: Custom mock responses
   console.log('\n2. Custom Mock Responses:');
   await customMockTest();
 
-  // Example 3: Stream testing
   console.log('\n3. Stream Testing:');
   await streamMockTest();
 
-  // Example 4: Request validation
   console.log('\n4. Request Validation:');
   requestValidationTest();
 }
 
 async function basicMockTest() {
-  // Create a mock backend that returns predefined responses
+  // A backend that always gives the same answer
   const mockBackend = new MockBackendAdapter({
-    defaultResponse: createMockResponse({
-      content: 'This is a mock response for testing!',
-      model: 'mock-model',
-    }),
+    defaultResponse: 'This is a mock response for testing!',
   });
-
-  // Create bridge with mock backend
   const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
 
-  // Make request - will return mock response
   const response = await bridge.chat({
     model: 'gpt-4',
     messages: [{ role: 'user', content: 'Hello!' }],
   });
 
-  console.log('  Mock response:', response.choices[0].message.content);
-  console.log('  Calls made:', mockBackend.getCallCount());
+  console.log('  Mock response:', textOf(response));
+  // The mock keeps every request, for assertions on what your code sent
+  console.log('  Calls made:', mockBackend.allRequests.length);
+  console.log('  Last message sent:', mockBackend.lastRequest?.messages.at(-1)?.content);
 }
 
 async function customMockTest() {
-  // Create mock with custom response handler
+  // An answer that depends on the request
   const mockBackend = new MockBackendAdapter({
-    responseHandler: (request: IRChatRequest): IRChatResponse => {
-      // Return different responses based on input
-      const userMessage = request.messages.find((m) => m.role === 'user');
-      const content = typeof userMessage?.content === 'string' ? userMessage.content : '';
+    responseGenerator: (request) => {
+      const message = request.messages.find((m) => m.role === 'user');
+      const content = typeof message?.content === 'string' ? message.content : '';
 
       if (content.toLowerCase().includes('error')) {
-        throw new Error('Simulated error for testing');
+        return { content: '', error: new Error('Simulated error for testing') };
       }
-
       if (content.toLowerCase().includes('weather')) {
-        return createMockResponse({
-          content: 'The weather is sunny with a high of 72°F.',
-          model: request.model,
-        });
+        return 'The weather is sunny with a high of 22 degrees.';
       }
-
-      return createMockResponse({
-        content: `You said: ${content}`,
-        model: request.model,
-      });
+      return `You said: ${content}`;
     },
   });
-
   const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
+  const ask = async (content: string) => {
+    const response = await bridge.chat({ model: 'gpt-4', messages: [{ role: 'user', content }] });
+    return textOf(response);
+  };
 
-  // Test weather response
-  const weatherResponse = await bridge.chat({
-    model: 'gpt-4',
-    messages: [{ role: 'user', content: 'What is the weather?' }],
-  });
-  console.log('  Weather response:', weatherResponse.choices[0].message.content);
-
-  // Test echo response
-  const echoResponse = await bridge.chat({
-    model: 'gpt-4',
-    messages: [{ role: 'user', content: 'Testing echo' }],
-  });
-  console.log('  Echo response:', echoResponse.choices[0].message.content);
-
-  // Test error handling
+  console.log('  Weather response:', await ask('What is the weather?'));
+  console.log('  Echo response:', await ask('Testing echo'));
   try {
-    await bridge.chat({
-      model: 'gpt-4',
-      messages: [{ role: 'user', content: 'Trigger an error' }],
-    });
+    await ask('Trigger an error');
   } catch (error) {
     console.log('  Error caught:', (error as Error).message);
   }
 }
 
 async function streamMockTest() {
-  // Create mock with streaming support
   const mockBackend = new MockBackendAdapter({
-    streamResponse: createMockStreamResponse({
-      chunks: ['Hello', ' ', 'from', ' ', 'streaming', '!'],
-      delayMs: 50,
-    }),
+    defaultResponse: 'Hello from streaming!',
+    simulateStreaming: true,
+    streamChunkDelay: 10,
   });
 
-  const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
-
-  // Get stream
-  const stream = await bridge.chatStream({
-    model: 'gpt-4',
-    messages: [{ role: 'user', content: 'Stream test' }],
-    stream: true,
-  });
-
-  // Collect stream output
-  process.stdout.write('  Stream output: ');
-  for await (const chunk of stream) {
+  // The adapter itself, to look at the chunks before a frontend converts them
+  let text = '';
+  for await (const chunk of mockBackend.executeStream(buildChatRequest('Stream test'))) {
+    assertValidStreamChunk(chunk);
     if (chunk.type === 'content') {
-      process.stdout.write(chunk.content);
-      // Validate each chunk
-      assertStreamChunk(chunk);
+      text += chunk.delta;
     }
   }
-  console.log();
+  console.log('  Stream output:', text);
 }
 
 function requestValidationTest() {
-  // Validate chat requests
-  const validRequest: IRChatRequest = {
-    model: 'gpt-4',
-    messages: [
-      { role: 'system', content: 'You are helpful.' },
-      { role: 'user', content: 'Hello!' },
-    ],
-    temperature: 0.7,
-    maxTokens: 100,
-  };
+  assertValidChatRequest(buildChatRequest('Hello!'));
+  console.log('  Valid request passed validation');
 
   try {
-    assertChatRequest(validRequest);
-    console.log('  Valid request passed validation ✓');
-  } catch (error) {
-    console.log('  Valid request failed:', (error as Error).message);
-  }
-
-  // Test invalid request
-  const invalidRequest = {
-    model: '', // Empty model
-    messages: [], // Empty messages
-  };
-
-  try {
-    assertChatRequest(invalidRequest as IRChatRequest);
+    assertValidChatRequest({ ...buildChatRequest('Hello!'), messages: [] });
     console.log('  Invalid request should have failed');
   } catch (error) {
-    console.log('  Invalid request correctly rejected ✓');
+    console.log('  Invalid request rejected:', (error as Error).message);
   }
 }
 

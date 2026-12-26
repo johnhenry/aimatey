@@ -20,19 +20,20 @@
  *   time of day, etc.) demonstrating flexible routing.
  */
 
-import { Router } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
-import type { IRChatCompletionRequest } from '@johnhenry/aimatey-types';
+import type { OpenAIRequest } from '@johnhenry/aimatey-frontend/openai';
+import type { IRChatRequest } from '@johnhenry/aimatey-types';
 import { loadAPIKeys } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
 /**
  * Custom Strategy 1: Route based on content complexity
  */
-function complexityBasedStrategy(request: IRChatCompletionRequest, backends: any[]): number {
+function complexityBasedStrategy(request: OpenAIRequest | IRChatRequest, backends: any[]): number {
   const content = request.messages[request.messages.length - 1]?.content as string || '';
   const wordCount = content.split(' ').length;
 
@@ -53,7 +54,7 @@ function complexityBasedStrategy(request: IRChatCompletionRequest, backends: any
 /**
  * Custom Strategy 2: Route based on model request
  */
-function modelBasedStrategy(request: IRChatCompletionRequest, backends: any[]): number {
+function modelBasedStrategy(request: OpenAIRequest, backends: any[]): number {
   const model = request.model;
 
   // Map model requests to specific providers
@@ -82,7 +83,7 @@ function modelBasedStrategy(request: IRChatCompletionRequest, backends: any[]): 
 /**
  * Custom Strategy 3: Time-based routing (cost optimization)
  */
-function timeBasedStrategy(request: IRChatCompletionRequest, backends: any[]): number {
+function timeBasedStrategy(request: OpenAIRequest, backends: any[]): number {
   const hour = new Date().getHours();
 
   // Off-peak hours (night) → cheaper provider
@@ -150,7 +151,7 @@ async function main() {
   ];
 
   for (const req of requests) {
-    const backendIndex = complexityBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: req.content }] } as IRChatCompletionRequest, backends);
+    const backendIndex = complexityBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: req.content }] } as OpenAIRequest, backends);
 
     console.log(`Query (${req.complexity}): "${req.content.substring(0, 50)}${req.content.length > 50 ? '...' : ''}"`);
     console.log(`→ Routed to: ${backendNames[backendIndex]}\n`);
@@ -170,7 +171,7 @@ async function main() {
   ];
 
   for (const req of modelRequests) {
-    const backendIndex = modelBasedStrategy({ model: req.model, messages: [{ role: 'user', content: 'test' }] } as IRChatCompletionRequest, backends);
+    const backendIndex = modelBasedStrategy({ model: req.model, messages: [{ role: 'user', content: 'test' }] } as OpenAIRequest, backends);
 
     console.log(`${req.desc} (${req.model})`);
     console.log(`→ Routed to: ${backendNames[backendIndex]}\n`);
@@ -187,7 +188,7 @@ async function main() {
   console.log(`Current time: ${hour}:00 (${timeOfDay} hours)`);
   console.log('Strategy: Use cheaper providers during off-peak hours\n');
 
-  const backendIndex = timeBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: 'test' }] } as IRChatCompletionRequest, backends);
+  const backendIndex = timeBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: 'test' }] } as OpenAIRequest, backends);
 
   console.log(`→ Current routing: ${backendNames[backendIndex]}\n`);
 
@@ -196,24 +197,24 @@ async function main() {
   console.log('Example 4: Live Request with Custom Routing');
   console.log('═'.repeat(60) + '\n');
 
-  // For actual routing, we'd need to implement a custom Router class
-  // For now, demonstrate manual selection
   const testContent = 'Explain custom routing strategies in AI systems.';
-  const selectedIndex = complexityBasedStrategy({
-    model: 'gpt-4',
-    messages: [{ role: 'user', content: testContent }]
-  } as IRChatCompletionRequest, backends);
 
   console.log(`Query: "${testContent}"`);
-  console.log(`Selected: ${backendNames[selectedIndex]}\n`);
 
   try {
-    const router = new Router(new OpenAIFrontendAdapter(), {
-      backends,
-      strategy: 'priority', // Would be custom in production
+    // The router asks this function for the name of the backend, for each request
+    const router = new Router({
+      routingStrategy: 'custom',
+      customRouter: async (request) => {
+        const index = complexityBasedStrategy(request, backends);
+        console.log(`Selected: ${backendNames[index]}\n`);
+        return backendNames[index]!;
+      },
     });
+    backends.forEach((backend, i) => router.register(backendNames[i]!, backend));
 
-    const response = await router.chat({
+    const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
+    const response = await bridge.chat({
       model: 'gpt-4',
       messages: [{ role: 'user', content: testContent }],
       max_tokens: 150

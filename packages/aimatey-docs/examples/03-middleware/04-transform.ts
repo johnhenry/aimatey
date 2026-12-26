@@ -24,7 +24,7 @@ import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { createTransformMiddleware } from '@johnhenry/aimatey-middleware';
-import type { IRChatCompletionRequest, IRChatCompletionResponse } from '@johnhenry/aimatey-types';
+import type { IRChatRequest, IRChatResponse, IRMessage } from '@johnhenry/aimatey-types';
 import { requireAPIKey } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -53,7 +53,7 @@ async function main() {
     // Add transform middleware to inject system message
     bridge1.use(
       createTransformMiddleware({
-        transformRequest: (request: IRChatCompletionRequest) => {
+        transformRequest: (request: IRChatRequest) => {
           // Inject system message at the beginning
           return {
             ...request,
@@ -99,17 +99,17 @@ async function main() {
 
     bridge2.use(
       createTransformMiddleware({
-        transformResponse: (response: IRChatCompletionResponse) => {
+        transformResponse: (response: IRChatResponse) => {
           // Transform response: add prefix to all messages
           return {
             ...response,
-            choices: response.choices.map((choice) => ({
-              ...choice,
-              message: {
-                ...choice.message,
-                content: `[AI Response] ${choice.message.content}`,
-              },
-            })),
+            message: {
+              ...response.message,
+              content:
+                typeof response.message.content === 'string'
+                  ? `[AI Response] ${response.message.content}`
+                  : [{ type: 'text', text: '[AI Response] ' }, ...response.message.content],
+            },
           };
         },
       })
@@ -145,9 +145,9 @@ async function main() {
 
     bridge3.use(
       createTransformMiddleware({
-        transformRequest: (request: IRChatCompletionRequest) => {
+        transformRequest: (request: IRChatRequest) => {
           // Filter out any messages containing certain keywords
-          const filteredMessages = request.messages.map((msg) => {
+          const filteredMessages = request.messages.map((msg): IRMessage => {
             if (typeof msg.content === 'string' && msg.content.includes('REDACTED')) {
               return {
                 ...msg,

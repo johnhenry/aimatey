@@ -47,7 +47,7 @@ import { createGenericFrontend } from '@johnhenry/aimatey-frontend';
 import { LayaBackendAdapter } from '@johnhenry/aimatey-native-laya';
 import { TypeSafeBackendAdapter } from '@johnhenry/aimatey-backend';
 import type { IRDecisionAnswer, IRDecisionQuestion } from '@johnhenry/aimatey-types';
-import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
+import { checkRequestOrigin, isAllowedHost } from '@johnhenry/aimatey-utils';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -616,7 +616,9 @@ export function createRequestHandler(deps: AppDeps): http.RequestListener {
 
       if (pathname.startsWith('/api/')) {
         // Only the dashboard: no other website may use the models or change the tickets.
-        if (!checkRequestOrigin(req).allowed) {
+        // Nor under a name that a website gave to this address (DNS rebinding): only localhost
+        // and IP addresses. Put the name of your server in the list if it has one.
+        if (!isAllowedHost(req, []) || !checkRequestOrigin(req).allowed) {
           sendJSON(res, 403, { error: 'Pages of other websites may not use this API' });
           return;
         }

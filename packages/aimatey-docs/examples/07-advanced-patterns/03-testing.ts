@@ -21,96 +21,12 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
-import type { IRChatCompletionRequest, IRChatCompletionResponse, IRChatCompletionChunk } from '@johnhenry/aimatey-types';
-import { displayExampleInfo } from '../_shared/helpers.js';
+import { OpenAIFrontendAdapter, isOpenAIStreamError } from '@johnhenry/aimatey-frontend/openai';
+import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser';
+import { displayExampleInfo, extractText } from '../_shared/helpers.js';
 
-// Mock Backend Adapter
-class MockBackendAdapter {
-  private responses: Map<string, IRChatCompletionResponse> = new Map();
-  private callHistory: IRChatCompletionRequest[] = [];
-
-  setResponse(key: string, response: IRChatCompletionResponse) {
-    this.responses.set(key, response);
-  }
-
-  async chat(request: IRChatCompletionRequest): Promise<IRChatCompletionResponse> {
-    this.callHistory.push(request);
-
-    const key = JSON.stringify(request.messages);
-    const response = this.responses.get(key);
-
-    if (!response) {
-      return {
-        id: 'mock-' + Date.now(),
-        object: 'chat.completion',
-        created: Date.now(),
-        model: request.model,
-        choices: [
-          {
-            index: 0,
-            message: {
-              role: 'assistant',
-              content: 'Mock response',
-            },
-            finish_reason: 'stop',
-          },
-        ],
-      };
-    }
-
-    return response;
-  }
-
-  async *chatStream(request: IRChatCompletionRequest): AsyncGenerator<IRChatCompletionChunk> {
-    this.callHistory.push(request);
-
-    const chunks = ['Mock', ' ', 'streaming', ' ', 'response'];
-    for (const chunk of chunks) {
-      yield {
-        id: 'mock-' + Date.now(),
-        object: 'chat.completion.chunk',
-        created: Date.now(),
-        model: request.model,
-        choices: [
-          {
-            index: 0,
-            delta: { content: chunk },
-            finish_reason: null,
-          },
-        ],
-      };
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-
-    yield {
-      id: 'mock-' + Date.now(),
-      object: 'chat.completion.chunk',
-      created: Date.now(),
-      model: request.model,
-      choices: [
-        {
-          index: 0,
-          delta: {},
-          finish_reason: 'stop',
-        },
-      ],
-    };
-  }
-
-  getCallHistory() {
-    return this.callHistory;
-  }
-
-  getCallCount() {
-    return this.callHistory.length;
-  }
-
-  reset() {
-    this.callHistory = [];
-    this.responses.clear();
-  }
-}
+/** The answers that the mock knows; it gives 'Mock response' to everything else. */
+const answers = new Map<string, string>();
 
 async function main() {
   displayExampleInfo(
@@ -123,46 +39,38 @@ async function main() {
   );
 
   // Example 1: Basic Mocking
-  console.log('\n═'.repeat(60));
+  console.log('\n' + '═'.repeat(60));
   console.log('Example 1: Basic Mock Testing');
   console.log('═'.repeat(60) + '\n');
 
-  const mockBackend = new MockBackendAdapter();
-  const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend as any);
+  const mockBackend = new MockBackendAdapter({
+    responseGenerator: ({ messages }) => {
+      const last = messages.at(-1)?.content;
+      const content = (typeof last === 'string' && answers.get(last)) || 'Mock response';
+      return { content, usage: { inputTokens: 10, outputTokens: 5 } };
+    },
+    simulateStreaming: true,
+    streamChunkDelay: 10,
+  });
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
 
   const response = await bridge.chat({
     model: 'gpt-4',
     messages: [{ role: 'user', content: 'Hello!' }],
   });
 
-  console.log('✓ Mock response received:', response.choices[0].message.content);
-  console.log('✓ Call count:', mockBackend.getCallCount(), '\n');
+  console.log('✓ Mock response received:', extractText(response));
+  console.log('✓ Call count:', mockBackend.allRequests.length, '\n');
 
   // Example 2: Custom Mock Responses
   console.log('═'.repeat(60));
   console.log('Example 2: Custom Mock Responses');
   console.log('═'.repeat(60) + '\n');
 
-  mockBackend.reset();
+  mockBackend.clearHistory();
 
   // Set up specific responses for different queries
-  mockBackend.setResponse(
-    JSON.stringify([{ role: 'user', content: 'What is 2+2?' }]),
-    {
-      id: 'test-1',
-      object: 'chat.completion',
-      created: Date.now(),
-      model: 'gpt-4',
-      choices: [
-        {
-          index: 0,
-          message: { role: 'assistant', content: '2+2 equals 4.' },
-          finish_reason: 'stop',
-        },
-      ],
-      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-    }
-  );
+  answers.set('What is 2+2?', '2+2 equals 4.');
 
   const mathResponse = await bridge.chat({
     model: 'gpt-4',
@@ -170,7 +78,7 @@ async function main() {
   });
 
   console.log('Question: What is 2+2?');
-  console.log('Answer:', mathResponse.choices[0].message.content);
+  console.log('Answer:', extractText(mathResponse));
   console.log('Tokens:', mathResponse.usage?.total_tokens, '\n');
 
   // Example 3: Streaming Tests
@@ -187,11 +95,12 @@ async function main() {
 
   let fullText = '';
   for await (const chunk of stream) {
-    if (chunk.choices && chunk.choices[0]?.delta?.content) {
-      const content = chunk.choices[0].delta.content;
-      process.stdout.write(content);
-      fullText += content;
+    if (isOpenAIStreamError(chunk)) {
+      throw new Error(chunk.error.message);
     }
+    const content = chunk.choices[0]?.delta.content ?? '';
+    process.stdout.write(content);
+    fullText += content;
   }
 
   console.log('\n\n✓ Full streamed text:', fullText, '\n');
@@ -201,7 +110,7 @@ async function main() {
   console.log('Example 4: Request Validation');
   console.log('═'.repeat(60) + '\n');
 
-  mockBackend.reset();
+  mockBackend.clearHistory();
 
   await bridge.chat({
     model: 'gpt-4',
@@ -211,11 +120,11 @@ async function main() {
     ],
   });
 
-  const history = mockBackend.getCallHistory();
-  const lastRequest = history[history.length - 1];
+  // As the backend got it: the intermediate format (IR), not the OpenAI request
+  const lastRequest = mockBackend.lastRequest!;
 
   console.log('✓ Request captured:');
-  console.log('  Model:', lastRequest.model);
+  console.log('  Model:', lastRequest.parameters?.model);
   console.log('  Messages:', lastRequest.messages.length);
   console.log('  System prompt:', lastRequest.messages.find((m) => m.role === 'system')?.content);
   console.log('  User message:', lastRequest.messages.find((m) => m.role === 'user')?.content, '\n');
@@ -234,25 +143,7 @@ async function main() {
     { role: 'user' as const, content: 'What is AI?' },
   ];
 
-  mockBackend.setResponse(
-    JSON.stringify(conversation),
-    {
-      id: 'test-conv',
-      object: 'chat.completion',
-      created: Date.now(),
-      model: 'gpt-4',
-      choices: [
-        {
-          index: 0,
-          message: {
-            role: 'assistant',
-            content: 'AI stands for Artificial Intelligence...',
-          },
-          finish_reason: 'stop',
-        },
-      ],
-    }
-  );
+  answers.set('What is AI?', 'AI stands for Artificial Intelligence...');
 
   const convResponse = await bridge.chat({
     model: 'gpt-4',
@@ -263,9 +154,9 @@ async function main() {
   conversation.forEach((msg, i) => {
     console.log(`  ${i + 1}. ${msg.role}: ${msg.content}`);
   });
-  console.log(`  4. assistant: ${convResponse.choices[0].message.content}\n`);
+  console.log(`  4. assistant: ${extractText(convResponse)}\n`);
 
-  console.log('✓ Total API calls in session:', mockBackend.getCallCount(), '\n');
+  console.log('✓ Total API calls in session:', mockBackend.allRequests.length, '\n');
 
   // Summary
   console.log('═'.repeat(60));

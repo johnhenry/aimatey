@@ -52,7 +52,7 @@ export GEMINI_API_KEY="AIza..."
 - `chrome-ai-legacy-wrapper.js` - Legacy Chrome AI API
 
 ### Model Runners (Node.js Only)
-- `model-runner-llamacpp.ts` - Run local GGUF models via llama.cpp
+- `model-runner-llamacpp.ts` - Run a local GGUF model in the process, via node-llama-cpp
 
 ### Typed Decisions (Node.js Only)
 - `laya/triage-demo.ts` - Support-ticket triage using Laya's on-device typed-decision model (`Bridge.decide()`, not chat)

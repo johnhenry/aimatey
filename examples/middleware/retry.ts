@@ -7,8 +7,14 @@
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend';
-import { createRetryMiddleware } from '@johnhenry/aimatey-middleware';
-import { isRateLimitError, isNetworkError } from '@johnhenry/aimatey-errors';
+import {
+  createRetryMiddleware,
+  isNetworkError,
+  isRateLimitError,
+} from '@johnhenry/aimatey-middleware';
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 async function main() {
   const bridge = new Bridge(
@@ -21,16 +27,16 @@ async function main() {
   // Add retry middleware with custom configuration
   bridge.use(
     createRetryMiddleware({
-      maxRetries: 3,
+      maxAttempts: 3,
       initialDelay: 1000,
       maxDelay: 10000,
       backoffMultiplier: 2,
       shouldRetry: (error, attempt) => {
-        console.log(`Retry attempt ${attempt} for error:`, error.message);
+        console.log(`Attempt ${attempt} failed:`, messageOf(error));
         return isRateLimitError(error) || isNetworkError(error);
       },
-      onRetry: (error, attempt) => {
-        console.log(`Retrying after error (attempt ${attempt}):`, error.message);
+      onRetry: (error, attempt, delay) => {
+        console.log(`Attempt ${attempt} in ${delay} ms, after:`, messageOf(error));
       },
     })
   );

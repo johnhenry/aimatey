@@ -130,6 +130,24 @@ describe('pages of other websites', () => {
     expect((await send({ origin: baseUrl })).status).toBe(200);
     expect((await send({})).status).toBe(200);
   });
+
+  it('may not use the API under a name that they gave to its address', async () => {
+    const { port } = new URL(await startServer(layaOnlyDeps()));
+    // `fetch` does not send another host
+    const status = (host: string) =>
+      new Promise((resolve, reject) => {
+        const headers = { host, 'sec-fetch-site': 'same-origin' };
+        http
+          .get({ port, path: '/api/tickets', headers }, (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          })
+          .on('error', reject);
+      });
+    expect(await status(`rebind.example:${port}`)).toBe(403);
+    expect(await status(`localhost:${port}`)).toBe(200);
+    expect(await status(`127.0.0.1:${port}`)).toBe(200);
+  });
 });
 
 describe('GET /api/backends', () => {

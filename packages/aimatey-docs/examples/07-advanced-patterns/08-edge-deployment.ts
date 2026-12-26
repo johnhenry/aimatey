@@ -227,11 +227,11 @@ serve(async (request: Request) => {
 `);
 
   console.log('═'.repeat(60));
-  console.log('Pattern 4: AWS Lambda@Edge');
+  console.log('Pattern 4: AWS Lambda (function URL, API Gateway or load balancer)');
   console.log('═'.repeat(60) + '\n');
 
   console.log(`
-// lambda-edge.ts
+// lambda.ts
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
@@ -240,7 +240,15 @@ import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 export const handler = async (event: any) => {
   // The CORS header only stops other pages from reading the answer. Their request still
   // arrives, and would use your API key.
-  const headers = Object.fromEntries(new Headers(event.headers)); // lower-case names
+  // A load balancer can send only multiValueHeaders. \`Headers\` makes the names lower-case.
+  const headers = Object.fromEntries(
+    new Headers(
+      event.headers ??
+        Object.entries<string[]>(event.multiValueHeaders ?? {}).flatMap(([name, values]) =>
+          values.map((value): [string, string] => [name, value])
+        )
+    )
+  );
   if (!checkRequestOrigin({ headers }, ['https://app.example.com']).allowed) {
     return { statusCode: 403, body: 'Forbidden' };
   }
@@ -297,7 +305,7 @@ export const handler = async (event: any) => {
   console.log('   Cloudflare        <50ms        30s (paid)      300+');
   console.log('   Vercel Edge       <100ms       25s             Global');
   console.log('   Deno Deploy       <100ms       Unlimited       35+');
-  console.log('   AWS Lambda@Edge   ~300ms       5s              Global\n');
+  console.log('   AWS Lambda        ~300ms       15min           One region each\n');
 
   console.log('🚀 Deployment Commands:\n');
   console.log('   # Cloudflare Workers');

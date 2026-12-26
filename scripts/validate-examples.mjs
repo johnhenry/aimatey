@@ -1,174 +1,104 @@
 #!/usr/bin/env node
 /**
- * Validate Examples Import Script
+ * Check that everything the examples import from the aimatey packages exists.
  *
- * Quick syntax and import check for all examples.
+ * Uses the TypeScript compiler on the BUILT packages (`npm run build` first), so
+ * it sees what a user of the packages sees: subpaths, names and types. It does not
+ * type check the examples otherwise, and it leaves other packages alone, because
+ * many of them are not installed here.
  */
 
-import { readdir } from 'node:fs/promises';
-import { readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import ts from 'typescript';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const ROOT_DIR = join(__dirname, '..');
-const EXAMPLES_DIR = join(ROOT_DIR, 'examples');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DIRECTORIES = ['examples', 'packages/aimatey-docs/examples'];
+const SOURCE = /\.(ts|tsx|mts|js|jsx|mjs)$/;
 
-const colors = {
-  reset: '\x1b[0m',
-  green: '\x1b[32m',
-  red: '\x1b[31m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  gray: '\x1b[90m',
-};
+/** Errors about an import that does not exist, and none about the rest of the code. */
+const MISSING_MODULE = new Set([
+  2307, // Cannot find module
+  2792, // Cannot find module, with a hint about moduleResolution
+  7016, // No declaration file for the module
+]);
+const MISSING_NAME = new Set([
+  1192, // No default export
+  2305, // No exported member
+  2459, // Declared, but not exported
+  2460, // Exported under another name
+  2613, // No default export, with a hint
+  2614, // No exported member, with a hint
+  2694, // Namespace has no exported member (`import('x').Y` as a type)
+  2724, // No exported member, with a similar name
+]);
 
-// Known valid import paths from package.json exports
-const VALID_IMPORTS = [
-  '@johnhenry/aimatey',
-  '@johnhenry/aimatey/types',
-  '@johnhenry/aimatey/errors',
-  '@johnhenry/aimatey/utils',
-  '@johnhenry/aimatey/http',
-  '@johnhenry/aimatey/http/node',
-  '@johnhenry/aimatey/http/express',
-  '@johnhenry/aimatey/http/fastify',
-  '@johnhenry/aimatey/http/hono',
-  '@johnhenry/aimatey/http/koa',
-  '@johnhenry/aimatey/http/deno',
-  '@johnhenry/aimatey/middleware',
-  '@johnhenry/aimatey/adapters/frontend',
-  '@johnhenry/aimatey/adapters/backend',
-  '@johnhenry/aimatey/adapters/backend-native',
-  '@johnhenry/aimatey/adapters/backend-native/model-runners',
-  '@johnhenry/aimatey/wrappers',
-  '@johnhenry/aimatey/cli',
-  '@johnhenry/aimatey/cli/ollama',
-];
-
-async function findExampleFiles(dir, files = []) {
-  const entries = await readdir(dir, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const fullPath = join(dir, entry.name);
-
-    if (entry.isDirectory()) {
-      await findExampleFiles(fullPath, files);
-    } else if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.js') || entry.name.endsWith('.mjs'))) {
-      if (!entry.name.includes('README')) {
-        files.push(fullPath);
-      }
+/** The import, export or `import()` around a position. */
+function specifierAt(file, position) {
+  let found;
+  const visit = (node) => {
+    if (position < node.getFullStart() || position >= node.getEnd()) {
+      return;
     }
-  }
-
-  return files;
-}
-
-async function validateFile(filePath) {
-  const relativePath = relative(ROOT_DIR, filePath);
-  const content = await readFile(filePath, 'utf-8');
-  const errors = [];
-
-  // Check for import statements
-  const importRegex = /import\s+.*?\s+from\s+['"]([^'"]+)['"]/g;
-  let match;
-
-  while ((match = importRegex.exec(content)) !== null) {
-    const importPath = match[1];
-
-    // Check if it's an aimatey import
-    if (importPath.startsWith('@johnhenry/aimatey')) {
-      // Check if it's valid
-      const isValid = VALID_IMPORTS.some(valid => importPath === valid || importPath.startsWith(valid + '/'));
-
-      if (!isValid) {
-        errors.push({
-          type: 'INVALID_IMPORT',
-          message: `Invalid import path: '${importPath}'`,
-          line: content.substring(0, match.index).split('\n').length
-        });
-      }
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      found = node.moduleSpecifier?.text;
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      found = node.arguments[0]?.text;
+    } else if (ts.isImportTypeNode(node)) {
+      found = node.argument.literal?.text;
     }
-  }
-
-  // Check for basic syntax issues (super simple check)
-  const lines = content.split('\n');
-  lines.forEach((line, idx) => {
-    // Check for common typos
-    if (line.includes('@johnhenry/aimatey/wrappers/openai-sdk') || line.includes('@johnhenry/aimatey/wrappers/anthropic-sdk')) {
-      errors.push({
-        type: 'DEPRECATED_IMPORT',
-        message: `Use '@johnhenry/aimatey/wrappers' instead of subpath`,
-        line: idx + 1
-      });
-    }
-  });
-
-  return {
-    path: relativePath,
-    errors,
-    success: errors.length === 0
+    ts.forEachChild(node, visit);
   };
+  visit(file);
+  return found;
 }
 
-async function main() {
-  console.log(`${colors.blue}╔═══════════════════════════════════════════════════════════════╗${colors.reset}`);
-  console.log(`${colors.blue}║           Aimatey Examples Import Validation                 ║${colors.reset}`);
-  console.log(`${colors.blue}╚═══════════════════════════════════════════════════════════════╝${colors.reset}\n`);
+const files = DIRECTORIES.flatMap((directory) =>
+  readdirSync(join(ROOT, directory), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && SOURCE.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) => !path.includes('node_modules'))
+);
 
-  // Check if dist exists
-  try {
-    await readdir(join(ROOT_DIR, 'dist'));
-  } catch {
-    console.log(`${colors.red}✗ dist/ directory not found${colors.reset}`);
-    console.log(`${colors.yellow}⚠ Please run: npm run build${colors.reset}\n`);
-    process.exit(1);
-  }
-
-  console.log(`${colors.gray}Scanning examples directory...${colors.reset}`);
-  const exampleFiles = await findExampleFiles(EXAMPLES_DIR);
-  console.log(`${colors.gray}Found ${exampleFiles.length} example files\n${colors.reset}`);
-
-  const results = [];
-
-  for (const filePath of exampleFiles) {
-    const result = await validateFile(filePath);
-    results.push(result);
-
-    if (result.success) {
-      console.log(`${colors.green}✓${colors.reset} ${result.path}`);
-    } else {
-      console.log(`${colors.red}✗${colors.reset} ${result.path}`);
-      result.errors.forEach(err => {
-        console.log(`  ${colors.red}Line ${err.line}: ${err.type}${colors.reset}`);
-        console.log(`  ${colors.gray}${err.message}${colors.reset}`);
-      });
-    }
-  }
-
-  const successful = results.filter(r => r.success).length;
-  const failed = results.filter(r => !r.success).length;
-
-  console.log(`\n${colors.blue}═══════════════════════════════════════════════════════════════${colors.reset}`);
-  console.log(`${colors.blue}Summary:${colors.reset}`);
-  console.log(`  ${colors.green}✓ Passed: ${successful}${colors.reset}`);
-  console.log(`  ${colors.red}✗ Failed: ${failed}${colors.reset}`);
-  console.log(`  ${colors.gray}Total:   ${results.length}${colors.reset}`);
-
-  if (failed > 0) {
-    console.log(`\n${colors.yellow}⚠ Some examples have import issues${colors.reset}`);
-    console.log(`${colors.gray}Run with detailed errors above for fixes${colors.reset}\n`);
-    process.exit(1);
-  } else {
-    console.log(`\n${colors.green}✓ All examples validated successfully!${colors.reset}`);
-    console.log(`${colors.gray}Note: This validates import paths only. Run examples with API keys to fully test.${colors.reset}\n`);
-    process.exit(0);
-  }
-}
-
-main().catch(error => {
-  console.error(`${colors.red}Validation failed:${colors.reset}`, error);
-  process.exit(1);
+const program = ts.createProgram(files, {
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  jsx: ts.JsxEmit.ReactJSX,
+  allowImportingTsExtensions: true,
+  allowJs: true,
+  checkJs: true,
+  noEmit: true,
+  skipLibCheck: true,
+  types: [],
 });
+
+const problems = [];
+let imports = 0;
+for (const path of files) {
+  const file = program.getSourceFile(path);
+  imports += file.imports?.filter(({ text }) => text.startsWith('@johnhenry/')).length ?? 0;
+  for (const { code, start, messageText } of program.getSemanticDiagnostics(file)) {
+    if (!MISSING_MODULE.has(code) && !MISSING_NAME.has(code)) {
+      continue;
+    }
+    const specifier = specifierAt(file, start) ?? '';
+    if (!specifier.startsWith('@johnhenry/') && !specifier.startsWith('.')) {
+      continue;
+    }
+    const { line } = file.getLineAndCharacterOfPosition(start);
+    const text = ts.flattenDiagnosticMessageText(messageText, ' ').replaceAll(`${ROOT}/`, '');
+    problems.push(`${relative(ROOT, path)}:${line + 1}: ${text}`);
+  }
+}
+
+if (imports === 0) {
+  problems.push('Found no import of an aimatey package, so this check does not work any more.');
+}
+if (problems.length > 0) {
+  console.error(problems.join('\n'));
+  console.error(`\n${problems.length} problem(s). Are the packages built? (npm run build)`);
+  process.exit(1);
+}
+console.log(`${files.length} examples, ${imports} imports of aimatey packages: all exist.`);

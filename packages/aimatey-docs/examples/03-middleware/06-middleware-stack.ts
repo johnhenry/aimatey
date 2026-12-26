@@ -29,7 +29,7 @@ import {
   createCachingMiddleware,
   createTransformMiddleware,
 } from '@johnhenry/aimatey-middleware';
-import type { IRChatCompletionRequest } from '@johnhenry/aimatey-types';
+import type { IRChatRequest } from '@johnhenry/aimatey-types';
 import { requireAPIKey } from '../_shared/env-loader.js';
 import { displayExampleInfo, displayError } from '../_shared/helpers.js';
 
@@ -62,8 +62,7 @@ async function main() {
         logRequests: true,
         logResponses: true,
         logErrors: true,
-        includeTimestamps: true,
-        redactFields: ['apiKey', 'api_key', 'authorization'],
+        sanitize: true, // Leaves out keys and other secrets
       })
     );
 
@@ -86,7 +85,7 @@ async function main() {
         maxSize: 100,
         keyGenerator: (request) => {
           return JSON.stringify({
-            model: request.model,
+            model: request.parameters?.model,
             messages: request.messages,
           });
         },
@@ -97,7 +96,7 @@ async function main() {
     console.log('🔧 Layer 4: Transform Middleware');
     bridge.use(
       createTransformMiddleware({
-        transformRequest: (request: IRChatCompletionRequest) => ({
+        transformRequest: (request: IRChatRequest) => ({
           ...request,
           messages: [
             {

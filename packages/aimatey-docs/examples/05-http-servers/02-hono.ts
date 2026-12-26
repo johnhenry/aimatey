@@ -88,7 +88,6 @@ async function main() {
     app.post(
       '/v1/chat/completions',
       HonoMiddleware(bridge, {
-        streaming: true,
         timeout: 60000,
       })
     );
