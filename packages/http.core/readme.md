@@ -85,7 +85,8 @@ the request path by `detectStreamFraming(url, query)`:
 
 The chunks of a frontend that sets `yieldsFramedEvents` (Mistral) are complete SSE
 events already. They are sent as they are, with the framing `framed`, whatever the
-path is. From any other frontend a string is data, and is sent as JSON.
+path is. From any other frontend a string is data, and is sent as JSON. A subclass of
+such a frontend that yields raw text has to set `yieldsFramedEvents` to `false`.
 
 Whether a request streams also follows its API (`requestWantsStream(url, body)`):
 `stream: true` in the body for OpenAI and Anthropic, the URL for Gemini

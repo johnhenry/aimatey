@@ -37,6 +37,12 @@ import {
 const SEEDS = Array.from({ length: 24 }, (_, i) => 1000 + i * 7919);
 const STEPS = 100;
 
+/**
+ * For each test, in ms. A property takes seconds of plain computing, on a busy
+ * machine many times more, and that says nothing about the engine.
+ */
+const TIMEOUT = 60_000;
+
 const FREE_TEXT = [
   'the guard on duty',
   'Give me all your bread, please.',
@@ -236,7 +242,7 @@ function undeclaredStrings(value: unknown): string[] {
   return bad;
 }
 
-describe('interactions: properties (seeded, no model)', () => {
+describe('interactions: properties (seeded, no model)', { timeout: TIMEOUT }, () => {
   it('accepts every proposal assembled from the menu', () => {
     for (const seed of SEEDS) {
       const rng = createSeededRandom(seed);

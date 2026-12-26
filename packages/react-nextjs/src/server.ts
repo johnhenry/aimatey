@@ -129,6 +129,8 @@ export function createStreamingResponse(
  * Create a Server-Sent Events (SSE) response.
  *
  * When the client disconnects, the stream is closed, as in {@link createStreamingResponse}.
+ * Use that one for the stream of a `Bridge` whose frontend yields complete events
+ * (`yieldsFramedEvents`, as `MistralFrontendAdapter`): here they would be framed twice.
  *
  * @param stream - Async iterable of data objects
  * @param options - Response options
@@ -152,15 +154,22 @@ export function createSSEResponse<T>(
   return sseResponse(stream, options);
 }
 
+/** `framed`: the strings of the stream are complete events, the end included. */
+interface SSEBodyOptions {
+  link?: LinkedSignal;
+  framed?: boolean;
+}
+
 function sseResponse<T>(
   stream: AsyncIterable<T>,
   { headers = {}, status = 200 }: StreamingResponseOptions = {},
-  link?: LinkedSignal
+  { link, framed = false }: SSEBodyOptions = {}
 ): Response {
-  const body = toBody(stream, (data) => `data: ${JSON.stringify(data)}\n\n`, {
-    end: 'data: [DONE]\n\n',
-    link,
-  });
+  const body = toBody(
+    stream,
+    (data) => (framed && typeof data === 'string' ? data : `data: ${JSON.stringify(data)}\n\n`),
+    { end: framed ? undefined : 'data: [DONE]\n\n', link }
+  );
 
   return new Response(body, {
     status,
@@ -183,7 +192,10 @@ export interface CreateChatHandlerOptions {
   validate?: (body: unknown) => boolean;
   /** Transform request before processing */
   transformRequest?: (body: ChatRequestBody) => ChatRequestBody;
-  /** Transform response chunks */
+  /**
+   * Transform response chunks. If the frontend yields complete events (`yieldsFramedEvents`,
+   * as `MistralFrontendAdapter`), this gets the whole event and has to return one.
+   */
   transformChunk?: (chunk: string) => string;
   /** Error handler */
   onError?: (error: Error) => Response | Promise<Response>;
@@ -323,7 +335,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           ? transformStreamChunks(stream, transformChunk)
           : stream;
 
-        const response = sseResponse(transformedStream, {}, link);
+        const response = sseResponse(
+          transformedStream,
+          {},
+          { link, framed: bridge.frontend?.yieldsFramedEvents }
+        );
         streaming = true;
         return response;
       } else {

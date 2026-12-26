@@ -110,6 +110,11 @@ const breaks: Array<[string, string, (res: ServerResponse) => void | Promise<voi
       res.socket?.resetAndDestroy();
     },
   ],
+  [
+    'the body ends in the middle of an event',
+    'STREAM_INTERRUPTED',
+    (res) => void res.end('data: {"choices":[{"del'),
+  ],
   ['a line is not JSON', 'STREAM_PARSE_ERROR', (res) => void res.end('data: {not json\n\n')],
   [
     'the provider sends an error event',
