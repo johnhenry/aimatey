@@ -95,6 +95,9 @@ it('notes have the name or the address, and never the file', () => {
   expect(contentToNote({ type: 'document', source: { type: 'url', url } })).toBe(
     `[Document: ${url}]`
   );
+  expect(contentToNote({ type: 'document', source: { type: 'url', url }, filename: 'A' })).toBe(
+    `[Document: A (${url})]`
+  );
   expect(contentToNote(files[2]!)).toBe('[Document: a.pdf (application/pdf)]');
   const inline = { type: 'url' as const, url: `data:image/png;base64,${data}` };
   expect(contentToNote({ type: 'image', source: inline })).toBe('[Image: attachment]');
