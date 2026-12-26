@@ -109,6 +109,7 @@ export {
   supportsStreaming,
   createAbortController,
   createDisconnectSignal,
+  breakResponse,
 } from './streaming-handler.js';
 
 // Routing
