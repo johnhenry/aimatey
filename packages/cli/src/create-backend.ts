@@ -26,6 +26,8 @@ interface BackendPreset {
   defaultModel?: string;
   envVarPrefix?: string;
   isNative?: boolean;
+  /** Runs in a web page only: the other commands cannot use it. */
+  browserOnly?: boolean;
   platformRequirements?: string;
   configOptions?: ConfigOption[];
 }
@@ -35,15 +37,20 @@ interface ConfigOption {
   description: string;
   required: boolean;
   default?: string | number | boolean;
+  /** The generated module reads this environment variable; an answer is its default. */
   envVar?: string;
+  /** Sent as this HTTP header, because the adapter has no option of that name. */
+  header?: string;
+  /** The only values that the adapter knows. */
+  values?: string[];
 }
 
-const BACKEND_PRESETS: Record<string, BackendPreset> = {
+export const BACKEND_PRESETS: Record<string, BackendPreset> = {
   openai: {
     name: 'OpenAI',
     description: 'OpenAI GPT models (GPT-4, GPT-3.5, etc.)',
     adapterClass: 'OpenAIBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/openai',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4',
@@ -54,134 +61,178 @@ const BACKEND_PRESETS: Record<string, BackendPreset> = {
         description: 'OpenAI Organization ID',
         required: false,
         envVar: 'OPENAI_ORG',
+        header: 'OpenAI-Organization',
       },
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   anthropic: {
     name: 'Anthropic',
     description: 'Anthropic Claude models',
     adapterClass: 'AnthropicBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/anthropic',
     requiresApiKey: true,
-    defaultBaseURL: 'https://api.anthropic.com',
+    defaultBaseURL: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-3-5-sonnet-20241022',
     envVarPrefix: 'ANTHROPIC',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
-      { name: 'maxRetries', description: 'Max retry attempts', required: false, default: 3 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   gemini: {
     name: 'Google Gemini',
     description: 'Google Gemini models',
     adapterClass: 'GeminiBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/gemini',
     requiresApiKey: true,
     defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.0-flash-exp',
     envVarPrefix: 'GEMINI',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   ollama: {
     name: 'Ollama',
     description: 'Local Ollama instance',
     adapterClass: 'OllamaBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/ollama',
     requiresApiKey: false,
     defaultBaseURL: 'http://localhost:11434',
     defaultModel: 'llama3.1',
     envVarPrefix: 'OLLAMA',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 120000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 120000,
+      },
     ],
   },
   mistral: {
     name: 'Mistral AI',
     description: 'Mistral AI models',
     adapterClass: 'MistralBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/mistral',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.mistral.ai/v1',
     defaultModel: 'mistral-large-latest',
     envVarPrefix: 'MISTRAL',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   deepseek: {
     name: 'DeepSeek',
     description: 'DeepSeek models',
     adapterClass: 'DeepSeekBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/deepseek',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.deepseek.com/v1',
     defaultModel: 'deepseek-chat',
     envVarPrefix: 'DEEPSEEK',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   groq: {
     name: 'Groq',
     description: 'Groq fast inference',
     adapterClass: 'GroqBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/groq',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.groq.com/openai/v1',
     defaultModel: 'llama-3.3-70b-versatile',
     envVarPrefix: 'GROQ',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   huggingface: {
     name: 'Hugging Face',
     description: 'Hugging Face Inference API',
     adapterClass: 'HuggingFaceBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/huggingface',
     requiresApiKey: true,
+    defaultBaseURL: 'https://router.huggingface.co/v1',
     defaultModel: 'meta-llama/Meta-Llama-3-8B-Instruct',
     envVarPrefix: 'HUGGINGFACE',
-    configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
-    ],
   },
   lmstudio: {
     name: 'LM Studio',
     description: 'Local LM Studio instance',
     adapterClass: 'LMStudioBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/lmstudio',
     requiresApiKey: false,
     defaultBaseURL: 'http://localhost:1234/v1',
     defaultModel: 'local-model',
     envVarPrefix: 'LMSTUDIO',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 120000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 120000,
+      },
     ],
   },
   nvidia: {
     name: 'NVIDIA NIM',
     description: 'NVIDIA NIM inference',
     adapterClass: 'NVIDIABackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend/nvidia',
     requiresApiKey: true,
     defaultBaseURL: 'https://integrate.api.nvidia.com/v1',
     defaultModel: 'meta/llama-3.1-8b-instruct',
     envVarPrefix: 'NVIDIA',
     configOptions: [
-      { name: 'timeout', description: 'Request timeout (ms)', required: false, default: 60000 },
+      {
+        name: 'timeout',
+        description: 'Timeout for listing models (ms)',
+        required: false,
+        default: 60000,
+      },
     ],
   },
   'chrome-ai': {
     name: 'Chrome AI',
     description: 'Chrome built-in AI (browser only)',
     adapterClass: 'ChromeAIBackendAdapter',
-    importPath: '@johnhenry/aimatey/adapters/backend',
+    importPath: '@johnhenry/aimatey-backend-browser/chrome-ai',
     requiresApiKey: false,
     envVarPrefix: 'CHROME_AI',
+    browserOnly: true,
     platformRequirements: 'Chrome browser with built-in AI enabled',
     configOptions: [
       {
@@ -197,12 +248,17 @@ const BACKEND_PRESETS: Record<string, BackendPreset> = {
     name: 'Node LlamaCpp',
     description: 'Local models via node-llama-cpp (GGUF files)',
     adapterClass: 'NodeLlamaCppBackend',
-    importPath: '@johnhenry/aimatey/adapters/backend-native',
+    importPath: '@johnhenry/aimatey-native-node-llamacpp',
     requiresApiKey: false,
     isNative: true,
     platformRequirements: 'Node.js, node-llama-cpp installed',
     configOptions: [
-      { name: 'modelPath', description: 'Path to GGUF model file', required: true },
+      {
+        name: 'modelPath',
+        description: 'Path to GGUF model file',
+        required: true,
+        envVar: 'LLAMACPP_MODEL_PATH',
+      },
       { name: 'contextSize', description: 'Context window size', required: false, default: 2048 },
       { name: 'gpuLayers', description: 'Number of GPU layers', required: false, default: 0 },
       { name: 'temperature', description: 'Sampling temperature', required: false, default: 0.7 },
@@ -210,12 +266,12 @@ const BACKEND_PRESETS: Record<string, BackendPreset> = {
   },
   apple: {
     name: 'Apple Foundation Models',
-    description: 'Apple on-device AI (macOS 15+ Sequoia)',
+    description: 'Apple on-device AI (macOS 26+)',
     adapterClass: 'AppleBackend',
-    importPath: '@johnhenry/aimatey/adapters/backend-native',
+    importPath: '@johnhenry/aimatey-native-apple',
     requiresApiKey: false,
     isNative: true,
-    platformRequirements: 'macOS 15+ (Sequoia), Apple Intelligence enabled',
+    platformRequirements: 'macOS 26+, Apple Intelligence enabled',
     configOptions: [
       { name: 'instructions', description: 'System instructions', required: false },
       {
@@ -227,9 +283,9 @@ const BACKEND_PRESETS: Record<string, BackendPreset> = {
       { name: 'temperature', description: 'Sampling temperature', required: false, default: 0.7 },
       {
         name: 'samplingMode',
-        description: 'Sampling mode (default/random)',
+        description: 'Sampling mode (greedy/random)',
         required: false,
-        default: 'default',
+        values: ['greedy', 'random'],
       },
     ],
   },
@@ -239,99 +295,119 @@ const BACKEND_PRESETS: Record<string, BackendPreset> = {
 // Template Generation
 // ============================================================================
 
+interface Declaration {
+  required?: boolean;
+  fallback?: string | number | boolean;
+}
+
+/** The npm package of a preset, without the subpath of its import. */
+function packageOf(preset: BackendPreset): string {
+  return preset.importPath.split('/').slice(0, 2).join('/');
+}
+
 function generateBackendFile(
   preset: BackendPreset,
   config: Record<string, string | number | boolean>,
-  outputPath?: string
+  outputPath: string
 ): string {
   const envVarPrefix = preset.envVarPrefix || preset.name.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-  const apiKeyEnvVar = `${envVarPrefix}_API_KEY`;
+  const environment: string[] = [];
+  const statements: string[] = [];
+  const properties: string[] = [];
 
-  const imports = `import { ${preset.adapterClass} } from '${preset.importPath}';`;
+  /** Declare a constant that reads an environment variable. */
+  const declare = (name: string, envVar: string, what: string, use: Declaration): void => {
+    const fallback = use.fallback === undefined ? '' : ` || ${JSON.stringify(use.fallback)}`;
+    environment.push(` *   ${envVar} - ${what} (${use.required ? 'required' : 'optional'})`);
+    statements.push(`const ${name} = process.env.${envVar}${fallback};`);
+    if (use.required && !fallback) {
+      const message = `${preset.name}: ${what} required. Set the ${envVar} environment variable.`;
+      statements.push(`if (!${name}) {\n  throw new Error(${JSON.stringify(message)});\n}`);
+    }
+  };
 
-  const envVarDeclarations: string[] = [];
-  const configObject: string[] = [];
-  const envVarChecks: string[] = [];
-
-  // API key
   if (preset.requiresApiKey) {
-    envVarDeclarations.push(`const apiKey = process.env.${apiKeyEnvVar};`);
-    envVarChecks.push(`if (!apiKey) {
-  throw new Error('${preset.name} API key required. Set ${apiKeyEnvVar} environment variable.');
-}`);
-    configObject.push('  apiKey');
+    declare('apiKey', `${envVarPrefix}_API_KEY`, 'API key', { required: true });
+    properties.push('apiKey');
   }
 
-  // Base URL
-  if (preset.defaultBaseURL && config.baseURL) {
-    envVarDeclarations.push(
-      `const baseURL = process.env.${envVarPrefix}_BASE_URL || '${config.baseURL}';`
-    );
-    configObject.push('  baseURL');
+  const baseURL = config.baseURL || preset.defaultBaseURL;
+  if (baseURL) {
+    declare('baseURL', `${envVarPrefix}_BASE_URL`, 'API base URL', { fallback: baseURL });
+    properties.push('baseURL');
   }
 
-  // Default model
-  if (preset.defaultModel && config.defaultModel) {
-    configObject.push(`  defaultModel: '${config.defaultModel}'`);
+  if (config.defaultModel) {
+    properties.push(`defaultModel: ${JSON.stringify(config.defaultModel)}`);
   }
 
-  // Additional config options
-  for (const option of preset.configOptions || []) {
-    const value = config[option.name];
-    if (value !== undefined && value !== '') {
-      if (option.envVar) {
-        envVarDeclarations.push(
-          `const ${option.name} = process.env.${option.envVar} || ${JSON.stringify(value)};`
-        );
-        configObject.push(`  ${option.name}`);
-      } else {
-        configObject.push(`  ${option.name}: ${JSON.stringify(value)}`);
-      }
-    } else if (option.default !== undefined && !config[option.name]) {
-      // Include defaults even if not in config
-      if (option.envVar) {
-        envVarDeclarations.push(
-          `const ${option.name} = process.env.${option.envVar} || ${JSON.stringify(option.default)};`
-        );
-        configObject.push(`  ${option.name}`);
-      } else {
-        configObject.push(`  ${option.name}: ${JSON.stringify(option.default)}`);
-      }
+  for (const option of preset.configOptions ?? []) {
+    const { name, envVar, header, required } = option;
+    const value = config[name] === '' ? undefined : (config[name] ?? option.default);
+    if (envVar) {
+      declare(name, envVar, option.description, { required, fallback: value });
+      properties.push(
+        header ? `...(${name} && { headers: { ${JSON.stringify(header)}: ${name} } })` : name
+      );
+    } else if (value !== undefined) {
+      properties.push(`${name}: ${JSON.stringify(value)}`);
     }
   }
 
-  // Add usage examples
-  const usageExamples = preset.defaultModel
-    ? `\n * Usage:\n *   ai-matey emulate-ollama --backend ${outputPath || './backend.mjs'} run ${preset.defaultModel}\n *   ai-matey proxy --backend ${outputPath || './backend.mjs'} --port 3000`
-    : `\n * Usage:\n *   ai-matey emulate-ollama --backend ${outputPath || './backend.mjs'} run default\n *   ai-matey proxy --backend ${outputPath || './backend.mjs'} --port 3000\n *\n * Note: Model name is metadata only (uses system default)`;
+  // The path is free text, and must not end the comment.
+  const path = outputPath.replaceAll('*/', '* /');
+  const usage = preset.browserOnly
+    ? [`import backend from ${JSON.stringify(path)}; // in a web page`]
+    : [
+        `ai-matey emulate-ollama --backend ${path} run ${preset.defaultModel ?? 'default'}`,
+        `ai-matey proxy --backend ${path} --port 3000`,
+      ];
+  const header = [
+    `${preset.name} Backend Adapter`,
+    '',
+    preset.description,
+    '',
+    `Install: npm install ${packageOf(preset)}`,
+    ...(preset.platformRequirements
+      ? ['', `Platform Requirements: ${preset.platformRequirements}`]
+      : []),
+  ].map((line) => ` * ${line}`.trimEnd());
 
-  const header = `/**
- * ${preset.name} Backend Adapter
- *
- * ${preset.description}
- *${preset.platformRequirements ? `\n * Platform Requirements: ${preset.platformRequirements}\n *` : ''}
- * Environment Variables:
-${preset.requiresApiKey ? ` *   ${apiKeyEnvVar} - API key (required)\n` : ''}${preset.defaultBaseURL ? ` *   ${envVarPrefix}_BASE_URL - API base URL (optional)\n` : ''}${(
-    preset.configOptions || []
-  )
-    .filter((opt) => opt.envVar)
-    .map((opt) => ` *   ${opt.envVar} - ${opt.description} (optional)`)
-    .join('\n')}${usageExamples}
- */
+  return `${[
+    '/**',
+    ...header,
+    ...(environment.length > 0 ? [' *', ' * Environment Variables:', ...environment] : []),
+    ' *',
+    ' * Usage:',
+    ...usage.map((line) => ` *   ${line}`),
+    ...(preset.defaultModel || preset.browserOnly
+      ? []
+      : [' *', ' * Note: Model name is metadata only']),
+    ' */',
+  ].join('\n')}
+
+import { ${preset.adapterClass} } from '${preset.importPath}';
+
+${statements.map((statement) => `${statement}\n`).join('')}${statements.length > 0 ? '\n' : ''}export default new ${
+    preset.adapterClass
+  }({
+${properties.map((property) => `  ${property},\n`).join('')}});
 `;
+}
 
-  // Build config object content - only add items if we have any
-  const configContent = configObject.length > 0 ? `\n${configObject.join(',\n')}\n` : '';
-
-  return `${header}
-${imports}
-
-${envVarDeclarations.join('\n')}
-
-${envVarChecks.join('\n\n')}
-
-export default new ${preset.adapterClass}({${configContent}});
-`;
+/** What to do with the new file, as numbered lines. */
+function nextSteps(preset: BackendPreset, outputPath: string): string[] {
+  const required = (preset.configOptions ?? []).filter((option) => option.required);
+  return [
+    `Install the adapter next to the file: npm install ${packageOf(preset)}`,
+    ...(preset.requiresApiKey
+      ? [`Set the ${preset.envVarPrefix}_API_KEY environment variable`]
+      : []),
+    ...required.map(({ name, envVar }) => `Set ${name} in the file, or the ${envVar} variable`),
+    preset.browserOnly
+      ? `Import ${outputPath} in a web page: this backend does not run in Node.js`
+      : `Use with: ai-matey proxy --backend ${outputPath} --port 3000`,
+  ].map((step, i) => `  ${i + 1}. ${step}`);
 }
 
 // ============================================================================
@@ -361,6 +437,32 @@ async function confirm(
     return defaultValue;
   }
   return normalized === 'y' || normalized === 'yes';
+}
+
+/** Ask for the value of an option until it is valid. Empty when there is none. */
+async function promptOption(
+  rl: readline.Interface,
+  option: ConfigOption
+): Promise<string | number> {
+  const hint = option.envVar ? `, empty: set ${option.envVar} later` : '';
+  const fallback = option.default === undefined ? undefined : String(option.default);
+
+  while (true) {
+    const answer = await prompt(rl, `${option.description}${hint}`, fallback);
+    if (answer === '') {
+      return answer;
+    }
+    if (typeof option.default === 'number') {
+      if (Number.isFinite(Number(answer))) {
+        return Number(answer);
+      }
+      warn('Please enter a number');
+    } else if (option.values && !option.values.includes(answer)) {
+      warn(`Please enter one of: ${option.values.join(', ')}`);
+    } else {
+      return answer;
+    }
+  }
 }
 
 async function select(
@@ -428,7 +530,7 @@ async function runWizard(): Promise<void> {
       if (useDefaultBaseURL) {
         config.baseURL = preset.defaultBaseURL;
       } else {
-        config.baseURL = await prompt(rl, 'Custom base URL');
+        config.baseURL = await prompt(rl, 'Custom base URL', preset.defaultBaseURL);
       }
     }
 
@@ -437,42 +539,19 @@ async function runWizard(): Promise<void> {
       config.defaultModel = await prompt(rl, 'Default model', preset.defaultModel);
     }
 
+    // Options that the backend needs
+    const options = preset.configOptions ?? [];
+    for (const option of options.filter(({ required }) => required)) {
+      config[option.name] = await promptOption(rl, option);
+    }
+
     // Additional options
-    if (preset.configOptions && preset.configOptions.length > 0) {
+    const advanced = options.filter(({ required }) => !required);
+    if (advanced.length > 0) {
       console.log();
-      const configureAdvanced = await confirm(rl, 'Configure advanced options?', false);
-
-      if (configureAdvanced) {
-        for (const option of preset.configOptions) {
-          let value: string | number | boolean;
-
-          if (option.required) {
-            value = await prompt(rl, option.description);
-          } else {
-            const useDefault =
-              option.default !== undefined
-                ? await confirm(rl, `${option.description} (use default: ${option.default})?`, true)
-                : false;
-
-            if (useDefault) {
-              value = option.default!;
-            } else {
-              const input = await prompt(rl, option.description);
-
-              // Type conversion
-              if (typeof option.default === 'number') {
-                value = parseInt(input, 10) || option.default;
-              } else if (typeof option.default === 'boolean') {
-                value = input.toLowerCase() === 'true';
-              } else {
-                value = input;
-              }
-            }
-          }
-
-          if (value !== undefined && value !== '') {
-            config[option.name] = value;
-          }
+      if (await confirm(rl, 'Configure advanced options?', false)) {
+        for (const option of advanced) {
+          config[option.name] = await promptOption(rl, option);
         }
       }
     }
@@ -488,15 +567,7 @@ async function runWizard(): Promise<void> {
     console.log();
     success(`✓ Backend created: ${resolvedPath}`);
 
-    console.log('\n┌─ Next Steps ────────────────────────────────────────────┐');
-    if (preset.requiresApiKey) {
-      console.log(`│ 1. Set ${preset.envVarPrefix}_API_KEY environment variable │`);
-      console.log(`│ 2. Use with: ai-matey proxy --backend ${outputPath}    │`);
-    } else {
-      console.log(`│ 1. Review configuration in ${outputPath}               │`);
-      console.log(`│ 2. Use with: ai-matey proxy --backend ${outputPath}    │`);
-    }
-    console.log('└─────────────────────────────────────────────────────────┘\n');
+    console.log(`\nNext steps:\n${nextSteps(preset, outputPath).join('\n')}\n`);
   } finally {
     rl.close();
   }
@@ -612,14 +683,18 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   const provider = options.provider || 'openai';
   const outputPath = options.output || './backend.mjs';
 
-  if (!BACKEND_PRESETS[provider]) {
+  const preset = Object.hasOwn(BACKEND_PRESETS, provider) ? BACKEND_PRESETS[provider] : undefined;
+  if (!preset) {
     error(`Unknown provider: ${provider}`);
     console.log(`\nAvailable providers: ${Object.keys(BACKEND_PRESETS).join(', ')}`);
     process.exit(1);
   }
+  if (options.baseUrl && !preset.defaultBaseURL) {
+    error(`${preset.name} has no base URL: --base-url cannot be used with it`);
+    process.exit(1);
+  }
 
   try {
-    const preset = BACKEND_PRESETS[provider];
     const config: Record<string, string | number | boolean> = {
       baseURL: options.baseUrl || preset.defaultBaseURL || '',
       defaultModel: preset.defaultModel || '',
@@ -631,11 +706,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     await writeFile(resolvedPath, content, 'utf-8');
 
     success(`\n✓ Backend created: ${resolvedPath}`);
-    console.log('\nNext steps:');
-    if (preset.requiresApiKey) {
-      console.log(`  1. Set ${preset.envVarPrefix}_API_KEY environment variable`);
-    }
-    console.log(`  2. Use with: ai-matey proxy --backend ${outputPath} --port 3000`);
+    console.log(`\nNext steps:\n${nextSteps(preset, outputPath).join('\n')}`);
   } catch (err) {
     error(err instanceof Error ? err.message : String(err));
     process.exit(1);
