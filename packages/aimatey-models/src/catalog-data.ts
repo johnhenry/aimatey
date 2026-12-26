@@ -823,10 +823,11 @@ export const CATALOG: ModelCatalog = {
           "status": "legacy",
           "successor": "gpt-6.1-sol",
           "pricing": {
-            "inputPer1M": 4,
-            "outputPer1M": 20,
-            "cachedInputPer1M": 0.4
+            "inputPer1M": 5,
+            "outputPer1M": 30,
+            "cachedInputPer1M": 0.5
           },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -834,7 +835,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -1026,6 +1026,12 @@ export const CATALOG: ModelCatalog = {
           "deprecatedOn": "2026-10-01",
           "retiresOn": "2027-04-01",
           "successor": "gpt-6-sol",
+          "pricing": {
+            "inputPer1M": 1.75,
+            "outputPer1M": 14,
+            "cachedInputPer1M": 0.175
+          },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1525,16 +1531,17 @@ export const CATALOG: ModelCatalog = {
           "successor": "gemini-3.5-flash-lite",
           "pricing": {
             "inputPer1M": 0.1,
-            "outputPer1M": 0.4
+            "outputPer1M": 0.4,
+            "cachedInputPer1M": 0.01
           },
           "notes": "Access limited to accounts that already used 2.5 models.",
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1048576,
           "maxOutputTokens": 65535
         },
@@ -1829,7 +1836,7 @@ export const CATALOG: ModelCatalog = {
           "name": "Mistral Large 4",
           "family": "mistral-large",
           "status": "current",
-          "contextWindow": 1048576,
+          "contextWindow": 1000000,
           "notes": "USD price for the global endpoint; the EU endpoint costs 10% more. The preview label is no longer on the model page.",
           "pricing": {
             "inputPer1M": 0.7,
@@ -2029,7 +2036,7 @@ export const CATALOG: ModelCatalog = {
         "https://platform.kimi.ai/docs/models",
         "https://platform.kimi.ai/docs/pricing/chat"
       ],
-      "notes": "Pricing tables did not render in the fetched page, so no prices are recorded (the missing-pricing check warns). OpenRouter prices are deliberately not used for this provider (its kimi-k3 rate looks inconsistent with first-party).",
+      "notes": "Prices are from the data of the tables on Moonshot's pricing page, which are not in its Markdown version. OpenRouter prices are deliberately not used for this provider (its kimi-k3 rate looks inconsistent with first-party).",
       "openrouterPricing": false,
       "recommended": {
         "default": "kimi-k3",
@@ -2043,6 +2050,12 @@ export const CATALOG: ModelCatalog = {
           "family": "kimi-k3",
           "status": "current",
           "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 3,
+            "outputPer1M": 15,
+            "cachedInputPer1M": 0.3
+          },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2057,6 +2070,12 @@ export const CATALOG: ModelCatalog = {
           "family": "kimi-k2",
           "status": "current",
           "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 0.95,
+            "outputPer1M": 4,
+            "cachedInputPer1M": 0.19
+          },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2071,6 +2090,12 @@ export const CATALOG: ModelCatalog = {
           "family": "kimi-k2",
           "status": "current",
           "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 1.9,
+            "outputPer1M": 8,
+            "cachedInputPer1M": 0.38
+          },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -2084,6 +2109,12 @@ export const CATALOG: ModelCatalog = {
           "family": "kimi-k2",
           "status": "current",
           "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 0.95,
+            "outputPer1M": 4,
+            "cachedInputPer1M": 0.16
+          },
+          "pricingAsOf": "2026-12-25",
           "capabilities": {
             "tools": true,
             "json": true,

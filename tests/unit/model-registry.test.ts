@@ -35,7 +35,7 @@ describe('getModelEntry', () => {
     expect(getModelEntry('claude-sonnet-4-5')?.id).toBe('claude-sonnet-4-5-20250929');
     // Migrated 2026-09-03: mistral-large-2411 was retired 2026-05-31, so the
     // floating alias now points at the current Large.
-    expect(getModelEntry('mistral-large-latest')?.id).toBe('mistral-large-2512');
+    expect(getModelEntry('mistral-large-latest')?.id).toBe('mistral-large-4-0');
   });
 
   it('falls back to the longest matching prefix for unknown snapshots', () => {
@@ -105,14 +105,14 @@ describe('reset isolation', () => {
 describe('2026-07 provider refresh', () => {
   it('resolves DeepSeek V4 models with vision and current pricing', () => {
     const flash = getModelEntry('deepseek-v4-flash');
-    // Repriced 2026-08-16 and vision moved to a dedicated model - see the
+    // Billed as deepseek-flash since its retirement, and vision moved to a dedicated model - see the
     // 2026-09-03 refresh block below. Context window is unchanged.
     expect(flash?.capabilities?.vision).toBe(false);
     expect(flash?.contextWindow).toBe(1000000);
     expect(flash?.pricing).toEqual({
-      inputPer1M: 0.44,
-      outputPer1M: 1.32,
-      cachedInputPer1M: 0.014,
+      inputPer1M: 0.3,
+      outputPer1M: 1.2,
+      cachedInputPer1M: 0.006,
     });
 
     expect(getModelEntry('deepseek-v4-pro')?.pricing?.inputPer1M).toBe(1.32);
@@ -143,12 +143,12 @@ describe('2026-07 provider refresh', () => {
 
 describe('2026-07-23 provider refresh', () => {
   it('resolves the GPT-5.6 family with 1.05M context', () => {
-    // Prices cut 2026-07-30 (terra/luna) and 2026-08-21 (sol); context window
+    // Prices cut 2026-07-30 (terra/luna); sol read on 2026-12-25; context window
     // corrected to the documented 1,050,000 (= 922,000 input + 128,000 out).
     expect(getModelEntry('gpt-5.6-sol')?.pricing).toEqual({
-      inputPer1M: 4.0,
-      outputPer1M: 20.0,
-      cachedInputPer1M: 0.4,
+      inputPer1M: 5.0,
+      outputPer1M: 30.0,
+      cachedInputPer1M: 0.5,
     });
     expect(getModelEntry('gpt-5.6-terra')?.contextWindow).toBe(1050000);
     expect(getModelEntry('gpt-5.6-luna')?.pricing?.inputPer1M).toBe(0.2);
@@ -448,5 +448,59 @@ describe('prefix fallback and size variants (#194)', () => {
       outputPer1M: 10,
       cachedInputPer1M: 1.25,
     });
+  });
+});
+
+describe('models that took the price of another model by prefix (#194)', () => {
+  it.each([
+    ['claude-fable-5-2', 8, 40, 0.2],
+    ['claude-opus-5-6', 4, 20, 0.2],
+    ['claude-sonnet-5-6', 2, 10, 0.1],
+    ['claude-opus-5-5', 4, 20, 0.2],
+    ['grok-4.7', 2, 6, 0.5],
+    ['kimi-k3.1-pro', 2, 10, 0.2],
+    ['kimi-k3.1-pro-highspeed', 4, 20, 0.2],
+    ['kimi-k3.2-flash', 0.3, 1.2, 0.006],
+    ['gpt-5.5-pro', 30, 180, undefined],
+    ['gpt-5.5-cyber-preview', 12.5, 75, 1.25],
+    ['gpt-5.3-codex', 1.75, 14, 0.175],
+  ])('%s has its own price', (id, inputPer1M, outputPer1M, cachedInputPer1M) => {
+    expect(getModelEntry(id)?.id).toBe(id);
+    expect(getModelPricingInfo(id)).toEqual({
+      inputPer1M,
+      outputPer1M,
+      ...(cachedInputPer1M && { cachedInputPer1M }),
+    });
+  });
+
+  it.each([
+    'gpt-5-pro',
+    'o3-pro-2025-06-10',
+    'o3-deep-research',
+    'gpt-4o-transcribe',
+    'gemini-3.8-flash-tts',
+    'gemini-2.5-flash-preview-tts',
+    'gemini-2.5-pro-preview-tts',
+    'gemini-2.5-flash-image',
+    'mistral-large-2407',
+    'mistral-large-2402',
+    'mistral-large-3',
+    'mistral-large-5',
+  ])('%s has no entry, so it has no price', (id) => {
+    expect(getModelPricingInfo(id)).toBeNull();
+  });
+
+  it.each(['kimi-k3.2-flash', 'kimi-k3.1-pro-highspeed', 'kimi-k2.7-code-highspeed'])(
+    'moonshotai/%s is that model',
+    (id) => {
+      expect(getModelEntry(`moonshotai/${id}`)?.id).toBe(id);
+    }
+  );
+
+  it('the old names of DeepSeek Flash have its price', () => {
+    const price = getModelPricingInfo('deepseek-flash');
+    expect(price).toEqual({ inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 });
+    expect(getModelPricingInfo('deepseek-v4-flash')).toEqual(price);
+    expect(getModelPricingInfo('deepseek-v4-flash-vision-exp')).toEqual(price);
   });
 });

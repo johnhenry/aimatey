@@ -13,10 +13,7 @@ import { CATALOG } from '../../packages/aimatey-models/src/index.js';
 const RATES = ['inputPer1M', 'outputPer1M', 'cachedInputPer1M'] as const;
 
 /** Deliberate differences: `provider/model rate` -> why. Remove an entry once the lists agree. */
-const ALLOWED: Record<string, string> = {
-  'gemini/gemini-3.5-flash-lite cachedInputPer1M':
-    "left out of the registry: two reads of Google's pricing page disagreed on whether it exists",
-};
+const ALLOWED: Record<string, string> = {};
 
 const registry = new Map<string, ModelRegistryEntry>();
 for (const entry of MODEL_REGISTRY_SEED)

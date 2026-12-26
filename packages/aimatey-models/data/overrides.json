@@ -546,10 +546,11 @@
           "status": "legacy",
           "successor": "gpt-6.1-sol",
           "pricing": {
-            "inputPer1M": 4,
-            "outputPer1M": 20,
-            "cachedInputPer1M": 0.4
-          }
+            "inputPer1M": 5,
+            "outputPer1M": 30,
+            "cachedInputPer1M": 0.5
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "gpt-5.6-terra": {
           "name": "GPT-5.6 Terra",
@@ -649,7 +650,13 @@
           "status": "deprecated",
           "deprecatedOn": "2026-10-01",
           "retiresOn": "2027-04-01",
-          "successor": "gpt-6-sol"
+          "successor": "gpt-6-sol",
+          "pricing": {
+            "inputPer1M": 1.75,
+            "outputPer1M": 14,
+            "cachedInputPer1M": 0.175
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "gpt-5": {
           "name": "GPT-5",
@@ -941,9 +948,11 @@
           "successor": "gemini-3.5-flash-lite",
           "pricing": {
             "inputPer1M": 0.1,
-            "outputPer1M": 0.4
+            "outputPer1M": 0.4,
+            "cachedInputPer1M": 0.01
           },
-          "notes": "Access limited to accounts that already used 2.5 models."
+          "notes": "Access limited to accounts that already used 2.5 models.",
+          "pricingAsOf": "2026-12-25"
         },
         "gemini-2.5-pro": {
           "name": "Gemini 2.5 Pro",
@@ -1144,7 +1153,7 @@
           "name": "Mistral Large 4",
           "family": "mistral-large",
           "status": "current",
-          "contextWindow": 1048576,
+          "contextWindow": 1000000,
           "notes": "USD price for the global endpoint; the EU endpoint costs 10% more. The preview label is no longer on the model page.",
           "pricing": {
             "inputPer1M": 0.7,
@@ -1291,31 +1300,55 @@
           "streaming": true
         }
       },
-      "notes": "Pricing tables did not render in the fetched page, so no prices are recorded (the missing-pricing check warns). OpenRouter prices are deliberately not used for this provider (its kimi-k3 rate looks inconsistent with first-party).",
+      "notes": "Prices are from the data of the tables on Moonshot's pricing page, which are not in its Markdown version. OpenRouter prices are deliberately not used for this provider (its kimi-k3 rate looks inconsistent with first-party).",
       "models": {
         "kimi-k3": {
           "name": "Kimi K3",
           "family": "kimi-k3",
           "status": "current",
-          "contextWindow": 1000000
+          "contextWindow": 1000000,
+          "pricing": {
+            "inputPer1M": 3,
+            "outputPer1M": 15,
+            "cachedInputPer1M": 0.3
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "kimi-k2.7-code": {
           "name": "Kimi K2.7 Code",
           "family": "kimi-k2",
           "status": "current",
-          "contextWindow": 256000
+          "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 0.95,
+            "outputPer1M": 4,
+            "cachedInputPer1M": 0.19
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "kimi-k2.7-code-highspeed": {
           "name": "Kimi K2.7 Code (high speed)",
           "family": "kimi-k2",
           "status": "current",
-          "contextWindow": 256000
+          "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 1.9,
+            "outputPer1M": 8,
+            "cachedInputPer1M": 0.38
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "kimi-k2.6": {
           "name": "Kimi K2.6",
           "family": "kimi-k2",
           "status": "current",
-          "contextWindow": 256000
+          "contextWindow": 256000,
+          "pricing": {
+            "inputPer1M": 0.95,
+            "outputPer1M": 4,
+            "cachedInputPer1M": 0.16
+          },
+          "pricingAsOf": "2026-12-25"
         },
         "kimi-k2.5": {
           "name": "Kimi K2.5",
