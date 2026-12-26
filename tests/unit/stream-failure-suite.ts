@@ -89,6 +89,7 @@ export function describeStreamFailures(
     it.each([
       ['without [DONE]', []],
       ['with [DONE] but no finish reason', ['data: [DONE]\n\n']],
+      ['in the middle of an event', ['data: {"cho']],
     ])('reports a body cut off %s as a retryable STREAM_INTERRUPTED', async (_, end) => {
       const { chunks } = await runStream(create(), [content('Hel'), content('lo'), ...end]);
       expect(chunks.map((c) => c.type)).toEqual(['start', 'content', 'content', 'error']);
