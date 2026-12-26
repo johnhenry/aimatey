@@ -25,7 +25,8 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  buildToolsUnsupportedWarning,
+  buildToolWarnings,
+  toolBlocksToText,
   streamErrorDetails,
   mapOpenAICompatFinishReason,
   readOpenAICompatChatSSE,
@@ -182,7 +183,10 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    */
   public fromIR(request: IRChatRequest): GitHubModelsRequest {
     const { messages } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(
+        toolBlocksToText(request.messages),
+        request.responseFormat
+      ),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
@@ -254,7 +258,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
         : []),
-      ...(originalRequest.tools?.length ? [buildToolsUnsupportedWarning(this.metadata.name)] : []),
+      ...buildToolWarnings(originalRequest, this.metadata.name),
     ];
 
     return {
@@ -378,12 +382,16 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         });
       }
       let contentBuffer = '';
+      const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
       yield {
         type: 'start',
         sequence: sequence++,
         metadata: {
           ...request.metadata,
+          warnings: toolWarnings.length
+            ? [...(request.metadata.warnings ?? []), ...toolWarnings]
+            : request.metadata.warnings,
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,

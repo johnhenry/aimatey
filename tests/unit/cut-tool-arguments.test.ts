@@ -147,6 +147,17 @@ const anthropic: Pick<Format, 'stream' | 'toolCalls' | 'length'> = {
 };
 
 const compatible: Array<[string, () => BackendAdapter, Format]> = [
+  [
+    'Azure OpenAI',
+    () =>
+      new AzureOpenAIBackendAdapter({ ...config, resourceName: 'r', deploymentId: 'd' } as never),
+    openAI,
+  ],
+  [
+    'Cloudflare',
+    () => new CloudflareBackendAdapter({ ...config, accountId: 'a' } as never),
+    openAI,
+  ],
   ['AI21', () => new AI21BackendAdapter(config), openAI],
   ['Cerebras', () => new CerebrasBackendAdapter(config), openAI],
   ['Cohere', () => new CohereBackendAdapter(config), cohere],
@@ -282,12 +293,6 @@ describe.each(compatible)('%s, arguments that are an object', (_, create, format
 
 describe.each<[string, () => BackendAdapter]>([
   ['Anyscale', () => new AnyscaleBackendAdapter(config)],
-  [
-    'Azure OpenAI',
-    () =>
-      new AzureOpenAIBackendAdapter({ ...config, resourceName: 'r', deploymentId: 'd' } as never),
-  ],
-  ['Cloudflare', () => new CloudflareBackendAdapter({ ...config, accountId: 'a' } as never)],
   ['Perplexity', () => new PerplexityBackendAdapter(config)],
 ])('%s, which does not deliver tool calls', (_, create) => {
   it('is not disturbed by arguments that are an object', async () => {

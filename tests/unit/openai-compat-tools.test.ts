@@ -19,6 +19,8 @@ import {
   GitHubModelsBackendAdapter,
   HuggingFaceBackendAdapter,
   AI21BackendAdapter,
+  AzureOpenAIBackendAdapter,
+  CloudflareBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import type { IRChatRequest, IRStreamChunk, IRTool } from '@johnhenry/aimatey-types';
 
@@ -42,6 +44,8 @@ const ADAPTERS: Array<[string, () => any]> = [
   ['DeepInfra', () => new DeepInfraBackendAdapter({ apiKey: 'k' })],
   ['Inception', () => new InceptionBackendAdapter({ apiKey: 'k' })],
   ['AI21', () => new AI21BackendAdapter({ apiKey: 'k' })],
+  ['Azure OpenAI', () => new AzureOpenAIBackendAdapter({ apiKey: 'k', resourceName: 'r' })],
+  ['Cloudflare', () => new CloudflareBackendAdapter({ apiKey: 'k', accountId: 'a' })],
   ['Hugging Face', () => new HuggingFaceBackendAdapter({ apiKey: 'k' })],
 ];
 
