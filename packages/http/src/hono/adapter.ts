@@ -172,11 +172,6 @@ export class HonoResponseAdapter implements GenericResponse {
 
     this._sent = true;
 
-    // Set all headers
-    for (const [name, value] of this._headers.entries()) {
-      this.c.header(name, value);
-    }
-
     const framer = createStreamFramer(options?.framing);
     const encoder = new TextEncoder();
     const { cancelled, signal } = this;
@@ -218,14 +213,23 @@ export class HonoResponseAdapter implements GenericResponse {
     });
 
     // Set SSE headers and return stream
-    this.c.header('Content-Type', framer.contentType);
-    this.c.header('Cache-Control', 'no-cache');
-    this.c.header('Connection', 'keep-alive');
+    const own = new Map([
+      ...this._headers,
+      ['Content-Type', framer.contentType],
+      ['Cache-Control', 'no-cache'],
+      ['Connection', 'keep-alive'],
+    ] as Array<[string, string]>);
+    for (const [name, value] of own) {
+      this.c.header(name, value);
+    }
 
-    this.c.res = new Response(stream, {
-      status: this._statusCode,
-      headers: this.c.res?.headers,
-    });
+    // `c.res` has the headers that the application set. Up to Hono 4.0 it does not have
+    // those of `c.header()`, but the `text/plain` of a response that Hono made up.
+    const headers = new Headers(this.c.res?.headers);
+    for (const [name, value] of own) {
+      headers.set(name, value);
+    }
+    this.c.res = new Response(stream, { status: this._statusCode, headers });
 
     return Promise.resolve();
   }
