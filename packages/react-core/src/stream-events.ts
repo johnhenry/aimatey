@@ -48,8 +48,8 @@ async function drain(lines: AsyncIterator<string>, request: AbortController): Pr
  *
  * @param request Aborted when the connection is still open a second after `[DONE]`
  * @throws {Error} At an event that says that the answer failed, and at the end of a body
- *   that stops in the middle of an event: its last line has no line break and is not a whole
- *   event, or it names an event that never came
+ *   that stops in the middle of an event: its last line has no line break and is neither a
+ *   whole event nor a comment, an id or a retry time, or it names an event that never came
  */
 export async function* readEvents(
   body: ReadableStream<Uint8Array>,
@@ -72,7 +72,7 @@ export async function* readEvents(
       } else if (!line || line.startsWith('data:')) {
         cut = false;
       }
-      cut ||= unfinished && line.trim() !== '';
+      cut ||= unfinished && line.trim() !== '' && !/^(:|id:|retry:)/.test(line);
       const data = line.startsWith('data:')
         ? line.slice(5).trim()
         : line.startsWith('{')
@@ -115,6 +115,12 @@ export async function* readEvents(
   }
 }
 
+/** Whether a message can have text of the answer. A server can also send the question back. */
+export function isAnswer(message: StreamEvent | null | undefined): boolean {
+  // `model` is the role in Gemini's format.
+  return [undefined, null, 'assistant', 'model'].includes(message?.role);
+}
+
 function geminiText(parts: unknown): string | undefined {
   return Array.isArray(parts)
     ? parts.map((part?: StreamEvent | null) => (part?.thought ? '' : (part?.text ?? ''))).join('')
@@ -123,9 +129,11 @@ function geminiText(parts: unknown): string | undefined {
 
 /**
  * The texts of the events of an answer. A server of your own has the text in a field of
- * its own, which `ownText` reads. When it has used that once, no event is read in the
- * format of our frontends any more: its last event can have the whole answer again, in a
- * field that means a piece of text there.
+ * its own, which `ownText` reads.
+ *
+ * The last event of an answer can have the whole text again, in the other format. So when
+ * the own field was used once, no event is read in the format of our frontends any more,
+ * and after a text in such a format, an own text that is all the text so far is skipped.
  */
 export async function* readTexts(
   body: ReadableStream<Uint8Array>,
@@ -133,12 +141,21 @@ export async function* readTexts(
   request: AbortController
 ): AsyncGenerator<string, void, undefined> {
   let isOwn = false;
+  let shown = '';
   for await (const event of readEvents(body, request)) {
-    const own = typeof event === 'string' ? undefined : ownText(event);
-    const usesOwn = typeof own === 'string' && own !== '';
-    isOwn ||= usesOwn;
-    const text = usesOwn ? own : isOwn ? '' : textOf(event);
+    const own = typeof event === 'string' || !isAnswer(event) ? undefined : ownText(event);
+    let text = '';
+    if (typeof own === 'string' && own) {
+      if (!isOwn && own === shown) {
+        continue;
+      }
+      isOwn = true;
+      text = own;
+    } else if (!isOwn) {
+      text = textOf(event);
+    }
     if (text) {
+      shown += text;
       yield text;
     }
   }
@@ -149,11 +166,16 @@ export function textOf(event: StreamEvent | string): string {
   if (typeof event === 'string') {
     return event; // Chrome AI
   }
+  const choice = event.choices?.[0]?.delta;
+  const candidate = event.candidates?.[0]?.content;
+  if (![event, choice, candidate, event.message].every(isAnswer)) {
+    return '';
+  }
   const text: unknown =
-    event.choices?.[0]?.delta?.content ?? // OpenAI, Mistral
+    choice?.content ?? // OpenAI, Mistral
     (event.type === 'content' ? event.delta : undefined) ?? // Generic
     (event.type === 'content_block_delta' ? event.delta?.text : undefined) ?? // Anthropic
-    geminiText(event.candidates?.[0]?.content?.parts) ??
+    geminiText(candidate?.parts) ??
     (event.type === undefined ? event.message?.content : undefined) ?? // Ollama, chat
     event.response; // Ollama, generate
   return typeof text === 'string' ? text : '';

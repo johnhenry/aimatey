@@ -7,7 +7,7 @@
  */
 
 import { useState, useCallback } from 'react';
-import { readEvents, textOf } from './stream-events.js';
+import { isAnswer, readEvents, textOf } from './stream-events.js';
 import { useRequests } from './use-requests.js';
 import type { UseObjectOptions, UseObjectReturn } from './types.js';
 
@@ -132,7 +132,8 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
           }
 
           // Text of the JSON - append to buffer
-          const own: unknown = typeof event === 'string' ? undefined : event.delta;
+          const own: unknown =
+            typeof event === 'string' || !isAnswer(event) ? undefined : event.delta;
           const hasOwn = typeof own === 'string';
           // The Generic frontend has a `delta` too, and its other events have no text.
           isOwn ||= hasOwn;
