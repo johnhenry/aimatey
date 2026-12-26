@@ -1,5 +1,23 @@
 # @johnhenry/aimatey-http-core
 
+## 0.7.2
+
+### Patch Changes
+
+- 9dfddbb: A stream that fails after its first chunk no longer looks complete to the client.
+  - The Node.js, Express, Fastify and Koa adapters ended the response in the normal way when the stream threw an error, so a client got a part of the answer without a sign of it. Now the connection breaks off, as with Hono and Deno, and reading the body fails. On HTTP/2 only that stream is reset. The Express adapter now logs the error too, as the others do. This is for streams that throw, such as those of a frontend of your own; most frontends send an event for the error, and that stays.
+  - `ChromeAIFrontendAdapter` dropped the error of a stream, and the handlers sent `data: [DONE]` after it. Its format has no event for an error, so `fromIRStream()` now throws an `AdapterError`.
+  - Text that a slow client has not taken yet can get lost at the break. With the `compression` middleware, so can text that is still in its buffer.
+
+- ac141ae: `createChatHandler()` for Next.js sends the stream of `MistralFrontendAdapter` as valid SSE. It wrapped each event again as a JSON string and added a second `data: [DONE]`, so `useChat` showed nothing. It now follows `yieldsFramedEvents`, as the HTTP handlers do.
+
+  `yieldsFramedEvents` of `MistralFrontendAdapter` has the type `boolean`, not `true`. A subclass whose `fromIRStream()` yields raw text has to set it to `false`. Otherwise its text is sent as events, now in the Next.js handler too, and a model could write events of its own. The docs say what the flag promises.
+
+- Updated dependencies [ac141ae]
+- Updated dependencies [179b4e1]
+  - @johnhenry/aimatey-types@0.14.1
+  - @johnhenry/aimatey-utils@0.9.2
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @johnhenry/aimatey-backend
 
+## 0.13.2
+
+### Patch Changes
+
+- 5c8c858: OpenAI-style backends report a stream that ends in the middle of an event (`data: {"cho`) as `STREAM_INTERRUPTED`, which is worth a retry, and no longer as `STREAM_PARSE_ERROR`, which is not. A cut between two events was already reported this way, and so was a cut in an event of the Anthropic, Gemini, Ollama and Bedrock backends. An event that is complete but not JSON is still a `STREAM_PARSE_ERROR`.
+- Updated dependencies [ac141ae]
+- Updated dependencies [179b4e1]
+  - @johnhenry/aimatey-types@0.14.1
+  - @johnhenry/aimatey-utils@0.9.2
+
 ## 0.13.1
 
 ### Patch Changes

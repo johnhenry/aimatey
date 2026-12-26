@@ -138,25 +138,39 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     expect(await run()).toEqual({ text: first, finished: [], errors: ['The answer was cut off'] });
   });
 
-  it.each(['data: "Zo', 'data: ', 'data', 'event: x', 'event: x\n', 'event: x\nid: 1\n', ': pi'])(
-    'reports a body that ends with %j',
-    async (end) => {
-      respond([`${delta(first)}\n\n`, end]);
-      expect(await run()).toEqual({
-        text: first,
-        finished: [],
-        errors: ['The answer was cut off'],
-      });
-    }
-  );
+  it.each([
+    'data: "Zo',
+    'data: ',
+    'data',
+    'event: x',
+    'event: x\n',
+    'event: x\nid: 1\n',
+    'event: x\nid: 1',
+    'data: finished',
+    'i',
+  ])('reports a body that ends with %j', async (end) => {
+    respond([`${delta(first)}\n\n`, end]);
+    expect(await run()).toEqual({
+      text: first,
+      finished: [],
+      errors: ['The answer was cut off'],
+    });
+  });
 
-  it.each(['\r', ' ', 'data: ping\n', 'event: ping\ndata: ping\n', `${DONE}\n\nevent: x`])(
-    'takes a body that ends with %j as whole',
-    async (end) => {
-      respond([`${delta(TEXT)}\n\n`, end]);
-      expect(await run()).toEqual(complete);
-    }
-  );
+  it.each([
+    '\r',
+    ' ',
+    ': ping',
+    ':',
+    'id: 1',
+    'retry: 10',
+    'data: ping\n',
+    'event: ping\ndata: ping\n',
+    `${DONE}\n\nevent: x`,
+  ])('takes a body that ends with %j as whole', async (end) => {
+    respond([`${delta(TEXT)}\n\n`, end]);
+    expect(await run()).toEqual(complete);
+  });
 
   it.each([
     { done: true, message: { content: TEXT } },
@@ -167,6 +181,54 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     const events = [own(first), own(second), JSON.stringify(last)];
     respond(events.map((event) => `data: ${event}\n\n`));
     expect(await run()).toEqual(complete);
+  });
+
+  it.each([
+    ['the question sent back', { message: { role: 'user', content: 'hi' } }, ''],
+    ['the question, in the own field', { role: 'user', content: 'hi', text: 'hi' }, ''],
+    ['a status', { response: 'ok' }, 'ok'],
+    ['a string', 'starting', 'starting'],
+  ])('shows the own texts after %s', async (_, before, shown) => {
+    const own = (text: string) => ({ content: text, text });
+    const events = [before, own(first), own(second)];
+    respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+    const text = shown + TEXT;
+    expect(await run()).toEqual({ text, finished: [text], errors: [] });
+  });
+
+  it.each([
+    { choices: [{ delta: { role: 'user', content: 'hi' } }] },
+    { candidates: [{ content: { role: 'user', parts: [{ text: 'hi' }] } }] },
+    { message: { role: 'user', content: 'hi' }, done: false },
+    { type: 'content', role: 'user', delta: 'hi' },
+  ])('does not show a message with the role `user`, %j', async (event) => {
+    respond([`data: ${JSON.stringify(event)}\n\n${delta(TEXT)}\n\n`]);
+    expect(await run()).toEqual(complete);
+  });
+
+  it.each(['', 'ai', 'Assistant', 'user'])('with the role %j', async (role) => {
+    const formats = [
+      (content: string) => ({ role, content, text: content }),
+      (content: string) => ({ choices: [{ delta: { role, content } }] }),
+    ];
+    for (const format of formats) {
+      respond([first, second].map((text) => `data: ${JSON.stringify(format(text))}\n\n`));
+      const text = role === 'user' ? '' : TEXT;
+      expect(await run()).toEqual({ text, finished: [text], errors: [] });
+    }
+  });
+
+  it('skips an own text that is the whole answer again', async () => {
+    const formats = [
+      (content: string) => ({ message: { content }, done: false }),
+      (response: string) => ({ response, done: false }),
+      (text: string) => ({ type: 'content', delta: text }),
+    ];
+    for (const format of formats) {
+      const events = [format(first), format(second), { done: true, content: TEXT, text: TEXT }];
+      respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+      expect(await run()).toEqual(complete);
+    }
   });
 
   it.each([[null], ['x', null], null, 'x', {}])('takes the Gemini parts %j', async (...args) => {
@@ -287,6 +349,17 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
 });
 
 describe('useObject, with events of an own server', () => {
+  it('does not read a message with the role `user`', async () => {
+    const json = '{"a":"x"}';
+    const events = [
+      { message: { role: 'user', content: 'hi' } },
+      { type: 'content', role: 'user', delta: 'hi' },
+      { delta: json },
+    ];
+    respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+    expect((await runObject()).finish).toEqual({ object: { a: 'x' }, error: undefined });
+  });
+
   it.each(['object', 'partial', 'delta'])('reads only `%s` once it was used', async (field) => {
     const json = '{"a":"x"}';
     const own = { [field]: field === 'object' ? JSON.parse(json) : json };
