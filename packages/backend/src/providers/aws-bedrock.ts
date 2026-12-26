@@ -815,9 +815,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   delta,
                   role: 'assistant',
                 };
-                yield includeBoth
-                  ? ({ ...contentChunk, accumulated: contentBuffer } as IRStreamChunk)
-                  : contentChunk;
+                yield includeBoth ? { ...contentChunk, accumulated: contentBuffer } : contentChunk;
               }
 
               if (event.messageStop) {
