@@ -34,11 +34,12 @@ import { MODEL_REGISTRY_SEED } from './model-registry-data.js';
 const MIN_PREFIX_LENGTH = 6;
 
 /**
- * A size in the part of an id that a known id does not cover. Such a model is
- * not a snapshot of its sibling and has another price, so the prefix fallback
- * does not match it (#194).
+ * A size or a purpose in the part of an id that a known id does not cover. Such a
+ * model is not a snapshot of its sibling and has another price, so the prefix
+ * fallback does not match it (#194).
  */
-const SIZE_VARIANT = /-(?:mini|nano|lite|pro)(?![a-z0-9])/i;
+const OTHER_MODEL =
+  /-(?:mini|nano|lite|pro|cyber|highspeed|deep-research|tts|audio|image|live|realtime|transcribe)(?![a-z0-9])/i;
 
 /** User-registered entries; always take precedence over the seed. */
 const userEntries = new Map<string, ModelRegistryEntry>();
@@ -92,8 +93,8 @@ export function registerModels(entries: readonly ModelRegistryEntry[]): void {
  * Look up a model entry by id, alias, or longest-prefix fallback.
  *
  * The fallback covers new dated snapshots of a known model. It never matches a
- * `-mini`, `-nano`, `-lite` or `-pro` model to its sibling: without an entry of
- * its own, such a model returns null.
+ * model of another size or purpose, such as `-mini`, `-pro` or `-tts`, to its
+ * sibling: without an entry of its own, such a model returns null.
  *
  * @param modelId - Model identifier (canonical id, alias, or unknown variant)
  * @returns The best matching entry, or null when nothing plausibly matches
@@ -119,7 +120,7 @@ export function getModelEntry(modelId: string): ModelRegistryEntry | null {
     if (
       key.length > bestLength &&
       modelId.startsWith(key) &&
-      !SIZE_VARIANT.test(modelId.slice(key.length))
+      !OTHER_MODEL.test(modelId.slice(key.length))
     ) {
       best = entry;
       bestLength = key.length;

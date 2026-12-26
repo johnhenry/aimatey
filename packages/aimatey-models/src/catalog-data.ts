@@ -1835,7 +1835,7 @@ export const CATALOG: ModelCatalog = {
           "name": "Mistral Large 4",
           "family": "mistral-large",
           "status": "current",
-          "contextWindow": 1048576,
+          "contextWindow": 1000000,
           "notes": "USD price for the global endpoint; the EU endpoint costs 10% more. The preview label is no longer on the model page.",
           "pricing": {
             "inputPer1M": 0.7,
