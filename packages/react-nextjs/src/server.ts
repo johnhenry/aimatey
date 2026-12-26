@@ -7,6 +7,7 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
 
 /**
  * Streaming response options.
@@ -20,12 +21,12 @@ export interface StreamingResponseOptions {
 
 /**
  * A response body that sends the items of `stream`. When the client disconnects,
- * the runtime cancels the body: `onCancel` is called and the iterator is closed.
+ * the runtime cancels the body: `link` is aborted and the iterator is closed.
  */
 function toBody<T>(
   stream: AsyncIterable<T>,
   encode: (item: T) => string,
-  { end, onCancel }: { end?: string; onCancel?: () => void } = {}
+  { end, link }: { end?: string; link?: LinkedSignal } = {}
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const iterator = stream[Symbol.asyncIterator]();
@@ -62,11 +63,13 @@ function toBody<T>(
           void close();
           controller.error(error);
         }
+      } finally {
+        link?.release();
       }
     },
     cancel() {
       cancelled = true;
-      onCancel?.();
+      link?.abort(new DOMException('The client disconnected', 'AbortError'));
       void close();
     },
   });
@@ -146,11 +149,11 @@ export function createSSEResponse<T>(
 function sseResponse<T>(
   stream: AsyncIterable<T>,
   { headers = {}, status = 200 }: StreamingResponseOptions = {},
-  onCancel?: () => void
+  link?: LinkedSignal
 ): Response {
   const body = toBody(stream, (data) => `data: ${JSON.stringify(data)}\n\n`, {
     end: 'data: [DONE]\n\n',
-    onCancel,
+    link,
   });
 
   return new Response(body, {
@@ -228,8 +231,9 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
 
   return async function handler(request: Request): Promise<Response> {
     // Aborted when the client disconnects: the runtime aborts the request, or cancels the body.
-    const cancelled = new AbortController();
-    const signal = AbortSignal.any([request.signal, cancelled.signal]);
+    const link = linkSignals(request.signal);
+    const { signal } = link;
+    let streaming = false;
 
     try {
       // Parse request body
@@ -273,9 +277,9 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           ? transformStreamChunks(stream, transformChunk)
           : stream;
 
-        return sseResponse(transformedStream, {}, () =>
-          cancelled.abort(new DOMException('The client disconnected', 'AbortError'))
-        );
+        const response = sseResponse(transformedStream, {}, link);
+        streaming = true;
+        return response;
       } else {
         // Non-streaming response
         const response = await bridge.chat(
@@ -316,6 +320,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           headers: { 'Content-Type': 'application/json' },
         }
       );
+    } finally {
+      // A stream releases it at its end.
+      if (!streaming) {
+        link.release();
+      }
     }
   };
 }

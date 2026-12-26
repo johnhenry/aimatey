@@ -38,6 +38,7 @@ export * from './decisions.js';
 
 // Forwardable cancellation, capability resolution, proxy forwarding rules
 export * from './cancellation.js';
+export * from './link-signals.js';
 export * from './capabilities.js';
 export * from './forwarding.js';
 export * from './locality.js';

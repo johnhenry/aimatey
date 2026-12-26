@@ -12,6 +12,7 @@ import type {
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
 import { createStreamFramer } from '@johnhenry/aimatey-http-core';
+import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
 
 /**
  * Adapter that converts Deno Request to GenericRequest
@@ -108,12 +109,13 @@ export class DenoResponseAdapter implements GenericResponse {
   private _response: Response | null = null;
 
   /** Aborted when the server cancels the streamed body, because the client is gone. */
-  private readonly cancelled = new AbortController();
+  private readonly link: LinkedSignal;
   readonly signal: AbortSignal;
 
   /** @param request The signal of the request, which Deno aborts when the client disconnects */
   constructor(request?: AbortSignal) {
-    this.signal = AbortSignal.any([this.cancelled.signal, ...(request ? [request] : [])]);
+    this.link = linkSignals(request);
+    this.signal = this.link.signal;
   }
 
   status(code: number): void {
@@ -134,6 +136,7 @@ export class DenoResponseAdapter implements GenericResponse {
     }
 
     this._sent = true;
+    this.link.release();
 
     // Clone headers to ensure they're properly set
     const headers = new Headers(this._headers);
@@ -169,7 +172,7 @@ export class DenoResponseAdapter implements GenericResponse {
 
     const framer = createStreamFramer(options?.framing);
     const encoder = new TextEncoder();
-    const { cancelled, signal } = this;
+    const { link, signal } = this;
 
     // Create the stream (SSE, JSON array or NDJSON, per the framing)
     const stream = new ReadableStream({
@@ -200,10 +203,12 @@ export class DenoResponseAdapter implements GenericResponse {
             console.error('Streaming error:', error);
           }
           controller.error(error);
+        } finally {
+          link.release();
         }
       },
       cancel() {
-        cancelled.abort(new DOMException('The client disconnected', 'AbortError'));
+        link.abort(new DOMException('The client disconnected', 'AbortError'));
       },
     });
 
