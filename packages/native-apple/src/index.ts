@@ -28,13 +28,8 @@
  */
 
 import type { BackendAdapter, AdapterMetadata } from '@johnhenry/aimatey-types';
-import type {
-  IRChatRequest,
-  IRChatResponse,
-  IRChatStream,
-  IRMessage,
-} from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
+import type { IRChatRequest, IRChatResponse, IRChatStream } from '@johnhenry/aimatey-types';
+import { AdapterError, ErrorCode, ProviderError, StreamError } from '@johnhenry/aimatey-errors';
 import { platform } from 'node:os';
 
 // Dynamic import to handle @johnhenry/apple-foundation-models
@@ -83,6 +78,15 @@ async function loadAppleAI() {
     }
   }
   return appleAI;
+}
+
+/** Free the session. A failure there must not replace the answer or the error. */
+async function closeSession(session: any): Promise<void> {
+  try {
+    await session?.close();
+  } catch {
+    // Ignore cleanup errors
+  }
 }
 
 // ============================================================================
@@ -189,98 +193,29 @@ export class AppleBackend implements BackendAdapter {
 
   /**
    * Execute non-streaming chat completion request.
+   *
+   * @param signal Ends the wait for the answer. The library cannot be told to stop, so the
+   *   model may go on in the background until its answer is complete.
    */
-  async execute(request: IRChatRequest, _signal?: AbortSignal): Promise<IRChatResponse> {
-    if (!this.initialized) {
-      await this.initialize();
-    }
+  async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    await this.initialize();
 
+    let session: any;
     try {
-      const ai = await loadAppleAI();
+      this.throwIfAborted(signal);
+      const { ai, model } = await this.loadModel();
+      this.throwIfAborted(signal);
+      session = this.createSession(ai, model, request);
 
-      // Get the default model
-      const model = ai.SystemLanguageModel.default;
-
-      // Check if model is available
-      if (!model.isAvailable) {
-        throw new ProviderError({
-          code: ErrorCode.PROVIDER_ERROR,
-          message: `Apple Foundation Model is not available. Status: ${model.availability}`,
-          isRetryable: false,
-          provenance: { backend: this.metadata.name },
-        });
-      }
-
-      // Extract system message as instructions
-      const systemMessages = request.messages.filter((m) => m.role === 'system');
-      const instructions =
-        systemMessages.length > 0
-          ? typeof systemMessages[0]?.content === 'string'
-            ? systemMessages[0].content
-            : ''
-          : this.config.instructions;
-
-      // Create Instructions object if we have instructions
-      const instructionsObj = instructions ? new ai.Instructions(instructions) : undefined;
-
-      // Create session with model and instructions
-      const session = new ai.LanguageModelSession(
-        model,
-        undefined, // guardrails (use default)
-        [], // tools (empty for now)
-        instructionsObj
+      const response: { content: string } = await this.orAborted(
+        session.respond(this.fromIR(request).prompt, this.generationOptions(ai, request)),
+        signal
       );
-
-      // Convert non-system messages to a single prompt
-      const userMessages = request.messages.filter((m) => m.role !== 'system');
-      const prompt = userMessages
-        .map((msg) => (typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)))
-        .join('\n\n');
-
-      // Prepare generation options
-      const options: any = {};
-      if (request.parameters?.temperature !== undefined) {
-        options.temperature = request.parameters.temperature;
-      } else if (this.config.temperature !== undefined) {
-        options.temperature = this.config.temperature;
-      }
-
-      if (request.parameters?.maxTokens !== undefined) {
-        options.maximumResponseTokens = request.parameters.maxTokens;
-      } else if (this.config.maximumResponseTokens !== undefined) {
-        options.maximumResponseTokens = this.config.maximumResponseTokens;
-      }
-
-      if (this.config.samplingMode) {
-        options.sampling =
-          this.config.samplingMode === 'random' ? ai.SamplingMode.Random : ai.SamplingMode.Greedy;
-      }
-
-      // Generate response
-      const response = await session.respond(prompt, options);
-
-      // Close session to cleanup
-      await session.close();
-
-      const message: IRMessage = {
-        role: 'assistant',
-        content: response.content,
-      };
-
-      return {
-        message,
-        finishReason: 'stop',
-        metadata: {
-          requestId: request.metadata.requestId,
-          timestamp: Date.now(),
-          provenance: {
-            ...request.metadata.provenance,
-            backend: this.metadata.name,
-            locality: 'in-process',
-          },
-        },
-      };
+      return this.toIR(response, request);
     } catch (error) {
+      if (error instanceof StreamError) {
+        throw error;
+      }
       throw new ProviderError({
         code: ErrorCode.PROVIDER_ERROR,
         message: `Apple Foundation Models execution failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -290,80 +225,29 @@ export class AppleBackend implements BackendAdapter {
         },
         cause: error instanceof Error ? error : undefined,
       });
+    } finally {
+      await closeSession(session);
     }
   }
 
   /**
    * Execute streaming chat completion request using Apple Foundation Models streaming.
+   *
+   * @param signal Ends the stream, also while it waits for the next chunk. As in
+   *   {@link execute}, the model may go on in the background.
    */
-  async *executeStream(request: IRChatRequest, _signal?: AbortSignal): IRChatStream {
-    if (!this.initialized) {
-      await this.initialize();
-    }
+  async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    await this.initialize();
 
-    let session: any = null;
+    let session: any;
+    let chunks: AsyncIterator<string> | undefined;
     let sequence = 0;
 
     try {
-      const ai = await loadAppleAI();
-
-      // Get the default model
-      const model = ai.SystemLanguageModel.default;
-
-      // Check if model is available
-      if (!model.isAvailable) {
-        throw new ProviderError({
-          code: ErrorCode.PROVIDER_ERROR,
-          message: `Apple Foundation Model is not available. Status: ${model.availability}`,
-          isRetryable: false,
-          provenance: { backend: this.metadata.name },
-        });
-      }
-
-      // Extract system message as instructions
-      const systemMessages = request.messages.filter((m) => m.role === 'system');
-      const instructions =
-        systemMessages.length > 0
-          ? typeof systemMessages[0]?.content === 'string'
-            ? systemMessages[0].content
-            : ''
-          : this.config.instructions;
-
-      // Create Instructions object if we have instructions
-      const instructionsObj = instructions ? new ai.Instructions(instructions) : undefined;
-
-      // Create session with model and instructions
-      session = new ai.LanguageModelSession(
-        model,
-        undefined, // guardrails (use default)
-        [], // tools (empty for now)
-        instructionsObj
-      );
-
-      // Convert non-system messages to a single prompt
-      const userMessages = request.messages.filter((m) => m.role !== 'system');
-      const prompt = userMessages
-        .map((msg) => (typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)))
-        .join('\n\n');
-
-      // Prepare generation options
-      const options: any = {};
-      if (request.parameters?.temperature !== undefined) {
-        options.temperature = request.parameters.temperature;
-      } else if (this.config.temperature !== undefined) {
-        options.temperature = this.config.temperature;
-      }
-
-      if (request.parameters?.maxTokens !== undefined) {
-        options.maximumResponseTokens = request.parameters.maxTokens;
-      } else if (this.config.maximumResponseTokens !== undefined) {
-        options.maximumResponseTokens = this.config.maximumResponseTokens;
-      }
-
-      if (this.config.samplingMode) {
-        options.sampling =
-          this.config.samplingMode === 'random' ? ai.SamplingMode.Random : ai.SamplingMode.Greedy;
-      }
+      this.throwIfAborted(signal);
+      const { ai, model } = await this.loadModel();
+      this.throwIfAborted(signal);
+      session = this.createSession(ai, model, request);
 
       // Yield start chunk
       yield {
@@ -379,22 +263,27 @@ export class AppleBackend implements BackendAdapter {
         },
       };
 
-      // Stream response using @johnhenry/apple-foundation-models streaming API
-      const stream = session.streamResponse(prompt, options);
+      const stream: AsyncIterable<string> = session.streamResponse(
+        this.fromIR(request).prompt,
+        this.generationOptions(ai, request)
+      );
+      chunks = stream[Symbol.asyncIterator]();
       let fullContent = '';
 
-      for await (const chunk of stream) {
-        fullContent += chunk;
+      for (;;) {
+        this.throwIfAborted(signal);
+        const next = await this.orAborted(chunks.next(), signal);
+        if (next.done) {
+          break;
+        }
+        fullContent += next.value;
         yield {
           type: 'content',
           sequence: sequence++,
-          delta: chunk,
+          delta: next.value,
           role: 'assistant',
         };
       }
-
-      // Close session to cleanup
-      await session.close();
 
       // Yield done chunk
       yield {
@@ -407,23 +296,92 @@ export class AppleBackend implements BackendAdapter {
         },
       };
     } catch (error) {
-      // Cleanup session if it was created
-      if (session) {
-        try {
-          await session.close();
-        } catch {
-          // Ignore cleanup errors
-        }
-      }
-
       yield {
         type: 'error',
         sequence: sequence++,
         error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
+          code:
+            error instanceof StreamError
+              ? error.code
+              : error instanceof Error
+                ? error.name
+                : 'UNKNOWN_ERROR',
           message: error instanceof Error ? error.message : String(error),
         },
       };
+    } finally {
+      // Not awaited: it only takes effect when the chunk that is on its way has arrived.
+      chunks?.return?.()?.catch(() => {});
+      await closeSession(session);
+    }
+  }
+
+  /** The library and its default model, or an error if this Mac does not have it. */
+  private async loadModel(): Promise<{ ai: any; model: any }> {
+    const ai = await loadAppleAI();
+    const model = ai.SystemLanguageModel.default;
+    if (!model.isAvailable) {
+      throw new ProviderError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message: `Apple Foundation Model is not available. Status: ${model.availability}`,
+        isRetryable: false,
+        provenance: { backend: this.metadata.name },
+      });
+    }
+    return { ai, model };
+  }
+
+  /** A session for one request, with its system message as instructions. */
+  private createSession(ai: any, model: any, request: IRChatRequest): any {
+    const { instructions } = this.fromIR(request);
+    return new ai.LanguageModelSession(
+      model,
+      undefined, // guardrails (use default)
+      [], // tools (empty for now)
+      instructions ? new ai.Instructions(instructions) : undefined
+    );
+  }
+
+  /** The options of {@link fromIR} with the enum of the library. */
+  private generationOptions(ai: any, request: IRChatRequest): Record<string, unknown> {
+    const { sampling, ...options } = this.fromIR(request).options;
+    return {
+      ...options,
+      ...(sampling && {
+        sampling: sampling === 'random' ? ai.SamplingMode.Random : ai.SamplingMode.Greedy,
+      }),
+    };
+  }
+
+  private abortedError(signal: AbortSignal): StreamError {
+    return new StreamError({
+      code: ErrorCode.STREAM_CANCELLED,
+      message: 'Apple Foundation Models request aborted',
+      provenance: { backend: this.metadata.name },
+      cause: signal.reason instanceof Error ? signal.reason : undefined,
+    });
+  }
+
+  private throwIfAborted(signal: AbortSignal | undefined): void {
+    if (signal?.aborted) {
+      throw this.abortedError(signal);
+    }
+  }
+
+  /** Wait for `work`, or reject as soon as `signal` is aborted. */
+  private async orAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+    if (!signal) {
+      return work;
+    }
+    let onAbort = (): void => {};
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(this.abortedError(signal));
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([work, aborted]);
+    } finally {
+      signal.removeEventListener('abort', onAbort);
     }
   }
 
