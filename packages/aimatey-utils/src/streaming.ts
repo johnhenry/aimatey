@@ -155,19 +155,19 @@ export function accumulatorToMessage(accumulator: StreamAccumulator): IRMessage 
 }
 
 /**
- * The input of a tool call from its arguments as JSON text. No arguments (nothing,
- * blank text or `null`) are `{}`, for a tool that takes none. `undefined` means
- * that the text is not a JSON object, so the call must not run: the arguments
- * were cut short, or the model wrote them wrongly.
+ * The input of a tool call from its arguments: JSON text, or an object, which some
+ * servers send instead. No arguments (nothing, blank text or `null`) are `{}`, for a
+ * tool that takes none. `undefined` means that they are not a JSON object, so the
+ * call must not run: they were cut short, or the model wrote them wrongly.
  */
 export function parseToolArguments(
-  args: string | null | undefined
+  args: string | object | null | undefined
 ): Record<string, unknown> | undefined {
-  if (!args?.trim()) {
+  if (typeof args === 'string' && !args.trim()) {
     return {};
   }
   try {
-    const parsed: unknown = JSON.parse(args);
+    const parsed: unknown = typeof args === 'string' ? JSON.parse(args) : (args ?? null);
     if (parsed === null) {
       return {};
     }

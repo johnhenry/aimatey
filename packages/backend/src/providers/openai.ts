@@ -49,7 +49,7 @@ import {
   buildStreamDoneMessage,
   executeOpenAICompatibleEmbed,
   buildOpenAICompatResponseMessage,
-  type StreamedToolCall,
+  ToolCallAssembler,
   streamErrorDetails,
   readOpenAICompatSSE,
   streamFailureChunk,
@@ -462,8 +462,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
 
-      // Tool calls accumulated by OpenAI tool_calls[].index
-      const toolCallsByIndex = new Map<number, StreamedToolCall>();
+      const toolAssembler = new ToolCallAssembler();
       let doneYielded = false;
 
       const buildDoneChunk = (
@@ -477,7 +476,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           finishReason,
           usage,
           ...(interrupted && { interrupted }),
-          message: buildStreamDoneMessage(contentBuffer, [...toolCallsByIndex.values()]),
+          message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         };
       };
 
@@ -562,42 +561,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             yield contentChunk;
           }
 
-          // Tool call deltas: accumulate by index and re-emit as IR chunks
-          if (choice.delta?.tool_calls) {
-            for (const toolCallDelta of choice.delta.tool_calls) {
-              let toolCall = toolCallsByIndex.get(toolCallDelta.index);
-
-              if (!toolCall) {
-                toolCall = {
-                  id: toolCallDelta.id ?? `call_${toolCallDelta.index}`,
-                  name: toolCallDelta.function?.name ?? '',
-                  args: '',
-                  index: toolCallDelta.index,
-                };
-                toolCallsByIndex.set(toolCallDelta.index, toolCall);
-              } else {
-                // id/name only arrive on the first delta; backfill if late
-                if (toolCallDelta.id) {
-                  toolCall.id = toolCallDelta.id;
-                }
-                if (toolCallDelta.function?.name) {
-                  toolCall.name = toolCallDelta.function.name;
-                }
-              }
-
-              const inputDelta = toolCallDelta.function?.arguments ?? '';
-              toolCall.args += inputDelta;
-
-              yield {
-                type: 'tool_use',
-                sequence: sequence++,
-                id: toolCall.id,
-                name: toolCall.name,
-                inputDelta,
-                index: toolCall.index,
-              };
-            }
-          }
+          // Tool call deltas: accumulate and re-emit as IR chunks
+          yield* toolAssembler.ingest(choice.delta?.tool_calls, () => sequence++);
 
           // Finish reason: record it; the done chunk is yielded at [DONE]
           // (or stream end) so trailing usage data can be included
