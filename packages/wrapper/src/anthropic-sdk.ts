@@ -334,6 +334,10 @@ export class AnthropicClient {
 /**
  * The type of {@link Anthropic}, which can be called with or without `new`. The type of a plain
  * function has no construct signature, so `new Anthropic(...)` would not type check.
+ *
+ * What it returns is an {@link AnthropicClient}. Use that class for `instanceof` and `extends`:
+ * TypeScript accepts `client instanceof Anthropic`, but it is false, and an instance of
+ * `class X extends Anthropic` does not have the methods of `X`.
  */
 export interface AnthropicConstructor {
   (

@@ -355,7 +355,8 @@ const backend = new ReplicateBackendAdapter({
 The adapter creates a prediction and polls it until it has ended. After `maxWaitMs` the
 request fails and the prediction is canceled. A model that is not warm is started first,
 which can take minutes. If it is still starting when the time is up, the error is
-`MODEL_LOADING`.
+`MODEL_LOADING`. That error does not open the circuit breaker of a router. So with a model that
+never starts, each request waits the full `maxWaitMs` before the router tries the next backend.
 
 ### Perplexity
 

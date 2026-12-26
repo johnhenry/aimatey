@@ -307,7 +307,8 @@ reserved and never fire.
 **The backends of a request:**
 
 The two `backend:` events need a bridge whose backend is a [`Router`](/api/router).
-They come for `chat()` and `chatStream()`, whatever the routing and fallback strategy.
+They come for `chat()` and `chatStream()`, whatever the routing and fallback strategy. With a
+`Router` inside a `Router`, only the attempts of the outer one are reported.
 
 ```typescript
 bridge.on('*', (event) => {

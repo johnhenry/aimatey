@@ -392,6 +392,10 @@ export class OpenAIClient {
 /**
  * The type of {@link OpenAI}, which can be called with or without `new`. The type of a plain
  * function has no construct signature, so `new OpenAI(...)` would not type check.
+ *
+ * What it returns is an {@link OpenAIClient}. Use that class for `instanceof` and `extends`:
+ * TypeScript accepts `client instanceof OpenAI`, but it is false, and an instance of
+ * `class X extends OpenAI` does not have the methods of `X`.
  */
 export interface OpenAIConstructor {
   (

@@ -201,10 +201,13 @@ function messageToIR(msg: MistralMessage): IRMessage {
   if (!msg.tool_calls?.length) {
     return { role: msg.role, content: msg.content };
   }
+  // Mistral also takes a list of blocks, which our type does not have.
+  const content = msg.content as string | MessageContent[];
   return {
     role: msg.role,
     content: [
-      ...(msg.content ? [{ type: 'text' as const, text: msg.content }] : []),
+      ...(typeof content === 'string' && content ? [{ type: 'text' as const, text: content }] : []),
+      ...(Array.isArray(content) ? content : []),
       ...msg.tool_calls.map(({ id, function: call }) => ({
         type: 'tool_use' as const,
         id,
