@@ -1,5 +1,45 @@
 # @johnhenry/aimatey-backend
 
+## 0.13.0
+
+### Minor Changes
+
+- f75eaba: `estimateCost()` of the backend adapters takes prices from the model registry and the model catalog (`@johnhenry/aimatey-models`, a new dependency without dependencies of its own). The adapters had price tables of their own, most of them for old models and some wrong, such as `gpt-5.6-terra` on Azure.
+  - More models have an estimate, and `overrideModelPricing()` works for all of these adapters.
+  - The result is `null` when no price is known. Groq, Mistral, NVIDIA, Hugging Face and Cloudflare returned a rough number, or 0, for any model or some models before.
+  - Mistral's estimate now has the output too.
+  - With the `cost-optimized` strategy, the router puts a backend without an estimate after those with one (see the changes of the router). `overrideModelPricing()` sets a price, except for NVIDIA and Hugging Face.
+  - A request without a model is estimated with the default model that the adapter sends. Before, it had no estimate with most of these adapters.
+  - The import of a single adapter, such as `@johnhenry/aimatey-backend/mistral`, grows by up to 15 KB gzipped, because it now has the registry and the catalog; the whole package grows by about 11 KB.
+  - The catalog has `json: false` for Llama 3.1 on Bedrock and for `meta-llama/llama-3.1-70b-instruct` on OpenRouter, which do not have structured outputs.
+
+- 7ae0f80: `estimateCost()` of the OpenAI, Anthropic and DeepSeek adapters has the output too, as the other adapters do (#413). Before, it counted only the input, so the `cost-optimized` router took Claude Opus 5.6 for cheaper than Gemini 3.8 Flash.
+  - The result is higher than before. A limit or a report that is built on it changes.
+  - The result is `null` for a model without a known price. Before, it was a rate of 1.25 (OpenAI, DeepSeek) or 1.00 (Anthropic) per 1M tokens for any name. This is also the case for a server of your own behind the OpenAI adapter; `overrideModelPricing()` sets its price.
+  - An adapter of your own that extends `OpenAIBackendAdapter` for another provider: give it an `estimateCost()`, or set the prices of its models with `overrideModelPricing()`.
+  - Catalog: new field `pricingUnlistedOn` for models whose price the provider no longer lists: `grok-build-0.1` and `mistral-medium-3-5`. Their prices are the last known.
+
+### Patch Changes
+
+- acf081e: `estimateCost()` of the Gemini adapter returns an estimate at the listed price of the model, not `null` (#411). So the `cost-optimized` router can compare Gemini with other backends.
+- a820d69: Gemini: an error in a stream that comes as plain JSON is also found when `error` is not the first key of the object, and when the object is an element of an array with more elements. Before, its message was lost, and the stream ended in a retryable `STREAM_INTERRUPTED`.
+- 91e1952: The router no longer counts a request without a cost estimate as free (`trackCost: true`).
+  - `cost-optimized` chooses among the backends with a known cost first. A backend that has answered requests, but none with a known cost, comes after them. Before, it counted as 0 and got all requests. A backend without requests is still tried first.
+  - `totalCost` and `averageCost` of the backend statistics are `undefined`, not 0, when no answered request had a known cost. `averageCost` is the average of the successful requests with a known cost. Before, failed requests and requests without an estimate counted as 0.
+  - The metric `ai_matey_backend_cost_usd_total` has no sample for a backend when its cost is unknown or not tracked. Before, it was 0.
+  - `estimateCost()` of the Ollama adapter returns 0, not `null`, so a local Ollama still comes first.
+
+- Updated dependencies [5beef75]
+- Updated dependencies [f75eaba]
+- Updated dependencies [a47740e]
+- Updated dependencies [990ada6]
+- Updated dependencies [62710fd]
+- Updated dependencies [7ae0f80]
+- Updated dependencies [91e1952]
+  - @johnhenry/aimatey-models@0.5.0
+  - @johnhenry/aimatey-utils@0.9.0
+  - @johnhenry/aimatey-types@0.13.1
+
 ## 0.12.0
 
 ### Minor Changes
