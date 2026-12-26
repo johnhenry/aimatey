@@ -18,7 +18,6 @@ import {
   GitHubModelsBackendAdapter,
   OllamaBackendAdapter,
   OpenAIBackendAdapter,
-  ReplicateBackendAdapter,
   XAIBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { Bridge } from '@johnhenry/aimatey-core';
@@ -61,7 +60,6 @@ const adapters: Array<[string, () => BackendAdapter, string]> = [
     () => new OllamaBackendAdapter({}),
     `${JSON.stringify({ message: { role: 'assistant', content: 'Hi' }, done: false })}\n`,
   ],
-  ['Replicate', () => new ReplicateBackendAdapter(config), 'Hi'],
 ];
 
 /** Every adapter of the package that streams. */

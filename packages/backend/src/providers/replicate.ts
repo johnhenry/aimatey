@@ -17,10 +17,9 @@ import type {
   IRChatResponse,
   IRChatStream,
   IRMessage,
-  IRStreamChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -71,13 +70,37 @@ export interface ReplicateRequest {
 // Replicate Backend Adapter
 // ============================================================================
 
+/** The states in which a prediction does not change any more. */
+const ENDED = new Set<ReplicatePrediction['status']>([
+  'succeeded',
+  'failed',
+  'canceled',
+  'aborted',
+]);
+
+/** Wait, but not longer than until the abort. */
+function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal!.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /**
  * Backend adapter for Replicate Predictions API.
  *
  * Features:
  * - Async prediction workflow
  * - Per-model API variations
- * - Limited streaming support
+ * - Streaming gives the whole output as one chunk, once the prediction has ended
  * - Text-only (vision varies by model)
  * - No function calling
  * - Variable pricing per model
@@ -103,7 +126,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       version: '1.0.0',
       provider: 'Replicate',
       capabilities: {
-        streaming: true, // Limited streaming support
+        streaming: true, // The output comes as one chunk
         multiModal: false, // Varies by model
         tools: false, // No function calling
         structuredOutput: 'fallback',
@@ -244,71 +267,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     try {
-      const replicateRequest = this.fromIR(request);
-
       const startTime = Date.now();
-
-      // Create prediction
-      const createResponse = await safeFetch(`${this.baseURL}/predictions`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(replicateRequest),
-        signal,
-      });
-
-      if (!createResponse.ok) {
-        throw await httpError(createResponse, { backend: this.metadata.name });
-      }
-
-      let prediction = (await createResponse.json()) as ReplicatePrediction;
-
-      // Poll for completion
-      let attempts = 0;
-      while (
-        prediction.status !== 'succeeded' &&
-        prediction.status !== 'failed' &&
-        prediction.status !== 'canceled' &&
-        prediction.status !== 'aborted' &&
-        attempts < this.maxPollAttempts
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, this.pollInterval));
-
-        const pollResponse = await safeFetch(prediction.urls!.get, {
-          baseURL: this.baseURL,
-          method: 'GET',
-          headers: this.getHeaders(),
-          signal,
-        });
-
-        if (!pollResponse.ok) {
-          throw await httpError(pollResponse, { backend: this.metadata.name });
-        }
-
-        prediction = (await pollResponse.json()) as ReplicatePrediction;
-        attempts++;
-      }
-
-      if (prediction.status === 'failed') {
-        throw new ProviderError({
-          code: ErrorCode.PROVIDER_ERROR,
-          message: `Replicate prediction failed: ${redactorOf(prediction).text(
-            String(prediction.error || 'Unknown error')
-          )}`,
-          isRetryable: false,
-          provenance: { backend: this.metadata.name },
-        });
-      }
-
-      if (attempts >= this.maxPollAttempts) {
-        throw new ProviderError({
-          code: ErrorCode.PROVIDER_ERROR,
-          message: 'Replicate prediction timed out',
-          isRetryable: true,
-          provenance: { backend: this.metadata.name },
-        });
-      }
-
+      const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
       return this.toIR(prediction, request, Date.now() - startTime);
     } catch (error) {
       if (error instanceof AdapterError) {
@@ -327,100 +287,64 @@ export class ReplicateBackendAdapter implements BackendAdapter<
 
   /**
    * Execute streaming request.
-   * Replicate streaming is limited and varies by model.
+   *
+   * Waits for the prediction like {@link execute}, and yields its output as one chunk.
+   * A failed or canceled prediction ends the stream with an error.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+
+    // Before the prediction exists: a consumer that stops here has nothing to pay for.
+    yield {
+      type: 'start',
+      sequence: sequence++,
+      metadata: {
+        ...request.metadata,
+        warnings: request.responseFormat
+          ? [
+              ...(request.metadata.warnings ?? []),
+              buildResponseFormatFallbackWarning(this.metadata.name),
+            ]
+          : request.metadata.warnings,
+        provenance: {
+          ...request.metadata.provenance,
+          backend: this.metadata.name,
+          locality: 'external',
+        },
+      },
+    };
+
     const link = linkRequest(signal);
     try {
-      const replicateRequest = this.fromIR(request);
-      replicateRequest.stream = true;
-
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await safeFetch(`${this.baseURL}/predictions`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: {
-          ...this.getHeaders(),
-          Prefer: 'wait', // Request streaming
-        },
-        body: JSON.stringify(replicateRequest),
-        signal: link.signal,
-      });
-
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-
-      if (!response.body) {
-        throw new StreamError({
-          code: ErrorCode.STREAM_ERROR,
-          message: 'No response body',
+      const prediction = await this.predict(
+        { ...this.fromIR(request), stream: false },
+        link.signal
+      );
+      if (prediction.status !== 'succeeded') {
+        throw new ProviderError({
+          code: ErrorCode.PROVIDER_ERROR,
+          message: `Replicate prediction was ${redactorOf(prediction).text(prediction.status)}`,
+          isRetryable: false,
           provenance: { backend: this.metadata.name },
         });
       }
-      let contentBuffer = '';
 
-      yield {
-        type: 'start',
-        sequence: sequence++,
-        metadata: {
-          ...request.metadata,
-          provenance: {
-            ...request.metadata.provenance,
-            backend: this.metadata.name,
-            locality: 'external',
-          },
-        },
-      };
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-
-          // Replicate streams raw output text
-          if (buffer) {
-            const delta = buffer;
-            buffer = '';
-            contentBuffer += delta;
-
-            const contentChunk: IRStreamChunk = {
-              type: 'content',
-              sequence: sequence++,
-              delta: delta,
-              role: 'assistant',
-            };
-
-            if (includeBoth) {
-              (contentChunk as any).accumulated = contentBuffer;
-            }
-
-            yield contentChunk;
-          }
-        }
-
-        // Stream ended
+      const { message, finishReason } = this.toIR(prediction, request, 0);
+      const text = message.content as string;
+      if (text) {
         yield {
-          type: 'done',
+          type: 'content',
           sequence: sequence++,
-          finishReason: 'stop',
-          message: { role: 'assistant', content: contentBuffer },
+          delta: text,
+          role: 'assistant',
+          ...(includeBoth && { accumulated: text }),
         };
-      } finally {
-        reader.releaseLock();
       }
+      yield { type: 'done', sequence: sequence++, finishReason, message };
     } catch (error) {
       yield {
         type: 'error',
@@ -434,6 +358,77 @@ export class ReplicateBackendAdapter implements BackendAdapter<
     } finally {
       link.close();
     }
+  }
+
+  /**
+   * Create a prediction and wait until it has ended.
+   *
+   * When waiting stops earlier (an abort, a failed poll, or too many of them), the
+   * prediction is canceled: Replicate would go on with it, and charge for it.
+   *
+   * @throws when it failed. One that was canceled is returned.
+   */
+  private async predict(
+    body: ReplicateRequest,
+    signal: AbortSignal | undefined
+  ): Promise<ReplicatePrediction> {
+    const send = async (
+      url: string,
+      init: { method: string; body?: string }
+    ): Promise<ReplicatePrediction> => {
+      const response = await safeFetch(url, {
+        baseURL: this.baseURL,
+        headers: this.getHeaders(),
+        signal,
+        ...init,
+      });
+      if (!response.ok) {
+        throw await httpError(response, { backend: this.metadata.name });
+      }
+      return (await response.json()) as ReplicatePrediction;
+    };
+
+    let prediction = await send(`${this.baseURL}/predictions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    const url = `${this.baseURL}/predictions/${encodeURIComponent(prediction.id)}`;
+
+    try {
+      for (let attempts = 0; !ENDED.has(prediction.status); attempts++) {
+        if (attempts >= this.maxPollAttempts) {
+          throw new ProviderError({
+            code: ErrorCode.PROVIDER_ERROR,
+            message: 'Replicate prediction timed out',
+            isRetryable: true,
+            provenance: { backend: this.metadata.name },
+          });
+        }
+        await pause(this.pollInterval, signal);
+        prediction = await send(prediction.urls?.get ?? url, { method: 'GET' });
+      }
+    } catch (error) {
+      // Not awaited: the caller should not wait for it.
+      void safeFetch(`${url}/cancel`, {
+        baseURL: this.baseURL,
+        method: 'POST',
+        headers: this.getHeaders(),
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => {});
+      throw error;
+    }
+
+    if (prediction.status === 'failed') {
+      throw new ProviderError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message: `Replicate prediction failed: ${redactorOf(prediction).text(
+          String(prediction.error || 'Unknown error')
+        )}`,
+        isRetryable: false,
+        provenance: { backend: this.metadata.name },
+      });
+    }
+    return prediction;
   }
 
   /**
