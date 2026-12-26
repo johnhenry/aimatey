@@ -396,6 +396,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
@@ -559,6 +561,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       ...toolCallsByBlockIndex.values(),
                     ]);
 
+                    doneAt = sequence;
                     yield {
                       type: 'done',
                       sequence: sequence++,
@@ -575,6 +578,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
                   case 'error': {
                     // Error event
+                    if (doneAt === sequence - 1) {
+                      break;
+                    }
                     const { type, message } = redactorOf(response).value(event.error);
                     yield {
                       type: 'error',
@@ -596,6 +602,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
               }
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();

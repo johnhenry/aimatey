@@ -324,6 +324,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
       const signatures = new Map<number, string>();
@@ -427,6 +429,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                         ],
                       };
                 const mapped = this.mapFinishReason(candidate.finishReason);
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
@@ -450,6 +453,11 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
               );
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();

@@ -390,6 +390,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
@@ -434,6 +436,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
               }
 
               if (chunk.choices[0]?.finish_reason) {
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
@@ -450,6 +453,11 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
               );
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
