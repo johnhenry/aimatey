@@ -278,11 +278,8 @@ describe('credentials in transport errors', () => {
           const config = { apiKey: SECRET, headers: { 'X-Custom-Auth': SECRET } };
           const adapter = make(Adapter, config);
           expect(await outcome(() => adapter.execute(request)), name).not.toContain(SECRET);
-          // Replicate streams plain text: whatever comes is the model's output.
-          if (name !== 'ReplicateBackendAdapter' || !answer().ok) {
-            const stream = await outcome(() => collect(adapter.executeStream(request)));
-            expect(stream, name).not.toContain(SECRET);
-          }
+          const stream = await outcome(() => collect(adapter.executeStream(request)));
+          expect(stream, name).not.toContain(SECRET);
         }
       } finally {
         warn.mockRestore();
