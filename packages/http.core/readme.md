@@ -99,6 +99,15 @@ A custom `GenericResponse` receives the framing as `stream(generator, { framing 
 and can build the wire text with `createStreamFramer(framing)` (`contentType`,
 `frame(chunk)`, `end()`).
 
+### Client disconnects
+
+When the client disconnects, the handler stops the provider request, with or
+without streaming, also while the provider is silent. It takes this from
+`signal`, an optional `AbortSignal` on `GenericResponse`. A custom response
+without it is still served, but a disconnect is then noticed only when the next
+chunk is written. For a Node.js `ServerResponse`, `createDisconnectSignal(res)`
+makes the signal.
+
 ### Utilities
 
 Request parsing (`parseRequest`, `extractBearerToken`, `getClientIP`), response

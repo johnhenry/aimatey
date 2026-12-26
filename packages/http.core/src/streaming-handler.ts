@@ -31,7 +31,7 @@ export async function handleStreamingRequest(
 
   try {
     // Get streaming response from bridge
-    const stream = bridge.chatStream(request);
+    const stream = bridge.chatStream(request, { signal: createDisconnectSignal(res) });
 
     // Stream chunks to client
     for await (const chunk of stream) {
@@ -112,6 +112,29 @@ export function onClientDisconnect(res: ServerResponse, callback: () => void): v
   res.on('close', callback);
   res.on('finish', callback);
   res.on('error', callback);
+}
+
+/**
+ * A signal that is aborted when the client disconnects before the response has
+ * ended. Unlike {@link createAbortController}, it stays quiet after a response
+ * that was sent completely. Undefined for a response without events (a mock).
+ */
+export function createDisconnectSignal(res: ServerResponse): AbortSignal | undefined {
+  if (typeof res.once !== 'function') {
+    return undefined;
+  }
+  const controller = new AbortController();
+  const abort = (): void => {
+    if (!res.writableEnded) {
+      controller.abort(new DOMException('The client disconnected', 'AbortError'));
+    }
+  };
+  if (res.closed) {
+    abort();
+  } else {
+    res.once('close', abort);
+  }
+  return controller.signal;
 }
 
 /**

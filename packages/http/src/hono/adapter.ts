@@ -97,7 +97,14 @@ export class HonoResponseAdapter implements GenericResponse {
   private _headers: Map<string, string> = new Map();
   private _sent: boolean = false;
 
-  constructor(private c: Context) {}
+  /** Aborted when the server cancels the streamed body, because the client is gone. */
+  private readonly cancelled = new AbortController();
+  readonly signal: AbortSignal;
+
+  constructor(private c: Context) {
+    const request: AbortSignal | undefined = c.req?.raw?.signal;
+    this.signal = AbortSignal.any([this.cancelled.signal, ...(request ? [request] : [])]);
+  }
 
   status(code: number): void {
     if (!this._sent) {
@@ -160,13 +167,22 @@ export class HonoResponseAdapter implements GenericResponse {
 
     const framer = createStreamFramer(options?.framing);
     const encoder = new TextEncoder();
+    const { cancelled, signal } = this;
 
     // Create the stream (SSE, JSON array or NDJSON, per the framing)
     const stream = new ReadableStream({
       async start(controller) {
         try {
           for await (const chunk of generator) {
+            if (signal.aborted) {
+              break;
+            }
             controller.enqueue(encoder.encode(framer.frame(chunk)));
+          }
+
+          if (signal.aborted) {
+            controller.error(signal.reason);
+            return;
           }
 
           // End the stream (`data: [DONE]` for OpenAI-style SSE)
@@ -177,9 +193,15 @@ export class HonoResponseAdapter implements GenericResponse {
 
           controller.close();
         } catch (error) {
-          console.error('Streaming error:', error);
+          // After a disconnect it is only the abort.
+          if (!signal.aborted) {
+            console.error('Streaming error:', error);
+          }
           controller.error(error);
         }
+      },
+      cancel() {
+        cancelled.abort(new DOMException('The client disconnected', 'AbortError'));
       },
     });
 

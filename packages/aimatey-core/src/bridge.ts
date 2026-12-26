@@ -352,7 +352,8 @@ export class Bridge<
         // `instanceof` quietly false, and silently losing retries to a
         // packaging artifact is the failure this whole issue is about.
         const isRetryable = (error as { isRetryable?: unknown } | undefined)?.isRetryable === true;
-        if (!isRetryable || attempt >= maxAttempts) {
+        // Nobody waits for the answer of an aborted request.
+        if (!isRetryable || attempt >= maxAttempts || options?.signal?.aborted) {
           break;
         }
 
