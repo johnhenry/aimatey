@@ -1,5 +1,13 @@
 # @johnhenry/aimatey-utils
 
+## 0.8.1
+
+### Patch Changes
+
+- 2d5e955: The packages no longer need `AbortSignal.any()`, which the Edge runtime of Next.js does not have when it runs locally (#388). There, since backend 0.11.0, a stream with a signal ended in an error chunk.
+
+  New in `aimatey-utils`: `linkSignals(...signals)` combines signals into one, keeps the reason, and has `release()`, which removes its listeners from them when the work has ended.
+
 ## 0.8.0
 
 ### Minor Changes

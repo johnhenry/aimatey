@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-http",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "HTTP framework adapters for Aimatey - Universal AI Adapter System",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -108,8 +108,8 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.13.0",
-    "@johnhenry/aimatey-core": "^0.10.0",
-    "@johnhenry/aimatey-utils": "^0.8.0",
+    "@johnhenry/aimatey-core": "^0.10.1",
+    "@johnhenry/aimatey-utils": "^0.8.1",
     "@johnhenry/aimatey-http-core": "^0.6.0"
   },
   "peerDependencies": {
