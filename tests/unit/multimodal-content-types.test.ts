@@ -226,13 +226,7 @@ describe('IR Multimodal Content Types', () => {
         { type: 'video', source: { type: 'url', url: 'https://example.com/video.mp4' } },
       ];
       expect(contents).toHaveLength(5);
-      expect(contents.map((c) => c.type)).toEqual([
-        'text',
-        'image',
-        'audio',
-        'document',
-        'video',
-      ]);
+      expect(contents.map((c) => c.type)).toEqual(['text', 'image', 'audio', 'document', 'video']);
     });
 
     it('should work in an IRMessage', () => {
@@ -489,7 +483,7 @@ describe('Frontend Adapter Multimodal Serialization', () => {
       expect(result.content[1].type).toBe('document');
       if (result.content[1].type === 'document' && result.content[1].source.type === 'base64') {
         expect(result.content[1].source.media_type).toBe('application/pdf');
-        expect(result.content[1].filename).toBe('result.pdf');
+        expect(result.content[1].title).toBe('result.pdf');
       }
     });
 
@@ -840,7 +834,7 @@ describe('Backend Adapter Multimodal Deserialization', () => {
         if (content[1].type === 'document' && content[1].source.type === 'base64') {
           expect(content[1].source.media_type).toBe('application/pdf');
           expect(content[1].source.data).toBe('JVBERi0=');
-          expect(content[1].filename).toBe('report.pdf');
+          expect(content[1].title).toBe('report.pdf');
         }
       }
     });
@@ -1114,9 +1108,7 @@ describe('Multimodal Edge Cases', () => {
       messages: [
         {
           role: 'user',
-          content: [
-            { type: 'input_audio', input_audio: { data: 'SGVsbG8=', format: 'wav' } },
-          ],
+          content: [{ type: 'input_audio', input_audio: { data: 'SGVsbG8=', format: 'wav' } }],
         },
       ],
     });
@@ -1176,7 +1168,7 @@ describe('Multimodal Edge Cases', () => {
     const docBlock = anthropicResp.content[0];
     expect(docBlock.type).toBe('document');
     if (docBlock.type === 'document') {
-      expect(docBlock.filename).toBe('test.pdf');
+      expect(docBlock.title).toBe('test.pdf');
       if (docBlock.source.type === 'base64') {
         expect(docBlock.source.media_type).toBe('application/pdf');
         expect(docBlock.source.data).toBe('JVBERi0xLjQ=');

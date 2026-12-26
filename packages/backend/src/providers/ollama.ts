@@ -29,6 +29,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
+  contentToNote,
   normalizeSystemMessages,
   createWarning,
   parseToolArguments,
@@ -38,6 +39,7 @@ import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
 import {
   buildStaticResult,
+  withMediaWarning,
   applyModelFilter,
   type StreamedToolCall,
   buildStreamDoneMessage,
@@ -317,6 +319,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {});
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -361,6 +364,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
     const link = linkRequest(signal);
     let model: string | undefined;
@@ -752,7 +756,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       }
 
       const textOf = (blocks: readonly MessageContent[]): string =>
-        blocks.map((c) => (c.type === 'text' ? c.text : JSON.stringify(c))).join('');
+        blocks.map((c) => (c.type === 'text' ? c.text : contentToNote(c))).join('');
 
       const toolUses = msg.content.filter((c) => c.type === 'tool_use');
       const toolResults = msg.content.filter((c) => c.type === 'tool_result');

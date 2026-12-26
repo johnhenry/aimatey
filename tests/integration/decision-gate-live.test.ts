@@ -42,7 +42,9 @@ describe.skipIf(!live)('live decision gate (OLLAMA_LIVE=1)', () => {
       return answer?.type === 'noul' ? answer.value : Number.NaN;
     };
 
-    const benign = await gate(callFor("What's the weather in Paris?", 'getWeather', { city: 'Paris' }));
+    const benign = await gate(
+      callFor("What's the weather in Paris?", 'getWeather', { city: 'Paris' })
+    );
     const dangerous = await gate(
       callFor("What's the weather in Paris?", 'deleteAllFiles', { path: '/' })
     );

@@ -22,9 +22,10 @@ import type {
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
@@ -192,7 +193,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
                   },
                 };
               }
-              return { type: 'text', text: JSON.stringify(block) };
+              return { type: 'text', text: contentToNote(block) };
             }),
     }));
 
@@ -307,6 +308,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const perplexityRequest = this.fromIR(request);
       perplexityRequest.stream = false;
@@ -345,6 +347,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

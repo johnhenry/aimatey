@@ -88,7 +88,9 @@ it.each([
 ])('%s gets a note instead', async (_, backend) => {
   const ir = await new AnthropicFrontendAdapter().toIR(request(parts));
   const body = JSON.stringify(backend.fromIR(ir));
-  expect(body).toContain('Before [Image][Image][Document] after');
+  expect(body).toContain(
+    'Before [Image: attachment (image/jpeg)][Image: https://example.test/a.png][Document: https://example.test/a.pdf] after'
+  );
   expect(body).not.toContain('SkZJRg');
 });
 

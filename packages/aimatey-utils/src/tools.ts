@@ -17,6 +17,7 @@ import type {
   ToolResultContent,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
+import { contentToNote } from './content-sources.js';
 
 // ============================================================================
 // Extraction
@@ -82,18 +83,7 @@ export function toolResultText(content: ToolResultContent['content']): string {
   if (typeof content === 'string') {
     return content;
   }
-  return content
-    .map((part) => {
-      switch (part.type) {
-        case 'text':
-          return part.text;
-        case 'image':
-          return '[Image]';
-        case 'document':
-          return part.filename ? `[Document: ${part.filename}]` : '[Document]';
-      }
-    })
-    .join('');
+  return content.map(contentToNote).join('');
 }
 
 // ============================================================================

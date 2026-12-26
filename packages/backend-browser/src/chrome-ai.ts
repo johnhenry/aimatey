@@ -28,6 +28,8 @@ import {
   extractSystemMessages,
   combineSystemMessages,
   createWarning,
+  contentToNote,
+  isMediaContent,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -118,14 +120,13 @@ function getLanguageModel(config: ChromeAIConfig): LanguageModelAPI | undefined 
     : undefined;
 }
 
-/** Extract plain text from an IR message (text blocks only). */
+/** Extract plain text from an IR message (text, and a note for images and the like). */
 function extractText(message: IRMessage): string {
   if (typeof message.content === 'string') {
     return message.content;
   }
   return message.content
-    .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
-    .map((block) => block.text)
+    .map((block) => (block.type === 'text' || isMediaContent(block) ? contentToNote(block) : ''))
     .join('');
 }
 

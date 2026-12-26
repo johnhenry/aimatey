@@ -48,6 +48,8 @@ export type MessageTrust = 'user' | 'tool' | 'third-party';
 export interface TextContent {
   readonly type: 'text';
   readonly text: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -225,6 +227,8 @@ export interface DocumentContent {
     | BlobRefSource;
   /** Optional filename for display and download purposes. */
   readonly filename?: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**

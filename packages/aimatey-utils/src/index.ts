@@ -65,6 +65,9 @@ export * from './json.js';
 // Media source helpers (blob references)
 export * from './content-sources.js';
 
+// Content of the Anthropic API without a type in the IR
+export * from './anthropic-content.js';
+
 // Which web pages may use a server
 export * from './request-origin.js';
 

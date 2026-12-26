@@ -25,12 +25,14 @@ import type {
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
+  contentToNote,
   normalizeSystemMessages,
   parseToolArguments,
   toolResultText,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildOpenAICompatResponseMessage,
   buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
@@ -636,7 +638,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   },
                 };
               }
-              return { text: JSON.stringify(block) };
+              return { text: contentToNote(block) };
             });
 
       // A blank text beside a call is refused too.
@@ -785,6 +787,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -827,6 +830,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {
