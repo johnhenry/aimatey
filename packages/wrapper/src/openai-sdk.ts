@@ -21,6 +21,7 @@ import {
   isOpenAIStreamError,
   type OpenAIRequest,
   type OpenAIMessage,
+  type OpenAIRequestMessage,
 } from '@johnhenry/aimatey-frontend';
 import { supportsChat, supportsChatStream } from '@johnhenry/aimatey-utils';
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -36,6 +37,7 @@ export type {
   OpenAIStreamError,
   OpenAIStreamEvent,
   OpenAIMessage,
+  OpenAIRequestMessage,
 } from '@johnhenry/aimatey-frontend';
 
 // ============================================================================
@@ -47,7 +49,7 @@ export type {
  */
 export interface OpenAIChatCompletionParams {
   model: string;
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[];
   temperature?: number;
   max_tokens?: number;
   top_p?: number;
