@@ -27,6 +27,7 @@ import {
   buildResponseFormatFallbackWarning,
   buildToolsUnsupportedWarning,
   streamErrorDetails,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import type {
   IRChatRequest,
@@ -34,7 +35,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
@@ -246,12 +246,6 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       content,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -261,7 +255,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -440,15 +434,10 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
               }
 
               if (chunk.choices[0]?.finish_reason) {
-                const finishReasonMap: Record<string, FinishReason> = {
-                  stop: 'stop',
-                  length: 'length',
-                };
-
                 yield {
                   type: 'done',
                   sequence: sequence++,
-                  finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
+                  finishReason: mapOpenAICompatFinishReason(chunk.choices[0].finish_reason),
                   message: { role: 'assistant', content: contentBuffer },
                 };
               }

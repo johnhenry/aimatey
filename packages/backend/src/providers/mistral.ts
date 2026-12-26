@@ -19,7 +19,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -52,6 +51,7 @@ import {
   readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -297,7 +297,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: this.mapFinishReason(finishReason),
+            finishReason: mapOpenAICompatFinishReason(finishReason),
             message,
             ...(event.usage && { usage: event.usage }),
             ...(event.interrupted && { interrupted: event.interrupted }),
@@ -500,7 +500,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
     return {
       message,
-      finishReason: this.mapFinishReason(choice.finish_reason || 'stop'),
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         promptTokens: response.usage.prompt_tokens,
         completionTokens: response.usage.completion_tokens,
@@ -527,19 +527,5 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private mapFinishReason(reason: string): FinishReason {
-    switch (reason) {
-      case 'stop':
-        return 'stop';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'length':
-      case 'model_length':
-        return 'length';
-      default:
-        return 'stop';
-    }
   }
 }

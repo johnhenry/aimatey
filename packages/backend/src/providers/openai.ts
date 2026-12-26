@@ -54,6 +54,7 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
 
@@ -566,7 +567,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           // Finish reason: record it; the done chunk is yielded at [DONE]
           // (or stream end) so trailing usage data can be included
           if (choice.finish_reason && !finishReasonReceived) {
-            finishReasonReceived = this.mapFinishReason(choice.finish_reason);
+            finishReasonReceived = mapOpenAICompatFinishReason(choice.finish_reason);
           }
         } catch (processError) {
           // Chunk was valid JSON but unusable; keep streaming
@@ -863,7 +864,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       });
 
       // Map finish reason
-      const finishReason = this.mapFinishReason(choice.finish_reason || 'stop');
+      const finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
 
       // Build IR response
       const irResponse: IRChatResponse = {
@@ -1085,24 +1086,6 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         return '';
       })
       .join('');
-  }
-
-  /**
-   * Map OpenAI finish reason to IR finish reason.
-   */
-  private mapFinishReason(finishReason: string | null): FinishReason {
-    switch (finishReason) {
-      case 'stop':
-        return 'stop';
-      case 'length':
-        return 'length';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'content_filter':
-        return 'content_filter';
-      default:
-        return 'stop';
-    }
   }
 
   /**

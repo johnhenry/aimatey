@@ -302,11 +302,12 @@ describe.each<[string, () => BackendAdapter]>([
 describe.each(openAIStyle)('%s, a call that a content filter cut', (_, create, format) => {
   it('is left out, without an error', async () => {
     const chunks = await stream(create(), format.stream(['{"amount":'], 'content_filter') + DONE);
-    expect(terminal(chunks)).toMatchObject({ type: 'done', message: { content: 'Hi' } });
+    const cut = { finishReason: 'content_filter', message: { content: 'Hi' } };
+    expect(terminal(chunks)).toMatchObject({ type: 'done', ...cut });
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       Response.json(format.json('{"amount":', 'content_filter'))
     );
-    expect((await create().execute(request)).message.content).toBe('Hi');
+    expect(await create().execute(request)).toMatchObject(cut);
   });
 });
 

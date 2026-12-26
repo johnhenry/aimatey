@@ -18,7 +18,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
@@ -39,6 +38,7 @@ import {
   readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -224,12 +224,6 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
       { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -238,7 +232,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -394,17 +388,11 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
         }
 
         if (choice?.finish_reason && !doneYielded) {
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-          };
-
           doneYielded = true;
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
             ...(event.usage && { usage: event.usage }),
             ...(event.interrupted && { interrupted: event.interrupted }),
