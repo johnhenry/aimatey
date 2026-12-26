@@ -234,10 +234,6 @@ export class HonoResponseAdapter implements GenericResponse {
     // A new response has those of `c.res` and of `c.header()`. Up to Hono 4.0, `c.res`
     // does not have those of `c.header()`.
     const headers = new Headers(this.c.newResponse(null).headers);
-    // These are about the body of an earlier response, which is not sent.
-    for (const name of ['content-type', 'content-length', 'content-encoding']) {
-      headers.delete(name);
-    }
     for (const [name, value] of own) {
       headers.set(name, value);
     }
