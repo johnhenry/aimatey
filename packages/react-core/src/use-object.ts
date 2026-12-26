@@ -7,6 +7,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
+import { readEvents, textOf } from './stream-events.js';
 import type { UseObjectOptions, UseObjectReturn } from './types.js';
 
 /**
@@ -116,64 +117,42 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
         }
 
         // Handle streaming response
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
         let jsonBuffer = '';
+        const showPartial = (json: string): void => {
+          const partial = parsePartialJson(json);
+          if (partial) {
+            setObject(partial);
+          }
+        };
 
-        // Read stream
-        while (true) {
-          const { done, value } = await reader.read();
-
-          if (done) {
-            break;
+        // Read stream. Once it has used a format of its own server, only that is read.
+        let isOwn = false;
+        for await (const event of readEvents(response.body)) {
+          if (typeof event !== 'string') {
+            if (event.object && typeof event.object === 'object') {
+              // Direct object update
+              isOwn = true;
+              setObject(event.object);
+              continue;
+            }
+            if (event.partial && typeof event.partial === 'string') {
+              // Partial JSON string
+              isOwn = true;
+              jsonBuffer = event.partial;
+              showPartial(jsonBuffer);
+              continue;
+            }
           }
 
-          const chunk = decoder.decode(value, { stream: true });
-
-          // Parse SSE data format
-          const lines = chunk.split('\n');
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6);
-              if (data === '[DONE]') {
-                break;
-              }
-              try {
-                const parsed = JSON.parse(data);
-                if (parsed.object) {
-                  // Direct object update
-                  setObject(parsed.object as Partial<T>);
-                } else if (parsed.partial) {
-                  // Partial JSON string
-                  jsonBuffer = parsed.partial;
-                  try {
-                    const partialObject = JSON.parse(jsonBuffer);
-                    setObject(partialObject as Partial<T>);
-                  } catch {
-                    // Incomplete JSON, try to parse what we can
-                    const repaired = tryRepairJson(jsonBuffer);
-                    if (repaired) {
-                      setObject(repaired);
-                    }
-                  }
-                } else if (parsed.delta) {
-                  // Delta update - append to buffer
-                  jsonBuffer += parsed.delta;
-                  try {
-                    const partialObject = JSON.parse(jsonBuffer);
-                    setObject(partialObject as Partial<T>);
-                  } catch {
-                    // Incomplete JSON
-                    const repaired = tryRepairJson(jsonBuffer);
-                    if (repaired) {
-                      setObject(repaired);
-                    }
-                  }
-                }
-              } catch {
-                // Ignore parse errors
-              }
-            }
+          // Text of the JSON - append to buffer
+          const own: unknown = typeof event === 'string' ? undefined : event.delta;
+          const hasOwn = typeof own === 'string';
+          // The Generic frontend has a `delta` too, and its other events have no text.
+          isOwn ||= hasOwn;
+          const text = hasOwn ? own : isOwn ? '' : textOf(event);
+          if (text) {
+            jsonBuffer += text;
+            showPartial(jsonBuffer);
           }
         }
 
@@ -216,6 +195,15 @@ export function useObject<T>(options: UseObjectOptions<T> = {}): UseObjectReturn
     isLoading,
     error,
   };
+}
+
+/** The value of JSON that can be incomplete, if there is one. */
+function parsePartialJson(json: string): unknown {
+  try {
+    return JSON.parse(json);
+  } catch {
+    return tryRepairJson(json);
+  }
 }
 
 /**

@@ -154,6 +154,22 @@ export function createDisconnectSignal(res: ServerResponse): AbortSignal | undef
 }
 
 /**
+ * Break off a response whose stream failed. `res.end()` would tell the client that the
+ * answer is complete; this closes the connection (HTTP/2: the stream) without an end, so
+ * that reading the body fails. What was written before is still sent.
+ */
+export async function breakResponse(res: ServerResponse): Promise<void> {
+  // Node.js sends what was written in the same turn only after it.
+  await new Promise((resolve) => setImmediate(resolve));
+  const { stream } = res as { stream?: { close?: (code: number) => void } };
+  if (stream?.close) {
+    stream.close(2); // INTERNAL_ERROR; `destroy()` sends NO_ERROR
+  } else {
+    res.destroy();
+  }
+}
+
+/**
  * Check if response supports streaming
  */
 export function supportsStreaming(res: ServerResponse): boolean {

@@ -6,6 +6,8 @@
  * @module
  */
 
+import { readLines } from '@johnhenry/aimatey-utils';
+
 /**
  * Options for creating a text stream.
  */
@@ -91,7 +93,7 @@ export async function createTextStream(
  * This async generator reads a streaming response body conforming to the
  * Server-Sent Events specification and yields parsed event objects. It handles
  * SSE event delimiters (double newlines), parses event fields (event, data, id,
- * retry), and buffers incomplete events. Supports cancellation via abort signal.
+ * retry), and buffers incomplete events. A `\r` alone is not a line break here. Supports cancellation via abort signal.
  *
  * @param response - Fetch Response object with SSE formatted body
  * @param options - Configuration including optional abort signal
@@ -121,47 +123,37 @@ export async function* parseSSEStream(
     throw new Error('Response body is null');
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
+  /** The lines of an event whose end has not arrived. */
+  let lines: string[] = [];
+  const take = (): SSEEvent | null => {
+    const event = parseSSEEvent(lines);
+    lines = [];
+    return event;
+  };
 
-  try {
-    while (true) {
-      if (signal?.aborted) {
-        break;
-      }
+  if (signal?.aborted) {
+    void response.body.cancel().catch(() => {});
+    return;
+  }
 
-      const { done, value } = await reader.read();
-
-      if (done) {
-        break;
-      }
-
-      buffer += decoder.decode(value, { stream: true });
-
-      // Split by double newlines (SSE event delimiter)
-      const events = buffer.split('\n\n');
-      buffer = events.pop() || '';
-
-      for (const eventText of events) {
-        const event = parseSSEEvent(eventText);
-        if (event) {
-          yield event;
-        }
-      }
+  for await (const line of readLines(response.body)) {
+    if (signal?.aborted) {
+      return;
     }
-
-    // Process any remaining buffer
-    if (buffer.trim()) {
-      const event = parseSSEEvent(buffer);
-      if (event) {
-        yield event;
-      }
+    if (line) {
+      lines.push(line);
+      continue;
     }
-  } finally {
-    // Stops the source when the consumer stops early; no effect after the end.
-    void reader.cancel().catch(() => {});
-    reader.releaseLock();
+    // A blank line ends an event.
+    const event = take();
+    if (event) {
+      yield event;
+    }
+  }
+
+  const last = take();
+  if (last) {
+    yield last;
   }
 }
 
@@ -180,23 +172,22 @@ export interface SSEEvent {
 }
 
 /**
- * Parse a single Server-Sent Event from text.
+ * Parse a single Server-Sent Event from its lines.
  *
- * This internal function parses the text of a single SSE event, extracting
+ * This internal function parses the lines of a single SSE event, extracting
  * the event type, data (supporting multi-line data), id, and retry fields
  * according to the SSE specification. Returns null if no data is present.
  *
- * @param text - Raw SSE event text
+ * @param lines - The lines of the event
  * @returns Parsed SSE event object or null if invalid
  *
  * @example
  * ```typescript
- * const event = parseSSEEvent('event: message\ndata: hello\nid: 123\n');
+ * const event = parseSSEEvent(['event: message', 'data: hello', 'id: 123']);
  * // Returns: { event: 'message', data: 'hello', id: '123' }
  * ```
  */
-function parseSSEEvent(text: string): SSEEvent | null {
-  const lines = text.split('\n');
+function parseSSEEvent(lines: readonly string[]): SSEEvent | null {
   const event: SSEEvent = { data: '' };
   const dataLines: string[] = [];
 

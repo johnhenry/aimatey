@@ -16,6 +16,7 @@ import {
   sendSSEHeaders,
   createStreamFramer,
   createDisconnectSignal,
+  breakResponse,
 } from '@johnhenry/aimatey-http-core';
 
 /**
@@ -169,13 +170,13 @@ export class KoaResponseAdapter implements GenericResponse {
       }
     } catch (error) {
       // If error occurs during streaming, we can't change status code
-      // Just log and close. After a disconnect it is only the abort.
+      // Just log and break off. After a disconnect it is only the abort.
       if (!this.signal?.aborted) {
         console.error('Streaming error:', error);
       }
 
       if (this.isWritable()) {
-        nodeRes.end();
+        await breakResponse(nodeRes);
       }
     }
   }

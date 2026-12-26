@@ -436,6 +436,22 @@ interface FrontendAdapter<TRequest = unknown, TResponse = unknown, TStreamChunk 
 }
 ```
 
+`yieldsFramedEvents: true` is a promise about every chunk: a complete event, with its text as JSON
+in it. The HTTP handlers and the Next.js handler send such chunks as they are and add no `[DONE]`.
+`MistralFrontendAdapter` sets it. A subclass that yields something else has to turn it off:
+
+```typescript
+class PlainTextFrontend extends MistralFrontendAdapter {
+  override readonly yieldsFramedEvents = false;
+
+  override async *fromIRStream(stream: IRChatStream) {
+    for await (const chunk of stream) {
+      if (chunk.type === 'content') yield chunk.delta;
+    }
+  }
+}
+```
+
 ---
 
 ### AdapterMetadata

@@ -12,7 +12,11 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
-import { createStreamFramer, createDisconnectSignal } from '@johnhenry/aimatey-http-core';
+import {
+  createStreamFramer,
+  createDisconnectSignal,
+  breakResponse,
+} from '@johnhenry/aimatey-http-core';
 
 /**
  * Adapter that converts Express Request to GenericRequest
@@ -168,11 +172,15 @@ export class ExpressResponseAdapter implements GenericResponse {
       if (this.res.writable) {
         this.res.end(framer.end());
       }
-    } catch {
+    } catch (error) {
       // If error occurs during streaming, we can't change status code
-      // Just close the connection
+      // Just log and break off. After a disconnect it is only the abort.
+      if (!this.signal?.aborted) {
+        console.error('Streaming error:', error);
+      }
+
       if (this.res.writable) {
-        this.res.end();
+        await breakResponse(this.res);
       }
     }
   }

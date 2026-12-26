@@ -128,6 +128,10 @@ export interface FrontendAdapter<TRequest = unknown, TResponse = unknown, TStrea
    * server-sent events as strings (`data: {...}` and a blank line), including
    * the one that ends the stream. The HTTP handlers then send them as they are.
    * Without it, a string is data, and is sent as JSON in an event of its own.
+   *
+   * It is a promise about every chunk. Text of a model that is yielded as it is
+   * would go out as events, and could add or end some. A subclass that changes
+   * `fromIRStream()` to yield something else has to set this to `false`.
    */
   readonly yieldsFramedEvents?: boolean;
 
