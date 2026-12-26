@@ -32,6 +32,7 @@ const call = (id: string) => ({ type: 'tool_use', id, name: 'time', input: { zon
 const answers: Array<[string, any[]]> = [
   ['before a call', [thought('Which zone?', 'SIG1'), call('a')]],
   ['without text, as with display omitted', [thought('', 'SIG1'), text('Let me see.'), call('a')]],
+  ['alone, as when the token limit cut the answer', [thought('Hm', 'SIG1')]],
   ['redacted', [thought('Hm', 'SIG1'), redacted, call('a')]],
   [
     'between other blocks',
@@ -144,6 +145,9 @@ const results = (content: any[]) => ({
     .map(({ id }) => ({ type: 'tool_result' as const, tool_use_id: id, content: 'noon' })),
 });
 
+const next = (content: any[]) =>
+  content.some(({ type }) => type === 'tool_use') ? results(content) : question;
+
 afterEach(() => void vi.restoreAllMocks());
 
 describe.each([
@@ -175,7 +179,7 @@ describe.each([
 
     await bridge.chat({
       ...request,
-      messages: [question, { role: 'assistant', content: answer.content }, results(content)],
+      messages: [question, { role: 'assistant', content: answer.content }, next(content)],
     });
     expect(sent(fetch).messages[1]).toEqual({ role: 'assistant', content });
   });
@@ -217,7 +221,7 @@ describe('a client that keeps the message of the IR', () => {
 });
 
 describe('others', () => {
-  const content = answers[3]![1];
+  const content = answers.at(-1)![1];
 
   it('get nothing of the thinking in a request', async () => {
     const ir = await new AnthropicFrontendAdapter().toIR({

@@ -330,7 +330,13 @@ function messageWithThinking(
   const [first] = blocks;
   return {
     role: 'assistant',
-    content: blocks.length === 1 && first?.type === 'text' ? first.text : blocks,
+    // An empty list is not valid.
+    content:
+      blocks.length === 0
+        ? [{ type: 'text', text: '' }]
+        : blocks.length === 1 && first?.type === 'text'
+          ? first.text
+          : blocks,
     ...(metadata && { metadata }),
   };
 }
@@ -1108,7 +1114,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const message: IRMessage = {
         role: 'assistant',
         content:
-          contentBlocks.length === 1 && firstBlock?.type === 'text' ? textContent : contentBlocks,
+          contentBlocks.length === 1 && firstBlock?.type === 'text'
+            ? textContent
+            : metadata && contentBlocks.length === 0
+              ? [{ type: 'text', text: '' }] // Only thinking: an empty list is not valid
+              : contentBlocks,
         ...(metadata && { metadata }),
       };
 
@@ -1177,10 +1187,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
     if (typeof message.content === 'string') {
       const text = message.content;
-      const blocks = restoreAnthropicThinking<AnthropicContentBlock>(
-        message,
-        text ? [{ type: 'text', text }] : []
-      ) as AnthropicContentBlock[];
+      const blocks = restoreAnthropicThinking<AnthropicContentBlock>(message, [
+        { type: 'text', text },
+      ]) as AnthropicContentBlock[];
       content = blocks.some(isAnthropicThinking) ? blocks : text;
     } else {
       // Convert content blocks
