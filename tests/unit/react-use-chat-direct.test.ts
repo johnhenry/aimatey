@@ -4,7 +4,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useChat, type DirectModeOptions } from '@johnhenry/aimatey-react-core';
-import { createChat } from '@johnhenry/aimatey-wrapper';
+import { createChat, type Chat } from '@johnhenry/aimatey-wrapper';
 import type { IRChatRequest, IRMessage, IRTool } from '@johnhenry/aimatey-types';
 
 const tools: IRTool[] = [
@@ -98,14 +98,49 @@ describe('useChat with direct', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('maxToolRounds: 1 executes the tools once and gives the answer', async () => {
+    const execute = vi.fn(onToolCall);
+    const settings = { tools, onToolCall: execute, autoExecuteTools: true, maxToolRounds: 1 };
+    expect(await ask(settings)).toEqual({ text: 'It is noon', errors: [], requests: 2 });
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['the default', {}, 10],
     ['maxToolRounds: 2', { maxToolRounds: 2 }, 2],
   ])('stops a model that calls tools without an end after %s', async (_, direct, rounds) => {
-    const settings = { tools, onToolCall, autoExecuteTools: true, ...direct };
+    const execute = vi.fn(onToolCall);
+    const settings = { tools, onToolCall: execute, autoExecuteTools: true, ...direct };
     const { errors, requests } = await ask(settings, { forever: true });
     expect(errors).toEqual([`Max tool rounds (${rounds}) exceeded`]);
-    expect(requests).toBe(rounds);
+    // The results of each round are sent, and the tools of the last answer are not executed
+    expect(requests).toBe(rounds + 1);
+    expect(execute).toHaveBeenCalledTimes(rounds);
+  });
+});
+
+describe.each([
+  ['send()', (chat: Chat, text: string) => chat.send(text)],
+  ['stream()', (chat: Chat, text: string) => chat.stream(text, { onChunk() {} })],
+])('createChat() with %s', (_, ask) => {
+  const create = (forever: boolean, maxToolRounds: number) => {
+    const onToolCall = vi.fn(() => Promise.resolve('noon'));
+    const backend = createBackend(forever);
+    const settings = { backend, tools, onToolCall, autoExecuteTools: true, maxToolRounds };
+    return { chat: createChat(settings), onToolCall };
+  };
+
+  it('sends the results of the only round', async () => {
+    const { chat, onToolCall } = create(false, 1);
+    expect(await ask(chat, 'What time is it?')).toMatchObject({ content: 'It is noon' });
+    expect(onToolCall).toHaveBeenCalledOnce();
+  });
+
+  it('keeps no tool call without a result in the history when the rounds are used', async () => {
+    const { chat, onToolCall } = create(true, 1);
+    await expect(ask(chat, 'What time is it?')).rejects.toThrow('Max tool rounds (1) exceeded');
+    expect(onToolCall).toHaveBeenCalledOnce();
+    expect(chat.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'tool']);
   });
 });
 
