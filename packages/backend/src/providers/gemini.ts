@@ -54,6 +54,10 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'gemini-3.6-flash';
 
 // ============================================================================
 // Gemini API Types
@@ -353,7 +357,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     try {
       const geminiRequest = this.fromIR(request);
-      const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
+      const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
       const endpoint = `${this.baseURL}/models/${model}:generateContent`;
 
       const startTime = Date.now();
@@ -390,7 +394,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     const link = linkRequest(signal);
     try {
       const geminiRequest = this.fromIR(request);
-      const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
+      const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
       const endpoint = `${this.baseURL}/models/${model}:streamGenerateContent?alt=sse`;
 
       // Get effective streaming configuration
@@ -659,8 +663,12 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
     }
   }
 
-  estimateCost(_request: IRChatRequest): Promise<number | null> {
-    return Promise.resolve(null); // Cost estimation not implemented for Gemini
+  /**
+   * Estimate cost at the listed price of the model; null when none is known.
+   */
+  estimateCost(request: IRChatRequest): Promise<number | null> {
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('gemini', model, request);
   }
 
   /**
