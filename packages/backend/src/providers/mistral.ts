@@ -31,6 +31,8 @@ import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  mediaToNotes,
+  withMediaWarning,
   executeOpenAICompatibleEmbed,
   buildStaticResult,
   applyModelFilter,
@@ -167,6 +169,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {});
     try {
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -204,6 +207,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -446,7 +450,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
    */
   public fromIR(request: IRChatRequest): MistralRequest {
     const { messages } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(mediaToNotes(request.messages), request.responseFormat),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );

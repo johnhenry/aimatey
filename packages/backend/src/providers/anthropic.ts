@@ -32,6 +32,7 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  contentToNote,
   normalizeSystemMessages,
   createWarning,
   parseToolArguments,
@@ -40,6 +41,7 @@ import {
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -364,6 +366,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, { image: true, document: true });
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -399,6 +402,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute streaming chat completion request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, { image: true, document: true });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -1130,18 +1134,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             }
 
           case 'audio':
-            // Anthropic doesn't natively support audio; fallback to text
-            if (block.transcript) {
-              return { type: 'text', text: `[Audio transcript: ${block.transcript}]` };
-            }
-            return { type: 'text', text: '[Audio attachment]' };
-
           case 'video':
-            // Anthropic doesn't natively support video; fallback to text
-            if (block.source.type === 'url') {
-              return { type: 'text', text: `[Video: ${block.source.url}]` };
-            }
-            return { type: 'text', text: '[Video attachment]' };
+            // Anthropic has neither
+            return { type: 'text', text: contentToNote(block) };
 
           case 'tool_use':
             return {
@@ -1168,7 +1163,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
           default:
             // Fallback to text for unsupported types
-            return { type: 'text', text: JSON.stringify(block) };
+            return { type: 'text', text: contentToNote(block) };
         }
       });
     }

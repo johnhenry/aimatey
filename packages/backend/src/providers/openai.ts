@@ -32,7 +32,11 @@ import {
   ErrorCode,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import {
+  contentToNote,
+  normalizeSystemMessages,
+  requireResolvedContent,
+} from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
@@ -43,6 +47,7 @@ import {
 } from '../decisions/openai-decisions.js';
 import { getModelPricingInfo } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -386,6 +391,10 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      audio: 'base64',
+    });
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
@@ -421,6 +430,10 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * Execute streaming chat completion request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      audio: 'base64',
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -1000,44 +1013,13 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                         format: block.source.mediaType.split('/')[1] || 'mp3',
                       },
                     };
-                  } else {
-                    // URL-based audio not natively supported; fall back to text
-                    return {
-                      type: 'text' as const,
-                      text: block.transcript
-                        ? `[Audio transcript: ${block.transcript}]`
-                        : `[Audio: ${block.source.url}]`,
-                    };
                   }
-
-                case 'document':
-                  // OpenAI has no document upload in chat; fall back to text
-                  if (block.source.type === 'url') {
-                    return {
-                      type: 'text' as const,
-                      text: `[Document: ${block.filename || block.source.url}]`,
-                    };
-                  } else {
-                    return {
-                      type: 'text' as const,
-                      text: `[Document: ${block.filename || 'attachment'} (${block.source.mediaType})]`,
-                    };
-                  }
-
-                case 'video':
-                  // OpenAI has no video upload in chat; fall back to text
-                  if (block.source.type === 'url') {
-                    return { type: 'text' as const, text: `[Video: ${block.source.url}]` };
-                  } else {
-                    return {
-                      type: 'text' as const,
-                      text: `[Video: attachment (${block.source.mediaType})]`,
-                    };
-                  }
+                  // It takes no URL of audio
+                  return { type: 'text' as const, text: contentToNote(block) };
 
                 default:
-                  // Fallback to text for unsupported types
-                  return { type: 'text' as const, text: JSON.stringify(block) };
+                  // It has no documents or video in chat
+                  return { type: 'text' as const, text: contentToNote(block) };
               }
             })
           : '';

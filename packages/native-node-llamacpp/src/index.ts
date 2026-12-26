@@ -41,7 +41,12 @@ import {
   StreamError,
   ValidationError,
 } from '@johnhenry/aimatey-errors';
-import { createWarning, linkSignals, validateMaxTokens } from '@johnhenry/aimatey-utils';
+import {
+  contentToNote,
+  createWarning,
+  linkSignals,
+  validateMaxTokens,
+} from '@johnhenry/aimatey-utils';
 
 // Dynamic import to handle node-llama-cpp
 let getLlama: any;
@@ -763,7 +768,7 @@ function isToolResult({ role, content }: IRMessage): boolean {
   );
 }
 
-/** The text of a message. Tool calls and results are written out; images and the like are left out. */
+/** The text of a message. Tool calls and results are written out; of images and the like there is a note. */
 function toText(content: string | readonly MessageContent[]): string {
   if (typeof content === 'string') {
     return content;
@@ -778,7 +783,7 @@ function toText(content: string | readonly MessageContent[]): string {
         case 'tool_result':
           return [`Tool result: ${toText(block.content)}`];
         default:
-          return [];
+          return [contentToNote(block)];
       }
     })
     .join('\n');

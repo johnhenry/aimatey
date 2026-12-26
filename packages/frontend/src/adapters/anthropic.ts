@@ -18,7 +18,11 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { convertStreamMode, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import {
+  stringifyWithoutFiles,
+  convertStreamMode,
+  requireResolvedContent,
+} from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Anthropic API Types
@@ -794,7 +798,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         // Unknown block type, convert to text
         return {
           type: 'text',
-          text: JSON.stringify(block),
+          text: stringifyWithoutFiles(block),
         };
     }
   }
@@ -886,7 +890,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
 
         default:
           // Fallback to text
-          return { type: 'text', text: JSON.stringify(block) };
+          return { type: 'text', text: stringifyWithoutFiles(block) };
       }
     });
   }

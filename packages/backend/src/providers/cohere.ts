@@ -30,6 +30,7 @@ import { normalizeSystemMessages, getModelCache } from '@johnhenry/aimatey-utils
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
   buildStaticResult,
+  withMediaWarning,
   applyModelFilter,
   DEFAULT_COHERE_MODELS,
   buildStructuredOutputFallbackMessages,
@@ -452,6 +453,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = false;
@@ -490,6 +492,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Execute streaming request (v2 server-sent events).
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {
