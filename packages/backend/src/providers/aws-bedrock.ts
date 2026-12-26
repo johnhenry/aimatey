@@ -628,6 +628,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
@@ -676,6 +678,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   content_filtered: 'stop',
                 };
 
+                doneAt = sequence;
                 const doneChunk: IRStreamChunk = {
                   type: 'done',
                   sequence: sequence++,
@@ -703,6 +706,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
               );
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
