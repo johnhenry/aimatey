@@ -33,6 +33,19 @@ function messageToIR(message: Message): IRMessage {
 }
 
 /**
+ * Leave out assistant messages that have nothing in them, for example after `stop()` before
+ * the first text. A provider may refuse an empty message, and would do so each time.
+ */
+function withoutEmptyAnswers(messages: Message[], keepToolCalls = false): Message[] {
+  return messages.filter(
+    ({ role, content, toolCalls, toolInvocations }) =>
+      role !== 'assistant' ||
+      content !== '' ||
+      (keepToolCalls && Boolean(toolCalls?.length || toolInvocations?.length))
+  );
+}
+
+/**
  * useChat - React hook for chat interfaces.
  *
  * Provides state management, streaming, and utilities for building
@@ -167,7 +180,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
           autoExecuteTools: direct.autoExecuteTools,
           maxToolRounds: direct.maxToolRounds ?? maxToolRoundtrips,
         });
-        for (const msg of messagesToSend.slice(0, -1)) {
+        for (const msg of withoutEmptyAnswers(messagesToSend.slice(0, -1))) {
           chat.addMessage(messageToIR(msg));
         }
 
@@ -251,8 +264,8 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         // Prepare request body
         const requestBody = {
           messages: sendExtraMessageFields
-            ? messagesToSend
-            : messagesToSend.map(({ role, content }) => ({ role, content })),
+            ? withoutEmptyAnswers(messagesToSend, true)
+            : withoutEmptyAnswers(messagesToSend).map(({ role, content }) => ({ role, content })),
           id: chatId,
           ...body,
           ...requestOptions?.body,
