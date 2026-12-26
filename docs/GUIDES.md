@@ -385,10 +385,10 @@ node convert.mjs
 **After:**
 ```bash
 # One command, no code needed
-npx ai-matey convert-response -f openai -i response.json -o output.json
+npx @johnhenry/aimatey-cli convert-response -f openai -i response.json -o output.json
 
 # Or with pipes
-cat response.json | npx ai-matey convert-response -f openai
+cat response.json | npx @johnhenry/aimatey-cli convert-response -f openai
 ```
 
 **Benefits:**
@@ -402,7 +402,7 @@ cat response.json | npx ai-matey convert-response -f openai
 
 ```
 USAGE:
-  npx ai-matey convert-response [OPTIONS]
+  npx @johnhenry/aimatey-cli convert-response [OPTIONS]
 
 OPTIONS:
   -f, --format <format>    Target format (openai, anthropic, gemini, ollama, mistral, or 'all')
@@ -424,25 +424,25 @@ FORMATS:
 
 ```bash
 # Convert from file
-npx ai-matey convert-response --format openai --input response.json
+npx @johnhenry/aimatey-cli convert-response --format openai --input response.json
 
 # Convert from stdin
-cat response.json | npx ai-matey convert-response --format anthropic
+cat response.json | npx @johnhenry/aimatey-cli convert-response --format anthropic
 
 # Save to file
-npx ai-matey convert-response -f gemini -i response.json -o output.json
+npx @johnhenry/aimatey-cli convert-response -f gemini -i response.json -o output.json
 
 # Convert to all formats for debugging
-npx ai-matey convert-response -f all -i response.json
+npx @johnhenry/aimatey-cli convert-response -f all -i response.json
 
 # Batch processing
 for file in responses/*.json; do
-  npx ai-matey convert-response -f openai -i "$file" -o "converted/$(basename $file)"
+  npx @johnhenry/aimatey-cli convert-response -f openai -i "$file" -o "converted/$(basename $file)"
 done
 
 # Integration with other tools
 curl https://api.example.com/ir-response | \
-  npx ai-matey convert-response -f openai | \
+  npx @johnhenry/aimatey-cli convert-response -f openai | \
   jq '.choices[0].message.content'
 ```
 

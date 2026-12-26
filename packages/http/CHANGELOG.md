@@ -1,5 +1,19 @@
 # @johnhenry/aimatey-http
 
+## 0.5.1
+
+### Patch Changes
+
+- 66b00c4: Readme: the examples for Express, Fastify, Hono, Node and Deno run. They called the handlers with `new` and a `.handler()` that does not exist. New: Koa.
+- 20d84fd: WebSocket: a cancelled stream counts for `maxConcurrentStreams` until it has ended. Before, its place was free at once, also when the backend did not stop. A request that comes meanwhile waits for the place, and gets an `error` when it is not free after 10 seconds.
+- Updated dependencies [99f1b4f]
+- Updated dependencies [6e4d614]
+- Updated dependencies [fd42029]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-http-core@0.7.1
+  - @johnhenry/aimatey-core@0.11.1
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.5.0
 
 ### Minor Changes
