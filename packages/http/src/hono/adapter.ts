@@ -19,6 +19,9 @@ import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
  * Adapter that converts Hono Context to GenericRequest
  */
 export class HonoRequestAdapter implements GenericRequest {
+  /** The parsed body, once {@link setBody} was called. */
+  private parsed?: { body: any };
+
   constructor(private c: Context) {}
 
   get method(): string {
@@ -41,9 +44,18 @@ export class HonoRequestAdapter implements GenericRequest {
   }
 
   get body(): any {
-    // Hono doesn't automatically parse body - it must be done with middleware
-    // Access the parsed body from context if available
-    return (this.c as any).body ?? null;
+    if (this.parsed) {
+      return this.parsed.body;
+    }
+    // Applications for Hono 3 and 4 may have assigned the body to the context.
+    // Without that, `c.body` is Hono's own method.
+    const assigned: unknown = (this.c as any).body;
+    return typeof assigned === 'function' ? null : (assigned ?? null);
+  }
+
+  /** Set the parsed body. Hono does not parse it by itself. */
+  setBody(body: any): void {
+    this.parsed = { body };
   }
 
   get params(): Record<string, string> | undefined {
