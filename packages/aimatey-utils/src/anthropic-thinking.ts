@@ -24,10 +24,10 @@ interface PlacedThinking {
   readonly block: AnthropicThinkingBlock;
 }
 
-export function isAnthropicThinking(block: {
-  readonly type: string;
-}): block is AnthropicThinkingBlock {
-  return block.type === 'thinking' || block.type === 'redacted_thinking';
+export function isAnthropicThinking(
+  block: { readonly type: string } | null | undefined
+): block is AnthropicThinkingBlock {
+  return block?.type === 'thinking' || block?.type === 'redacted_thinking';
 }
 
 /**
@@ -64,11 +64,18 @@ export function restoreAnthropicThinking<T extends { readonly type: string }>(
   const anthropic = message.metadata?.anthropic as { thinking?: unknown } | undefined;
   // The API refuses thinking in a user message.
   if (message.role === 'assistant' && Array.isArray(anthropic?.thinking)) {
+    // A stored history can have anything here
+    const thinking = (anthropic.thinking as Array<PlacedThinking | null | undefined>).filter(
+      (placed): placed is PlacedThinking => isAnthropicThinking(placed?.block)
+    );
+    if (thinking.length === 0) {
+      return restored;
+    }
     if (restored.length === 1 && (restored[0] as { text?: unknown }).text === '') {
       restored.pop();
     }
-    for (const { index, block } of anthropic.thinking as PlacedThinking[]) {
-      restored.splice(index, 0, block);
+    for (const placed of thinking) {
+      restored.splice(placed.index, 0, placed.block);
     }
   }
   return restored;

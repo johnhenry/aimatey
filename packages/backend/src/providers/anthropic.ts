@@ -43,6 +43,7 @@ import {
   takeAnthropicThinking,
   type AnthropicThinkingBlock,
 } from '@johnhenry/aimatey-utils';
+import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-prefix.js';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import {
@@ -437,7 +438,14 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Convert response to IR
       const irResponse = this.toIR(response, request, Date.now() - startTime);
 
-      return irResponse;
+      return {
+        ...irResponse,
+        message: this.withPrefix(irResponse.message, anthropicRequest),
+        metadata: {
+          ...irResponse.metadata,
+          warnings: this.withWarnings(request, anthropicRequest),
+        },
+      };
     } catch (error) {
       // Re-throw adapter errors
       if (error instanceof AdapterError) {
@@ -588,7 +596,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       sequence: sequence++,
                       metadata: {
                         ...request.metadata,
-                        warnings: this.withSamplingWarnings(request),
+                        warnings: this.withWarnings(request, anthropicRequest),
                         requestId: messageId,
                         provenance: {
                           ...request.metadata.provenance,
@@ -729,10 +737,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Build final message (structured content when tools were streamed)
                     const message: IRMessage =
                       thinkingByBlockIndex.size > 0
-                        ? messageWithThinking(
-                            thinkingByBlockIndex,
-                            textByBlockIndex,
-                            toolCallsByBlockIndex
+                        ? this.withPrefix(
+                            messageWithThinking(
+                              thinkingByBlockIndex,
+                              textByBlockIndex,
+                              toolCallsByBlockIndex
+                            ),
+                            anthropicRequest
                           )
                         : buildStreamDoneMessage(contentBuffer, [
                             ...toolCallsByBlockIndex.values(),
@@ -827,6 +838,34 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     const model =
       request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
     return resolveClaudeSampling(request, model, this.metadata.name).warnings;
+  }
+
+  /** The warnings for what `body`, made of `request`, does not have. */
+  private withWarnings(
+    request: IRChatRequest,
+    body: AnthropicRequest
+  ): readonly IRWarning[] | undefined {
+    const warnings = this.withSamplingWarnings(request);
+    const { messages } = request;
+    const before = countThinking(
+      messages.flatMap((m) => (m.role === 'assistant' ? [this.convertMessageToAnthropic(m)] : []))
+    );
+    const dropped = before - countThinking(body.messages);
+    return dropped === 0
+      ? warnings
+      : [
+          ...(warnings ?? []),
+          createWarning(
+            'content-redacted',
+            `The thinking of ${dropped} earlier answer(s) was not sent: the system prompt, the tools or the messages before it changed since, and the API refuses it then`,
+            { severity: 'info', field: 'messages', source: this.metadata.name }
+          ),
+        ];
+  }
+
+  /** Record what an answer with thinking was made with. */
+  private withPrefix(answer: IRMessage, body: AnthropicRequest): IRMessage {
+    return recordPrefix(answer, this.convertMessageToAnthropic(answer), body);
   }
 
   /**
@@ -1046,7 +1085,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           : undefined,
       };
 
-      return anthropicRequest;
+      return {
+        ...anthropicRequest,
+        messages: withoutStaleThinking(anthropicRequest, request.messages) as AnthropicMessage[],
+      };
     } catch (error) {
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,

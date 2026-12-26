@@ -198,7 +198,8 @@ const COMMITTING_CHUNK_TYPES: ReadonlySet<StreamChunkType> = new Set<StreamChunk
  * Upper bound on preamble chunks held back while streaming fallback is still
  * possible.
  *
- * A backend that emits more than this before its first token is malformed;
+ * Events of the provider, such as the thinking of Claude, do not count: there is one for each
+ * few words. A backend that emits more than this before its first token is malformed;
  * rather than buffer without bound, the router flushes what it has, gives up
  * the option to fail over, and streams straight through.
  */
@@ -1313,6 +1314,7 @@ export class Router implements IRouter {
 
       /** Preamble chunks withheld while fallback is still possible. */
       const held: IRStreamChunk[] = [];
+      let counted = 0;
       /** True once anything has been yielded to the consumer. */
       let committed = false;
       /** This attempt's in-band error chunk, if it produced one. */
@@ -1342,12 +1344,14 @@ export class Router implements IRouter {
             });
           }
 
+          const ofProvider = chunk.type === 'metadata' && chunk.providerMetadata !== undefined;
           if (
             !committed &&
             !COMMITTING_CHUNK_TYPES.has(chunk.type) &&
-            held.length < MAX_HELD_STREAM_CHUNKS
+            (ofProvider || counted < MAX_HELD_STREAM_CHUNKS)
           ) {
             held.push(chunk);
+            counted += ofProvider ? 0 : 1;
             continue;
           }
 
