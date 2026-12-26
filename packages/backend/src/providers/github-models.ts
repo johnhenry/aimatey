@@ -28,6 +28,9 @@ import {
   buildToolsUnsupportedWarning,
   streamErrorDetails,
   mapOpenAICompatFinishReason,
+  readOpenAICompatChatSSE,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -40,7 +43,7 @@ import type {
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
-import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
+import { httpError, safeFetch } from '../safe-fetch.js';
 
 // ============================================================================
 // GitHub Models API Types (OpenAI-compatible)
@@ -389,80 +392,56 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         },
       };
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      // Sequence number of the `done` chunk, once it was sent.
-      let doneAt: number | undefined;
+      // The shared reader reports an error event, a malformed frame and a broken stream.
+      let doneYielded = false;
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
+        if (event.type === 'done') {
+          continue;
+        }
+        if (event.type === 'failure') {
+          yield streamFailureChunk(event, sequence++);
+          return;
+        }
 
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
+        const choice = (event.value as GitHubModelsStreamChunk).choices?.[0];
+        const delta = choice?.delta?.content;
+
+        if (delta) {
+          contentBuffer += delta;
+
+          const contentChunk: IRStreamChunk = {
+            type: 'content',
+            sequence: sequence++,
+            delta: delta,
+            role: 'assistant',
+          };
+
+          if (includeBoth) {
+            (contentChunk as any).accumulated = contentBuffer;
           }
 
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (!line.trim() || !line.startsWith('data: ')) {
-              continue;
-            }
-
-            const data = line.slice(6).trim();
-            if (data === '[DONE]') {
-              continue;
-            }
-
-            try {
-              const chunk = JSON.parse(data) as GitHubModelsStreamChunk;
-              const delta = chunk.choices[0]?.delta?.content;
-
-              if (delta) {
-                contentBuffer += delta;
-
-                const contentChunk: IRStreamChunk = {
-                  type: 'content',
-                  sequence: sequence++,
-                  delta: delta,
-                  role: 'assistant',
-                };
-
-                if (includeBoth) {
-                  (contentChunk as any).accumulated = contentBuffer;
-                }
-
-                yield contentChunk;
-              }
-
-              if (chunk.choices[0]?.finish_reason) {
-                doneAt = sequence;
-                yield {
-                  type: 'done',
-                  sequence: sequence++,
-                  finishReason: mapOpenAICompatFinishReason(chunk.choices[0].finish_reason),
-                  message: { role: 'assistant', content: contentBuffer },
-                };
-              }
-            } catch (parseError) {
-              const redactor = redactorOf(response);
-              console.warn(
-                'Failed to parse SSE chunk:',
-                redactor.text(data),
-                redactor.unreadable(parseError, data)
-              );
-            }
-          }
+          yield contentChunk;
         }
-      } catch (error) {
-        // Lost after `done` was the last chunk: the answer is complete.
-        if (doneAt !== sequence - 1) {
-          throw error;
+
+        if (choice?.finish_reason && !doneYielded) {
+          doneYielded = true;
+          yield {
+            type: 'done',
+            sequence: sequence++,
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
+            message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
+          };
         }
-      } finally {
-        reader.releaseLock();
+      }
+
+      // The body ended without a finish_reason: the connection was cut short.
+      if (!doneYielded) {
+        yield streamFailureChunk(
+          streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+          sequence++
+        );
       }
     } catch (error) {
       yield {
