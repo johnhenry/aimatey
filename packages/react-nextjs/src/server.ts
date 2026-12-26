@@ -193,10 +193,11 @@ export interface CreateChatHandlerOptions {
   /** Transform request before processing */
   transformRequest?: (body: ChatRequestBody) => ChatRequestBody;
   /**
-   * Transform response chunks. If the frontend yields complete events (`yieldsFramedEvents`,
-   * as `MistralFrontendAdapter`), this gets the whole event and has to return one.
+   * Changes the text of a streamed answer. It gets the text of each chunk, whatever the
+   * frontend of the bridge is, and returns the new one. A chunk can end in the middle of a
+   * word. A request with `stream: false` does not use it.
    */
-  transformChunk?: (chunk: string) => string;
+  transformChunk?: (text: string) => string;
   /** Error handler */
   onError?: (error: Error) => Response | Promise<Response>;
   /**
@@ -327,16 +328,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
             temperature: processedBody.temperature,
             maxTokens: processedBody.maxTokens,
           },
-          { signal }
+          { signal, transformText: transformChunk }
         );
 
-        // Transform chunks if needed
-        const transformedStream = transformChunk
-          ? transformStreamChunks(stream, transformChunk)
-          : stream;
-
         const response = sseResponse(
-          transformedStream,
+          stream,
           {},
           { link, framed: bridge.frontend?.yieldsFramedEvents }
         );
@@ -391,48 +387,6 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       }
     }
   };
-}
-
-/**
- * Transform stream chunks with a custom transformation function.
- *
- * This internal async generator applies a transformation function to each chunk
- * in a stream. It handles both string chunks and object chunks with a 'content'
- * property, preserving the structure while transforming the text content.
- *
- * @param stream - Source async iterable of chunks (strings or objects)
- * @param transform - Transformation function to apply to each chunk's content
- * @yields Transformed chunks in their original format
- *
- * @example
- * ```typescript
- * // Used internally by createChatHandler to transform stream chunks
- * const transformedStream = transformStreamChunks(stream, (chunk) => {
- *   return chunk.toUpperCase(); // Example: convert to uppercase
- * });
- * ```
- */
-async function* transformStreamChunks(
-  stream: AsyncIterable<unknown>,
-  transform: (chunk: string) => string
-): AsyncIterable<unknown> {
-  for await (const chunk of stream) {
-    if (typeof chunk === 'string') {
-      yield transform(chunk);
-    } else if (
-      chunk &&
-      typeof chunk === 'object' &&
-      'content' in chunk &&
-      typeof (chunk as { content: string }).content === 'string'
-    ) {
-      yield {
-        ...chunk,
-        content: transform((chunk as { content: string }).content),
-      };
-    } else {
-      yield chunk;
-    }
-  }
 }
 
 /**

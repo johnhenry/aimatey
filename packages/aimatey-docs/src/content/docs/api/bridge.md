@@ -412,6 +412,9 @@ interface RequestOptions {
   /** Backend override, by registered name (router only) */
   backend?: string;
 
+  /** chatStream() only: changes the text of each chunk, before the frontend converts it */
+  transformText?: (text: string) => string;
+
   /** Additional metadata merged into `metadata.custom` */
   metadata?: Record<string, unknown>;
 

@@ -27,6 +27,7 @@ import type {
   StreamDoneChunk,
   StreamErrorChunk,
   IRMessage,
+  MessageContent,
   IRChatResponse,
   IRMetadata,
   IRUsage,
@@ -224,6 +225,51 @@ export async function* transformStream(
       yield transformed;
     }
   }
+}
+
+/**
+ * Change the text of a stream, chunk by chunk. `accumulated` and the message of
+ * the `done` chunk follow, so the text in them is the changed one too.
+ *
+ * @param stream Original stream
+ * @param transform Gets the text of a chunk and returns the new one
+ * @returns Stream with the new text
+ */
+export async function* transformStreamText(
+  stream: IRChatStream,
+  transform: (text: string) => string
+): IRChatStream {
+  let text: string | undefined;
+  for await (const chunk of stream) {
+    if (chunk.type === 'content') {
+      const delta = transform(chunk.delta);
+      text = (text ?? '') + delta;
+      yield { ...chunk, delta, ...(chunk.accumulated !== undefined && { accumulated: text }) };
+    } else if (chunk.type === 'done' && chunk.message) {
+      const content = replaceText(chunk.message.content, (old) => text ?? transform(old));
+      yield { ...chunk, message: { ...chunk.message, content } };
+    } else {
+      yield chunk;
+    }
+  }
+}
+
+/** Replace all text of a message; the new text takes the place of the first text block. */
+function replaceText(
+  content: IRMessage['content'],
+  replace: (text: string) => string
+): IRMessage['content'] {
+  if (typeof content === 'string') {
+    return replace(content);
+  }
+  const first = content.find((block) => block.type === 'text');
+  if (!first) {
+    return content;
+  }
+  const text = replace(content.map((block) => (block.type === 'text' ? block.text : '')).join(''));
+  return content.flatMap((block): MessageContent[] =>
+    block === first ? [{ ...first, text }] : block.type === 'text' ? [] : [block]
+  );
 }
 
 /**

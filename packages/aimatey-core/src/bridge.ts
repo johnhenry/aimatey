@@ -67,6 +67,7 @@ import {
   createWarning,
   supportsChat,
   supportsChatStream,
+  transformStreamText,
   supportsChatFrontend,
   supportsDecisionFrontend,
   supportsDecisions,
@@ -487,13 +488,16 @@ export class Bridge<
       const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
+      const finalStream = this.captureStreamBackend(
+        this.enrichStream(this.guardStream(primedStream, options?.signal)),
+        (name) => {
+          servedBy = name;
+        }
+      );
       const frontendStream = this.requireChatFrontend().fromIRStream(
-        this.captureStreamBackend(
-          this.enrichStream(this.guardStream(primedStream, options?.signal)),
-          (name) => {
-            servedBy = name;
-          }
-        )
+        options?.transformText
+          ? transformStreamText(finalStream, options.transformText)
+          : finalStream
       );
 
       // Step 8: Yield chunks to caller

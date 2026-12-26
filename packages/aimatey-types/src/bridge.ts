@@ -136,6 +136,14 @@ export interface RequestOptions {
   readonly throwBeforeFirstChunk?: boolean;
 
   /**
+   * `chatStream()` only: changes the text of the answer, after all middleware
+   * and before the frontend converts it, so it works the same with every
+   * frontend. It gets the text of each chunk, which can end anywhere, also in
+   * the middle of a word. Tool calls and reasoning do not pass through it.
+   */
+  readonly transformText?: (text: string) => string;
+
+  /**
    * Additional metadata to attach to request.
    */
   readonly metadata?: Record<string, unknown>;
