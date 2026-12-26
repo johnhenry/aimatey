@@ -18,6 +18,7 @@ import type {
 import type { Router, RouterConfig } from './router.js';
 import type { Middleware, StreamingMiddleware } from './middleware.js';
 import type { IRChatRequest, IRChatResponse, StreamContractViolation } from './ir.js';
+import type { ErrorCode } from './errors.js';
 
 // ============================================================================
 // Bridge Configuration
@@ -234,15 +235,30 @@ export interface StreamEvent extends BridgeEvent {
 }
 
 /**
- * Backend event with backend details.
+ * A router tries a backend for a request.
+ *
+ * Each attempt gives one `backend:selected`, just before it. If the backend takes over
+ * from one that failed, a `backend:failover` comes first.
+ *
+ * The event has names and codes only, so that it can go to a log as it is: no request, no
+ * error object and no text of an error, which can quote a message or a key.
  */
 export interface BackendEvent extends BridgeEvent {
   readonly type: typeof BridgeEventType.BACKEND_SELECTED | typeof BridgeEventType.BACKEND_FAILOVER;
+  /** The name under which the backend is registered in the router. */
   readonly backend: string;
+  /**
+   * `backend:failover`: the backend that was tried before. Not set if no backend could be
+   * selected at first.
+   */
   readonly previousBackend?: string;
-  readonly reason?: string;
+  /** `backend:failover`: the code of the failure, `UNKNOWN_ERROR` if it had none. */
+  readonly reason?: ErrorCode;
+  /** Never set. */
   readonly request?: IRChatRequest;
+  /** Never set. */
   readonly response?: IRChatResponse;
+  /** Never set, see `reason`. */
   readonly error?: Error;
 }
 

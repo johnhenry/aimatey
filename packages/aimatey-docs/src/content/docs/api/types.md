@@ -773,12 +773,12 @@ type BridgeEventType =
   | 'middleware:executed';
 ```
 
-Only `request:start`, `request:success`, `request:error`, `stream:start`,
-`stream:complete` and `stream:error` are actually emitted.
+`request:cancelled`, `stream:chunk` and `middleware:executed` are not emitted.
 
-`Router` has no event emitter and no `RouterEvent` type - use
-`router.getStats()`, `router.getBackendInfo()` and `router.checkHealth()` to
-observe it.
+`Router` has no event emitter and no `RouterEvent` type. The bridge emits
+`backend:selected` and `backend:failover` for it. Without a bridge, pass
+`{ onBackendEvent }` to `router.execute()` or `router.executeStream()`. Use
+`router.getStats()`, `router.getBackendInfo()` and `router.checkHealth()` for its state.
 
 ---
 

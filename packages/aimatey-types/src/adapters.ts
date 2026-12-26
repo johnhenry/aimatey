@@ -18,6 +18,7 @@ import type { IRDecisionRequest, IRDecisionResponse } from './decisions.js';
 import type { AIModel, ListModelsOptions, ListModelsResult } from './models.js';
 import type { StreamingConfig, StreamConversionOptions } from './streaming.js';
 import type { AdapterCircuitBreakerPolicy } from './router.js';
+import type { BackendEvent } from './bridge.js';
 
 // ============================================================================
 // Adapter Metadata
@@ -381,6 +382,19 @@ export type ApiKeyBackendAdapterConfig = BackendAdapterConfig & {
 };
 
 /**
+ * What the caller of a backend can ask of one call. An adapter that serves the request
+ * itself can ignore it.
+ */
+export interface BackendCallOptions {
+  /**
+   * Called by a router for each backend that it tries: `backend:selected`, and before that
+   * `backend:failover` when the backend takes over from another. `Bridge` passes it when it
+   * has a listener for these events. What it throws is ignored.
+   */
+  readonly onBackendEvent?: (event: BackendEvent) => void;
+}
+
+/**
  * Backend adapter interface.
  *
  * Backend adapters handle actual API calls to AI providers. They transform
@@ -464,6 +478,7 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
    *
    * @param request Universal IR request
    * @param signal Optional AbortSignal for cancellation
+   * @param options Optional, see {@link BackendCallOptions}. Only a router uses it
    * @returns Universal IR response
    * @throws {AuthenticationError} If API key is invalid
    * @throws {ValidationError} If request is invalid for this provider
@@ -471,7 +486,11 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
    * @throws {NetworkError} If network request fails
    * @throws {AdapterConversionError} If response parsing fails
    */
-  execute?(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse>;
+  execute?(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): Promise<IRChatResponse>;
 
   /**
    * Execute streaming chat completion request (optional — see
@@ -479,6 +498,7 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
    *
    * @param request Universal IR request
    * @param signal Optional AbortSignal for cancellation
+   * @param options Optional, see {@link BackendCallOptions}. Only a router uses it
    * @returns Universal IR stream of chunks
    * @throws {AuthenticationError} If API key is invalid
    * @throws {ValidationError} If request is invalid for this provider
@@ -486,7 +506,11 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
    * @throws {NetworkError} If network request fails
    * @throws {StreamError} If stream parsing or processing fails
    */
-  executeStream?(request: IRChatRequest, signal?: AbortSignal): IRChatStream;
+  executeStream?(
+    request: IRChatRequest,
+    signal?: AbortSignal,
+    options?: BackendCallOptions
+  ): IRChatStream;
 
   /**
    * Optional: ask the far side to stop work on a request (#121).
