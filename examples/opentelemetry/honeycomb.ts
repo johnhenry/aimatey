@@ -86,11 +86,11 @@ async function main() {
           },
         ],
         model: 'gpt-3.5-turbo',
-        maxTokens: 50,
+        max_tokens: 50,
       });
 
-      console.log(`✅ Response: ${response.content}`);
-      console.log(`📊 Tokens: ${response.usage?.totalTokens}\n`);
+      console.log(`✅ Response: ${response.choices[0]?.message.content}`);
+      console.log(`📊 Tokens: ${response.usage?.total_tokens}\n`);
 
       // Small delay between requests
       await new Promise((resolve) => setTimeout(resolve, 1000));

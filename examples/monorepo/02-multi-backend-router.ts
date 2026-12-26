@@ -16,31 +16,23 @@ import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
 import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';
 
 async function main() {
-  // Create backends array
-  const backends = [
-    // Priority 1: OpenAI
-    new OpenAIBackendAdapter({
+  // Create router and register the backends under a name
+  const router = new Router({
+    routingStrategy: 'round-robin', // Distribute load across backends
+    fallbackStrategy: 'sequential', // Auto-failover on errors
+  })
+    .register('openai', new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY || 'sk-...',
-    }),
-    // Priority 2: Anthropic
-    new AnthropicBackendAdapter({
+    }))
+    .register('anthropic', new AnthropicBackendAdapter({
       apiKey: process.env.ANTHROPIC_API_KEY || 'sk-ant-...',
-    }),
-    // Priority 3: Gemini
-    new GeminiBackendAdapter({
+    }))
+    .register('gemini', new GeminiBackendAdapter({
       apiKey: process.env.GOOGLE_API_KEY || 'AIza...',
-    }),
-    // Priority 4: Groq (fast inference)
-    new GroqBackendAdapter({
+    }))
+    .register('groq', new GroqBackendAdapter({
       apiKey: process.env.GROQ_API_KEY || 'gsk_...',
-    }),
-  ];
-
-  // Create router with backends array as first argument
-  const router = new Router(backends, {
-    strategy: 'round-robin', // Distribute load across backends
-    fallbackStrategy: 'next', // Auto-failover on errors
-  });
+    }));
 
   // Create bridge with router backend and frontend adapter
   const bridge = new Bridge(
@@ -67,6 +59,11 @@ async function main() {
     } catch (error) {
       console.error(`Request ${i} failed:`, error);
     }
+  }
+
+  // Which backend answered how many requests
+  for (const [name, stats] of Object.entries(router.getStats().backendStats)) {
+    console.log(`${name}: ${stats.successfulRequests} of ${stats.totalRequests} requests answered`);
   }
 }
 

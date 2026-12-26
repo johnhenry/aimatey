@@ -21,7 +21,7 @@ import {
   buildSystemOneRequest,
   parseSystemOneResponse,
 } from '@johnhenry/aimatey-backend';
-import { ProviderError, RateLimitError } from '@johnhenry/aimatey-errors';
+import { AdapterError, ProviderError, RateLimitError } from '@johnhenry/aimatey-errors';
 import { createMockDecisionBackend } from '@johnhenry/aimatey-testing';
 import { ErrorCode } from '@johnhenry/aimatey-types';
 import type { IRDecisionAnswer, IRDecisionRequest } from '@johnhenry/aimatey-types';
@@ -370,7 +370,7 @@ describe('error envelopes', () => {
 
   it('404 for a model no backend serves', async () => {
     const primary = mock({
-      error: new ProviderError({ code: ErrorCode.UNSUPPORTED_MODEL, message: "model 'nope' not found" }),
+      error: new AdapterError({ code: ErrorCode.UNSUPPORTED_MODEL, message: "model 'nope' not found" }),
     });
     // UNSUPPORTED_MODEL arrives from a provider as its own category; map by code.
     const { post } = await start({ backends: { primary } });
@@ -414,7 +414,7 @@ describe('error envelopes', () => {
 
   it('429 from a rate-limited backend', async () => {
     const primary = mock({
-      error: new RateLimitError({ code: ErrorCode.RATE_LIMIT_EXCEEDED, message: 'slow down' }),
+      error: new RateLimitError({ message: 'slow down' }),
     });
     const { post } = await start({ backends: { primary } });
     const res = await post('/v1/decisions', wireBody('openrouter'));

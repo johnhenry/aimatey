@@ -5,24 +5,15 @@
  */
 
 import { Anthropic } from '@johnhenry/aimatey-wrapper/anthropic';
-import { Bridge } from '@johnhenry/aimatey-core';
-import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 
 async function main() {
-  // Create bridge with OpenAI backend
-  const bridge = new Bridge(
-    new AnthropicFrontendAdapter(),
-    new OpenAIBackendAdapter({
-      apiKey: process.env.OPENAI_API_KEY || 'sk-...',
-    })
-  );
-
   // Create Anthropic SDK-compatible client
-  // This looks like Anthropic SDK but uses OpenAI backend!
-  const client = new Anthropic({
-    bridge,
-    apiKey: 'unused', // Not needed, bridge handles auth
+  // This looks like Anthropic SDK but uses the OpenAI backend!
+  const client = Anthropic({
+    backend: new OpenAIBackendAdapter({
+      apiKey: process.env.OPENAI_API_KEY || 'sk-...',
+    }),
   });
 
   console.log('Using Anthropic SDK API with OpenAI backend...\n');
@@ -40,7 +31,8 @@ async function main() {
   });
 
   console.log('Response:');
-  console.log(message.content[0].text);
+  const block = message.content[0];
+  console.log(block?.type === 'text' ? block.text : block);
 
   console.log('\nStreaming example...');
 

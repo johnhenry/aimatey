@@ -21,16 +21,16 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, type OpenAIRequest } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 import { GeminiBackendAdapter } from '@johnhenry/aimatey-backend/gemini';
 import { loadAPIKeys } from '../_shared/env-loader.js';
-import { displayExampleInfo, displayError } from '../_shared/helpers.js';
+import { displayExampleInfo, displayError, extractText } from '../_shared/helpers.js';
 
 interface ProviderTest {
   name: string;
-  bridge: Bridge;
+  bridge: Bridge<OpenAIFrontendAdapter>;
   estimatedCost: number;
 }
 
@@ -98,7 +98,7 @@ async function main() {
   console.log('');
 
   // Test question
-  const testRequest = {
+  const testRequest: OpenAIRequest = {
     model: 'gpt-4',
     messages: [
       {
@@ -134,7 +134,7 @@ async function main() {
       const response = await provider.bridge.chat(testRequest);
       const duration = Date.now() - start;
 
-      const content: string = response.choices[0].message.content || '';
+      const content = extractText(response);
       const tokens: { prompt_tokens: number; completion_tokens: number; total_tokens: number } = response.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
       // Estimate cost (very rough)

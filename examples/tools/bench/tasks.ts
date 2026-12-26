@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { ToolDefinition } from '@johnhenry/aimatey-types';
+import type { JSONSchema, ToolDefinition } from '@johnhenry/aimatey-types';
 
 /** One recorded tool invocation. */
 export interface ToolCallRecord {
@@ -68,12 +68,12 @@ function instrument(
   } as ToolDefinition;
 }
 
-const obj = (properties: Record<string, unknown>) => ({
+const obj = (properties: Record<string, JSONSchema>) => ({
   type: 'object' as const,
   properties,
   required: Object.keys(properties),
 });
-const nullable = (type: string) => ({ type: [type, 'null'] });
+const nullable = (type: 'string' | 'number'): JSONSchema => ({ type: [type, 'null'] });
 
 const str = (description: string) => ({ type: 'string' as const, description });
 

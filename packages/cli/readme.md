@@ -47,12 +47,25 @@ ai-matey <command> [options]
 | --- | --- |
 | `convert-response` | Convert Universal IR responses to provider formats (OpenAI, Anthropic, Gemini, Ollama, Mistral) |
 | `convert-request` | Convert between Universal IR and provider request formats, bidirectionally |
-| `create-backend` | Interactive wizard that generates a backend adapter template (OpenAI, Anthropic, Gemini, Groq, Together AI, and other OpenAI-compatible presets) |
+| `create-backend` | Write a backend module for one provider, with a wizard or with `--provider`; `--help` lists the providers |
 | `proxy` | Start an HTTP proxy server that speaks a provider's wire format and routes through any backend adapter; also serves the typed-decision routes |
 | `decide` | Ask typed questions (choice / score / noul) about a state through any decision backend |
 | `emulate-ollama` | Emulate the Ollama CLI (`run`/`pull`/`list`/`ps`/`show`) against any backend adapter |
 
 Run `ai-matey <command> --help` for a command's full option list.
+
+### Backend modules
+
+`proxy` and `emulate-ollama` load the backend from a module. `create-backend` writes one:
+
+```bash
+ai-matey create-backend --provider groq --output ./groq-backend.mjs
+npm install @johnhenry/aimatey-backend
+GROQ_API_KEY=... ai-matey proxy --backend ./groq-backend.mjs
+```
+
+The module imports the adapter from its own package, which must be installed where the
+file is. The command prints which package that is, and the environment variables to set.
 
 ### Proxy server
 

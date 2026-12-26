@@ -34,7 +34,7 @@ import { AppleBackend } from '@johnhenry/aimatey-native-apple';
 const backend = new AppleBackend({
   maximumResponseTokens: 2048,
   temperature: 0.7,
-  samplingMode: 'default',
+  samplingMode: 'greedy',
 });
 
 // Sessions are created lazily; initialize eagerly to surface platform errors early
@@ -78,14 +78,15 @@ ai-matey emulate-ollama --backend ./apple-backend.mjs run default "Hello!"
 |---|---|---|---|
 | `maximumResponseTokens` | number | model default | Cap on generated tokens |
 | `temperature` | number | model default | Sampling temperature |
-| `samplingMode` | `'default' \| 'greedy'` | `'default'` | Token sampling mode |
+| `samplingMode` | `'random' \| 'greedy'` | model default | Token sampling mode |
 | `instructions` | string | — | System-prompt-style session instructions |
 
 ## Behavior notes
 
 - System messages are converted into session instructions.
-- Unsupported platforms fail with a descriptive error from `initialize()` / first request —
-  check `AppleBackend.isPlatformSupported()` to branch gracefully.
+- Unsupported platforms fail with a descriptive error from `initialize()` / first request.
+- An abort signal ends a request or a stream at once for the caller. The library has no way
+  to stop the model, which may finish its answer in the background.
 - Tool calling is not currently supported by the underlying framework.
 
 ## License

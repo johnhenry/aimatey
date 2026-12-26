@@ -5,7 +5,7 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
+import { OpenAIFrontendAdapter, isOpenAIStreamError } from '@johnhenry/aimatey-frontend';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend';
 
 async function main() {
@@ -33,9 +33,10 @@ async function main() {
 
   // Process stream chunks
   for await (const chunk of stream) {
-    if (chunk.choices?.[0]?.delta?.content) {
-      process.stdout.write(chunk.choices[0].delta.content);
+    if (isOpenAIStreamError(chunk)) {
+      throw new Error(chunk.error.message);
     }
+    process.stdout.write(chunk.choices[0]?.delta.content ?? '');
   }
 
   console.log('\n---');

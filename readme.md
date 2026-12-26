@@ -207,7 +207,8 @@ import {
   createOpenTelemetryMiddleware,
   createCostTrackingMiddleware,
   createSecurityMiddleware,
-  createConversationHistoryMiddleware
+  createConversationHistoryMiddleware,
+  ConsoleTelemetrySink
 } from '@johnhenry/aimatey-middleware';
 
 bridge
@@ -215,9 +216,9 @@ bridge
   .use(createValidationMiddleware({ validateIRFormat: true }))
   .use(createSecurityMiddleware({ redactPII: true, promptInjectionAction: 'warn' }))
   .use(createRetryMiddleware({ maxAttempts: 3, backoffMultiplier: 2 }))
-  .use(createCachingMiddleware({ ttl: 3600 }))
+  .use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }))
   .use(createCostTrackingMiddleware())
-  .use(createTelemetryMiddleware())
+  .use(createTelemetryMiddleware({ sink: new ConsoleTelemetrySink() }))
   .use(createOpenTelemetryMiddleware());
 ```
 

@@ -22,7 +22,7 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter, isOpenAIStreamError } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 import { requireAPIKey } from '../_shared/env-loader.js';
 import { displayError } from '../_shared/helpers.js';
@@ -34,7 +34,7 @@ interface Message {
 }
 
 class AIChatCLI {
-  private bridge: Bridge;
+  private bridge: Bridge<OpenAIFrontendAdapter>;
   private conversationHistory: Message[] = [];
   private rl: readline.Interface;
 
@@ -71,7 +71,7 @@ class AIChatCLI {
     try {
       const stream = await this.bridge.chatStream({
         model: 'gpt-4',
-        messages: this.conversationHistory as any,
+        messages: this.conversationHistory,
         temperature: 0.7,
         max_tokens: 500,
         stream: true,
@@ -81,8 +81,11 @@ class AIChatCLI {
       process.stdout.write('\n🤖 AI: ');
 
       for await (const chunk of stream) {
-        if (chunk.choices && chunk.choices[0]?.delta?.content) {
-          const content = chunk.choices[0].delta.content;
+        if (isOpenAIStreamError(chunk)) {
+          throw new Error(chunk.error.message);
+        }
+        const content = chunk.choices[0]?.delta.content;
+        if (content) {
           process.stdout.write(content);
           fullResponse += content;
         }

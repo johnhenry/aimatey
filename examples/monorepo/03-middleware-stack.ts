@@ -35,18 +35,19 @@ async function main() {
       logRequests: true,
       logResponses: true,
       logErrors: true,
-      redactFields: ['apiKey', 'api_key', 'authorization'],
+      sanitize: true, // Replace API keys and tokens with [REDACTED] (the default)
     })
   );
 
   // Add retry middleware (handles transient failures)
   bridge.use(
     createRetryMiddleware({
-      maxRetries: 3,
-      initialDelayMs: 1000,
-      maxDelayMs: 10000,
+      // Without `shouldRetry`, errors that are marked as retryable are tried again:
+      // rate limits, network errors, timeouts
+      maxAttempts: 3,
+      initialDelay: 1000,
+      maxDelay: 10000,
       backoffMultiplier: 2,
-      retryableErrors: ['RATE_LIMIT', 'NETWORK_ERROR', 'TIMEOUT'],
     })
   );
 
@@ -54,11 +55,13 @@ async function main() {
   bridge.use(
     createCachingMiddleware({
       maxSize: 100,
-      ttlMs: 60000, // 1 minute cache
+      ttl: 60000, // 1 minute cache
+      // One user, one shared cache. A server passes `{ principal }` per request instead.
+      unidentified: 'share',
       keyGenerator: (request) => {
         // Cache based on model and message content
         return JSON.stringify({
-          model: request.model,
+          model: request.parameters?.model,
           messages: request.messages,
         });
       },
@@ -82,9 +85,9 @@ async function main() {
       transformResponse: (response) => ({
         ...response,
         // Add custom metadata
-        _meta: {
-          processedAt: new Date().toISOString(),
-          middleware: 'transform',
+        metadata: {
+          ...response.metadata,
+          custom: { ...response.metadata.custom, processedAt: new Date().toISOString() },
         },
       }),
     })

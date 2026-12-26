@@ -1,27 +1,22 @@
 /**
  * Apple Foundation Models Backend Adapter
  *
- * Apple on-device AI (macOS 15+ Sequoia)
+ * Apple on-device AI (macOS 26+)
  *
- * Platform Requirements: macOS 15+ (Sequoia), Apple Intelligence enabled
+ * Install: npm install @johnhenry/aimatey-native-apple
  *
- * Environment Variables:
-
+ * Platform Requirements: macOS 26+, Apple Intelligence enabled
+ *
  * Usage:
- *   ai-matey emulate-ollama --backend ./backend.mjs run default
- *   ai-matey proxy --backend ./backend.mjs --port 3000
+ *   ai-matey emulate-ollama --backend ./apple-backend.mjs run default
+ *   ai-matey proxy --backend ./apple-backend.mjs --port 3000
  *
- * Note: Model name is metadata only (uses system default)
+ * Note: Model name is metadata only
  */
 
 import { AppleBackend } from '@johnhenry/aimatey-native-apple';
 
-
-
-
-
 export default new AppleBackend({
   maximumResponseTokens: 2048,
   temperature: 0.7,
-  samplingMode: "default"
 });

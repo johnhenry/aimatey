@@ -118,11 +118,12 @@ export async function runBench(options: RunOptions): Promise<BackendResult> {
       const answers: ItemAnswer[] = [];
       for (const [name, question] of Object.entries(item.questions)) {
         const answer = response.answers[name];
+        const answerType = answer?.type;
         if (!answerMatchesQuestion(question, answer)) {
           throw new Error(
-            answer === undefined
+            answerType === undefined
               ? `no answer for question '${name}'`
-              : `question '${name}' is ${question.type} but the answer is ${answer.type}`
+              : `question '${name}' is ${question.type} but the answer is ${answerType}`
           );
         }
         const gold = item.gold[name]!;

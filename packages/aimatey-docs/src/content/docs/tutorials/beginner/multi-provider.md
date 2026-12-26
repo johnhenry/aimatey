@@ -437,7 +437,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 bridge
   .use(createLoggingMiddleware({ level: 'info' }))
   .use(createRetryMiddleware({ maxAttempts: 3 }))
-  .use(createCachingMiddleware({ ttl: 3600 }));
+  .use(createCachingMiddleware({ ttl: 60 * 60 * 1000 }));
 ```
 
 ## Monitoring Router Health

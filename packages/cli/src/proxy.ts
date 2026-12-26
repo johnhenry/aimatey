@@ -95,6 +95,21 @@ async function readBody(req: IncomingMessage): Promise<any> {
 }
 
 /**
+ * A signal that is aborted when the client disconnects before the response has ended, so
+ * that the backend does not go on for nobody.
+ */
+function disconnectSignal(res: ServerResponse): AbortSignal {
+  const controller = new AbortController();
+  // Not there on a response without events (a mock).
+  res.once?.('close', () => {
+    if (!res.writableEnded) {
+      controller.abort(new DOMException('The client disconnected', 'AbortError'));
+    }
+  });
+  return controller.signal;
+}
+
+/**
  * Convert provider request to IR.
  */
 export function providerRequestToIR(data: any, format: string): IRChatRequest {
@@ -246,7 +261,8 @@ export function createHandler(
   async function handleDecision(
     req: IncomingMessage,
     res: ServerResponse,
-    dialect: DecisionDialect
+    dialect: DecisionDialect,
+    signal: AbortSignal
   ): Promise<void> {
     const sendError = (status: number, message: string) => {
       // A second `writeHead()` throws, and nobody would catch it.
@@ -277,7 +293,7 @@ export function createHandler(
         );
       }
       const request = wireToDecisionRequest(body, dialect);
-      const response = await backend.decide(request);
+      const response = await backend.decide(request, signal);
       const answer = JSON.stringify(decisionResponseToWire(response, request, dialect));
       res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -285,6 +301,9 @@ export function createHandler(
       });
       res.end(answer);
     } catch (err) {
+      if (signal.aborted) {
+        return; // Nobody waits for the answer.
+      }
       const status = decisionErrorStatus(err);
       if (status >= 500) {
         console.error('Decision request error:', err);
@@ -329,9 +348,10 @@ export function createHandler(
     }
 
     const pathname = (req.url ?? '/').split('?')[0] ?? '/';
+    const signal = disconnectSignal(res);
     const dialect = decisionDialectForPath(pathname);
     if (dialect) {
-      await handleDecision(req, res, dialect);
+      await handleDecision(req, res, dialect, signal);
       return;
     }
 
@@ -369,9 +389,12 @@ export function createHandler(
         });
 
         // Execute streaming request (non-null: chatEnabled verified chat support)
-        const stream = backend.executeStream(irRequest);
+        const stream = backend.executeStream(irRequest, signal);
 
         for await (const chunk of stream) {
+          if (signal.aborted) {
+            break;
+          }
           if (chunk.type === 'content') {
             // Format as SSE
             const data = {
@@ -415,7 +438,7 @@ export function createHandler(
         }
       } else {
         // Handle non-streaming (non-null: chatEnabled verified chat support)
-        const irResponse = await backend.execute(irRequest);
+        const irResponse = await backend.execute(irRequest, signal);
 
         // Convert response back to provider format
         let providerResponse: any;
@@ -453,6 +476,9 @@ export function createHandler(
         res.end(answer);
       }
     } catch (err) {
+      if (signal.aborted) {
+        return; // Nobody waits for the answer.
+      }
       console.error('Request error:', err);
 
       const answer = JSON.stringify({

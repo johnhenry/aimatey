@@ -208,6 +208,11 @@ const MAX_HELD_STREAM_CHUNKS = 32;
 // Router Implementation
 // ============================================================================
 
+/** Backends can throw anything. What is not an Error has no classification. */
+function asError(thrown: unknown): Error {
+  return thrown instanceof Error ? thrown : new Error(String(thrown));
+}
+
 /**
  * Router manages multiple backend adapters with intelligent routing.
  */
@@ -2619,9 +2624,9 @@ export class Router implements IRouter {
     const strategy = this.config.fallbackStrategy ?? 'sequential';
 
     if (strategy === 'sequential') {
-      return this.fallbackSequential(request, attemptedBackends, error, signal);
+      return this.fallbackSequential(request, attemptedBackends, asError(error), signal);
     } else if (strategy === 'parallel') {
-      return this.fallbackParallel(request, attemptedBackends, error, signal);
+      return this.fallbackParallel(request, attemptedBackends, asError(error), signal);
     } else if (strategy === 'custom' && this.config.customFallback) {
       const available = this.getAvailableBackends().filter(
         (name) => !attemptedBackends.includes(name)
@@ -2949,16 +2954,27 @@ export class Router implements IRouter {
       // back every rejection - so the composite is built from the actual
       // failures rather than asserting retryable (#70). A thrown non-Error
       // carries no classification, and becomes a non-retryable leaf.
-      const raised = error instanceof AggregateError ? error.errors : [error];
-      const backendErrors = raised.map((e: unknown) =>
-        e instanceof Error ? e : new Error(String(e))
-      );
+      const raised: unknown[] = error instanceof AggregateError ? error.errors : [error];
+
+      // A leg that was cut did not fail. The request ends with that, and the
+      // failure of the primary must not make it look worth a retry.
+      const revocation = raised.find((e) => this.isRevocation(e));
+      if (revocation) {
+        throw revocation as Error;
+      }
+      signal?.throwIfAborted();
+
+      const fallbackErrors = raised.map(asError);
+      // The primary failed first. It counts too: if it can be retried, so can the
+      // request, also when every fallback failed for good.
+      const backendErrors = [primaryError, ...fallbackErrors];
 
       throw new RouterError({
         code: ErrorCode.ALL_BACKENDS_FAILED,
-        message: `All parallel fallback backends failed: ${backendErrors.map((e) => e.message).join(', ')}`,
-        attemptedBackends: available,
+        message: `All parallel fallback backends failed: ${fallbackErrors.map((e) => e.message).join(', ')}`,
+        attemptedBackends: [...attemptedBackends, ...available],
         backendErrors,
+        cause: primaryError,
         provenance: { router: this.metadata.name },
       });
     }

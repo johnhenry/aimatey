@@ -38,15 +38,15 @@ async function ollamaExample() {
   const bridge = new Bridge(
     new OpenAIFrontendAdapter(),
     new OllamaBackendAdapter({
-      baseUrl: 'http://localhost:11434', // Default Ollama port
-      model: 'llama3.2', // Default model
+      baseURL: 'http://localhost:11434', // Default Ollama port
+      defaultModel: 'llama3.2',
     })
   );
 
   try {
     // List available local models
     const models = await bridge.listModels();
-    console.log('  Available models:', models.data.map((m) => m.id).join(', '));
+    console.log('  Available models:', models?.models.map((m) => m.id).join(', '));
 
     // Make inference request
     const response = await bridge.chat({
@@ -65,7 +65,7 @@ async function lmStudioExample() {
   const bridge = new Bridge(
     new OpenAIFrontendAdapter(),
     new LMStudioBackendAdapter({
-      baseUrl: 'http://localhost:1234', // Default LM Studio port
+      baseURL: 'http://localhost:1234/v1', // Default LM Studio port
     })
   );
 
@@ -84,24 +84,20 @@ async function lmStudioExample() {
 }
 
 async function hybridExample() {
-  // Create backends array
-  const backends = [
+  // Create router and register the backends under a name
+  const router = new Router({
+    defaultBackend: 'ollama', // Try this one first
+    fallbackStrategy: 'sequential',
+  })
     // Primary: Local Ollama (fast, private, free)
-    new OllamaBackendAdapter({
-      baseUrl: 'http://localhost:11434',
-      model: 'llama3.2',
-    }),
+    .register('ollama', new OllamaBackendAdapter({
+      baseURL: 'http://localhost:11434',
+      defaultModel: 'llama3.2', // The router sends this one instead of an unknown model
+    }))
     // Fallback: OpenAI cloud (reliable, but costs money)
-    new OpenAIBackendAdapter({
+    .register('openai', new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY || 'sk-...',
-    }),
-  ];
-
-  // Create router with backends array as first argument
-  const router = new Router(backends, {
-    strategy: 'priority',
-    fallbackStrategy: 'next',
-  });
+    }));
 
   // Create bridge with router backend and frontend adapter
   const bridge = new Bridge(

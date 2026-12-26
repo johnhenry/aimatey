@@ -57,16 +57,17 @@ async function main() {
         backoffMultiplier: 2,        // Double delay each retry (exponential backoff)
         shouldRetry: (error, attempt) => {
           // Only retry on specific error types
-          const isRateLimit = error.message?.includes('429') || error.message?.includes('rate limit');
-          const isNetwork = error.message?.includes('ECONNRESET') || error.message?.includes('ETIMEDOUT');
-          const isServerError = error.message?.includes('500') || error.message?.includes('503');
+          const message = error instanceof Error ? error.message : String(error);
+          const isRateLimit = message.includes('429') || message.includes('rate limit');
+          const isNetwork = message.includes('ECONNRESET') || message.includes('ETIMEDOUT');
+          const isServerError = message.includes('500') || message.includes('503');
 
           if (isRateLimit || isNetwork || isServerError) {
-            console.log(`   ⚠️  Retryable error detected (attempt ${attempt}): ${error.message}`);
+            console.log(`   ⚠️  Retryable error detected (attempt ${attempt}): ${message}`);
             return true;
           }
 
-          console.log(`   ✗ Non-retryable error: ${error.message}`);
+          console.log(`   ✗ Non-retryable error: ${message}`);
           return false;
         },
         onRetry: (error, attempt, delay) => {
@@ -108,11 +109,9 @@ async function main() {
     console.log('   ✓ Configurable retry strategies\n');
 
     console.log('🔧 Advanced Configuration Options:');
-    console.log('   • jitter: add randomness to prevent thundering herd');
-    console.log('   • timeout: per-request timeout before retry');
-    console.log('   • onMaxRetriesExceeded: custom handler when all retries fail');
-    console.log('   • retryableStatusCodes: specific HTTP codes to retry');
-    console.log('   • customBackoff: linear, exponential, or custom strategy\n');
+    console.log('   • useJitter: add randomness to prevent thundering herd (on by default)');
+    console.log('   • shouldRetry: decide by error and attempt (default: errors marked as retryable)');
+    console.log('   • onRetry: called before each new attempt\n');
 
     console.log('📊 Retry Strategy Examples:');
     console.log('─'.repeat(60));

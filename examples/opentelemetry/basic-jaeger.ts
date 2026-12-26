@@ -63,11 +63,11 @@ async function main() {
       model: 'gpt-3.5-turbo',
     });
 
-    console.log('✅ Response:', response.content);
+    console.log('✅ Response:', response.choices[0]?.message.content);
     console.log('\n📊 Usage:', {
-      promptTokens: response.usage?.promptTokens,
-      completionTokens: response.usage?.completionTokens,
-      totalTokens: response.usage?.totalTokens,
+      promptTokens: response.usage?.prompt_tokens,
+      completionTokens: response.usage?.completion_tokens,
+      totalTokens: response.usage?.total_tokens,
     });
 
     console.log('\n🔍 View trace in Jaeger: http://localhost:16686');

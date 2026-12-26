@@ -39,20 +39,17 @@ async function main() {
     console.log('Using mock backend as fallback\n');
   }
 
-  // Create backends array
-  const backends = [
-    new OpenAIBackendAdapter({
+  // Create router and register the backends under a name
+  const router = new Router({
+    defaultBackend: 'openai', // Try OpenAI first, fall back to Anthropic
+    fallbackStrategy: 'sequential',
+  })
+    .register('openai', new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY || 'mock',
-    }),
-    new AnthropicBackendAdapter({
+    }))
+    .register('anthropic', new AnthropicBackendAdapter({
       apiKey: process.env.ANTHROPIC_API_KEY || 'mock',
-    }),
-  ];
-
-  // Create router with backends array as first argument
-  const router = new Router(backends, {
-    strategy: 'fallback', // Try OpenAI first, fall back to Anthropic
-  });
+    }));
 
   // Create bridge with router backend and frontend adapter
   const bridge = new Bridge(
@@ -92,11 +89,14 @@ async function main() {
         model: 'gpt-3.5-turbo',
       });
 
-      console.log(`✅ Response: ${response.content}`);
-      console.log(`🏭 Provider: ${response.metadata.provenance?.backend}`);
-      console.log(`📊 Tokens: ${response.usage?.totalTokens}\n`);
+      console.log(`✅ Response: ${response.choices[0]?.message.content}`);
+      console.log(`📊 Tokens: ${response.usage?.total_tokens}\n`);
 
       await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
+    for (const [name, stats] of Object.entries(router.getStats().backendStats)) {
+      console.log(`🏭 ${name}: ${stats.successfulRequests} requests answered`);
     }
 
     console.log('🔍 View traces in Jaeger: http://localhost:16686');
