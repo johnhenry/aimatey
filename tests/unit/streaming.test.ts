@@ -194,7 +194,7 @@ describe('accumulateChunk', () => {
     expect(accumulatorToMessage(acc).content).toBe('Hello');
   });
 
-  it('should degrade malformed accumulated tool args to empty object', () => {
+  it('should leave out a tool call whose accumulated args are malformed', () => {
     let acc = createStreamAccumulator();
     acc = accumulateChunk(acc, {
       type: 'tool_use',
@@ -205,9 +205,7 @@ describe('accumulateChunk', () => {
       index: 0,
     });
 
-    expect(accumulatorToMessage(acc).content).toEqual([
-      { type: 'tool_use', id: 'call_1', name: 'get_weather', input: {} },
-    ]);
+    expect(accumulatorToMessage(acc).content).toBe('');
   });
 
   it('should merge multiple metadata chunks', () => {
@@ -718,6 +716,65 @@ describe('streamWithTimeout', () => {
     expect(result[0].type).toBe('content');
     expect(result[1].type).toBe('error');
     expect((result[1] as StreamErrorChunk).error.code).toBe('TIMEOUT');
+  });
+
+  /** A source that sends `chunks` and then waits until `fail` is called; `stopped` says whether it ended. */
+  function silentSource(chunks: number) {
+    const source = { stopped: false, fail: (_error: Error) => {}, stream: undefined as never };
+    const wait = new Promise<never>((_, reject) => (source.fail = reject));
+    async function* generate(): IRChatStream {
+      try {
+        for (let sequence = 0; sequence < chunks; sequence++) {
+          yield { type: 'content', delta: 'Hi', sequence };
+        }
+        await wait;
+      } finally {
+        source.stopped = true;
+      }
+    }
+    return Object.assign(source, { stream: generate() });
+  }
+  const timedOut = (): IRStreamChunk => ({
+    type: 'error',
+    sequence: 999,
+    error: { code: 'TIMEOUT', message: 'Timeout' },
+  });
+
+  it('stops the source at the timeout, without waiting for it (#357)', async () => {
+    const source = silentSource(1);
+    const returned = vi.spyOn(source.stream, 'return');
+    const collected = collectStream(streamWithTimeout(source.stream, 100, timedOut));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await collected).toHaveLength(2);
+    expect(returned).toHaveBeenCalledOnce();
+  });
+
+  it('lets onTimeout abort the request of the source (#357)', async () => {
+    const source = silentSource(1);
+    const collected = collectStream(
+      streamWithTimeout(source.stream, 100, () => {
+        source.fail(new Error('aborted'));
+        return timedOut();
+      })
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await collected).at(-1)).toEqual(timedOut());
+    expect(source.stopped).toBe(true);
+  });
+
+  it('stops the source when the consumer stops, and leaves no timer (#357)', async () => {
+    const source = silentSource(2);
+    for await (const _ of streamWithTimeout(source.stream, 100, timedOut)) break;
+    expect(source.stopped).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('passes on an error of the source, whatever its text, and leaves no timer (#357)', async () => {
+    const source = silentSource(0);
+    const collected = collectStream(streamWithTimeout(source.stream, 100, timedOut));
+    source.fail(new Error('Stream timeout'));
+    await expect(collected).rejects.toThrow('Stream timeout');
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

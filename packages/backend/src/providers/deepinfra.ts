@@ -27,17 +27,18 @@ import {
   type OpenAICompatToolFields,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
@@ -225,14 +226,9 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       choice.message.role === 'assistant' ? 'assistant' : 'user',
       originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
-
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
 
     const extraWarnings = [
       ...(originalRequest.responseFormat
@@ -242,7 +238,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -329,6 +325,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const deepinfraRequest = this.fromIR(request);
       deepinfraRequest.stream = true;
@@ -342,7 +339,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(deepinfraRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -376,7 +373,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -412,17 +409,13 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
 
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-          };
-
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }
@@ -444,6 +437,8 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

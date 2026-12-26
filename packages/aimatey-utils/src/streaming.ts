@@ -132,53 +132,50 @@ export function accumulateChunk(
  *
  * Returns plain string content when no tool calls were streamed (backward
  * compatible); otherwise structured content blocks: optional leading text
- * followed by one tool_use block per call in index order. Tool argument
- * fragments are parsed as JSON, degrading to `{}` when malformed.
+ * followed by one tool_use block per call in index order. A call whose
+ * arguments are not a JSON object is left out: it was cut short, and a tool must
+ * not run with input that the model did not send.
  *
  * @param accumulator Stream accumulator
  * @returns IR message
  */
 export function accumulatorToMessage(accumulator: StreamAccumulator): IRMessage {
-  const toolCalls = accumulator.toolCalls ? [...accumulator.toolCalls.values()] : [];
-
-  if (toolCalls.length === 0) {
-    return {
-      role: accumulator.role,
-      content: accumulator.content,
-    };
-  }
-
+  const { role, content: text } = accumulator;
+  const calls = [...(accumulator.toolCalls?.values() ?? [])]
+    .sort((a, b) => a.index - b.index)
+    .flatMap(({ id, name, args }) => {
+      const input = parseToolArguments(args);
+      return input ? [{ type: 'tool_use' as const, id, name, input }] : [];
+    });
   return {
-    role: accumulator.role,
-    content: [
-      ...(accumulator.content ? [{ type: 'text' as const, text: accumulator.content }] : []),
-      ...toolCalls
-        .sort((a, b) => a.index - b.index)
-        .map((call) => ({
-          type: 'tool_use' as const,
-          id: call.id,
-          name: call.name,
-          input: parseToolCallArgs(call.args),
-        })),
-    ],
+    role,
+    content:
+      calls.length > 0 ? [...(text ? [{ type: 'text' as const, text }] : []), ...calls] : text,
   };
 }
 
 /**
- * Parse accumulated tool-call arguments defensively.
+ * The input of a tool call from its arguments: JSON text, or an object, which some
+ * servers send instead. No arguments (nothing, blank text or `null`) are `{}`, for a
+ * tool that takes none. `undefined` means that they are not a JSON object, so the
+ * call must not run: they were cut short, or the model wrote them wrongly.
  */
-function parseToolCallArgs(args: string): Record<string, unknown> {
-  if (!args) {
+export function parseToolArguments(
+  args: string | object | null | undefined
+): Record<string, unknown> | undefined {
+  if (typeof args === 'string' && !args.trim()) {
     return {};
   }
   try {
-    const parsed: unknown = JSON.parse(args);
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
+    const parsed: unknown = typeof args === 'string' ? JSON.parse(args) : (args ?? null);
+    if (parsed === null) {
+      return {};
     }
-    return {};
+    return typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
@@ -536,9 +533,23 @@ export async function* catchStreamErrors(
 /**
  * Add timeout to stream.
  *
+ * The source is stopped when the timeout occurs and when the consumer stops early.
+ * A source that is waiting for its provider at the timeout can only stop once the
+ * provider sends something. To close the connection at once, abort the request in
+ * `onTimeout`:
+ *
+ * ```typescript
+ * const controller = new AbortController();
+ * const stream = backend.executeStream(request, controller.signal);
+ * const limited = streamWithTimeout(stream, 30000, () => {
+ *   controller.abort();
+ *   return { type: 'error', sequence: 0, error: { code: 'TIMEOUT', message: 'Timed out' } };
+ * });
+ * ```
+ *
  * @param stream Original stream
- * @param timeoutMs Timeout in milliseconds
- * @param onTimeout Callback when timeout occurs
+ * @param timeoutMs Timeout in milliseconds, for each chunk
+ * @param onTimeout Callback when timeout occurs; returns the last chunk of the stream
  * @returns Stream with timeout
  */
 export async function* streamWithTimeout(
@@ -547,31 +558,43 @@ export async function* streamWithTimeout(
   onTimeout: () => IRStreamChunk
 ): IRChatStream {
   const iterator = stream[Symbol.asyncIterator]();
-  let timeoutId: NodeJS.Timeout | number | undefined;
+  let sourceEnded = false;
 
   try {
     while (true) {
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Stream timeout')), timeoutMs);
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<undefined>((resolve) => {
+        timeoutId = setTimeout(() => resolve(undefined), timeoutMs);
       });
 
-      const result = await Promise.race([iterator.next(), timeoutPromise]);
-
-      if (timeoutId !== undefined) {
+      let result: IteratorResult<IRStreamChunk> | undefined;
+      try {
+        result = await Promise.race([iterator.next(), timeout]);
+      } catch (error) {
+        sourceEnded = true;
+        throw error;
+      } finally {
         clearTimeout(timeoutId);
       }
 
+      if (!result) {
+        // Not awaited: a generator settles this only after its pending next().
+        sourceEnded = true;
+        void Promise.resolve(iterator.return?.()).catch(() => {});
+        yield onTimeout();
+        return;
+      }
+
       if (result.done) {
-        break;
+        sourceEnded = true;
+        return;
       }
 
       yield result.value;
     }
-  } catch (error) {
-    if ((error as Error).message === 'Stream timeout') {
-      yield onTimeout();
-    } else {
-      throw error;
+  } finally {
+    if (!sourceEnded) {
+      await iterator.return?.();
     }
   }
 }

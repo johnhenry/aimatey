@@ -32,6 +32,7 @@ import {
   streamErrorDetails,
 } from '../shared.js';
 import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 import { resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
@@ -574,6 +575,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -592,7 +594,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             JSON.stringify(bedrockRequest)
           ),
           body: JSON.stringify(bedrockRequest),
-          signal,
+          signal: link.signal,
         }
       );
 
@@ -626,6 +628,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
@@ -674,6 +678,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   content_filtered: 'stop',
                 };
 
+                doneAt = sequence;
                 const doneChunk: IRStreamChunk = {
                   type: 'done',
                   sequence: sequence++,
@@ -702,6 +707,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             }
           }
         }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
+        }
       } finally {
         reader.releaseLock();
       }
@@ -715,6 +725,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

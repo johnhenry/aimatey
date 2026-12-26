@@ -30,13 +30,16 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
@@ -249,14 +252,9 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       choice.message.role === 'assistant' ? 'assistant' : 'user',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
-
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
 
     const extraWarnings = [
       ...(originalRequest.responseFormat
@@ -266,7 +264,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         // Usage always present in Fireworks AI
         promptTokens: response.usage.prompt_tokens,
@@ -352,6 +350,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = true;
@@ -365,7 +364,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(fireworksRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -402,8 +401,10 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let finishReason: FinishReason | undefined;
+      let interrupted: StreamDoneChunk['interrupted'];
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -448,12 +449,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         // The done chunk waits for the end of the body: Fireworks sends usage in
         // a chunk with no choices after the one with finish_reason (#339).
         if (choice?.finish_reason && !finishReason) {
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-          };
-          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
+          finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
         }
       }
 
@@ -471,6 +467,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         sequence: sequence++,
         finishReason,
         ...(usage && { usage }),
+        ...(interrupted && { interrupted }),
         message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
       };
     } catch (error) {
@@ -483,6 +480,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

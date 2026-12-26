@@ -20,7 +20,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
@@ -31,10 +30,12 @@ import {
   buildResponseFormatFallbackWarning,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -253,14 +254,9 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       content,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-    };
-
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -339,6 +335,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const perplexityRequest = this.fromIR(request);
       perplexityRequest.stream = true;
@@ -352,7 +349,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(perplexityRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -386,7 +383,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -423,16 +420,13 @@ export class PerplexityBackendAdapter implements BackendAdapter<
 
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-          };
-
           const doneChunk: IRStreamChunk = {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
 
           // Include citations in done chunk
@@ -461,6 +455,8 @@ export class PerplexityBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

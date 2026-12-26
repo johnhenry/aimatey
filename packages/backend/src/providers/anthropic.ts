@@ -34,6 +34,7 @@ import {
 import {
   normalizeSystemMessages,
   createWarning,
+  parseToolArguments,
   requireResolvedContent,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -43,11 +44,16 @@ import {
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
+  invalidToolArgumentsFailure,
+  isCutShort,
+  streamFailureChunk,
+  streamInterruptedFailure,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
 } from '../shared.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
@@ -343,6 +349,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -359,7 +366,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anthropicRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -392,17 +399,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          // At the end of the body, a last line without a newline is read too.
+          buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
             // Parse SSE format: "event: <type>" or "data: <json>"
@@ -533,11 +539,29 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Stream complete — use the provider-reported stop reason
                     const finishReason = this.mapStopReason(stopReason ?? 'end_turn');
 
+                    // A tool must not run with input that the model did not send. After
+                    // the token limit or a filter, the finish reason says that it was cut.
+                    const invalid = [...toolCallsByBlockIndex.values()].find(
+                      ({ args }) => !parseToolArguments(args)
+                    );
+                    if (invalid && !isCutShort(finishReason)) {
+                      yield streamFailureChunk(
+                        invalidToolArgumentsFailure(
+                          this.metadata.name,
+                          redactorOf(response).text(invalid.name),
+                          contentBuffer.length
+                        ),
+                        sequence++
+                      );
+                      return;
+                    }
+
                     // Build final message (structured content when tools were streamed)
                     const message: IRMessage = buildStreamDoneMessage(contentBuffer, [
                       ...toolCallsByBlockIndex.values(),
                     ]);
 
+                    doneAt = sequence;
                     yield {
                       type: 'done',
                       sequence: sequence++,
@@ -554,13 +578,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
                   case 'error': {
                     // Error event
+                    if (doneAt === sequence - 1) {
+                      break;
+                    }
                     const { type, message } = redactorOf(response).value(event.error);
                     yield {
                       type: 'error',
                       sequence: sequence++,
                       error: { code: type, message },
                     };
-                    break;
+                    return;
                   }
                 }
               } catch (parseError) {
@@ -575,6 +602,22 @@ export class AnthropicBackendAdapter implements BackendAdapter<
               }
             }
           }
+
+          if (done) {
+            break;
+          }
+        }
+
+        if (doneAt === undefined) {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
@@ -590,6 +633,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

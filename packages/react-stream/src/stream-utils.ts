@@ -128,7 +128,6 @@ export async function* parseSSEStream(
   try {
     while (true) {
       if (signal?.aborted) {
-        void reader.cancel();
         break;
       }
 
@@ -160,6 +159,8 @@ export async function* parseSSEStream(
       }
     }
   } finally {
+    // Stops the source when the consumer stops early; no effect after the end.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -375,6 +376,11 @@ export function fromAsyncIterable<T>(iterable: AsyncIterable<T>): ReadableStream
  * Properly handles reader lifecycle and ensures the lock is released.
  * Useful for consuming fetch responses in a more ergonomic way.
  *
+ * When the loop ends early (`break`, `return` or an error), the stream is
+ * cancelled and cannot be read further. To read a part and keep the rest, use
+ * `stream.getReader()`, or `stream.values({ preventCancel: true })` where the
+ * runtime has it.
+ *
  * @param stream - ReadableStream to convert
  * @yields Each chunk from the stream
  *
@@ -402,6 +408,8 @@ export async function* toAsyncIterable<T>(
       yield value;
     }
   } finally {
+    // Stops the source when the consumer stops early; no effect after the end.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

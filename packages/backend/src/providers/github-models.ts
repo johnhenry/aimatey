@@ -27,14 +27,15 @@ import {
   buildResponseFormatFallbackWarning,
   buildToolsUnsupportedWarning,
   streamErrorDetails,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
   IRChatResponse,
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
@@ -246,12 +247,6 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       content,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -261,7 +256,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -351,6 +346,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     warnDeprecated();
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = true;
@@ -364,7 +360,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -396,6 +392,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
 
       try {
         while (true) {
@@ -440,15 +438,11 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
               }
 
               if (chunk.choices[0]?.finish_reason) {
-                const finishReasonMap: Record<string, FinishReason> = {
-                  stop: 'stop',
-                  length: 'length',
-                };
-
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
-                  finishReason: finishReasonMap[chunk.choices[0].finish_reason] || 'stop',
+                  finishReason: mapOpenAICompatFinishReason(chunk.choices[0].finish_reason),
                   message: { role: 'assistant', content: contentBuffer },
                 };
               }
@@ -461,6 +455,11 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
               );
             }
           }
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
@@ -475,6 +474,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

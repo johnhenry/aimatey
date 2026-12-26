@@ -28,7 +28,11 @@ import type {
   AIModel,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, createWarning } from '@johnhenry/aimatey-utils';
+import {
+  normalizeSystemMessages,
+  createWarning,
+  parseToolArguments,
+} from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
 import {
@@ -36,8 +40,15 @@ import {
   applyModelFilter,
   type StreamedToolCall,
   buildStreamDoneMessage,
+  buildOpenAICompatResponseMessage,
+  invalidToolArgumentsFailure,
+  isCutShort,
+  streamFailureChunk,
+  streamInterruptedFailure,
+  toolArgumentsText,
   streamErrorDetails,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
@@ -108,6 +119,8 @@ export interface OllamaResponse {
   load_duration?: number;
   prompt_eval_count?: number;
   eval_count?: number;
+  /** A failure in the middle of a stream. */
+  error?: string;
 }
 
 // ============================================================================
@@ -337,6 +350,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -353,7 +367,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -395,18 +409,17 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
       let contentBuffer = '';
 
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          // At the end of the body, a last line without a newline is read too.
+          buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
             if (!line.trim()) {
@@ -415,6 +428,18 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
             try {
               const chunk: OllamaResponse = JSON.parse(line);
+
+              if (chunk.error && doneAt === undefined) {
+                yield streamFailureChunk(
+                  {
+                    code: ErrorCode.PROVIDER_ERROR,
+                    message: `${this.metadata.name} stream error: ${redactorOf(response).text(chunk.error)}`,
+                    details: {},
+                  },
+                  sequence++
+                );
+                return;
+              }
 
               if (chunk.message?.content) {
                 contentBuffer += chunk.message.content;
@@ -440,7 +465,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                 const toolCall: StreamedToolCall = {
                   id: call.id ?? generateToolCallId(index),
                   name: call.function.name,
-                  args: JSON.stringify(call.function.arguments ?? {}),
+                  args: toolArgumentsText(call.function.arguments ?? {}),
                   index,
                 };
                 toolCalls.push(toolCall);
@@ -455,7 +480,20 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
               }
 
               if (chunk.done) {
+                const invalid = toolCalls.find(({ args }) => !parseToolArguments(args));
+                if (invalid && !isCutShort(chunk.done_reason)) {
+                  yield streamFailureChunk(
+                    invalidToolArgumentsFailure(
+                      this.metadata.name,
+                      redactorOf(response).text(invalid.name),
+                      contentBuffer.length
+                    ),
+                    sequence++
+                  );
+                  return;
+                }
                 const message: IRMessage = buildStreamDoneMessage(contentBuffer, toolCalls);
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
@@ -480,6 +518,22 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
               );
             }
           }
+
+          if (done) {
+            break;
+          }
+        }
+
+        if (doneAt === undefined) {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
@@ -504,6 +558,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
@@ -744,21 +800,12 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   ): IRChatResponse {
     const content = response.message.content;
     const toolCalls = response.message.tool_calls ?? [];
-    const message: IRMessage =
-      toolCalls.length > 0
-        ? {
-            role: 'assistant',
-            content: [
-              ...(content ? [{ type: 'text' as const, text: content }] : []),
-              ...toolCalls.map((call, index) => ({
-                type: 'tool_use' as const,
-                id: call.id ?? generateToolCallId(index),
-                name: call.function.name,
-                input: call.function.arguments ?? {},
-              })),
-            ],
-          }
-        : { role: 'assistant', content };
+    const message = buildOpenAICompatResponseMessage(
+      'assistant',
+      content,
+      toolCalls.map((call, index) => ({ ...call, id: call.id ?? generateToolCallId(index) })),
+      { finishReason: response.done_reason, backendName: this.metadata.name, response }
+    );
     const finishReason: FinishReason = toolCalls.length > 0 ? 'tool_calls' : 'stop';
 
     return {

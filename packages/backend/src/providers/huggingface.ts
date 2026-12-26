@@ -20,7 +20,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
+  StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -47,8 +47,10 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
 const DEFAULT_BASE_URL = 'https://router.huggingface.co/v1';
@@ -242,6 +244,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
 
     yield {
       type: 'start',
@@ -265,7 +268,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await this.post(hfRequest, signal);
+      const response = await this.post(hfRequest, link.signal);
 
       if (!response.body) {
         throw new StreamError({
@@ -283,8 +286,10 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       // Frame parsing, in-stream error events and malformed frames are handled
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
+      let interrupted: StreamDoneChunk['interrupted'];
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -334,8 +339,9 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       yield {
         type: 'done',
         sequence: sequence++,
-        finishReason: this.mapFinishReason(finishReason),
+        finishReason: mapOpenAICompatFinishReason(finishReason),
         ...(usage && { usage }),
+        ...(interrupted && { interrupted }),
         message,
       };
     } catch (error) {
@@ -348,6 +354,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
@@ -464,7 +472,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const promptTokens = response.usage?.prompt_tokens ?? this.estimateTokens(originalRequest);
@@ -472,7 +481,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: this.mapFinishReason(choice.finish_reason || 'stop'),
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         promptTokens,
         completionTokens,
@@ -501,19 +510,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private mapFinishReason(reason: string | null): FinishReason {
-    switch (reason) {
-      case 'length':
-        return 'length';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'content_filter':
-        return 'content_filter';
-      default:
-        return 'stop';
-    }
   }
 
   // ==========================================================================

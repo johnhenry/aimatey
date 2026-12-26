@@ -18,6 +18,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
@@ -47,14 +48,16 @@ import {
   applyModelFilter,
   buildStreamDoneMessage,
   executeOpenAICompatibleEmbed,
-  safeParseJSON,
-  type StreamedToolCall,
+  buildOpenAICompatResponseMessage,
+  ToolCallAssembler,
   streamErrorDetails,
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // OpenAI API Types
@@ -419,6 +422,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
@@ -435,7 +439,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openaiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -460,18 +464,21 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
 
-      // Tool calls accumulated by OpenAI tool_calls[].index
-      const toolCallsByIndex = new Map<number, StreamedToolCall>();
+      const toolAssembler = new ToolCallAssembler();
       let doneYielded = false;
 
-      const buildDoneChunk = (finishReason: FinishReason): IRStreamChunk => {
+      const buildDoneChunk = (
+        finishReason: FinishReason,
+        interrupted?: StreamDoneChunk['interrupted']
+      ): IRStreamChunk => {
         doneYielded = true;
         return {
           type: 'done',
           sequence: sequence++,
           finishReason,
           usage,
-          message: buildStreamDoneMessage(contentBuffer, [...toolCallsByIndex.values()]),
+          ...(interrupted && { interrupted }),
+          message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         };
       };
 
@@ -500,7 +507,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           // finish_reason, [DONE] does not prove the answer is complete: a
           // gateway can send it after losing its upstream. See below.
           if (finishReasonReceived && !doneYielded) {
-            yield buildDoneChunk(finishReasonReceived);
+            yield buildDoneChunk(finishReasonReceived, event.interrupted);
           }
           continue;
         }
@@ -556,47 +563,13 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             yield contentChunk;
           }
 
-          // Tool call deltas: accumulate by index and re-emit as IR chunks
-          if (choice.delta?.tool_calls) {
-            for (const toolCallDelta of choice.delta.tool_calls) {
-              let toolCall = toolCallsByIndex.get(toolCallDelta.index);
-
-              if (!toolCall) {
-                toolCall = {
-                  id: toolCallDelta.id ?? `call_${toolCallDelta.index}`,
-                  name: toolCallDelta.function?.name ?? '',
-                  args: '',
-                  index: toolCallDelta.index,
-                };
-                toolCallsByIndex.set(toolCallDelta.index, toolCall);
-              } else {
-                // id/name only arrive on the first delta; backfill if late
-                if (toolCallDelta.id) {
-                  toolCall.id = toolCallDelta.id;
-                }
-                if (toolCallDelta.function?.name) {
-                  toolCall.name = toolCallDelta.function.name;
-                }
-              }
-
-              const inputDelta = toolCallDelta.function?.arguments ?? '';
-              toolCall.args += inputDelta;
-
-              yield {
-                type: 'tool_use',
-                sequence: sequence++,
-                id: toolCall.id,
-                name: toolCall.name,
-                inputDelta,
-                index: toolCall.index,
-              };
-            }
-          }
+          // Tool call deltas: accumulate and re-emit as IR chunks
+          yield* toolAssembler.ingest(choice.delta?.tool_calls, () => sequence++);
 
           // Finish reason: record it; the done chunk is yielded at [DONE]
           // (or stream end) so trailing usage data can be included
           if (choice.finish_reason && !finishReasonReceived) {
-            finishReasonReceived = this.mapFinishReason(choice.finish_reason);
+            finishReasonReceived = mapOpenAICompatFinishReason(choice.finish_reason);
           }
         } catch (processError) {
           // Chunk was valid JSON but unusable; keep streaming
@@ -633,6 +606,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
@@ -886,27 +861,14 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const text = this.convertMessageContentFromOpenAI(choice.message.content);
       const toolCalls = choice.message.tool_calls ?? [];
 
-      const message: IRMessage =
-        toolCalls.length > 0
-          ? {
-              role: 'assistant',
-              content: [
-                ...(text ? [{ type: 'text' as const, text }] : []),
-                ...toolCalls.map((call) => ({
-                  type: 'tool_use' as const,
-                  id: call.id,
-                  name: call.function.name,
-                  input: safeParseJSON(call.function.arguments),
-                })),
-              ],
-            }
-          : {
-              role: 'assistant',
-              content: text,
-            };
+      const message = buildOpenAICompatResponseMessage('assistant', text, toolCalls, {
+        finishReason: choice.finish_reason,
+        backendName: this.metadata.name,
+        response,
+      });
 
       // Map finish reason
-      const finishReason = this.mapFinishReason(choice.finish_reason || 'stop');
+      const finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
 
       // Build IR response
       const irResponse: IRChatResponse = {
@@ -941,6 +903,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       return irResponse;
     } catch (error) {
+      if (error instanceof AdapterError) {
+        throw error;
+      }
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
         message: `Failed to convert OpenAI response to IR: ${error instanceof Error ? error.message : String(error)}`,
@@ -1125,24 +1090,6 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         return '';
       })
       .join('');
-  }
-
-  /**
-   * Map OpenAI finish reason to IR finish reason.
-   */
-  private mapFinishReason(finishReason: string | null): FinishReason {
-    switch (finishReason) {
-      case 'stop':
-        return 'stop';
-      case 'length':
-        return 'length';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'content_filter':
-        return 'content_filter';
-      default:
-        return 'stop';
-    }
   }
 
   /**

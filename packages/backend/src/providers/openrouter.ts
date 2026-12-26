@@ -20,6 +20,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
@@ -39,7 +40,9 @@ import {
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -299,15 +302,9 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       role,
       text,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
-
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-      content_filter: 'stop',
-    };
 
     const extraWarnings = [
       ...(originalRequest.responseFormat
@@ -322,7 +319,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -403,6 +400,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = true;
@@ -416,7 +414,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openrouterRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -436,12 +434,14 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
       const toolAssembler = new ToolCallAssembler();
+      let interrupted: StreamDoneChunk['interrupted'];
       const buildDone = (): IRStreamChunk => {
         return {
           type: 'done',
           sequence: sequence++,
           finishReason: finishReason ?? (toolAssembler.size > 0 ? 'tool_calls' : 'stop'),
           usage,
+          ...(interrupted && { interrupted }),
           message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         };
       };
@@ -464,6 +464,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // chunk instead of looking complete (#197).
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -506,13 +507,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         // The done chunk waits for [DONE] (or the end of the body) so the trailing
         // usage-only chunk OpenRouter sends after finish_reason is included.
         if (choice?.finish_reason && !finishReason) {
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            tool_calls: 'tool_calls',
-            content_filter: 'stop',
-          };
-          finishReason = finishReasonMap[choice.finish_reason] || 'stop';
+          finishReason = mapOpenAICompatFinishReason(choice.finish_reason);
         }
       }
 
@@ -536,6 +531,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

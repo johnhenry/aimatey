@@ -45,7 +45,7 @@ describe('what these adapters add to the stream is kept (#197)', () => {
     ]);
     expect(chunks.at(-1)).toMatchObject({
       type: 'done',
-      finishReason: 'stop',
+      finishReason: 'content_filter',
       azure_content_filter: results,
     });
   });

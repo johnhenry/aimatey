@@ -1205,8 +1205,8 @@ export class Router implements IRouter {
         throw primaryError;
       }
 
-      // Handle fallback
-      if (this.config.fallbackStrategy === 'none') {
+      // Handle fallback. Nobody waits for the answer of an aborted request.
+      if (this.config.fallbackStrategy === 'none' || signal?.aborted) {
         this.stats.failedRequests++;
         throw primaryError;
       }
@@ -1442,13 +1442,15 @@ export class Router implements IRouter {
     const startTime = Date.now();
     const abortController = new AbortController();
     const combinedSignal = signal
-      ? this.combineSignals([signal, abortController.signal])
+      ? AbortSignal.any([signal, abortController.signal])
       : abortController.signal;
 
     // Create timeout if specified
     let timeoutId: NodeJS.Timeout | undefined;
     if (timeout) {
-      timeoutId = setTimeout(() => abortController.abort(), timeout);
+      // A TimeoutError, so that a leg that was too slow counts as a failure.
+      const reason = new DOMException(`No answer within ${timeout} ms`, 'TimeoutError');
+      timeoutId = setTimeout(() => abortController.abort(reason), timeout);
     }
 
     try {
@@ -2081,9 +2083,9 @@ export class Router implements IRouter {
         // and is never failed over to the next candidate.
         const failure = call.revocation ?? error;
         lastError = failure as Error;
-        this.recordFailure(name, state, failure);
+        this.recordOutcome(name, state, failure, signal);
         // Fall through to the next candidate (sequential fallback)
-        if (call.revocation || this.config.fallbackStrategy === 'none') {
+        if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
           throw failure;
         }
       } finally {
@@ -2250,9 +2252,9 @@ export class Router implements IRouter {
         // and is never failed over to the next candidate.
         const failure = call.revocation ?? error;
         lastError = failure as Error;
-        this.recordFailure(name, state, failure);
+        this.recordOutcome(name, state, failure, signal);
         // Fall through to the next candidate (sequential fallback)
-        if (call.revocation || this.config.fallbackStrategy === 'none') {
+        if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
           throw failure;
         }
       } finally {
@@ -2318,7 +2320,7 @@ export class Router implements IRouter {
     } catch (error) {
       // A revoked call fails with the abort error, whatever the adapter threw.
       const failure = call.revocation ?? error;
-      this.recordFailure(name, state, failure);
+      this.recordOutcome(name, state, failure, signal);
       throw failure;
     } finally {
       this.endCall(state, call);
@@ -2436,6 +2438,35 @@ export class Router implements IRouter {
   }
 
   /**
+   * Whether the caller has cancelled the request, for example because its own
+   * client has left. That says nothing about the backend. A deadline that the
+   * caller set (`AbortSignal.timeout()`) does: the backend was too slow for it.
+   */
+  private isCancelled(signal: AbortSignal | undefined): boolean {
+    return (
+      signal?.aborted === true && (signal.reason as Error | undefined)?.name !== 'TimeoutError'
+    );
+  }
+
+  /**
+   * Record a call that threw: a failure, or, if the caller cancelled it, a request
+   * without fault that leaves the breaker as it is, like an abandoned stream
+   * ({@link Router.trackStream}).
+   */
+  private recordOutcome(
+    name: string,
+    state: BackendState,
+    error: unknown,
+    signal: AbortSignal | undefined
+  ): void {
+    if (!this.isCancelled(signal)) {
+      this.recordFailure(name, state, error);
+    } else if (!state.detached) {
+      state.successfulRequests++;
+    }
+  }
+
+  /**
    * Execute streaming request on specific backend.
    *
    * Backend lookup and the circuit-breaker check happen eagerly, before the
@@ -2526,7 +2557,7 @@ export class Router implements IRouter {
         backend: name,
       });
       for await (const chunk of this.revocable(call, guarded)) {
-        if (!settled && chunk.type === 'error') {
+        if (!settled && chunk.type === 'error' && !this.isCancelled(signal)) {
           settled = true;
           this.recordFailure(name, state, chunk.error);
         } else if (!settled && chunk.type === 'done') {
@@ -2544,14 +2575,14 @@ export class Router implements IRouter {
     } catch (error) {
       // A revoked stream fails with the abort error, whatever the adapter threw.
       const failure = call.revocation ?? error;
-      if (!settled) {
+      if (!settled && !this.isCancelled(signal)) {
         settled = true;
         this.recordFailure(name, state, failure);
       }
       throw failure;
     } finally {
       if (!settled) {
-        // Reached only when the consumer abandoned the iterator.
+        // Reached only when the consumer abandoned the iterator or cancelled the request.
         settled = true;
         if (!state.detached) {
           state.successfulRequests++;
@@ -2833,7 +2864,7 @@ export class Router implements IRouter {
 
         return await this.executeOnBackend(backendName, translatedRequest, signal);
       } catch (error) {
-        if (this.isRevocation(error)) {
+        if (this.isRevocation(error) || signal?.aborted) {
           throw error;
         }
         lastError = error as Error;
@@ -3256,23 +3287,6 @@ export class Router implements IRouter {
         // Ignore errors in background health checks
       });
     }, interval);
-  }
-
-  /**
-   * Combine multiple abort signals.
-   */
-  private combineSignals(signals: AbortSignal[]): AbortSignal {
-    const controller = new AbortController();
-
-    for (const signal of signals) {
-      if (signal.aborted) {
-        controller.abort();
-        break;
-      }
-      signal.addEventListener('abort', () => controller.abort(), { once: true });
-    }
-
-    return controller.signal;
   }
 
   /**

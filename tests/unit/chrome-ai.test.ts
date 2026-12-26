@@ -311,5 +311,28 @@ describe('ChromeAIBackendAdapter', () => {
 
       expect(state.destroyed).toBe(1);
     });
+
+    it('cancels the prompt stream when the consumer stops early', async () => {
+      const { languageModel } = makeFakeLanguageModel();
+      const create = languageModel.create.bind(languageModel);
+      let cancelled = false;
+      languageModel.create = async (options) => ({
+        ...(await create(options)),
+        promptStreaming: () =>
+          new ReadableStream<string>({
+            start: (controller) => controller.enqueue('Hello'),
+            cancel: () => {
+              cancelled = true;
+            },
+          }),
+      });
+
+      const adapter = new ChromeAIBackendAdapter({ languageModel });
+      for await (const chunk of adapter.executeStream(makeRequest())) {
+        if (chunk.type === 'content') break;
+      }
+
+      expect(cancelled).toBe(true);
+    });
   });
 });

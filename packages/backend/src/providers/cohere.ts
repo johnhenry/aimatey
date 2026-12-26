@@ -19,6 +19,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  StreamDoneChunk,
   FinishReason,
   ListModelsOptions,
   ListModelsResult,
@@ -46,6 +47,7 @@ import {
   streamInterruptedFailure,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Cohere v2 API Types
@@ -343,7 +345,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       text,
-      response.message?.tool_calls
+      response.message?.tool_calls,
+      { finishReason: response.finish_reason, backendName: this.metadata.name, response }
     );
     const citations = response.message?.citations;
 
@@ -486,6 +489,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = true;
@@ -499,7 +503,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         method: 'POST',
         headers: { ...this.getHeaders(), Accept: 'text/event-stream' },
         body: JSON.stringify(cohereRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -538,8 +542,10 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       // chunk instead of looking complete (#197).
       // Cohere sends typed events; the JSON of each `data:` line carries the `type`,
       // and `message-end`, not a finish_reason, marks the answer complete.
+      let interrupted: StreamDoneChunk['interrupted'];
       for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
+          interrupted = event.interrupted;
           continue;
         }
         if (event.type === 'failure') {
@@ -614,6 +620,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         sequence: sequence++,
         finishReason: mapCohereFinishReason(finishReason),
         ...(mappedUsage && { usage: mappedUsage }),
+        ...(interrupted && { interrupted }),
         message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
       };
 
@@ -633,6 +640,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

@@ -19,7 +19,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -49,10 +48,12 @@ import {
   type OpenAICompatToolFields,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -201,6 +202,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const mistralRequest = this.fromIR(request);
       mistralRequest.stream = true;
@@ -219,7 +221,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           ...this.config.headers,
         },
         body: JSON.stringify(mistralRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -254,7 +256,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -297,8 +299,10 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: this.mapFinishReason(finishReason),
+            finishReason: mapOpenAICompatFinishReason(finishReason),
             message,
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }
@@ -320,6 +324,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
@@ -486,7 +492,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const extraWarnings = [
@@ -497,7 +504,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
     return {
       message,
-      finishReason: this.mapFinishReason(choice.finish_reason || 'stop'),
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: {
         promptTokens: response.usage.prompt_tokens,
         completionTokens: response.usage.completion_tokens,
@@ -524,19 +531,5 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private mapFinishReason(reason: string): FinishReason {
-    switch (reason) {
-      case 'stop':
-        return 'stop';
-      case 'tool_calls':
-        return 'tool_calls';
-      case 'length':
-      case 'model_length':
-        return 'length';
-      default:
-        return 'stop';
-    }
   }
 }

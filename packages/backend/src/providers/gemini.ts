@@ -44,7 +44,10 @@ import {
   ToolCallAssembler,
   safeParseJSON,
   streamErrorDetails,
+  streamFailureChunk,
+  streamInterruptedFailure,
 } from '../shared.js';
+import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 
@@ -114,6 +117,10 @@ export interface GeminiResponse {
    * `toIR()` can put it on `provenance.servedModel` like every other provider's echo.
    */
   modelVersion?: string;
+  /** Why the prompt was blocked. There are no candidates then. */
+  promptFeedback?: { blockReason?: string };
+  /** A failure in the middle of a stream. */
+  error?: { code?: number; message?: string; status?: string };
 }
 
 /** Gemini-keyed `providerMetadata` for a tool call, or undefined when there is nothing to keep. */
@@ -278,6 +285,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const geminiRequest = this.fromIR(request);
       const model = request.parameters?.model || this.config.defaultModel || 'gemini-3.6-flash';
@@ -293,7 +301,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(geminiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -324,6 +332,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      // Sequence number of the `done` chunk, once it was sent.
+      let doneAt: number | undefined;
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
       const signatures = new Map<number, string>();
@@ -332,13 +342,10 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          // At the end of the body, a last line without a newline is read too.
+          buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
             if (!line.trim() || !line.startsWith('data:')) {
@@ -350,6 +357,21 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
               const chunk: GeminiResponse = JSON.parse(data);
               const candidate = chunk.candidates?.[0];
               if (!candidate) {
+                const reason = chunk.error
+                  ? `stream error: ${chunk.error.message ?? chunk.error.status}`
+                  : chunk.promptFeedback?.blockReason &&
+                    `blocked the prompt: ${chunk.promptFeedback.blockReason}`;
+                if (reason && doneAt === undefined) {
+                  yield streamFailureChunk(
+                    {
+                      code: ErrorCode.PROVIDER_ERROR,
+                      message: `${this.metadata.name} ${redactorOf(response).text(reason)}`,
+                      details: {},
+                    },
+                    sequence++
+                  );
+                  return;
+                }
                 continue;
               }
 
@@ -427,6 +449,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                         ],
                       };
                 const mapped = this.mapFinishReason(candidate.finishReason);
+                doneAt = sequence;
                 yield {
                   type: 'done',
                   sequence: sequence++,
@@ -450,6 +473,22 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
               );
             }
           }
+
+          if (done) {
+            break;
+          }
+        }
+
+        if (doneAt === undefined) {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
+        }
+      } catch (error) {
+        // Lost after `done` was the last chunk: the answer is complete.
+        if (doneAt !== sequence - 1) {
+          throw error;
         }
       } finally {
         reader.releaseLock();
@@ -464,6 +503,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

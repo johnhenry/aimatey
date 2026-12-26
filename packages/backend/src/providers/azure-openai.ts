@@ -18,7 +18,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
@@ -36,11 +35,13 @@ import {
   buildToolsUnsupportedWarning,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Azure OpenAI API Types (OpenAI-compatible with Azure extensions)
@@ -76,6 +77,7 @@ export interface AzureOpenAIRequest {
   presence_penalty?: number;
   stop?: string[];
   stream?: boolean;
+  stream_options?: { include_usage?: boolean };
   seed?: number;
   // Note: model is NOT sent in Azure OpenAI requests (deployment is in URL)
 }
@@ -291,13 +293,6 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
         : rawContent,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-      tool_calls: 'tool_calls',
-      content_filter: 'stop', // Map content_filter to stop
-    };
-
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
@@ -307,7 +302,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
 
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -386,9 +381,14 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const azureRequest = this.fromIR(request);
       azureRequest.stream = true;
+      // Azure added this parameter in 2024-09-01-preview; older versions reject it.
+      if (this.apiVersion >= '2024-09-01') {
+        azureRequest.stream_options = { include_usage: true };
+      }
 
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
@@ -402,7 +402,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(azureRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -435,7 +435,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -467,17 +467,13 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
 
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-            content_filter: 'stop',
-          };
-
           const doneChunk: IRStreamChunk = {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
 
           // Include content filter results if present
@@ -506,6 +502,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 

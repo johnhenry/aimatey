@@ -339,6 +339,20 @@ for (const info of router.getBackendInfo()) {
 
 ---
 
+### Cancelled requests
+
+A request that the caller cancels with its own `AbortSignal` is not counted as a
+failure of the backend, and no other backend is tried. The reason decides: a
+cancel whose reason is named `TimeoutError` counts as a failure, because the
+backend was too slow, and every other one does not. To combine a client that may
+leave with a deadline, use `AbortSignal.any()`, which keeps the reason. Here
+`client` is the `AbortSignal` of the incoming request, such as `request.signal`:
+
+```typescript
+const signal = AbortSignal.any([client, AbortSignal.timeout(ms)]);
+await router.execute(request, signal);
+```
+
 ### Circuit breaker controls
 
 ```typescript

@@ -18,7 +18,6 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
-  FinishReason,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
@@ -29,11 +28,13 @@ import {
   buildResponseFormatFallbackWarning,
   estimateTokens,
   streamErrorDetails,
-  readOpenAICompatSSE,
+  readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  mapOpenAICompatFinishReason,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
 // Anyscale API Types (OpenAI-compatible)
@@ -216,14 +217,9 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         : rawContent,
     };
 
-    const finishReasonMap: Record<string, FinishReason> = {
-      stop: 'stop',
-      length: 'length',
-    };
-
     return {
       message,
-      finishReason: finishReasonMap[choice.finish_reason || 'stop'] || 'stop',
+      finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
       usage: response.usage
         ? {
             promptTokens: response.usage.prompt_tokens,
@@ -299,6 +295,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const link = linkRequest(signal);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = true;
@@ -312,7 +309,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -345,7 +342,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }
@@ -377,16 +374,13 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
 
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
-          const finishReasonMap: Record<string, FinishReason> = {
-            stop: 'stop',
-            length: 'length',
-          };
-
           yield {
             type: 'done',
             sequence: sequence++,
-            finishReason: finishReasonMap[choice.finish_reason] || 'stop',
+            finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
             message: { role: 'assistant', content: contentBuffer },
+            ...(event.usage && { usage: event.usage }),
+            ...(event.interrupted && { interrupted: event.interrupted }),
           };
         }
       }
@@ -408,6 +402,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
           details: streamErrorDetails(error),
         },
       };
+    } finally {
+      link.close();
     }
   }
 
