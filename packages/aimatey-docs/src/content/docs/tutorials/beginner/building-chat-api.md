@@ -717,7 +717,7 @@ app.use(cors({ origin: ['https://app.example.com', 'http://localhost:5173'] }));
 
 ## Without Your Own Route
 
-[`@johnhenry/aimatey-http`](https://github.com/johnhenry/aimatey/tree/main/packages/http#readme) has the route ready made,
+[`@johnhenry/aimatey-http`](https://github.com/johnhenry/aimatey/tree/main/packages/http) has the route ready made,
 with streaming, errors in the format of the provider, and a check of the origin:
 
 ```typescript
