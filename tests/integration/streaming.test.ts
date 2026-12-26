@@ -35,7 +35,7 @@ function createMockStreamResponse(chunks: string[]): Response {
       for (const chunk of chunks) {
         controller.enqueue(encoder.encode(chunk));
         // Small delay to simulate streaming
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await new Promise(resolve => setTimeout(resolve, 10));
       }
       controller.close();
     },
@@ -145,15 +145,17 @@ describe('Anthropic Frontend → Anthropic Backend Streaming', () => {
       // Bridge returns frontend-formatted chunks (Anthropic SSE events)
       // Verify we have the expected Anthropic event types
       expect(chunks.length).toBeGreaterThan(0);
-      expect(chunks.some((c) => c.type === 'message_start')).toBe(true);
-      expect(chunks.some((c) => c.type === 'content_block_delta')).toBe(true);
-      expect(chunks.some((c) => c.type === 'message_stop')).toBe(true);
+      expect(chunks.some(c => c.type === 'message_start')).toBe(true);
+      expect(chunks.some(c => c.type === 'content_block_delta')).toBe(true);
+      expect(chunks.some(c => c.type === 'message_stop')).toBe(true);
 
       // Extract text from content_block_delta events
-      const contentDeltas = chunks.filter((c) => c.type === 'content_block_delta');
+      const contentDeltas = chunks.filter(c => c.type === 'content_block_delta');
       expect(contentDeltas.length).toBeGreaterThan(0);
 
-      const fullText = contentDeltas.map((c) => c.delta?.text || '').join('');
+      const fullText = contentDeltas
+        .map(c => c.delta?.text || '')
+        .join('');
       expect(fullText).toBe('Hello from Anthropic!');
     } finally {
       global.fetch = originalFetch;
@@ -247,7 +249,7 @@ describe('Anthropic Frontend → Anthropic Backend Streaming', () => {
     // Verify Anthropic event structure
     expect(anthropicEvents.length).toBeGreaterThan(0);
     expect(anthropicEvents[0].type).toBe('message_start');
-    expect(anthropicEvents.some((e) => e.type === 'content_block_delta')).toBe(true);
+    expect(anthropicEvents.some(e => e.type === 'content_block_delta')).toBe(true);
     expect(anthropicEvents[anthropicEvents.length - 1].type).toBe('message_stop');
   });
 });
@@ -303,11 +305,15 @@ describe('OpenAI Frontend → Anthropic Backend Streaming', () => {
       expect(chunks.length).toBeGreaterThan(0);
 
       // OpenAI chunks have choices array with delta
-      const contentChunks = chunks.filter((c) => c.choices?.[0]?.delta?.content);
+      const contentChunks = chunks.filter(c =>
+        c.choices?.[0]?.delta?.content
+      );
       expect(contentChunks.length).toBeGreaterThan(0);
 
       // Assemble text from delta content
-      const text = contentChunks.map((c) => c.choices[0].delta.content).join('');
+      const text = contentChunks
+        .map(c => c.choices[0].delta.content)
+        .join('');
 
       expect(text).toBe('Hello from Anthropic!');
     } finally {
@@ -366,11 +372,7 @@ describe('OpenAI Frontend → Anthropic Backend Streaming', () => {
 describe('Stream Utility Functions', () => {
   it('should validate chunk sequences correctly', () => {
     const validChunks: IRStreamChunk[] = [
-      {
-        type: 'start',
-        sequence: 0,
-        metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-      },
+      { type: 'start', sequence: 0, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } },
       { type: 'content', sequence: 1, delta: 'Hello', role: 'assistant' },
       { type: 'content', sequence: 2, delta: ' World', role: 'assistant' },
       { type: 'done', sequence: 3, finishReason: 'stop' },
@@ -385,11 +387,7 @@ describe('Stream Utility Functions', () => {
 
   it('should detect sequence gaps', () => {
     const chunksWithGap: IRStreamChunk[] = [
-      {
-        type: 'start',
-        sequence: 0,
-        metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-      },
+      { type: 'start', sequence: 0, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } },
       { type: 'content', sequence: 1, delta: 'Hello', role: 'assistant' },
       { type: 'content', sequence: 3, delta: ' World', role: 'assistant' }, // Gap at sequence 2
       { type: 'done', sequence: 4, finishReason: 'stop' },
@@ -402,11 +400,7 @@ describe('Stream Utility Functions', () => {
 
   it('should detect duplicate sequences', () => {
     const chunksWithDuplicate: IRStreamChunk[] = [
-      {
-        type: 'start',
-        sequence: 0,
-        metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-      },
+      { type: 'start', sequence: 0, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } },
       { type: 'content', sequence: 1, delta: 'Hello', role: 'assistant' },
       { type: 'content', sequence: 1, delta: ' duplicate', role: 'assistant' }, // Duplicate
       { type: 'done', sequence: 2, finishReason: 'stop' },
@@ -419,11 +413,7 @@ describe('Stream Utility Functions', () => {
 
   it('should detect out-of-order chunks', () => {
     const chunksOutOfOrder: IRStreamChunk[] = [
-      {
-        type: 'start',
-        sequence: 0,
-        metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-      },
+      { type: 'start', sequence: 0, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } },
       { type: 'content', sequence: 2, delta: 'World', role: 'assistant' }, // Out of order
       { type: 'content', sequence: 1, delta: 'Hello ', role: 'assistant' },
       { type: 'done', sequence: 3, finishReason: 'stop' },
@@ -436,18 +426,9 @@ describe('Stream Utility Functions', () => {
 
   it('should assemble stream chunks into text', async () => {
     async function* createTestStream() {
-      yield {
-        type: 'start' as const,
-        sequence: 0,
-        metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-      };
+      yield { type: 'start' as const, sequence: 0, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } };
       yield { type: 'content' as const, sequence: 1, delta: 'Hello ', role: 'assistant' as const };
-      yield {
-        type: 'content' as const,
-        sequence: 2,
-        delta: 'streaming ',
-        role: 'assistant' as const,
-      };
+      yield { type: 'content' as const, sequence: 2, delta: 'streaming ', role: 'assistant' as const };
       yield { type: 'content' as const, sequence: 3, delta: 'world!', role: 'assistant' as const };
       yield { type: 'done' as const, sequence: 4, finishReason: 'stop' as const };
     }
@@ -502,11 +483,7 @@ describe('Streaming Performance', () => {
     async function* createLargeStream() {
       for (let i = 0; i <= chunkCount; i++) {
         if (i === 0) {
-          yield {
-            type: 'start' as const,
-            sequence: i,
-            metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} },
-          };
+          yield { type: 'start' as const, sequence: i, metadata: { requestId: 'req_1', timestamp: Date.now(), provenance: {} } };
         } else if (i === chunkCount) {
           yield { type: 'done' as const, sequence: i, finishReason: 'stop' as const };
         } else {

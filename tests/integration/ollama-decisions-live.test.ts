@@ -24,8 +24,7 @@ import type { IRDecisionRequest, IRDecisionResponse } from '@johnhenry/aimatey-t
 const live = process.env.OLLAMA_LIVE === '1';
 const baseURL = process.env.OLLAMA_URL ?? 'http://localhost:11434';
 
-const state =
-  'Subject: Duplicate charge. Body: I was billed twice this month, please refund me today.';
+const state = 'Subject: Duplicate charge. Body: I was billed twice this month, please refund me today.';
 const questions: IRDecisionRequest['questions'] = {
   department: {
     type: 'choice',

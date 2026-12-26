@@ -16,6 +16,7 @@ import { stringifyWithoutFiles } from './content-sources.js';
 interface ForeignBlock {
   readonly type: string;
   readonly title?: string | null;
+  readonly context?: string | null;
   readonly source?: unknown;
   readonly content?: unknown;
 }
@@ -47,7 +48,9 @@ function readable(block: ForeignBlock): string {
   const kind = block.type === 'image' ? 'Image' : 'Document';
   const source = block.source as ForeignSource | undefined;
   const text = source?.type === 'text' ? source.data : textOf(source?.content);
-  return `[${kind}: ${block.title || 'attachment'}]${text ? `\n${text}` : ''}`;
+  return [`[${kind}: ${block.title || 'attachment'}]`, block.context, text]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** The IR of a block of the Anthropic API that has no type of its own there. */

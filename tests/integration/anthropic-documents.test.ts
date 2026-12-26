@@ -73,7 +73,7 @@ describe('another provider', () => {
     const body = JSON.stringify(
       new OpenAIBackendAdapter({ apiKey: 'k' }).fromIR(await toIR([blocks.file]))
     );
-    expect(body).toContain('[Document: Report]');
+    expect(body).toContain('[Document: Report]\\nFrom 2026');
     expect(body).not.toContain('file_1');
   });
 

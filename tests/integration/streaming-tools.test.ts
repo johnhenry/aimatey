@@ -60,10 +60,7 @@ function openaiToolCallStream(): string[] {
   const c = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
   const base = { id: 'chatcmpl-t1', object: 'chat.completion.chunk', created: 1, model: 'gpt-x' };
   return [
-    c({
-      ...base,
-      choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }],
-    }),
+    c({ ...base, choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] }),
     c({ ...base, choices: [{ index: 0, delta: { content: 'Checking.' }, finish_reason: null }] }),
     c({
       ...base,
@@ -72,12 +69,7 @@ function openaiToolCallStream(): string[] {
           index: 0,
           delta: {
             tool_calls: [
-              {
-                index: 0,
-                id: 'call_sf',
-                type: 'function',
-                function: { name: 'get_weather', arguments: '' },
-              },
+              { index: 0, id: 'call_sf', type: 'function', function: { name: 'get_weather', arguments: '' } },
             ],
           },
           finish_reason: null,
@@ -87,11 +79,7 @@ function openaiToolCallStream(): string[] {
     c({
       ...base,
       choices: [
-        {
-          index: 0,
-          delta: { tool_calls: [{ index: 0, function: { arguments: '{"loc' } }] },
-          finish_reason: null,
-        },
+        { index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: '{"loc' } }] }, finish_reason: null },
       ],
     }),
     c({
@@ -102,12 +90,7 @@ function openaiToolCallStream(): string[] {
           delta: {
             tool_calls: [
               { index: 0, function: { arguments: 'ation":"SF"}' } },
-              {
-                index: 1,
-                id: 'call_nyc',
-                type: 'function',
-                function: { name: 'get_weather', arguments: '{"location":' },
-              },
+              { index: 1, id: 'call_nyc', type: 'function', function: { name: 'get_weather', arguments: '{"location":' } },
             ],
           },
           finish_reason: null,
@@ -117,20 +100,12 @@ function openaiToolCallStream(): string[] {
     c({
       ...base,
       choices: [
-        {
-          index: 0,
-          delta: { tool_calls: [{ index: 1, function: { arguments: '"NYC"}' } }] },
-          finish_reason: null,
-        },
+        { index: 0, delta: { tool_calls: [{ index: 1, function: { arguments: '"NYC"}' } }] }, finish_reason: null },
       ],
     }),
     c({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }),
     // Trailing usage chunk (stream_options.include_usage)
-    c({
-      ...base,
-      choices: [],
-      usage: { prompt_tokens: 20, completion_tokens: 15, total_tokens: 35 },
-    }),
+    c({ ...base, choices: [], usage: { prompt_tokens: 20, completion_tokens: 15, total_tokens: 35 } }),
     'data: [DONE]\n\n',
   ];
 }
@@ -153,27 +128,15 @@ function anthropicToolUseStream(): string[] {
       },
     }),
     c({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
-    c({
-      type: 'content_block_delta',
-      index: 0,
-      delta: { type: 'text_delta', text: 'Let me check.' },
-    }),
+    c({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Let me check.' } }),
     c({ type: 'content_block_stop', index: 0 }),
     c({
       type: 'content_block_start',
       index: 1,
       content_block: { type: 'tool_use', id: 'toolu_sf', name: 'get_weather', input: {} },
     }),
-    c({
-      type: 'content_block_delta',
-      index: 1,
-      delta: { type: 'input_json_delta', partial_json: '{"loca' },
-    }),
-    c({
-      type: 'content_block_delta',
-      index: 1,
-      delta: { type: 'input_json_delta', partial_json: 'tion":"SF"}' },
-    }),
+    c({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"loca' } }),
+    c({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: 'tion":"SF"}' } }),
     c({ type: 'content_block_stop', index: 1 }),
     c({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 12 } }),
     c({ type: 'message_stop' }),
@@ -364,7 +327,8 @@ describe('Cross-provider streaming tool calls', () => {
       expect(blockStarts[1].content_block).toMatchObject({ id: 'call_sf', name: 'get_weather' });
 
       const jsonDeltas = events.filter(
-        (event) => event.type === 'content_block_delta' && event.delta.type === 'input_json_delta'
+        (event) =>
+          event.type === 'content_block_delta' && event.delta.type === 'input_json_delta'
       );
       const sfArgs = jsonDeltas
         .filter((event) => event.index === 1)
@@ -383,9 +347,7 @@ describe('Cross-provider streaming tool calls', () => {
 
   it('tool-only Anthropic stream does not fabricate an empty text block', async () => {
     const toolOnly = anthropicToolUseStream().filter(
-      (line) =>
-        !line.includes('"text_delta"') &&
-        !(line.includes('"index":0') && line.includes('content_block'))
+      (line) => !line.includes('"text_delta"') && !(line.includes('"index":0') && line.includes('content_block'))
     );
     await withMockFetch(toolOnly, async () => {
       const bridge = new Bridge(
@@ -411,12 +373,7 @@ describe('Cross-provider streaming tool calls', () => {
 
   it('malformed streamed tool arguments end the stream in an error', async () => {
     const c = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
-    const base = {
-      id: 'chatcmpl-bad',
-      object: 'chat.completion.chunk',
-      created: 1,
-      model: 'gpt-x',
-    };
+    const base = { id: 'chatcmpl-bad', object: 'chat.completion.chunk', created: 1, model: 'gpt-x' };
     const malformed = [
       c({
         ...base,
@@ -425,12 +382,7 @@ describe('Cross-provider streaming tool calls', () => {
             index: 0,
             delta: {
               tool_calls: [
-                {
-                  index: 0,
-                  id: 'call_bad',
-                  type: 'function',
-                  function: { name: 'get_weather', arguments: '{"loc' },
-                },
+                { index: 0, id: 'call_bad', type: 'function', function: { name: 'get_weather', arguments: '{"loc' } },
               ],
             },
             finish_reason: null,

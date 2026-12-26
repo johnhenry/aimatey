@@ -14,5 +14,5 @@ A `tool_result` without `content`, which the API allows, no longer throws.
 Documents of Anthropic clients keep what they came with:
 
 - A document with a `text`, `content` or `file` source became one with a broken base64 source. These, an image by file id and a `search_result` now reach the Anthropic API unchanged. Other providers get the text in them, or a note for a file id.
-- `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`.
+- `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`. Middleware that redacts or sanitizes text does not look at the `context` of a PDF.
 - The name of a document is `title`, as in the API, which has no `filename`. The frontend still reads `filename` from a request, but answers and requests to the API have `title`.
