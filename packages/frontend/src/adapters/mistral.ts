@@ -12,25 +12,52 @@ import type {
   IRChatResponse,
   IRStreamChunk,
   IRMessage,
+  MessageContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { parseToolArguments } from '@johnhenry/aimatey-utils';
 
 // Mistral API Types (defined locally to avoid cross-package type warnings)
+/** A tool call of the model. */
+export interface MistralToolCall {
+  id: string;
+  type?: 'function';
+  /** Its position, in a stream */
+  index?: number;
+  /** `arguments` is JSON text. A request may also have the object itself. */
+  function: { name: string; arguments: string | Record<string, unknown> };
+}
+
+/** A tool that the model can call. */
+export interface MistralTool {
+  type?: 'function';
+  function: { name: string; description?: string; parameters?: Record<string, unknown> };
+}
+
 /**
  * Mistral message structure.
  *
  * Mistral uses a straightforward message format similar to OpenAI with
- * system, user, and assistant roles. Content is always a simple string.
+ * system, user, assistant and tool roles. Content is always a simple string.
  *
  * @see MistralRequest
  */
 export interface MistralMessage {
-  /** Message role: system, user, or assistant */
-  role: 'system' | 'user' | 'assistant';
+  /** Message role: system, user, assistant, or tool (the result of a call) */
+  role: 'system' | 'user' | 'assistant' | 'tool';
 
   /** Message content as plain text */
   content: string;
+
+  /** Assistant messages: the calls that the model made */
+  tool_calls?: MistralToolCall[];
+
+  /** Tool messages: the id of the call that this is the result of */
+  tool_call_id?: string;
+
+  /** Tool messages: the name of the tool */
+  name?: string;
 }
 
 /**
@@ -79,6 +106,17 @@ export interface MistralRequest {
 
   /** Deterministic sampling seed */
   random_seed?: number;
+
+  /** Tools that the model can call */
+  tools?: MistralTool[];
+
+  /** Whether the model calls a tool. `any` and `required` both make it call one. */
+  tool_choice?:
+    | 'auto'
+    | 'none'
+    | 'any'
+    | 'required'
+    | { type?: 'function'; function: { name: string } };
 }
 
 /**
@@ -134,8 +172,8 @@ export interface MistralResponse {
     /** Generated message */
     message: MistralMessage;
 
-    /** Stop reason: 'stop', 'length', 'model_length', or null */
-    finish_reason: 'stop' | 'length' | 'model_length' | null;
+    /** Stop reason: 'stop', 'length', 'model_length', 'tool_calls', or null */
+    finish_reason: 'stop' | 'length' | 'model_length' | 'tool_calls' | null;
   }>;
 
   /** Token usage statistics */
@@ -149,6 +187,48 @@ export interface MistralResponse {
     /** Total tokens used */
     total_tokens: number;
   };
+}
+
+/** A message of a request. One without tools is passed on as it is. */
+function messageToIR(msg: MistralMessage): IRMessage {
+  if (msg.role === 'tool' && msg.tool_call_id) {
+    return {
+      role: 'tool',
+      content: [{ type: 'tool_result', toolUseId: msg.tool_call_id, content: msg.content ?? '' }],
+      ...(msg.name && { name: msg.name }),
+    };
+  }
+  if (!msg.tool_calls?.length) {
+    return { role: msg.role, content: msg.content };
+  }
+  return {
+    role: msg.role,
+    content: [
+      ...(msg.content ? [{ type: 'text' as const, text: msg.content }] : []),
+      ...msg.tool_calls.map(({ id, function: call }) => ({
+        type: 'tool_use' as const,
+        id,
+        name: call.name,
+        input: parseToolArguments(call.arguments) ?? {},
+      })),
+    ],
+  };
+}
+
+function toolCallsOf(content: string | readonly MessageContent[]): MistralToolCall[] {
+  return typeof content === 'string'
+    ? []
+    : content.flatMap((block) =>
+        block.type === 'tool_use'
+          ? [
+              {
+                id: block.id,
+                type: 'function' as const,
+                function: { name: block.name, arguments: JSON.stringify(block.input ?? {}) },
+              },
+            ]
+          : []
+      );
 }
 
 export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, MistralResponse> {
@@ -193,13 +273,25 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    * ```
    */
   toIR(request: MistralRequest): Promise<IRChatRequest> {
-    const messages: IRMessage[] = request.messages.map((msg: MistralMessage) => ({
-      role: msg.role,
-      content: msg.content,
-    }));
+    const { tools, tool_choice: choice } = request;
 
     return Promise.resolve({
-      messages,
+      messages: request.messages.map(messageToIR),
+      ...(tools?.length && {
+        tools: tools.map(({ function: tool }) => ({
+          name: tool.name,
+          description: tool.description ?? '',
+          parameters: tool.parameters ?? { type: 'object', properties: {} },
+        })),
+      }),
+      ...(choice && {
+        toolChoice:
+          typeof choice === 'object'
+            ? { name: choice.function.name }
+            : choice === 'any'
+              ? 'required'
+              : choice,
+      }),
       parameters: {
         model: request.model,
         temperature: request.temperature,
@@ -221,7 +313,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    *
    * This method transforms the standardized IR response into the format
    * expected by Mistral's API. It handles message conversion, finish reason
-   * mapping (stop, length, model_length), and usage statistics formatting
+   * mapping (stop, length, tool_calls), and usage statistics formatting
    * specific to Mistral's response structure.
    *
    * @param response - Universal IR chat response
@@ -235,6 +327,8 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    * ```
    */
   fromIR(response: IRChatResponse): Promise<MistralResponse> {
+    const { content } = response.message;
+    const calls = toolCallsOf(content);
     return Promise.resolve({
       id: `mistral-${Date.now()}`,
       object: 'chat.completion',
@@ -247,14 +341,20 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
           index: 0,
           message: {
             role: 'assistant',
-            content: typeof response.message.content === 'string' ? response.message.content : '',
+            content:
+              typeof content === 'string'
+                ? content
+                : content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+            ...(calls.length > 0 && { tool_calls: calls }),
           },
           finish_reason:
             response.finishReason === 'stop'
               ? 'stop'
               : response.finishReason === 'length'
                 ? 'length'
-                : null,
+                : response.finishReason === 'tool_calls'
+                  ? 'tool_calls'
+                  : null,
         },
       ],
       usage: response.usage
@@ -276,6 +376,9 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    * emits "data: [DONE]" when the stream completes. A stream that fails ends with
    * an error object in Mistral's format (`{"object":"error","message":...}`) instead.
    *
+   * Tool calls come whole, in one event at the end, because Mistral does not send them in
+   * parts either. One whose arguments were cut short is left out.
+   *
    * @param stream - Universal IR chat stream
    * @param _options - Optional stream conversion options (currently unused)
    * @yields Server-Sent Event formatted strings
@@ -292,11 +395,33 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
     stream: AsyncGenerator<IRStreamChunk>,
     _options?: StreamConversionOptions
   ): AsyncGenerator<string> {
+    const calls = new Map<string, { name: string; args: string; index: number }>();
     try {
       for await (const chunk of stream) {
         if (chunk.type === 'content') {
           yield `data: ${JSON.stringify({ choices: [{ delta: { content: chunk.delta } }] })}\n\n`;
+        } else if (chunk.type === 'tool_use') {
+          const call = calls.get(chunk.id) ?? {
+            name: chunk.name,
+            args: '',
+            index: chunk.index ?? calls.size,
+          };
+          call.args += chunk.inputDelta ?? '';
+          calls.set(chunk.id, call);
         } else if (chunk.type === 'done') {
+          const toolCalls = [...calls]
+            .sort(([, a], [, b]) => a.index - b.index)
+            .flatMap(([id, { name, args }]) =>
+              parseToolArguments(args)
+                ? [{ id, type: 'function', function: { name, arguments: args.trim() || '{}' } }]
+                : []
+            )
+            .map((call, index) => ({ ...call, index }));
+          if (toolCalls.length > 0) {
+            const delta = { content: '', tool_calls: toolCalls };
+            const finish_reason = chunk.finishReason === 'length' ? 'length' : 'tool_calls';
+            yield `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+          }
           yield `data: [DONE]\n\n`;
         } else if (chunk.type === 'error') {
           const { message, code, details } = chunk.error;
