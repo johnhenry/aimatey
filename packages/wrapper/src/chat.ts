@@ -406,7 +406,8 @@ export class Chat {
   private async executeWithToolLoop(options?: SendOptions): Promise<ChatResponse> {
     let rounds = 0;
 
-    while (rounds < this.config.maxToolRounds) {
+    // The question itself is always sent, also with no rounds for tools.
+    while (rounds === 0 || rounds < this.config.maxToolRounds) {
       rounds++;
 
       const request = await this.buildRequest(options);
@@ -422,6 +423,7 @@ export class Chat {
         response.toolCalls &&
         response.toolCalls.length > 0 &&
         this.config.autoExecuteTools &&
+        this.config.maxToolRounds > 0 &&
         this.config.onToolCall
       ) {
         // Execute tools and add results to history
@@ -439,7 +441,8 @@ export class Chat {
   private async executeStreamWithToolLoop(options?: StreamOptions): Promise<ChatResponse> {
     let rounds = 0;
 
-    while (rounds < this.config.maxToolRounds) {
+    // The question itself is always sent, also with no rounds for tools.
+    while (rounds === 0 || rounds < this.config.maxToolRounds) {
       rounds++;
 
       const request = await this.buildRequest(options);
@@ -546,6 +549,7 @@ export class Chat {
         finalResponse.toolCalls &&
         finalResponse.toolCalls.length > 0 &&
         this.config.autoExecuteTools &&
+        this.config.maxToolRounds > 0 &&
         this.config.onToolCall
       ) {
         await this.executeToolCalls(finalResponse.toolCalls);

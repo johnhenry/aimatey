@@ -75,7 +75,7 @@ export interface DirectModeOptions {
   autoExecuteTools?: boolean;
 
   /**
-   * Maximum tool execution rounds.
+   * Maximum tool execution rounds. With 0, tools are not executed.
    * @default 10
    */
   maxToolRounds?: number;
@@ -179,7 +179,7 @@ export interface UseChatOptions {
   onError?: (error: Error) => void;
   /** Keep last message on error */
   keepLastMessageOnError?: boolean;
-  /** Max number of automatic tool retries */
+  /** Direct mode: used when `direct.maxToolRounds` is not set */
   maxToolRoundtrips?: number;
   /** Send extra message fields */
   sendExtraMessageFields?: boolean;
