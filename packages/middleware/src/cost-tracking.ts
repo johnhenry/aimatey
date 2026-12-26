@@ -269,10 +269,9 @@ export interface CostTrackingConfig {
  *
  * Model-specific pricing comes from the shared model registry in
  * `aimatey-utils` (see calculateCost); these entries only cover the case
- * where the model itself is unknown, using the recommended default model of
- * each provider in `@johnhenry/aimatey-models` as the representative rate (as
- * of 2026-12-24). Model-keyed entries (`provider:model`) remain supported for
- * explicit overrides.
+ * where the model itself is unknown, using a current model of each provider as
+ * the representative rate (provider price pages of 2026-12-24). Model-keyed
+ * entries (`provider:model`) remain supported for explicit overrides.
  */
 export const DEFAULT_PRICING: Record<string, ProviderPricing> = {
   // Anthropic Claude (representative: claude-sonnet-5-6)
@@ -311,20 +310,24 @@ export const DEFAULT_PRICING: Record<string, ProviderPricing> = {
     outputCostPer1M: 1.5,
   },
 
-  // Google Gemini (representative: gemini-3.8-flash)
+  // Google Gemini (representative: gemini-3.8-flash; Google doubles its price on 2027-01-01)
   gemini: {
-    inputCostPer1M: 0.75,
-    outputCostPer1M: 3.75,
+    get inputCostPer1M() {
+      return Date.now() < Date.UTC(2027, 0, 1) ? 0.75 : 1.5;
+    },
+    get outputCostPer1M() {
+      return Date.now() < Date.UTC(2027, 0, 1) ? 3.75 : 7.5;
+    },
   },
   'gemini:gemini-pro': {
     inputCostPer1M: 0.5,
     outputCostPer1M: 1.5,
   },
 
-  // Mistral (representative: mistral-medium-3-5)
+  // Mistral (representative: mistral-large-4-0)
   mistral: {
-    inputCostPer1M: 1.5,
-    outputCostPer1M: 7.5,
+    inputCostPer1M: 0.7,
+    outputCostPer1M: 2.1,
   },
 
   // DeepSeek (representative: deepseek-flash)

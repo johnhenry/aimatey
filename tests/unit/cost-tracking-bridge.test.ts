@@ -112,3 +112,16 @@ it('logs a model without a price only once', async () => {
   }
   expect(warn).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ['2026-12-31T23:59:59Z', 0.75 + 3.75],
+  ['2027-01-01T00:00:00Z', 1.5 + 7.5],
+])('uses the default rate of Gemini that is valid at %s', async (now, total) => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+  try {
+    const [cost] = await costsOf(backend('gemini-backend'), 'some/model');
+    expect(cost!.totalCost).toBeCloseTo(total);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
