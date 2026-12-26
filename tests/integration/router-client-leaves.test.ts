@@ -4,6 +4,7 @@
  */
 
 import {
+  Agent,
   createServer,
   request as httpRequest,
   type IncomingMessage,
@@ -16,6 +17,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http';
+import { createDisconnectSignal } from '@johnhenry/aimatey-http-core';
 import type { IRChatRequest } from '@johnhenry/aimatey-types';
 
 const THRESHOLD = 3;
@@ -145,6 +147,29 @@ describe.each([true, false])('streaming: %s', (stream) => {
     expect(b.requests).toBe(0);
   });
 
+  it('the idle timeout of the server counts, so that waiting clients get the next backend', async () => {
+    b.mode = 'answer';
+    const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
+    const url = await listen(NodeHTTPListener(bridge, { timeout: 100 }));
+    const answers: string[] = [];
+    for (let i = 0; i < THRESHOLD + 2; i++) {
+      answers.push(
+        await fetch(`${url}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model: 'gpt-4o', stream, messages: request.messages }),
+        }).then(
+          async (res) => ((await res.text()).includes('Hello') ? 'answer' : 'other'),
+          () => 'closed'
+        )
+      );
+      await settle();
+    }
+    expect([a.requests, b.requests]).toEqual([THRESHOLD, 2]);
+    expect(breaker('a')).toBe('open');
+    expect(answers).toEqual(['closed', 'closed', 'closed', 'answer', 'answer']);
+  });
+
   it("an application's own signal does not open the circuit", async () => {
     for (let i = 0; i <= THRESHOLD; i++) {
       const controller = new AbortController();
@@ -199,6 +224,65 @@ it('dispatchParallel(): only a backend that was too slow counts', async () => {
     router.dispatchParallel(request, { backends: ['a'], timeout: 30 })
   ).rejects.toThrow();
   expect(failures('a')).toBe(1);
+});
+
+it('leaves no listeners on a connection that is kept alive', async () => {
+  a.mode = 'answer';
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
+  const counts: number[] = [];
+  const sockets = new Set<unknown>();
+  const handler = NodeHTTPListener(bridge);
+  const url = await listen((req, res) => {
+    sockets.add(req.socket);
+    counts.push(req.socket.listenerCount('timeout'));
+    void handler(req, res);
+  });
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  for (let i = 0; i < 5; i++) {
+    await new Promise<void>((resolve, reject) => {
+      const client = httpRequest(
+        `${url}/v1/chat/completions`,
+        { method: 'POST', agent, headers: { 'content-type': 'application/json' } },
+        (res) => res.resume().on('end', resolve)
+      );
+      client.on('error', reject);
+      client.end(JSON.stringify({ model: 'gpt-4o', messages: request.messages }));
+    });
+  }
+  agent.destroy();
+  expect(sockets.size).toBe(1);
+  expect(new Set(counts).size).toBe(1);
+});
+
+it('an application that handles the timeout itself keeps its response', async () => {
+  const signals: AbortSignal[] = [];
+  const url = await listen((req, res) => {
+    signals.push(createDisconnectSignal(res)!);
+    res.setTimeout(30, () => res.end('still here'));
+    req.resume();
+  });
+  expect(await (await fetch(url)).text()).toBe('still here');
+  await settle();
+  expect(signals[0]!.aborted).toBe(false);
+});
+
+it('a bridge with retries stops waiting for the next try when the client leaves', async () => {
+  a.mode = 'reset';
+  const backend = new OpenAIBackendAdapter({ apiKey: 'k', baseURL: a.url });
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), backend, { retries: 3 });
+  const controller = new AbortController();
+  const asked = nextRequest();
+  const result = bridge.chat({ model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }] }, {
+    signal: controller.signal,
+  } as never);
+  result.catch(() => {});
+  await asked;
+  await settle();
+  const start = performance.now();
+  controller.abort();
+  await expect(result).rejects.toThrow();
+  expect(performance.now() - start).toBeLessThan(500);
+  expect(a.requests).toBe(1);
 });
 
 it('a bridge with retries does not repeat a cancelled request', async () => {

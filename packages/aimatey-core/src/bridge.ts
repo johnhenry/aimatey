@@ -358,7 +358,10 @@ export class Bridge<
         }
 
         // Wait before retrying (simple exponential backoff)
-        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000));
+        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000), options?.signal);
+        if (options?.signal?.aborted) {
+          break;
+        }
       }
     }
 
@@ -2029,9 +2032,18 @@ export class Bridge<
    * Delay execution for a specified number of milliseconds.
    *
    * @param ms Milliseconds to delay
+   * @param signal Ends the delay early when it is aborted
    */
-  private delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  private delay(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const end = (): void => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', end);
+        resolve();
+      };
+      const timer = setTimeout(end, ms);
+      signal?.addEventListener('abort', end, { once: true });
+    });
   }
 }
 
