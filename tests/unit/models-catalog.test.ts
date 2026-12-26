@@ -173,6 +173,8 @@ describe('helpers', () => {
     expect(limitsFor('chrome-ai', 'gemini-nano')).toMatchObject({ contextTokens: 4096 });
     expect(limitsFor('anthropic', 'claude-sonnet-5-5').maxTools).toBeUndefined();
     expect(limitsFor('openai', 'unknown-model')).toEqual({ maxTools: 128 });
+    // The documented maximum of xAI (#203).
+    expect(limitsFor('xai', 'grok-4.7')).toMatchObject({ maxTools: 1000 });
   });
 });
 

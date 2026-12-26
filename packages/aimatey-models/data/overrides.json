@@ -957,14 +957,17 @@
     "xai": {
       "label": "xAI (Grok)",
       "verifiedOn": "2026-12-24",
-      "sources": ["https://docs.x.ai/docs/models"],
+      "sources": [
+        "https://docs.x.ai/docs/models",
+        "https://docs.x.ai/developers/tools/function-calling"
+      ],
       "recommended": {
         "default": "grok-4.7",
         "fast": "grok-4.3",
         "best": "grok-4.7"
       },
       "limits": {
-        "maxTools": 128
+        "maxTools": 1000
       },
       "modelDefaults": {
         "capabilities": {
@@ -975,7 +978,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "Prices are the under-200k-prompt tier; at 200k or more the whole request bills at about 2x. maxTools 128 carried over from clawser's #411 table (unverified against xAI docs).",
+      "notes": "Prices are the under-200k-prompt tier; at 200k or more the whole request bills at about 2x. A request can have up to 1,000 tools; more are rejected with status 400 (function calling page, 2026-12-25).",
       "models": {
         "grok-4.7": {
           "name": "Grok 4.7",
@@ -1337,7 +1340,8 @@
       "verifiedOn": "2026-12-24",
       "sources": [
         "https://console.groq.com/docs/models",
-        "https://console.groq.com/docs/deprecations"
+        "https://console.groq.com/docs/deprecations",
+        "https://console.groq.com/docs/api-reference"
       ],
       "recommended": {
         "default": "openai/gpt-oss-120b",
@@ -1356,7 +1360,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "maxTools 128 carried over from clawser's #411 table (unverified against Groq docs).",
+      "notes": "maxTools 128 is documented in the API reference (2026-12-25).",
       "models": {
         "openai/gpt-oss-120b": {
           "name": "GPT OSS 120B",
@@ -1397,7 +1401,8 @@
           "retiresOn": "2026-08-16",
           "successor": "openai/gpt-oss-20b",
           "contextWindow": 131072,
-          "notes": "Same date conflict as llama-3.3-70b-versatile."
+          "notes": "Same date conflict as llama-3.3-70b-versatile.",
+          "maxOutputTokens": 131072
         },
         "mixtral-8x7b-32768": {
           "name": "Mixtral 8x7B",
@@ -1632,7 +1637,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing.",
+      "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing. It also states a maximum of 4096 output tokens for Jamba models.",
       "models": {
         "jamba-mini": {
           "name": "Jamba Mini",
@@ -1642,7 +1647,8 @@
           "pricing": {
             "inputPer1M": 0.2,
             "outputPer1M": 0.4
-          }
+          },
+          "maxOutputTokens": 4096
         }
       }
     },
@@ -1675,7 +1681,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the recommended model is curated; others come from the live list. gpt-oss-120b is listed in Cerebras's tool-calling table for Shared Inference. Context is published as 131k on the paid tier (65k on the free tier).",
+      "notes": "Only the recommended model is curated; others come from the live list. gpt-oss-120b is listed in Cerebras's tool-calling table for Shared Inference. Context is published as 131k on the paid tier (65k on the free tier), and the maximum output as 40k (32k on the free tier).",
       "models": {
         "gpt-oss-120b": {
           "name": "GPT OSS 120B",
@@ -1685,7 +1691,8 @@
           "pricing": {
             "inputPer1M": 0.35,
             "outputPer1M": 0.75
-          }
+          },
+          "maxOutputTokens": 40000
         }
       }
     },
@@ -1694,7 +1701,8 @@
       "verifiedOn": "2026-12-24",
       "sources": [
         "https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling",
-        "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
+        "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "https://www.alibabacloud.com/help/en/model-studio/text-generation-model"
       ],
       "recommended": {
         "default": "qwen3.7-flash"
@@ -1706,7 +1714,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the recommended model is curated; others come from the live list. Alibaba's function-calling page lists the Qwen3.7-Flash series as supporting tool calls. Pricing is the Singapore (international) tier for requests up to 32K input tokens; longer requests cost more ($0.10/$0.40 up to 256K, $0.20/$0.80 up to 1M). The docs do not state a context window, so none is recorded.",
+      "notes": "Only the recommended model is curated; others come from the live list. Alibaba's function-calling page lists the Qwen3.7-Flash series as supporting tool calls. Pricing is the Singapore (international) tier for requests up to 32K input tokens; longer requests cost more ($0.10/$0.40 up to 256K, $0.20/$0.80 up to 1M). The context of 1M is from the text generation model page (2026-12-25).",
       "models": {
         "qwen3.7-flash": {
           "name": "Qwen3.7 Flash",
@@ -1715,7 +1723,8 @@
           "pricing": {
             "inputPer1M": 0.03,
             "outputPer1M": 0.13
-          }
+          },
+          "contextWindow": 1000000
         }
       }
     },
@@ -1814,7 +1823,8 @@
             "inputPer1M": 0.2,
             "outputPer1M": 0.7,
             "cachedInputPer1M": 0.02
-          }
+          },
+          "maxOutputTokens": 131072
         }
       }
     },
@@ -1852,9 +1862,7 @@
     "replicate": {
       "label": "Replicate",
       "verifiedOn": "2026-12-24",
-      "sources": [
-        "https://replicate.com/docs/reference/http"
-      ],
+      "sources": ["https://replicate.com/docs/reference/http"],
       "recommended": {},
       "limits": {
         "unsupportedTools": true
