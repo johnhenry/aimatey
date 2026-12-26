@@ -164,15 +164,19 @@ export function collectRouterMetrics(router: Router, prefix = 'ai_matey'): Metri
         help: 'Failed requests per backend',
         labels,
         value: info.stats.failedRequests,
-      },
-      {
-        name: `${prefix}_backend_cost_usd_total`,
-        type: 'counter',
-        help: 'Estimated cost per backend in USD',
-        labels,
-        value: info.stats.totalCost ?? 0,
       }
     );
+
+    // No sample when the cost is unknown or not tracked: 0 would say that it was free.
+    if (info.stats.totalCost !== undefined) {
+      samples.push({
+        name: `${prefix}_backend_cost_usd_total`,
+        type: 'counter',
+        help: 'Estimated cost per backend in USD, of the requests whose cost is known',
+        labels,
+        value: info.stats.totalCost,
+      });
+    }
 
     for (const state of CIRCUIT_STATES) {
       samples.push({
