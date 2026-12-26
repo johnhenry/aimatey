@@ -8,15 +8,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AI21BackendAdapter,
   AnthropicBackendAdapter,
+  AnyscaleBackendAdapter,
+  AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
+  CloudflareBackendAdapter,
   CohereBackendAdapter,
   DashScopeBackendAdapter,
   DeepInfraBackendAdapter,
   FireworksAIBackendAdapter,
   HuggingFaceBackendAdapter,
   MistralBackendAdapter,
+  OllamaBackendAdapter,
   OpenAIBackendAdapter,
   OpenRouterBackendAdapter,
+  PerplexityBackendAdapter,
   TogetherAIBackendAdapter,
   XAIBackendAdapter,
 } from '@johnhenry/aimatey-backend';
@@ -255,6 +260,142 @@ describe.each(compatible)('%s, a response with a tool call', (_, create, format)
   });
 });
 
+const openAIStyle = compatible.filter(([, , format]) => format === openAI);
+
+describe.each(compatible)('%s, arguments that are an object', (_, create, format) => {
+  // Mistral documents an object or a string; some servers send {} for a tool without arguments.
+  it.each([{}, { amount: 1 }])('has the input %j', async (args) => {
+    const raw = args as unknown as string;
+    const chunks = await stream(create(), format.stream([raw], format.toolCalls) + DONE);
+    expect(chunks.filter((c) => c.type === 'tool_use').map((c) => c.inputDelta)).toEqual([
+      JSON.stringify(args),
+    ]);
+    const content = [{ type: 'text', text: 'Hi' }, call(args)];
+    expect(terminal(chunks)).toMatchObject({ type: 'done', message: { content } });
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json(format.json(raw, format.toolCalls))
+    );
+    expect((await create().execute(request)).message.content).toEqual(content);
+  });
+});
+
+describe.each<[string, () => BackendAdapter]>([
+  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
+  [
+    'Azure OpenAI',
+    () =>
+      new AzureOpenAIBackendAdapter({ ...config, resourceName: 'r', deploymentId: 'd' } as never),
+  ],
+  ['Cloudflare', () => new CloudflareBackendAdapter({ ...config, accountId: 'a' } as never)],
+  ['Perplexity', () => new PerplexityBackendAdapter(config)],
+])('%s, which does not deliver tool calls', (_, create) => {
+  it('is not disturbed by arguments that are an object', async () => {
+    const raw = {} as unknown as string;
+    const chunks = await stream(create(), openAI.stream([raw], 'tool_calls') + DONE);
+    expect(terminal(chunks)).toMatchObject({ type: 'done', message: { content: 'Hi' } });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(openAI.json(raw, 'tool_calls')));
+    expect((await create().execute(request)).message.content).toBe('Hi');
+  });
+});
+
+describe.each(openAIStyle)('%s, a call that a content filter cut', (_, create, format) => {
+  it('is left out, without an error', async () => {
+    const chunks = await stream(create(), format.stream(['{"amount":'], 'content_filter') + DONE);
+    expect(terminal(chunks)).toMatchObject({ type: 'done', message: { content: 'Hi' } });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json(format.json('{"amount":', 'content_filter'))
+    );
+    expect((await create().execute(request)).message.content).toBe('Hi');
+  });
+});
+
+describe.each(openAIStyle)('%s, tool calls without an index', (_, create) => {
+  const delta = (...tool_calls: object[]) => ({ choices: [{ index: 0, delta: { tool_calls } }] });
+  const finish = { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] };
+  const one = (name: string, args: string, id?: string) => ({
+    ...(id && { id }),
+    type: 'function',
+    function: { name, arguments: args },
+  });
+  const more = (args: string) => ({ function: { arguments: args } });
+
+  it.each([
+    [
+      'ids, in fragments',
+      [
+        delta(one('pay', '{"a":', 'c1')),
+        delta(more('1}')),
+        delta(one('pay', '{"b":', 'c2')),
+        delta(more('2}')),
+      ],
+    ],
+    ['ids, in one chunk', [delta(one('pay', '{"a":1}', 'c1'), one('pay', '{"b":2}', 'c2'))]],
+    ['no ids', [delta(one('pay', '{"a":1}')), delta(one('pay', '{"b":2}'))]],
+    [
+      'the index null',
+      [
+        delta({ ...one('pay', '{"a":1}', 'c1'), index: null }),
+        delta({ ...one('pay', '{"b":2}', 'c2'), index: null }),
+      ],
+    ],
+  ])('delivers both calls with %s', async (__, events) => {
+    const end = terminal(await stream(create(), sse(...events, finish) + DONE));
+    expect(end).toMatchObject({
+      type: 'done',
+      message: {
+        content: [
+          { type: 'tool_use', name: 'pay', input: { a: 1 } },
+          { type: 'tool_use', name: 'pay', input: { b: 2 } },
+        ],
+      },
+    });
+  });
+});
+
+describe('Ollama backend, arguments that are text', () => {
+  const reply = (args: unknown, done_reason = 'stop') => ({
+    model: 'm',
+    message: {
+      role: 'assistant',
+      content: 'Hi',
+      tool_calls: [{ id: 'c1', function: { name: 'pay', arguments: args } }],
+    },
+    done: true,
+    done_reason,
+  });
+  const run = (args: unknown, reason?: string) =>
+    stream(new OllamaBackendAdapter({} as never), `${JSON.stringify(reply(args, reason))}\n`);
+  const execute = (args: unknown, reason?: string) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(reply(args, reason)));
+    return new OllamaBackendAdapter({} as never).execute(request);
+  };
+
+  it.each([
+    [{ amount: 1 }, { amount: 1 }],
+    ['{"amount":1}', { amount: 1 }],
+    ['', {}],
+    [undefined, {}],
+  ])('has the input of %j', async (args, input) => {
+    const content = [{ type: 'text', text: 'Hi' }, call(input)];
+    expect(terminal(await run(args))).toMatchObject({ type: 'done', message: { content } });
+    expect((await execute(args)).message.content).toEqual(content);
+  });
+
+  it('is an error when it is cut, unless the limit cut it', async () => {
+    expect(terminal(await run('{"amount":'))).toMatchObject({
+      type: 'error',
+      error: { code: 'STREAM_INTERRUPTED', details: { retryable: true } },
+    });
+    await expect(execute('{"amount":')).rejects.toMatchObject({ isRetryable: true });
+    expect(terminal(await run('{"amount":', 'length'))).toMatchObject({
+      type: 'done',
+      message: { content: 'Hi' },
+    });
+    expect((await execute('{"amount":', 'length')).message.content).toBe('Hi');
+  });
+});
+
 describe.each([
   ['Ollama', () => new OllamaFrontendAdapter()],
   ['Gemini', () => new GeminiFrontendAdapter()],
@@ -278,6 +419,10 @@ describe.each([
 describe('parseToolArguments', () => {
   it.each([undefined, null, '', '  \n', 'null', '{}'])('gives {} for %j', (args) => {
     expect(parseToolArguments(args)).toEqual({});
+  });
+  it('takes an object as it is', () => {
+    expect(parseToolArguments({ a: 1 })).toEqual({ a: 1 });
+    expect(parseToolArguments([1])).toBeUndefined();
   });
   it.each(['{"a":', '[]', '1', '"{}"', '{} {}', 'undefined'])('gives nothing for %j', (args) => {
     expect(parseToolArguments(args)).toBeUndefined();

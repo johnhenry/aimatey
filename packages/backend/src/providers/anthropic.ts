@@ -45,6 +45,7 @@ import {
   applyModelFilter,
   buildStreamDoneMessage,
   invalidToolArgumentsFailure,
+  isCutShort,
   streamFailureChunk,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
@@ -537,11 +538,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     const finishReason = this.mapStopReason(stopReason ?? 'end_turn');
 
                     // A tool must not run with input that the model did not send. After
-                    // the token limit, the finish reason says that the call was cut.
+                    // the token limit or a filter, the finish reason says that it was cut.
                     const invalid = [...toolCallsByBlockIndex.values()].find(
                       ({ args }) => !parseToolArguments(args)
                     );
-                    if (invalid && finishReason !== 'length') {
+                    if (invalid && !isCutShort(finishReason)) {
                       yield streamFailureChunk(
                         invalidToolArgumentsFailure(
                           this.metadata.name,

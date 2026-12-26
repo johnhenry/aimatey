@@ -266,7 +266,7 @@ export interface StreamedToolCall {
  * array: an optional leading text block followed by one `tool_use` block per
  * call (in index order). A call whose arguments are not a JSON object is left out:
  * a tool must not run with input that the model did not send. An adapter reports
- * that as an error, unless the answer was cut by the token limit. Without tool
+ * that as an error, unless the token limit or a content filter cut the answer. Without tool
  * calls the content stays a plain string for backward compatibility.
  */
 export function buildStreamDoneMessage(
@@ -427,20 +427,20 @@ export function openAICompatContentToText(content: unknown): string {
  * calls, otherwise an optional text block followed by one `tool_use` block per call.
  *
  * Throws when the arguments of a call are not a JSON object, because a tool must not run with
- * input that the model did not send. If the answer was cut by the token limit (`source.finishReason`),
- * the finish reason already says so, and the call is only left out.
+ * input that the model did not send. If the token limit or a content filter cut the answer
+ * (`source.finishReason`), the finish reason already says so, and the call is only left out.
  */
 export function buildOpenAICompatResponseMessage(
   role: 'assistant' | 'user',
   text: string,
   toolCalls:
-    | ReadonlyArray<{ id: string; function: { name: string; arguments?: string } }>
+    | ReadonlyArray<{ id: string; function: { name: string; arguments?: string | object } }>
     | undefined,
   source: { finishReason?: string | null; backendName?: string; response?: object } = {}
 ): IRMessage {
   const calls = (toolCalls ?? []).flatMap(({ id, function: { name, arguments: args } }) => {
     const input = parseToolArguments(args);
-    if (!input && !isTokenLimit(source.finishReason)) {
+    if (!input && !isCutShort(source.finishReason)) {
       const { backendName = 'provider', response } = source;
       throw new ProviderError({
         code: ErrorCode.PROVIDER_ERROR,
@@ -457,9 +457,11 @@ export function buildOpenAICompatResponseMessage(
 const invalidToolArguments = (name: string): string =>
   `the arguments of the tool call "${name}" are not a JSON object`;
 
-/** Whether a provider's finish reason says that the answer was cut by the token limit. */
-export function isTokenLimit(finishReason: string | null | undefined): boolean {
-  return ['length', 'model_length', 'MAX_TOKENS', 'max_tokens'].includes(finishReason ?? '');
+/** Whether a provider's finish reason says that the token limit or a content filter cut the answer. */
+export function isCutShort(finishReason: string | null | undefined): boolean {
+  return ['length', 'model_length', 'MAX_TOKENS', 'max_tokens', 'content_filter'].includes(
+    finishReason ?? ''
+  );
 }
 
 /** The failure for a finished answer that has a tool call without readable arguments. */
@@ -481,7 +483,18 @@ export interface ToolCallDelta {
   index?: number;
   id?: string;
   type?: 'function';
-  function?: { name?: string; arguments?: string };
+  function?: {
+    name?: string;
+    /** Text; some servers send an object. */ arguments?: string | object;
+  };
+}
+
+/** The arguments of a tool call as JSON text. */
+export function toolArgumentsText(args: unknown): string {
+  if (args === undefined || args === null) {
+    return '';
+  }
+  return typeof args === 'string' ? args : JSON.stringify(args);
 }
 
 /**
@@ -500,6 +513,16 @@ export class ToolCallAssembler {
     return this.byIndex.size;
   }
 
+  /** Whether a fragment without a known `index` or `id` starts a new call, or goes on with the last. */
+  private startsCall({ id, function: fn }: ToolCallDelta): boolean {
+    const last = this.calls.at(-1);
+    if (!last || id) {
+      return true;
+    }
+    const complete = last.args.trim() !== '' && parseToolArguments(last.args) !== undefined;
+    return !!fn?.name && (fn.name !== last.name || complete);
+  }
+
   ingest(
     deltas: readonly ToolCallDelta[] | undefined,
     nextSequence: () => number
@@ -507,9 +530,10 @@ export class ToolCallAssembler {
     const chunks: IRStreamChunk[] = [];
     for (const delta of deltas ?? []) {
       let index = delta.index;
-      if (index === undefined) {
+      // Some servers send null.
+      if (index === undefined || index === null) {
         const known = delta.id ? this.calls.find((call) => call.id === delta.id) : undefined;
-        index = known ? known.index : delta.id || this.size === 0 ? this.size : this.size - 1;
+        index = known ? known.index : this.startsCall(delta) ? this.size : this.size - 1;
       }
       let call = this.byIndex.get(index);
       if (!call) {
@@ -528,7 +552,7 @@ export class ToolCallAssembler {
           call.name = delta.function.name;
         }
       }
-      const inputDelta = delta.function?.arguments ?? '';
+      const inputDelta = toolArgumentsText(delta.function?.arguments);
       call.args += inputDelta;
       chunks.push({
         type: 'tool_use',
@@ -1409,8 +1433,8 @@ class StreamCompletion {
   finishSeen = false;
   /** Whether the answer went on after a finish reason. */
   resumed = false;
-  /** Whether a finish reason said that the answer was cut by the token limit. */
-  tokenLimit = false;
+  /** Whether a finish reason said that the token limit or a content filter cut the answer. */
+  cutShort = false;
   textLength = 0;
 
   get complete(): boolean {
@@ -1460,7 +1484,7 @@ class StreamCompletion {
       if (choice?.finish_reason) {
         this.open.delete(index);
         this.finishSeen = true;
-        this.tokenLimit = isTokenLimit(choice.finish_reason);
+        this.cutShort = isCutShort(choice.finish_reason);
       }
     }
     return true;
@@ -1488,7 +1512,7 @@ class StreamCompletion {
     }
     if (type === 'message-end') {
       this.finishSeen = !['ERROR', 'TIMEOUT'].includes(delta?.finish_reason ?? '');
-      this.tokenLimit = isTokenLimit(delta?.finish_reason);
+      this.cutShort = isCutShort(delta?.finish_reason);
       this.open.clear();
     } else {
       this.open.add(0);
@@ -1550,7 +1574,7 @@ function dropErrorFinish(value: unknown): unknown {
  *
  * A stream that ends normally is a `failure` too when such a tool call is in it,
  * because a tool must not run with input that the model did not send. If the
- * finish reason says that the token limit was reached, it stays `done`.
+ * finish reason says that the token limit or a content filter cut it, it stays `done`.
  *
  * By default there is no time limit at all: text that comes after a finish
  * reason and a long pause must not be lost. The caller can abort the request;
@@ -1607,11 +1631,11 @@ export async function* readOpenAICompatSSE(
 
   /**
    * The failure for a stream that ended normally, but with a tool call that cannot
-   * run. After the token limit the finish reason already says that it was cut.
+   * run. After the token limit or a filter the finish reason already says that it was cut.
    */
   const unusable = (): OpenAICompatSSEFailure | undefined => {
     const name = completion.invalidToolCall;
-    return completion.finishSeen && !completion.tokenLimit && name !== undefined
+    return completion.finishSeen && !completion.cutShort && name !== undefined
       ? invalidToolArgumentsFailure(backendName, redactor.text(name), completion.textLength)
       : undefined;
   };
