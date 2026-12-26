@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.2.13
+
+### Patch Changes
+
+- f159463: `OpenAIFrontendAdapter` takes an assistant message with `content: null`, or without `content` (#464). OpenAI answers so when the model only calls tools, and clients send that message back with the results. Before, the second turn of a tool loop failed with `Cannot read properties of null (reading 'map')`.
+
+  In TypeScript, the messages of `OpenAIRequest` have the new type `OpenAIRequestMessage`. Code that reads `request.messages[i].content` now has to expect `null` and `undefined`. `OpenAIMessage`, which the answers have, is the same as before.
+
+- bfd2bbc: `new OpenAI({ backend })` and `new Anthropic({ backend })`, the style of the readme, now type check. They worked at run time, but both were declared as plain functions, so strict TypeScript reported TS7009 and without `strict` the client was `any`. `OpenAI(backend)` stays as it is. The types are exported as `OpenAIConstructor` and `AnthropicConstructor`.
+- Updated dependencies [f159463]
+  - @johnhenry/aimatey-frontend@0.7.4
+
 ## 0.2.12
 
 ### Patch Changes
