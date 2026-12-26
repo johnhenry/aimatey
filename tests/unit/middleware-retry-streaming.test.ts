@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { Bridge } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { GenericFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { createRetryMiddleware } from '@johnhenry/aimatey-middleware';
 import { ProviderError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -110,6 +110,92 @@ describe('retry middleware on streams', () => {
   });
 });
 
+describe('retry middleware in front of a Router (#420)', () => {
+  /** Fails `failures` times, then answers. */
+  function flaky(failures: number, isRetryable = true) {
+    let calls = 0;
+    const attempt = () => {
+      if (calls++ < failures) {
+        throw new ProviderError({
+          code: ErrorCode.PROVIDER_UNAVAILABLE,
+          message: '503 down',
+          isRetryable,
+          provenance: {},
+        });
+      }
+    };
+    const { adapter } = backend([]);
+    const answering = {
+      ...adapter,
+      async execute({ metadata }: { metadata: never }) {
+        attempt();
+        return { message: { role: 'assistant', content: 'ok' }, finishReason: 'stop', metadata };
+      },
+      async *executeStream(request: never): IRChatStream {
+        attempt();
+        yield* adapter.executeStream!(request);
+      },
+    } as unknown as BackendAdapter;
+    return { adapter: answering, calls: () => calls };
+  }
+
+  const request = {
+    messages: [{ role: 'user', content: 'x' }],
+    metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+  } as never;
+
+  const strategies = ['sequential', 'parallel', 'none'] as const;
+  const cases = strategies.flatMap((strategy) => [1, 2].map((count) => [strategy, count] as const));
+
+  function setup(strategy: (typeof strategies)[number], count: number, isRetryable?: boolean) {
+    const router = new Router({ fallbackStrategy: strategy });
+    const backends = Array.from({ length: count }, () => flaky(1, isRetryable));
+    backends.forEach(({ adapter }, i) => router.register(`b${i}`, adapter));
+    const bridge = new Bridge(new GenericFrontendAdapter(), router);
+    bridge.use(createRetryMiddleware({ maxAttempts: 3, initialDelay: 1 }));
+    const calls = () => backends.reduce((sum, b) => sum + b.calls(), 0);
+    return { bridge, calls };
+  }
+
+  async function stream(bridge: Bridge): Promise<IRStreamChunk[]> {
+    const chunks: IRStreamChunk[] = [];
+    for await (const chunk of bridge.chatStream(request) as AsyncIterable<IRStreamChunk>) {
+      chunks.push(chunk);
+    }
+    return chunks;
+  }
+
+  it.each(cases)('retries chat() (fallback %s, %i backends)', async (strategy, count) => {
+    const { bridge } = setup(strategy, count);
+    expect(await bridge.chat(request)).toMatchObject({ message: { content: 'ok' } });
+  });
+
+  it.each(cases)('retries a stream (fallback %s, %i backends)', async (strategy, count) => {
+    const { bridge } = setup(strategy, count);
+    expect(types(await stream(bridge))).toEqual(['start', 'content', 'done']);
+  });
+
+  it.each(cases)('leaves a permanent error (fallback %s, %i backends)', async (strategy, count) => {
+    const tried = strategy === 'none' ? 1 : count;
+    const chat = setup(strategy, count, false);
+    await expect(chat.bridge.chat(request)).rejects.toMatchObject({ isRetryable: false });
+    expect(chat.calls()).toBe(tried);
+
+    const streamed = setup(strategy, count, false);
+    expect(types(await stream(streamed.bridge))).toEqual(['error']);
+    expect(streamed.calls()).toBe(tried);
+  });
+
+  it('names the failure of the only backend', async () => {
+    const router = new Router().register('only', flaky(1).adapter);
+    await expect(router.execute(request)).rejects.toMatchObject({
+      code: ErrorCode.ALL_BACKENDS_FAILED,
+      attemptedBackends: ['only'],
+      cause: { message: '503 down' },
+    });
+  });
+});
+
 describe('the error retry middleware rethrows (#192)', () => {
   it('keeps its class, message and code', async () => {
     const original = new ProviderError({
@@ -119,9 +205,9 @@ describe('the error retry middleware rethrows (#192)', () => {
       provenance: {},
     });
     const middleware = createRetryMiddleware({ maxAttempts: 2, initialDelay: 1 });
-    const error = (await middleware({ request: {} } as never, () =>
-      Promise.reject(original)
-    ).catch((e: unknown) => e)) as ProviderError;
+    const error = (await middleware({ request: {} } as never, () => Promise.reject(original)).catch(
+      (e: unknown) => e
+    )) as ProviderError;
 
     expect(error).toBeInstanceOf(ProviderError);
     expect(error.message).toBe('503 down');

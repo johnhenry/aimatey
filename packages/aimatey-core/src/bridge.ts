@@ -126,7 +126,7 @@ async function primeStream(stream: IRChatStream): Promise<IRChatStream> {
     throw new AdapterError({
       code: code as ErrorCode,
       message,
-      isRetryable: false,
+      isRetryable: details?.retryable === true,
       details,
       provenance: {},
     });
