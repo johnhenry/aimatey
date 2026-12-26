@@ -490,3 +490,105 @@ describe('createHandler over real HTTP', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('createHandler when the client disconnects', () => {
+  /** Never answers; rejects when it is aborted. */
+  const untilAborted = (signal: AbortSignal | undefined) =>
+    new Promise<never>((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
+    });
+
+  function waitingBackend() {
+    let started!: () => void;
+    let stopped!: (reason: unknown) => void;
+    const state = {
+      started: new Promise<void>((resolve) => (started = resolve)),
+      stopped: new Promise<unknown>((resolve) => (stopped = resolve)),
+    };
+    const wait = (_request: unknown, signal?: AbortSignal) => {
+      started();
+      return untilAborted(signal).catch((error: unknown) => {
+        stopped(error);
+        throw error;
+      });
+    };
+    const backend = Object.assign(makeBackend(), {
+      execute: wait,
+      async *executeStream(request: unknown, signal?: AbortSignal) {
+        yield { type: 'content', delta: 'Hel', sequence: 0 } as IRStreamChunk;
+        await wait(request, signal);
+      },
+      decide: wait,
+    });
+    Object.assign(backend.metadata.capabilities, { decisions: true });
+    return { backend, ...state };
+  }
+
+  it.each([
+    ['chat', '/v1/chat/completions', { messages: [{ role: 'user', content: 'Hi' }] }],
+    [
+      'a stream',
+      '/v1/chat/completions',
+      { messages: [{ role: 'user', content: 'Hi' }], stream: true },
+    ],
+    [
+      'a decision',
+      '/v1/systemone',
+      { state: 'x', questions: { q: { type: 'noul', instructions: 'yes?' } } },
+    ],
+  ])('stops the backend and logs nothing (%s)', async (_what, path, body) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { backend, started, stopped } = waitingBackend();
+    const handler = createHandler(backend, 'openai', false);
+    let handled: Promise<void> | undefined;
+    const server = createServer((req, res) => {
+      handled = handler(req, res);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const client = new AbortController();
+      const response = fetch(`http://127.0.0.1:${port}${path}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal: client.signal,
+      }).then((r) => r.text());
+      const ended = response.catch((e: unknown) => e);
+      await Promise.race([started, ended.then((e) => Promise.reject(new Error(String(e))))]);
+      client.abort();
+      expect(await stopped).toMatchObject({ name: 'AbortError' });
+      await handled;
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      server.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('does not abort a request that was answered', async () => {
+    let signal: AbortSignal | undefined;
+    const backend = makeBackend();
+    const execute = backend.execute.bind(backend);
+    backend.execute = (request, s) => {
+      signal = s;
+      return execute(request, s);
+    };
+    const handler = createHandler(backend, 'openai', false);
+    const server = createServer((req, res) => void handler(req, res));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { connection: 'close' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }] }),
+      });
+      expect(response.status).toBe(200);
+      await response.text();
+      await new Promise((resolve) => server.close(resolve));
+      expect(signal?.aborted).toBe(false);
+    } finally {
+      server.close();
+    }
+  });
+});
