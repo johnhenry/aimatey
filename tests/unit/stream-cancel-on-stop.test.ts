@@ -4,6 +4,7 @@
  * provider's side, on a real local HTTP server.
  */
 
+import { getEventListeners } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -138,10 +139,13 @@ describe('stopping a stream closes the connection', () => {
     // Anthropic yields `start` when the provider's first event arrives.
     body = sse({ type: 'message_start', message: { id: 'm', usage: { input_tokens: 1 } } });
     closed = undefined;
-    for await (const chunk of create().executeStream(request)) {
+    const { signal } = new AbortController();
+    for await (const chunk of create().executeStream(request, signal)) {
       expect(chunk.type).toBe('start');
       break;
     }
+    // A caller may use one signal for many requests.
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
     // Hugging Face yields `start` before it sends the request.
     expect(closed === undefined ? 'closed' : await connection()).toBe('closed');
   });

@@ -244,7 +244,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
-    const link = linkRequest(signal);
 
     yield {
       type: 'start',
@@ -259,6 +258,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       },
     };
 
+    // After `start`: a consumer that stops there does not reach the `finally`.
+    const link = linkRequest(signal);
     try {
       const hfRequest = this.fromIR(request);
       hfRequest.stream = true;

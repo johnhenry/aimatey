@@ -76,6 +76,7 @@
     "eslint-plugin-prettier": "^5.5.4",
     "fastify": "^5.6.1",
     "hono": "^4.9.12",
+    "hono-3": "npm:hono@3.0.0",
     "hono-5": "npm:hono@^5.0.5",
     "jsdom": "^31.3.0",
     "ollama": "^0.6.4",
