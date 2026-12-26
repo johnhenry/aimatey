@@ -35,7 +35,7 @@ describe('getModelEntry', () => {
     expect(getModelEntry('claude-sonnet-4-5')?.id).toBe('claude-sonnet-4-5-20250929');
     // Migrated 2026-09-03: mistral-large-2411 was retired 2026-05-31, so the
     // floating alias now points at the current Large.
-    expect(getModelEntry('mistral-large-latest')?.id).toBe('mistral-large-2512');
+    expect(getModelEntry('mistral-large-latest')?.id).toBe('mistral-large-4-0');
   });
 
   it('falls back to the longest matching prefix for unknown snapshots', () => {
@@ -143,12 +143,12 @@ describe('2026-07 provider refresh', () => {
 
 describe('2026-07-23 provider refresh', () => {
   it('resolves the GPT-5.6 family with 1.05M context', () => {
-    // Prices cut 2026-07-30 (terra/luna) and 2026-08-21 (sol); context window
+    // Prices cut 2026-07-30 (terra/luna); the promotion for sol has ended; context window
     // corrected to the documented 1,050,000 (= 922,000 input + 128,000 out).
     expect(getModelEntry('gpt-5.6-sol')?.pricing).toEqual({
-      inputPer1M: 4.0,
-      outputPer1M: 20.0,
-      cachedInputPer1M: 0.4,
+      inputPer1M: 5.0,
+      outputPer1M: 30.0,
+      cachedInputPer1M: 0.5,
     });
     expect(getModelEntry('gpt-5.6-terra')?.contextWindow).toBe(1050000);
     expect(getModelEntry('gpt-5.6-luna')?.pricing?.inputPer1M).toBe(0.2);
@@ -448,5 +448,31 @@ describe('prefix fallback and size variants (#194)', () => {
       outputPer1M: 10,
       cachedInputPer1M: 1.25,
     });
+  });
+});
+
+describe('models that took the price of another model by prefix (#194)', () => {
+  it.each([
+    ['claude-fable-5-2', 8, 40, 0.2],
+    ['claude-opus-5-6', 4, 20, 0.2],
+    ['claude-sonnet-5-6', 2, 10, 0.1],
+    ['claude-opus-5-5', 4, 20, 0.2],
+    ['grok-4.7', 2, 6, 0.5],
+    ['kimi-k3.1-pro', 2, 10, 0.2],
+    ['kimi-k3.1-pro-highspeed', 4, 20, 0.2],
+    ['gpt-5.5-pro', 30, 180, undefined],
+    ['gpt-5.3-codex', 1.75, 14, 0.175],
+  ])('%s has its own price', (id, inputPer1M, outputPer1M, cachedInputPer1M) => {
+    expect(getModelEntry(id)?.id).toBe(id);
+    expect(getModelPricingInfo(id)).toEqual({
+      inputPer1M,
+      outputPer1M,
+      ...(cachedInputPer1M && { cachedInputPer1M }),
+    });
+  });
+
+  it('a -pro model without an entry has no price', () => {
+    expect(getModelPricingInfo('gpt-5-pro')).toBeNull();
+    expect(getModelPricingInfo('o3-pro-2025-06-10')).toBeNull();
   });
 });

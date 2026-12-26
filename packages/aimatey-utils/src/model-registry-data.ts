@@ -20,7 +20,9 @@
  *   The capability matcher scores a missing field as a neutral 50, so this
  *   is a deliberate gap, not an oversight - do not "helpfully" fill it.
  *
- * Data last refreshed: 2026-09-03 (verified against first-party provider
+ * Current models and cache rates refreshed: 2026-12-25 (the pricing pages of
+ * OpenAI, Anthropic, Google, Mistral, DeepSeek, xAI and Moonshot).
+ * Data last refreshed in full: 2026-09-03 (verified against first-party provider
  * pages only - no secondary sources. Sources checked: OpenAI's model pages,
  * pricing page, changelog and deprecations table; Anthropic's models
  * overview, per-model overview pages, pricing page and model-deprecations
@@ -45,6 +47,110 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // documents them as moving pointers that "currently point to" gpt-5.6-sol
   // and gpt-5.6-cyber. A repointable alias in a file whose job includes
   // pricing historical usage would silently reprice the past.
+  // GPT-6: prices for up to 272K input tokens. Above that the whole request is
+  // billed at 2x input / 1.5x output. gpt-6-luna is with the decision models below.
+  {
+    id: 'gpt-6.3-astra',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 8, outputPer1M: 40, cachedInputPer1M: 0.4 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6.2-astra',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 8, outputPer1M: 40, cachedInputPer1M: 0.4 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6.2-sol',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.1 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6.1-terra',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 1, outputPer1M: 5, cachedInputPer1M: 0.05 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6.1-sol',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.1 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6-astra',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 10, outputPer1M: 50, cachedInputPer1M: 1 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-6-sol',
+    provider: 'openai',
+    family: 'gpt-6',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    // The `-pro` models are for the Responses API only, and have no cache rate.
+    id: 'gpt-5.5-pro',
+    provider: 'openai',
+    family: 'gpt-5',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 30, outputPer1M: 180 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-5.4-pro',
+    provider: 'openai',
+    family: 'gpt-5',
+    contextWindow: 1050000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 30, outputPer1M: 180 },
+    capabilities: { streaming: true, vision: true, tools: true, json: false },
+  },
+  {
+    // Responses API only.
+    id: 'gpt-5.3-codex',
+    provider: 'openai',
+    family: 'gpt-5',
+    deprecated: true,
+    contextWindow: 400000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 1.75, outputPer1M: 14, cachedInputPer1M: 0.175 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gpt-5.2-pro',
+    provider: 'openai',
+    family: 'gpt-5',
+    contextWindow: 400000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 21, outputPer1M: 168 },
+    capabilities: { streaming: true, vision: true, tools: true, json: false },
+  },
   {
     id: 'gpt-5.6-cyber',
     provider: 'openai',
@@ -67,12 +173,11 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-07-09',
     contextWindow: 1050000,
     maxOutputTokens: 128000,
-    // Price cut 2026-08-21 from $5/$30. Unlike the Terra/Luna cuts this one
-    // is TIME-BOXED: OpenAI's pricing page says the promotional pricing is
-    // available "at least through November 21, 2026". Recheck on that date.
+    // $4/$20 from 2026-08-21 was a promotion "at least through November 21,
+    // 2026". The pricing page had $5/$30 again on 2026-12-25.
     // Above 272K input tokens the whole session bills at 2x input / 1.5x
     // output, which this flat schema cannot express.
-    pricing: { inputPer1M: 4.0, outputPer1M: 20.0, cachedInputPer1M: 0.4 },
+    pricing: { inputPer1M: 5.0, outputPer1M: 30.0, cachedInputPer1M: 0.5 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 1400, p95: 3200 },
     qualityScore: 98,
@@ -427,6 +532,73 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // identically to the Fable models, but limited availability by invitation
   // only (Project Glasswing), so seeding ids almost nobody can call is noise.
   {
+    id: 'claude-fable-5-2',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-fable-5.2'],
+    releaseDate: '2026-11-09',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 8, outputPer1M: 40, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-opus-5-6',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-opus-5.6'],
+    releaseDate: '2026-12-21',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-sonnet-5.6'],
+    releaseDate: '2026-12-21',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.1 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-opus-5-5',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-opus-5.5'],
+    releaseDate: '2026-09-22',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-sonnet-5-5',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-sonnet-5.5'],
+    releaseDate: '2026-09-28',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.1 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    // For prompts up to 100,000 tokens. Longer prompts cost 0.5 / 2.5 / 0.05.
+    id: 'claude-haiku-5-5',
+    provider: 'anthropic',
+    family: 'claude-5',
+    aliases: ['claude-haiku-5.5'],
+    releaseDate: '2026-10-07',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 0.1, outputPer1M: 0.5, cachedInputPer1M: 0.01 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
     id: 'claude-fable-5-1',
     provider: 'anthropic',
     family: 'claude-5',
@@ -529,6 +701,28 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     contextWindow: 1000000,
     maxOutputTokens: 128000,
     pricing: { inputPer1M: 5.0, outputPer1M: 25.0, cachedInputPer1M: 0.5 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-opus-4-7',
+    provider: 'anthropic',
+    family: 'claude-4',
+    aliases: ['claude-opus-4.7'],
+    releaseDate: '2026-04-16',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 5, outputPer1M: 25, cachedInputPer1M: 0.5 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'claude-sonnet-4-6',
+    provider: 'anthropic',
+    family: 'claude-4',
+    aliases: ['claude-sonnet-4.6'],
+    releaseDate: '2026-02-17',
+    contextWindow: 1000000,
+    maxOutputTokens: 128000,
+    pricing: { inputPer1M: 3, outputPer1M: 15, cachedInputPer1M: 0.3 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
@@ -687,6 +881,43 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // Context windows below are written as 1048576 for Google's "up to 1M" -
   // a unit interpretation of a sourced string, matching this section's
   // existing entries, not a figure Google states as an integer.
+  // Standard tier; the Gemini 4 models and Helium have implicit caching only.
+  {
+    id: 'gemini-4-carbon',
+    provider: 'gemini',
+    family: 'gemini-4',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    pricing: { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gemini-4-neon',
+    provider: 'gemini',
+    family: 'gemini-4',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    pricing: { inputPer1M: 3, outputPer1M: 15, cachedInputPer1M: 0.15 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    provider: 'gemini',
+    family: 'gemini-4',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.075 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'gemini-helium',
+    provider: 'gemini',
+    family: 'gemini-helium',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.075 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
   {
     id: 'gemini-3.8-flash',
     provider: 'gemini',
@@ -727,16 +958,11 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'gemini',
     family: 'gemini-3',
     releaseDate: '2026-07-21',
-    // Output corrected $1.50 -> $2.50 (the file was 40% low); input $0.30
-    // confirmed. UNRESOLVED, left absent on purpose: two reads of Google's
-    // pricing page in the same session disagreed about whether this model
-    // has a cache-read rate - one reported context caching "Not available",
-    // the other reported $0.03/1M. Absent matches the previous state and
-    // cannot over- or under-bill a rate that may not exist; do not add
-    // cachedInputPer1M here without re-reading the page.
+    // Context caching is "Not available" on the free tier and $0.03 on the
+    // paid tier (the Markdown source of Google's pricing page, 2026-12-25).
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    pricing: { inputPer1M: 0.3, outputPer1M: 2.5 },
+    pricing: { inputPer1M: 0.3, outputPer1M: 2.5, cachedInputPer1M: 0.03 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 450, p95: 1000 },
     qualityScore: 82,
@@ -755,6 +981,16 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 900, p95: 2000 },
     qualityScore: 94,
+  },
+  {
+    // Text, image and video input; audio input is 1.0, cached 0.1.
+    id: 'gemini-3-flash-preview',
+    provider: 'gemini',
+    family: 'gemini-3',
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    pricing: { inputPer1M: 0.5, outputPer1M: 3, cachedInputPer1M: 0.05 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
     id: 'gemini-3.1-flash-lite',
@@ -782,7 +1018,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     contextWindow: 1048576,
     maxOutputTokens: 65536,
     // Base tier; input doubles and output rises ~50% above 200K tokens
-    pricing: { inputPer1M: 2.0, outputPer1M: 12.0 },
+    pricing: { inputPer1M: 2.0, outputPer1M: 12.0, cachedInputPer1M: 0.2 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 1500, p95: 3300 },
     qualityScore: 97,
@@ -840,7 +1076,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2025-07-22',
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    pricing: { inputPer1M: 0.1, outputPer1M: 0.4 },
+    pricing: { inputPer1M: 0.1, outputPer1M: 0.4, cachedInputPer1M: 0.01 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 400, p95: 900 },
     qualityScore: 80,
@@ -960,6 +1196,38 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
+    id: 'mistral-large-4-0',
+    provider: 'mistral',
+    family: 'mistral',
+    aliases: ['mistral-large-4', 'mistral-large', 'mistral-large-latest'],
+    releaseDate: '2026-10-05',
+    contextWindow: 1000000,
+    pricing: { inputPer1M: 0.7, outputPer1M: 2.1, cachedInputPer1M: 0.07 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'mistral-5-flash',
+    provider: 'mistral',
+    family: 'mistral',
+    aliases: ['mistral-5-0-flash'],
+    releaseDate: '2026-12-17',
+    contextWindow: 1000000,
+    maxOutputTokens: 256000,
+    pricing: { inputPer1M: 0.21, outputPer1M: 0.6, cachedInputPer1M: 0.025 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    id: 'mistral-5-nano',
+    provider: 'mistral',
+    family: 'mistral',
+    aliases: ['mistral-5-0-nano'],
+    releaseDate: '2026-12-17',
+    contextWindow: 1000000,
+    maxOutputTokens: 256000,
+    pricing: { inputPer1M: 0.105, outputPer1M: 0.3, cachedInputPer1M: 0.0125 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
     id: 'mistral-small-2603',
     provider: 'mistral',
     family: 'mistral',
@@ -975,7 +1243,6 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     id: 'mistral-large-2512',
     provider: 'mistral',
     family: 'mistral',
-    aliases: ['mistral-large-latest'],
     releaseDate: '2025-12-02',
     contextWindow: 262144,
     pricing: { inputPer1M: 0.5, outputPer1M: 1.5 },
@@ -1106,6 +1373,16 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // case. The schema has no time dimension, so the peak rate is used so that
   // cost tracking cannot under-report. contextWindow 1000000 is a unit
   // interpretation of DeepSeek's "1M" string, matching the sibling entries.
+  {
+    // Peak; off-peak is 0.15 / 0.6 / 0.003.
+    id: 'deepseek-flash',
+    provider: 'deepseek',
+    family: 'deepseek-v4',
+    contextWindow: 1000000,
+    maxOutputTokens: 384000,
+    pricing: { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
   {
     id: 'deepseek-v4-flash-vision-exp',
     provider: 'deepseek',
@@ -1238,6 +1515,16 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // publishes no max-output figure; the 32768 on the older entries is itself
   // unsourced and is deliberately not propagated forward.
   {
+    // <200k-prompt tier. At >=200k: 4.0 / 12.0 / 1.0 for the whole request.
+    id: 'grok-4.7',
+    provider: 'xai',
+    family: 'grok',
+    aliases: ['grok-4.7-latest'],
+    contextWindow: 500000,
+    pricing: { inputPer1M: 2, outputPer1M: 6, cachedInputPer1M: 0.5 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
     id: 'grok-4.6',
     provider: 'xai',
     family: 'grok',
@@ -1365,6 +1652,24 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // ==========================================================================
   // Moonshot AI
   // ==========================================================================
+  {
+    id: 'kimi-k3.1-pro',
+    provider: 'moonshot',
+    family: 'moonshot',
+    aliases: ['moonshotai/kimi-k3.1-pro'],
+    contextWindow: 1048576,
+    pricing: { inputPer1M: 2, outputPer1M: 10, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
+  {
+    // The page states the same cache rate as for kimi-k3.1-pro.
+    id: 'kimi-k3.1-pro-highspeed',
+    provider: 'moonshot',
+    family: 'moonshot',
+    contextWindow: 1048576,
+    pricing: { inputPer1M: 4, outputPer1M: 20, cachedInputPer1M: 0.2 },
+    capabilities: { streaming: true, vision: true, tools: true, json: true },
+  },
   {
     id: 'kimi-k3',
     provider: 'moonshot',
