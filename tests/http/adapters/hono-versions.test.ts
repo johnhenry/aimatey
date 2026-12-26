@@ -25,6 +25,8 @@ const post = (body: string, type = 'application/json') => ({
   headers: { 'content-type': type },
   body,
 });
+// Hono 3.0 does not take a path here.
+const url = 'http://localhost/';
 const json = (stream: boolean) =>
   JSON.stringify({ model: 'm', stream, messages: [{ role: 'user', content: 'Hi' }] });
 
@@ -36,13 +38,13 @@ describe.each([
   const app = new Hono().post('/', HonoMiddleware(bridge));
 
   it('answers a JSON request', async () => {
-    const response = await app.request('/', post(json(false)));
+    const response = await app.request(url, post(json(false)));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ echo: 'Hi' });
   });
 
   it('answers a streaming request', async () => {
-    const response = await app.request('/', post(json(true)));
+    const response = await app.request(url, post(json(true)));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/event-stream');
     expect(response.headers.get('cache-control')).toBe('no-cache');
@@ -54,7 +56,7 @@ describe.each([
       c.res = new Response('', { headers: { 'x-before': '1', 'content-type': 'text/html' } });
       return HonoMiddleware(bridge, { cors: true })(c, next);
     });
-    const { headers } = await other.request('/', post(json(true)));
+    const { headers } = await other.request(url, post(json(true)));
     expect(headers.get('x-before')).toBe('1');
     expect(headers.get('access-control-allow-origin')).toBeTruthy();
     expect(headers.get('content-type')).toBe('text/event-stream');
@@ -64,7 +66,7 @@ describe.each([
     ['is not JSON', '{"model"', undefined],
     ['has another content type', 'Hi', 'text/plain'],
   ])('answers 400 when the body %s', async (_when, body, type) => {
-    expect((await app.request('/', post(body, type))).status).toBe(400);
+    expect((await app.request(url, post(body, type))).status).toBe(400);
   });
 
   it('leaves the body method of the context alone', async () => {
@@ -72,7 +74,7 @@ describe.each([
       await HonoMiddleware(bridge)(c, next);
       return c.body('from Hono');
     });
-    expect(await (await other.request('/', post(json(false)))).text()).toBe('from Hono');
+    expect(await (await other.request(url, post(json(false)))).text()).toBe('from Hono');
   });
 });
 
