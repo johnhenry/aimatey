@@ -165,48 +165,63 @@ const MAX_PLAIN_ERROR_LENGTH = 65_536;
 /** How many characters of one stream are parsed in the search for such an error. */
 const MAX_PLAIN_ERROR_PARSED = 1_000_000;
 
+/** `text` without the brackets, commas and white space of an array at its end. */
+function withoutArrayEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && /[\s,\]]/.test(text[end - 1]!)) {
+    end--;
+  }
+  return text.slice(0, end);
+}
+
 /**
  * Finds an error that Gemini sends as plain JSON, without `data:`: in one line, printed
- * over several, or in an array. Takes the lines in turn, and returns the JSON text of
- * the object with the `error` once it is complete.
+ * over several, or as an element of an array. Takes the lines in turn, and returns the
+ * JSON text of the object with the `error` once it is complete.
  */
 function plainErrorReader(): (line: string) => string | undefined {
-  let previous = '';
   let text = '';
+  let indent = 0;
   let left = MAX_PLAIN_ERROR_PARSED;
-  return (line) => {
-    if (left < 0) {
-      return undefined;
-    }
-    // A line that is not indented can start the error, also after text that was none.
-    if (text && !/^\[?\{\s*("error"|$)/.test(line)) {
-      text += `\n${line}`;
-    } else {
-      // The brace can be at the end of the line before.
-      const lines = `${previous}\n${line}`;
-      const start = lines.search(/\{\s*"error"\s*:/);
-      text = start < 0 ? '' : lines.slice(start);
-      previous = !text && line.trimEnd().endsWith('{') ? '{' : '';
-    }
-    if (text.length > MAX_PLAIN_ERROR_LENGTH) {
-      text = '';
-    }
 
-    const end = line.trimEnd().at(-1);
-    if (!text || (end !== '}' && end !== ']')) {
-      return undefined;
-    }
-    left -= text.length;
-    // Without the bracket that closes an array around the object.
-    const json = end === ']' ? text.slice(0, text.lastIndexOf(']')) : text;
+  const parse = (json: string): string | undefined => {
+    // A failed attempt costs time for the exception also when the text is short.
+    left -= json.length + 100;
     try {
-      JSON.parse(json);
+      const value = JSON.parse(json) as GeminiResponse | GeminiResponse[] | null;
       text = '';
-      return json;
+      const failed = Array.isArray(value) ? value.find((element) => element?.error) : value;
+      return failed?.error ? JSON.stringify(failed) : undefined;
     } catch {
       // More lines follow.
       return undefined;
     }
+  };
+
+  return (line) => {
+    if (left < 0) {
+      return undefined;
+    }
+    // An object starts at a brace that is not further in than the one before. So text
+    // that only looked like JSON does not hide an error after it.
+    const before = /^[\s,[]*(?=\{)/.exec(line)?.[0];
+    if (before !== undefined && (!text || before.length <= indent)) {
+      text = line.slice(before.length);
+      indent = before.length;
+    } else if (text) {
+      text += `\n${line}`;
+    }
+    if (text.length > MAX_PLAIN_ERROR_LENGTH) {
+      text = '';
+    }
+    if (!text || !withoutArrayEnd(line).endsWith('}')) {
+      return undefined;
+    }
+    return (
+      parse(withoutArrayEnd(text)) ??
+      // Several elements in one line.
+      (line.startsWith('[') && text ? parse(line.trimEnd().replace(/,$/, '')) : undefined)
+    );
   };
 }
 
