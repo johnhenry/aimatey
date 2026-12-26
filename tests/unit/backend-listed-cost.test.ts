@@ -6,9 +6,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
-import { getModel } from '@johnhenry/aimatey-models';
+import { getModel, getProvider } from '@johnhenry/aimatey-models';
 import { clearModelPricingOverrides, overrideModelPricing } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
+import { estimateTokens } from '../../packages/backend/src/shared.js';
 
 const config = {
   apiKey: 'test-key',
@@ -33,6 +34,86 @@ const request = (model: string, maxTokens: number | undefined = 1_000_000): IRCh
 });
 
 afterEach(clearModelPricingOverrides);
+
+/** Each adapter and the provider in the catalog that has its prices, or what it always says. */
+const PROVIDERS: Record<string, string | null | 0> = {
+  AI21: 'ai21',
+  AWSBedrock: 'aws-bedrock',
+  Anthropic: 'anthropic',
+  Anyscale: 'anyscale',
+  AzureOpenAI: 'openai',
+  Cerebras: 'cerebras',
+  Cloudflare: 'cloudflare',
+  Cohere: 'cohere',
+  DashScope: null,
+  DeepInfra: 'deepinfra',
+  DeepSeek: 'deepseek',
+  FireworksAI: 'fireworks',
+  Gemini: 'gemini',
+  GitHubModels: null,
+  Groq: 'groq',
+  HuggingFace: null,
+  Inception: 'inception',
+  LMStudio: 0,
+  Mistral: 'mistral',
+  Moonshot: 'moonshot',
+  NVIDIA: null,
+  Ollama: 0,
+  OmniRoute: null,
+  OpenAI: 'openai',
+  OpenRouter: 'openrouter',
+  Perplexity: 'perplexity',
+  Replicate: null,
+  SambaNova: 'sambanova',
+  TogetherAI: 'together',
+  XAI: 'xai',
+};
+
+describe('estimateCost of every backend adapter', () => {
+  it('has a line for each adapter that can chat', () => {
+    const names = Object.entries(backends)
+      .filter(
+        ([name, value]) =>
+          /BackendAdapter$/.test(name) &&
+          typeof value === 'function' &&
+          'execute' in (value.prototype as object)
+      )
+      .map(([name]) => name.replace('BackendAdapter', ''));
+    expect(names.sort()).toEqual(Object.keys(PROVIDERS).sort());
+  });
+
+  it.each(Object.entries(PROVIDERS))('%s', async (name, provider) => {
+    const backend = adapter(name);
+    const known =
+      typeof provider === 'string'
+        ? Object.values(getProvider(provider)?.models ?? {}).filter((model) => model.pricing)
+        : [];
+    for (const { id, pricing } of known) {
+      // 'Hi' and the frame of a message; the same estimate of tokens for each model.
+      const input = estimateTokens(request(id));
+      expect(input).toBeGreaterThan(0);
+      expect(await backend.estimateCost?.(request(id, 1000)), id).toBeCloseTo(
+        (input * pricing!.inputPer1M + 1000 * pricing!.outputPer1M) / 1_000_000,
+        12
+      );
+    }
+    expect(await backend.estimateCost?.(request('no-such-model'))).toBe(
+      typeof provider === 'string' ? null : provider
+    );
+  });
+
+  it('sees that Gemini 3.8 Flash is cheaper than Claude Opus 5.6', async () => {
+    const text = { ...request('', 1000), messages: [{ role: 'user', content: 'x'.repeat(4000) }] };
+    const cost = async (name: string, model: string) =>
+      (await adapter(name).estimateCost?.({
+        ...(text as IRChatRequest),
+        parameters: { model, maxTokens: 1000 },
+      }))!;
+    const opus = await cost('Anthropic', 'claude-opus-5-6');
+    expect(opus).toBeGreaterThan(await cost('Gemini', 'gemini-3.8-flash'));
+    expect(opus).toBeCloseTo(0.024, 3);
+  });
+});
 
 describe('estimateCost of the backend adapters', () => {
   it.each([
@@ -88,6 +169,9 @@ describe('estimateCost of the backend adapters', () => {
   it.each([
     ['Mistral', 0.3],
     ['XAI', 6],
+    ['OpenAI', getModel('openai', 'gpt-5.6-luna')!.pricing!.outputPer1M],
+    ['Anthropic', 5],
+    ['DeepSeek', 1.2],
     // The defaults of these adapters have no known price.
     ['OpenRouter', null],
     ['Perplexity', null],

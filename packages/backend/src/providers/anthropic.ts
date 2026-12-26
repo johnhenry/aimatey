@@ -38,9 +38,8 @@ import {
   requireResolvedContent,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
-import { getModelCache, getModelPricingInfo } from '@johnhenry/aimatey-utils';
+import { getModelCache } from '@johnhenry/aimatey-utils';
 import {
-  estimateTokens,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -55,6 +54,7 @@ import {
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
 } from '../shared.js';
+import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
@@ -708,17 +708,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost for a request (rough heuristic).
+   * Estimate the cost at the listed price of the model, null when it has none.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    // Use shared token estimation utility
-    const estimatedInputTokens = estimateTokens(request);
-    // Price the requested model via the shared registry; fall back to a
-    // representative Haiku-tier rate when the model is unknown
     const model =
       request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
-    const inputPer1M = getModelPricingInfo(model)?.inputPer1M ?? 1.0;
-    return Promise.resolve((estimatedInputTokens / 1_000_000) * inputPer1M);
+    return estimateListedCost('anthropic', model, request);
   }
 
   /**
