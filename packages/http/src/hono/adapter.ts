@@ -139,11 +139,7 @@ export class HonoResponseAdapter implements GenericResponse {
     this._sent = true;
     this.link.release();
 
-    // Collect headers for response
-    const headers = new Headers();
-    for (const [name, value] of this._headers.entries()) {
-      headers.set(name, value);
-    }
+    const headers = this.responseHeaders(this._headers);
 
     // Handle empty string (e.g., for CORS preflight 204 responses)
     if (data === '') {
@@ -227,15 +223,21 @@ export class HonoResponseAdapter implements GenericResponse {
       this.c.header(name, value);
     }
 
-    // A new response has the headers that the application set, on `c.res` and with
-    // `c.header()`. Up to Hono 4.0, `c.res` does not have those of `c.header()`.
+    const headers = this.responseHeaders(own);
+    this.c.res = new Response(stream, { status: this._statusCode, headers });
+
+    return Promise.resolve();
+  }
+
+  /** The headers that the application set before the handler, and `own` over them. */
+  private responseHeaders(own: Iterable<[string, string]>): Headers {
+    // A new response has those of `c.res` and of `c.header()`. Up to Hono 4.0, `c.res`
+    // does not have those of `c.header()`.
     const headers = new Headers(this.c.newResponse(null).headers);
     for (const [name, value] of own) {
       headers.set(name, value);
     }
-    this.c.res = new Response(stream, { status: this._statusCode, headers });
-
-    return Promise.resolve();
+    return headers;
   }
 
   isWritable(): boolean {
