@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-wrapper",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "description": "SDK wrappers for Aimatey - Use familiar SDK patterns with any provider",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -97,9 +97,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@johnhenry/aimatey-types": "^0.14.0",
-    "@johnhenry/aimatey-utils": "^0.9.1",
-    "@johnhenry/aimatey-frontend": "^0.7.2",
+    "@johnhenry/aimatey-types": "^0.14.1",
+    "@johnhenry/aimatey-utils": "^0.9.2",
+    "@johnhenry/aimatey-frontend": "^0.7.3",
     "@johnhenry/aimatey-errors": "^0.5.6"
   },
   "devDependencies": {
