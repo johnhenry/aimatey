@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-http.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-http)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-http.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-http@0.3.1`.
+> **Note:** Previously published as `ai.matey.http@0.3.1`.
 
 HTTP framework adapters for Aimatey - Universal AI Adapter System.
 
@@ -57,8 +57,9 @@ import { Bridge } from '@johnhenry/aimatey-core';
 const app = express();
 const bridge = new Bridge(frontend, backend);
 
-const middleware = new ExpressMiddleware({ bridge });
-app.post('/v1/chat/completions', middleware.handler());
+app.use(express.json());
+app.use('/v1/chat/completions', ExpressMiddleware(bridge));
+app.listen(3000);
 ```
 
 ### Fastify
@@ -68,9 +69,9 @@ import Fastify from 'fastify';
 import { FastifyHandler } from '@johnhenry/aimatey-http';
 
 const fastify = Fastify();
-const handler = new FastifyHandler({ bridge });
 
-fastify.post('/v1/chat/completions', handler.handler());
+fastify.post('/v1/chat/completions', FastifyHandler(bridge));
+await fastify.listen({ port: 3000 });
 ```
 
 ### Hono
@@ -80,9 +81,8 @@ import { Hono } from 'hono';
 import { HonoMiddleware } from '@johnhenry/aimatey-http';
 
 const app = new Hono();
-const middleware = new HonoMiddleware({ bridge });
 
-app.post('/v1/chat/completions', middleware.handler());
+app.post('/v1/chat/completions', HonoMiddleware(bridge));
 ```
 
 ### Node.js Native HTTP
@@ -91,8 +91,20 @@ app.post('/v1/chat/completions', middleware.handler());
 import http from 'http';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http';
 
-const listener = new NodeHTTPListener({ bridge });
-const server = http.createServer(listener.handler());
+http.createServer(NodeHTTPListener(bridge)).listen(3000);
+```
+
+### Koa
+
+```typescript
+import Koa from 'koa';
+import bodyParser from 'koa-bodyparser';
+import { KoaMiddleware } from '@johnhenry/aimatey-http';
+
+const app = new Koa();
+app.use(bodyParser());
+app.use(KoaMiddleware(bridge));
+app.listen(3000);
 ```
 
 ### Deno
@@ -100,8 +112,7 @@ const server = http.createServer(listener.handler());
 ```typescript
 import { DenoHandler } from '@johnhenry/aimatey-http';
 
-const handler = new DenoHandler({ bridge });
-Deno.serve(handler.handler());
+Deno.serve(DenoHandler(bridge));
 ```
 
 ### When the client disconnects

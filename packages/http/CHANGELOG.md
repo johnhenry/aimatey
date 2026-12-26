@@ -418,7 +418,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-http-core@0.1.0
 
-> Previously published as `aimatey-http`, last unscoped version `0.3.1`.
+> Previously published as `ai.matey.http`, last unscoped version `0.3.1`.
 
 ## 0.3.1
 

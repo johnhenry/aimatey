@@ -473,7 +473,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-frontend`, last unscoped version `0.4.1`.
+> Previously published as `ai.matey.frontend`, last unscoped version `0.4.1`.
 
 ## 0.4.1
 

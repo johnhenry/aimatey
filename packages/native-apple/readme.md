@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-native-apple.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-native-apple)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-native-apple.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-native.apple@0.2.1`.
+> **Note:** Previously published as `ai.matey.native.apple@0.2.1`.
 
 Run Aimatey against Apple's on-device Foundation Models (Apple Intelligence) — no API key, no
 network, no cost. Part of the [aimatey](https://github.com/johnhenry/aimatey) monorepo.

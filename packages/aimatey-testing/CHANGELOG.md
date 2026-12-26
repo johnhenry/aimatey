@@ -234,7 +234,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-testing`, last unscoped version `0.2.2`.
+> Previously published as `ai.matey.testing`, last unscoped version `0.2.2`.
 
 ## 0.2.2
 

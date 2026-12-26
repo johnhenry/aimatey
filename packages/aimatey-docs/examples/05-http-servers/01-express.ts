@@ -26,7 +26,7 @@
  */
 
 import express from 'express';
-import { createExpressMiddleware } from '@johnhenry/aimatey-http';
+import { ExpressMiddleware } from '@johnhenry/aimatey-http';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
@@ -81,7 +81,7 @@ async function main() {
     // OpenAI-compatible chat endpoint
     app.use(
       '/v1/chat/completions',
-      createExpressMiddleware(bridge, {
+      ExpressMiddleware(bridge, {
         cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
         streaming: true,     // Support streaming responses
         timeout: 60000,      // 60 second timeout

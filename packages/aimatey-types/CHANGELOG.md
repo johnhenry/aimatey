@@ -1135,7 +1135,7 @@
   current main (which also includes the 2026-08-26 audit fixes) via the CI
   release workflow, which always builds fresh before publishing.
 
-> Previously published as `aimatey-types`, last unscoped version `0.5.1`.
+> Previously published as `ai.matey.types`, last unscoped version `0.5.1`.
 
 ## 0.5.1
 

@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-utils.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-utils)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-utils.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-utils@0.5.0`.
+> **Note:** Previously published as `ai.matey.utils@0.5.0`.
 
 Shared utility functions for streaming, validation, and conversions.
 

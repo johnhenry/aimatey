@@ -911,7 +911,7 @@ undefined (reading 'typeName')`.
   - @johnhenry/aimatey-errors@0.1.0
   - @johnhenry/aimatey-types@0.1.0
 
-> Previously published as `aimatey-utils`, last unscoped version `0.5.0`.
+> Previously published as `ai.matey.utils`, last unscoped version `0.5.0`.
 
 ## 0.5.0
 

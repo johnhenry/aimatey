@@ -1320,7 +1320,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-core`, last unscoped version `0.3.4`.
+> Previously published as `ai.matey.core`, last unscoped version `0.3.4`.
 
 ## 0.3.4
 

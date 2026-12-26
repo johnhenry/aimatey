@@ -284,7 +284,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-native.node-llamacpp`, last unscoped version `0.2.2`.
+> Previously published as `ai.matey.native.node-llamacpp`, last unscoped version `0.2.2`.
 
 ## 0.2.2
 

@@ -275,7 +275,7 @@
   - @johnhenry/aimatey-utils@0.1.0
   - @johnhenry/aimatey-frontend@0.1.0
 
-> Previously published as `aimatey-wrapper`, last unscoped version `0.2.4`.
+> Previously published as `ai.matey.wrapper`, last unscoped version `0.2.4`.
 
 ## 0.2.4
 

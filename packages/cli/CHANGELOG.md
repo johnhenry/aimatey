@@ -389,7 +389,7 @@
   - @johnhenry/aimatey-backend@0.1.0
   - @johnhenry/aimatey-frontend@0.1.0
 
-> Previously published as `aimatey-cli`, last unscoped version `0.2.3`.
+> Previously published as `ai.matey.cli`, last unscoped version `0.2.3`.
 
 ## 0.2.3
 

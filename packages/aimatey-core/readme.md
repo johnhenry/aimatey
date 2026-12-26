@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-core.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-core)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-core.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-core@0.3.4`.
+> **Note:** Previously published as `ai.matey.core@0.3.4`.
 
 Core Bridge, Router, and MiddlewareStack implementations
 
