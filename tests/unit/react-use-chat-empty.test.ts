@@ -26,7 +26,7 @@ async function send(options: UseChatOptions) {
   const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
   const { result } = renderHook(() => useChat(options));
   await act(async () => void (await result.current.append('three')));
-  const { messages } = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
+  const { messages } = JSON.parse(fetch.mock.lastCall![1]!.body as string);
   return { messages, shown: result.current.messages };
 }
 
