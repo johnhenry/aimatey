@@ -1,5 +1,13 @@
 # @johnhenry/aimatey-utils
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+
 ## 0.9.0
 
 ### Minor Changes

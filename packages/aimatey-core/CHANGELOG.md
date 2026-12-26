@@ -1,5 +1,19 @@
 # @johnhenry/aimatey-core
 
+## 0.11.1
+
+### Patch Changes
+
+- 6e4d614: `Router` with `fallbackStrategy: 'parallel'`: when every backend fails, the error now also has the failure of the first backend, in `backendErrors`, in `attemptedBackends` and as `cause`. Before, a first backend with a retryable error and a fallback with a permanent one gave an error that said a retry cannot help. When a fallback is cut off, by the caller's abort signal or by `unregister(name, { abort: true })`, the request ends with that abort error and is not retried.
+
+  If you use the retry middleware in front of a router, expect more calls to the backends than before: since the fix for #420, a retryable error is also retried for a router with a single backend, and `throwBeforeFirstChunk` reports `isRetryable: true` for such an error, with a router and without one.
+
+- fd42029: A retryable error of a backend stays retryable behind a `Router`. The retry middleware did not retry it for streams, or with only one backend: the router's error chunk and its "All fallback backends failed" error did not say that a retry can help. The `RouterError` now also has the error of the backend as `cause` and in `backendErrors` (#420).
+- Updated dependencies [99f1b4f]
+  - @johnhenry/aimatey-types@0.14.0
+  - @johnhenry/aimatey-errors@0.5.6
+  - @johnhenry/aimatey-utils@0.9.1
+
 ## 0.11.0
 
 ### Minor Changes

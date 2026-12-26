@@ -63,4 +63,4 @@
 //   @johnhenry/aimatey-wrapper/anthropic - Anthropic SDK compatibility
 
 // Kept equal to package.json by scripts/sync-version-constants.mjs.
-export const VERSION: string = '0.1.1';
+export const VERSION: string = '0.1.2';
