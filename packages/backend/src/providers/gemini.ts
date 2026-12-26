@@ -156,7 +156,59 @@ const GEMINI_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
 const NOT_RETRYABLE_FINISH_REASONS: ReadonlySet<string> = new Set([
   'MISSING_THOUGHT_SIGNATURE',
   'PUP_LIMITED_DISABLED',
+  'UNEXPECTED_TOOL_CALL',
 ]);
+
+/** An error that came as plain JSON is not longer than this. */
+const MAX_PLAIN_ERROR_LENGTH = 65_536;
+
+/** How many characters of one stream are parsed in the search for such an error. */
+const MAX_PLAIN_ERROR_PARSED = 1_000_000;
+
+/**
+ * Finds an error that Gemini sends as plain JSON, without `data:`: in one line, printed
+ * over several, or in an array. Takes the lines in turn, and returns the JSON text of
+ * the object with the `error` once it is complete.
+ */
+function plainErrorReader(): (line: string) => string | undefined {
+  let previous = '';
+  let text = '';
+  let left = MAX_PLAIN_ERROR_PARSED;
+  return (line) => {
+    if (left < 0) {
+      return undefined;
+    }
+    // A line that is not indented can start the error, also after text that was none.
+    if (text && !/^\[?\{\s*("error"|$)/.test(line)) {
+      text += `\n${line}`;
+    } else {
+      // The brace can be at the end of the line before.
+      const lines = `${previous}\n${line}`;
+      const start = lines.search(/\{\s*"error"\s*:/);
+      text = start < 0 ? '' : lines.slice(start);
+      previous = !text && line.trimEnd().endsWith('{') ? '{' : '';
+    }
+    if (text.length > MAX_PLAIN_ERROR_LENGTH) {
+      text = '';
+    }
+
+    const end = line.trimEnd().at(-1);
+    if (!text || (end !== '}' && end !== ']')) {
+      return undefined;
+    }
+    left -= text.length;
+    // Without the bracket that closes an array around the object.
+    const json = end === ']' ? text.slice(0, text.lastIndexOf(']')) : text;
+    try {
+      JSON.parse(json);
+      text = '';
+      return json;
+    } catch {
+      // More lines follow.
+      return undefined;
+    }
+  };
+}
 
 /** Gemini-keyed `providerMetadata` for a tool call, or undefined when there is nothing to keep. */
 function geminiToolMetadata(
@@ -373,6 +425,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const toolAssembler = new ToolCallAssembler();
       const signatures = new Map<number, string>();
       const nativeIds = new Set<number>();
+      const plainError = plainErrorReader();
 
       try {
         while (true) {
@@ -383,12 +436,10 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
-            // An error can also come as plain JSON, without `data:`.
-            const plainError = line.startsWith('{"error"');
-            if (!plainError && !line.startsWith('data:')) {
+            const data = line.startsWith('data:') ? line.slice(5).trim() : plainError(line);
+            if (data === undefined) {
               continue;
             }
-            const data = (plainError ? line : line.slice(5)).trim();
 
             try {
               const chunk: GeminiResponse = JSON.parse(data);

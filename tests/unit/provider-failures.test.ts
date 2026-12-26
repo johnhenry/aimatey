@@ -87,12 +87,7 @@ const adapters: Array<
         'PROHIBITED_CONTENT',
         'SPII',
       ],
-      error: [
-        'MALFORMED_FUNCTION_CALL',
-        'MALFORMED_RESPONSE',
-        'UNEXPECTED_TOOL_CALL',
-        'TOO_MANY_TOOL_CALLS',
-      ],
+      error: ['MALFORMED_FUNCTION_CALL', 'MALFORMED_RESPONSE', 'TOO_MANY_TOOL_CALLS'],
     },
   ],
   [
@@ -167,17 +162,17 @@ describe.each(adapters)('%s, finish reasons', (_, create, stream, response, reas
   });
 });
 
-it('Gemini: a failure that the same request has again cannot be retried', async () => {
-  expect(
-    await lastChunk(
-      new GeminiBackendAdapter(config),
-      sse(geminiAnswer('MISSING_THOUGHT_SIGNATURE'))
-    )
-  ).toMatchObject({
-    type: 'error',
-    error: { code: 'PROVIDER_ERROR', details: { retryable: false } },
-  });
-});
+it.each(['MISSING_THOUGHT_SIGNATURE', 'UNEXPECTED_TOOL_CALL'])(
+  'Gemini: %s, which the same request has again, cannot be retried',
+  async (reason) => {
+    expect(
+      await lastChunk(new GeminiBackendAdapter(config), sse(geminiAnswer(reason)))
+    ).toMatchObject({
+      type: 'error',
+      error: { code: 'PROVIDER_ERROR', details: { retryable: false } },
+    });
+  }
+);
 
 it('Gemini: execute() names the reason of a blocked prompt', async () => {
   replies({ promptFeedback: { blockReason: 'SAFETY' } });
@@ -253,6 +248,13 @@ describe('an error inside a stream', () => {
     ['Gemini 503', gemini, event(503), 503, true],
     ['Gemini 408', gemini, event(408), 408, true],
     ['Gemini 400', gemini, event(400), 400, false],
+    [
+      'Gemini 400 over several lines',
+      gemini,
+      JSON.stringify({ error: { code: 400, message: 'Busy' } }, null, 2),
+      400,
+      false,
+    ],
     ['OpenAI 429', openai, event(429), 429, true],
     ['OpenRouter 502', openrouter, event(502), 502, true],
     ['OpenAI 401', openai, event(401), 401, false],
@@ -317,6 +319,30 @@ describe('an error inside a stream', () => {
     ['Gemini with a status', gemini, sse({ error: { status: 'INTERNAL' } }), 'error: INTERNAL'],
     ['Gemini without data:', gemini, line({ error: { code: 503, message: 'Busy' } }), 'Busy'],
     [
+      'Gemini without data:, over several lines',
+      gemini,
+      JSON.stringify({ error: { code: 503, message: 'Busy', details: [{ a: {} }] } }, null, 2),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, after lines that look like JSON',
+      gemini,
+      `[junk\n{\n[1]\n{"error": junk\n${JSON.stringify({ error: { message: 'Busy' } }, null, 2)}`,
+      'Busy',
+    ],
+    [
+      'Gemini without data:, in an array in one line',
+      gemini,
+      line([{ error: { message: 'Busy' } }]),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, in an array',
+      gemini,
+      `${JSON.stringify([{ error: { code: 503, message: 'Busy' } }], null, 2)}\r\n`,
+      'Busy',
+    ],
+    [
       'Ollama as an object',
       () => new OllamaBackendAdapter({}),
       line({ error: { message: 'Busy' } }),
@@ -349,4 +375,16 @@ it.each<[string, () => BackendAdapter, string]>([
   const chunk = await lastChunk(create(), body);
   expect(chunk).toMatchObject({ type: 'error' });
   expect(JSON.stringify(chunk)).not.toContain(KEY);
+});
+
+it.each([
+  ['closed arrays', '{"error":[\n', '[\n', ']\n'],
+  ['objects', '', '{"a":1}\n', '{"a":1}\n'],
+  ['starts', '', '{"error":[]\n', '{"error":[]\n'],
+])('Gemini: many lines that look like JSON take no time (%s)', async (_, start, open, close) => {
+  const block = start + open.repeat(5_000) + close.repeat(5_000);
+  const body = block.repeat(Math.ceil(800_000 / block.length));
+  const before = performance.now();
+  expect(await lastChunk(gemini(), body)).toMatchObject({ type: 'error' });
+  expect(performance.now() - before).toBeLessThan(1000);
 });

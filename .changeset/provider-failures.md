@@ -16,7 +16,7 @@ Finish reasons, in `execute()` and in streams:
 | Anthropic | `refusal` | `model_context_window_exceeded` | `schema_enforcement_failed` |
 | Ollama | | `length`, also with tool calls | |
 
-- A stream with a reason of the last column ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`, as for the OpenAI-style adapters. `MISSING_THOUGHT_SIGNATURE` and `PUP_LIMITED_DISABLED` are `PROVIDER_ERROR` and not retryable.
+- A stream with a reason of the last column ends in an `error` chunk with code `STREAM_INTERRUPTED` and `retryable: true`, as for the OpenAI-style adapters. `MISSING_THOUGHT_SIGNATURE`, `PUP_LIMITED_DISABLED` and `UNEXPECTED_TOOL_CALL` are `PROVIDER_ERROR` and not retryable.
 - Replicate: a prediction that was canceled, or aborted before it started, is `cancelled`. An aborted one is no longer polled until the time limit.
 - `pause_turn` (Anthropic), `OTHER` (Gemini) and reasons that are not known are still `stop`.
 - Gemini: `execute()` with a blocked prompt throws an error that names the reason and is not retryable.
