@@ -209,7 +209,8 @@ const cheapest = new Router({ routingStrategy: 'cost-optimized', trackCost: true
 
 With `routingStrategy: 'cost-optimized'` and `trackCost` left off, cost routing
 returns nothing and the router falls through to `defaultBackend`, then to the
-first available backend.
+first available backend. A backend whose cost is not known comes after those with
+a known cost.
 
 ### 6. Custom Strategy
 

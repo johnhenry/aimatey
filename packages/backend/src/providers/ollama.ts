@@ -657,7 +657,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   estimateCost(_request: IRChatRequest): Promise<number | null> {
-    return Promise.resolve(null); // Ollama is free (local)
+    return Promise.resolve(0); // Ollama is free (local)
   }
 
   /**

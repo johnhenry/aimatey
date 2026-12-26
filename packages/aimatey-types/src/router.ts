@@ -573,12 +573,14 @@ export interface BackendStats {
   readonly p99LatencyMs: number;
 
   /**
-   * Total estimated cost (if tracking enabled).
+   * Total estimated cost of the requests whose cost is known (if tracking enabled).
+   * Undefined when requests were answered and none of them had a known cost.
    */
   readonly totalCost?: number;
 
   /**
-   * Average cost per request (if tracking enabled).
+   * Average estimated cost of the requests whose cost is known (if tracking enabled).
+   * Undefined like `totalCost`.
    */
   readonly averageCost?: number;
 }

@@ -156,6 +156,8 @@ interface BackendState {
   successfulRequests: number;
   failedRequests: number;
   totalCost: number;
+  /** Successful requests whose cost was known; `totalCost` has only those. */
+  pricedRequests: number;
 }
 
 /**
@@ -360,6 +362,7 @@ export class Router implements IRouter {
       successfulRequests: 0,
       failedRequests: 0,
       totalCost: 0,
+      pricedRequests: 0,
     });
 
     return this;
@@ -1864,6 +1867,7 @@ export class Router implements IRouter {
       state.failedRequests = 0;
       state.latencies = [];
       state.totalCost = 0;
+      state.pricedRequests = 0;
     }
   }
 
@@ -1942,6 +1946,7 @@ export class Router implements IRouter {
       clonedState.failedRequests = state.failedRequests;
       clonedState.latencies = [...state.latencies];
       clonedState.totalCost = state.totalCost;
+      clonedState.pricedRequests = state.pricedRequests;
 
       // Health verdict: still a statement about this same adapter instance.
       clonedState.isHealthy = state.isHealthy;
@@ -2073,6 +2078,7 @@ export class Router implements IRouter {
           const cost = await adapter.estimateEmbedCost(request);
           if (cost !== null) {
             state.totalCost += cost;
+            state.pricedRequests++;
           }
         }
         if (state.circuitBreakerState === 'half-open') {
@@ -2242,6 +2248,7 @@ export class Router implements IRouter {
           const cost = await adapter.estimateDecisionCost(request);
           if (cost !== null) {
             state.totalCost += cost;
+            state.pricedRequests++;
           }
         }
         if (state.circuitBreakerState === 'half-open') {
@@ -2372,6 +2379,7 @@ export class Router implements IRouter {
       const cost = await state.adapter.estimateCost(request);
       if (cost !== null) {
         state.totalCost += cost;
+        state.pricedRequests++;
       }
     }
 
@@ -3064,7 +3072,8 @@ export class Router implements IRouter {
   }
 
   /**
-   * Routing: cost-optimized selection.
+   * Routing: cost-optimized selection. A backend without requests costs 0, so it is tried
+   * first. A backend whose cost is not known comes after those with a known cost.
    */
   private routeByCost(_request: IRChatRequest): string | null {
     if (!this.config.trackCost) {
@@ -3080,9 +3089,9 @@ export class Router implements IRouter {
       }
 
       const stats = this.calculateBackendStats(state);
-      const avgCost = stats.averageCost ?? 0;
+      const avgCost = stats.averageCost ?? Infinity;
 
-      if (avgCost < lowestAvgCost) {
+      if (bestBackend === null || avgCost < lowestAvgCost) {
         lowestAvgCost = avgCost;
         bestBackend = name;
       }
@@ -3238,7 +3247,9 @@ export class Router implements IRouter {
     const p95 = sortedLatencies[Math.floor(sortedLatencies.length * 0.95)] ?? 0;
     const p99 = sortedLatencies[Math.floor(sortedLatencies.length * 0.99)] ?? 0;
 
-    const avgCost = state.totalRequests > 0 ? state.totalCost / state.totalRequests : 0;
+    // Unknown, not 0, when requests were answered and none of them had a known cost.
+    const costKnown =
+      this.config.trackCost && (state.pricedRequests > 0 || state.successfulRequests === 0);
 
     return {
       totalRequests: state.totalRequests,
@@ -3249,8 +3260,8 @@ export class Router implements IRouter {
       p50LatencyMs: p50,
       p95LatencyMs: p95,
       p99LatencyMs: p99,
-      totalCost: this.config.trackCost ? state.totalCost : undefined,
-      averageCost: this.config.trackCost ? avgCost : undefined,
+      totalCost: costKnown ? state.totalCost : undefined,
+      averageCost: costKnown ? state.totalCost / (state.pricedRequests || 1) : undefined,
     };
   }
 

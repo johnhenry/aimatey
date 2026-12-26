@@ -638,8 +638,8 @@ interface BackendStats {
   readonly p50LatencyMs: number;
   readonly p95LatencyMs: number;
   readonly p99LatencyMs: number;
-  readonly totalCost?: number;
-  readonly averageCost?: number;
+  readonly totalCost?: number;        // Only of requests whose cost is known
+  readonly averageCost?: number;      // Both undefined when no answered request had a known cost
 }
 ```
 
@@ -772,6 +772,11 @@ const router = new Router({
 Selects the backend with the lowest observed average cost. Requires
 `trackCost: true` and backends that implement `estimateCost()`; without it the
 strategy selects nothing and the router falls through to `defaultBackend`.
+
+A backend without requests is tried first. A backend that has answered requests, but none with a known
+cost (`estimateCost()` returned `null`), comes after all backends with a known cost. Set the price of its
+model with `overrideModelPricing()` from `@johnhenry/aimatey-utils` to include it. Backends that run
+locally, such as Ollama, cost 0.
 
 ```typescript
 const router = new Router({ routingStrategy: 'cost-optimized', trackCost: true });
