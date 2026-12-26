@@ -755,7 +755,11 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
     const { blocks, metadata } = takeAnthropicThinking(message.content);
     return {
       role: message.role,
-      content: blocks.map((block) => this.convertContentBlockToIR(block)),
+      // Only thinking, when the token limit cut the answer there: an empty list is not valid
+      content:
+        metadata && blocks.length === 0
+          ? [{ type: 'text', text: '' }]
+          : blocks.map((block) => this.convertContentBlockToIR(block)),
       ...(metadata && { metadata }),
     };
   }

@@ -52,8 +52,11 @@ export function takeAnthropicThinking<T extends { readonly type: string }>(
   return { blocks, metadata: thinking.length > 0 ? { anthropic: { thinking } } : undefined };
 }
 
-/** Put the thinking of `message` back between its other blocks, which `blocks` has. */
-export function restoreAnthropicThinking<T>(
+/**
+ * Put the thinking of `message` back between its other blocks, which `blocks` has. A lone empty
+ * text is left out: it stands for an answer with nothing but thinking.
+ */
+export function restoreAnthropicThinking<T extends { readonly type: string }>(
   message: IRMessage,
   blocks: readonly T[]
 ): Array<T | AnthropicThinkingBlock> {
@@ -61,6 +64,9 @@ export function restoreAnthropicThinking<T>(
   const anthropic = message.metadata?.anthropic as { thinking?: unknown } | undefined;
   // The API refuses thinking in a user message.
   if (message.role === 'assistant' && Array.isArray(anthropic?.thinking)) {
+    if (restored.length === 1 && (restored[0] as { text?: unknown }).text === '') {
+      restored.pop();
+    }
     for (const { index, block } of anthropic.thinking as PlacedThinking[]) {
       restored.splice(index, 0, block);
     }
