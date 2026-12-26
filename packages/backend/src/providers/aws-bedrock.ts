@@ -40,6 +40,8 @@ import {
   streamErrorDetails,
   streamFailureChunk,
   streamInterruptedFailure,
+  unreadableFrameFailure,
+  isIdleLine,
 } from '../shared.js';
 import { CorruptEventStreamError, EventStreamDecoder } from '../event-stream.js';
 import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../safe-fetch.js';
@@ -191,7 +193,7 @@ function readMessage(
 ): Array<[string, unknown]> {
   switch (headers.get(':message-type')) {
     case 'event':
-      return [[headers.get(':event-type') ?? '', JSON.parse(payload)]];
+      return payload ? [[headers.get(':event-type') ?? '', JSON.parse(payload)]] : [];
     case 'exception':
       return [
         [ERROR_PREFIX + (headers.get(':exception-type') ?? 'exception'), errorValue(payload)],
@@ -210,7 +212,7 @@ function readMessage(
 
 /** The events of a line of JSON, which has each event under its name. */
 function readLine(line: string): Array<[string, unknown]> {
-  return Object.entries(JSON.parse(line) as object);
+  return Object.entries((JSON.parse(line) as object | null) ?? {});
 }
 
 /**
@@ -228,7 +230,7 @@ function decoderFor(response: Response, first: Uint8Array): EventStreamDecoder |
 /** Given to a decoder at the end of the body, for a last line without a line break. */
 const END_OF_LINE = new Uint8Array(0);
 
-/** Splits a body into lines. */
+/** Splits a body into lines, without those that carry nothing. */
 class JSONLines {
   private readonly decoder = new TextDecoder();
   private buffer = '';
@@ -241,7 +243,7 @@ class JSONLines {
       : this.decoder.decode(bytes, { stream: true });
     const lines = this.buffer.split('\n');
     this.buffer = lines.pop() ?? '';
-    return lines.filter((line) => line.trim()).map((line) => ({ line }));
+    return lines.filter((line) => !isIdleLine(line)).map((line) => ({ line }));
   }
 }
 
@@ -808,12 +810,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             try {
               events = 'line' in message ? readLine(text) : readMessage(message.headers, text);
             } catch (parseError) {
-              console.warn(
-                'Failed to parse Bedrock stream chunk:',
-                redactor.text(text),
-                redactor.unreadable(parseError, text)
-              );
-              continue;
+              // At the end of the body it is the start of a line: the stream was cut.
+              if (read.done) {
+                continue;
+              }
+              yield broken(unreadableFrameFailure(this.metadata.name, redactor, parseError, text));
+              return;
             }
 
             for (const [name, value] of events) {

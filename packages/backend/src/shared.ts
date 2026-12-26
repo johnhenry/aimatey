@@ -552,6 +552,35 @@ export function streamedErrorDetails(status: unknown): Record<string, unknown> {
   };
 }
 
+/**
+ * Whether a line of a stream with a JSON object per line carries nothing: it is
+ * blank, or a proxy added it, a comment that keeps the connection open or the
+ * `[DONE]` of OpenAI.
+ */
+export function isIdleLine(line: string): boolean {
+  return !line.trim() || line.startsWith(':') || /^(data:\s*)?\[DONE\]\s*$/.test(line);
+}
+
+/**
+ * The failure for a frame of a stream that is not JSON. A part of the answer is
+ * missing then, so the stream cannot go on.
+ */
+export function unreadableFrameFailure(
+  backendName: string,
+  redactor: ReturnType<typeof redactorOf>,
+  parseError: unknown,
+  frame: string
+): OpenAICompatSSEFailure {
+  return {
+    type: 'failure',
+    code: ErrorCode.STREAM_PARSE_ERROR,
+    message: `Failed to parse stream chunk from ${backendName}: ${
+      (redactor.unreadable(parseError, frame) as Error).message
+    }`,
+    details: { data: redactor.text(frame).slice(0, 200) },
+  };
+}
+
 /** The failure for a finished answer that has a tool call without readable arguments. */
 export function invalidToolArgumentsFailure(
   backendName: string,
@@ -1825,14 +1854,7 @@ export async function* readOpenAICompatSSE(
         try {
           parsed = JSON.parse(data);
         } catch (parseError) {
-          yield broken({
-            type: 'failure',
-            code: ErrorCode.STREAM_PARSE_ERROR,
-            message: `Failed to parse SSE chunk from ${backendName}: ${
-              (redactor.unreadable(parseError, data) as Error).message
-            }`,
-            details: { data: redactor.text(data).slice(0, 200) },
-          });
+          yield broken(unreadableFrameFailure(backendName, redactor, parseError, data));
           return;
         }
 

@@ -46,6 +46,8 @@ import {
   streamedErrorText,
   streamFailureChunk,
   streamInterruptedFailure,
+  unreadableFrameFailure,
+  isIdleLine,
   toolArgumentsText,
   streamErrorDetails,
 } from '../shared.js';
@@ -431,13 +433,26 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
-            if (!line.trim()) {
+            if (isIdleLine(line)) {
               continue;
             }
 
+            let chunk: OllamaResponse;
             try {
-              const chunk: OllamaResponse = JSON.parse(line);
+              chunk = JSON.parse(line) as OllamaResponse;
+            } catch (parseError) {
+              // At the end of the body it is the start of a frame: the stream was cut.
+              if (done || doneAt !== undefined) {
+                continue;
+              }
+              yield streamFailureChunk(
+                unreadableFrameFailure(this.metadata.name, redactorOf(response), parseError, line),
+                sequence++
+              );
+              return;
+            }
 
+            try {
               if (chunk.error && doneAt === undefined) {
                 yield streamFailureChunk(
                   {
@@ -521,7 +536,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
             } catch (parseError) {
               const redactor = redactorOf(response);
               console.warn(
-                'Failed to parse Ollama JSONL chunk:',
+                'Failed to read Ollama JSONL chunk:',
                 redactor.text(line),
                 redactor.unreadable(parseError, line)
               );
