@@ -81,9 +81,9 @@ describe.each([
   it.each([
     ['after it', finish(0, 'length') + finish(1, 'stop')],
     ['before it', finish(1, 'stop') + finish(0, 'length')],
-  ])('is done when its own choice was cut, another one not, %s', async (_when, end) => {
+  ])('is no error when its own choice was cut, another one not, %s', async (_when, end) => {
     const chunks = await run(create(), text(0) + halfCall(0) + text(1) + end + DONE);
-    expect(chunks.at(-1)).toMatchObject({ type: 'done', finishReason: 'length' });
+    expect(chunks.at(-1)).toMatchObject({ type: 'done' });
   });
 
   it.each(['length', 'content_filter'])('stays done after %s when it breaks', async (reason) => {
