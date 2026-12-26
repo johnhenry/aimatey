@@ -894,7 +894,7 @@ ${mainExport}(bridge: Bridge, options?: HandlerOptions): Handler
 |--------|------|---------|-------------|
 | \`streaming\` | \`boolean\` | \`true\` | Enable streaming responses |
 | \`timeout\` | \`number\` | \`30000\` | Request timeout in milliseconds |
-| \`cors\` | \`boolean\` | \`false\` | Enable CORS headers |
+| \`cors\` | \`CORSOptions \\| boolean\` | none | Origins of the web pages that may use the handler, for example \`{ origin: ['https://app.example.com'] }\`. \`true\` allows every website |
 
 ## Exports
 

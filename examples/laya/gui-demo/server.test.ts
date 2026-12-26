@@ -121,6 +121,17 @@ function withCompareDeps(): AppDeps {
 // Tests
 // ============================================================================
 
+describe('pages of other websites', () => {
+  it.each(['GET', 'DELETE'])('may not use the API (%s)', async (method) => {
+    const baseUrl = await startServer(layaOnlyDeps());
+    const send = (headers: Record<string, string>) =>
+      fetch(`${baseUrl}/api/tickets`, { method, headers });
+    expect((await send({ origin: 'https://other.example' })).status).toBe(403);
+    expect((await send({ origin: baseUrl })).status).toBe(200);
+    expect((await send({})).status).toBe(200);
+  });
+});
+
 describe('GET /api/backends', () => {
   it('reports typesafe unavailable when no typesafeBridge is configured', async () => {
     const baseUrl = await startServer(layaOnlyDeps());
