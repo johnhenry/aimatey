@@ -8,7 +8,12 @@
  */
 
 import { OpenAIBackendAdapter, type OpenAIRequest, type OpenAIResponse } from './openai.js';
-import type { BackendAdapter, ApiKeyBackendAdapterConfig } from '@johnhenry/aimatey-types';
+import { estimateListedCost } from '../pricing.js';
+import type {
+  ApiKeyBackendAdapterConfig,
+  BackendAdapter,
+  IRChatRequest,
+} from '@johnhenry/aimatey-types';
 
 /**
  * Backend adapter for DeepSeek API.
@@ -90,6 +95,14 @@ export class DeepSeekBackendAdapter
         baseURL: deepseekConfig.baseURL,
       },
     });
+  }
+
+  /**
+   * Estimate the cost at the listed price of the model, null when it has none.
+   */
+  estimateCost(request: IRChatRequest): Promise<number | null> {
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('deepseek', model, request);
   }
 }
 

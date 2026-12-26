@@ -43,7 +43,6 @@ import {
 } from '../decisions/openai-decisions.js';
 import { getModelPricingInfo } from '@johnhenry/aimatey-utils';
 import {
-  estimateTokens,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -56,6 +55,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
 } from '../shared.js';
+import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
@@ -629,16 +629,12 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   }
 
   /**
-   * Estimate cost for a request (rough heuristic).
+   * Estimate the cost at the listed price of the model, null when it has none. An adapter
+   * for another provider that extends this one needs a method of its own.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    // Use shared token estimation utility
-    const estimatedInputTokens = estimateTokens(request);
-    // Price the requested model via the shared registry; fall back to the
-    // flagship gpt-5.x input rate when the model is unknown
     const model = request.parameters?.model || this.config.defaultModel || 'gpt-5.6-luna';
-    const inputPer1M = getModelPricingInfo(model)?.inputPer1M ?? 1.25;
-    return Promise.resolve((estimatedInputTokens / 1_000_000) * inputPer1M);
+    return estimateListedCost('openai', model, request);
   }
 
   /**

@@ -1766,7 +1766,8 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "pricingAsOf": "2026-10-20",
-          "notes": "Not on xAI's models page on 2026-12-24, so its price and status could not be checked again.",
+          "pricingUnlistedOn": "2026-12-26",
+          "notes": "Not on xAI's models page on 2026-12-24 and 2026-12-26, and it has no page of its own any more, so its price and status could not be checked again.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1834,7 +1835,8 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 1.5,
             "outputPer1M": 7.5
           },
-          "notes": "Mistral deprecated this model on 2026-10-31 (retires 2027-04-30, replacement Mistral Large 4) and its page no longer shows a price. Status and recommendation are unchanged until a new default is chosen (#265).",
+          "pricingUnlistedOn": "2026-12-26",
+          "notes": "Mistral deprecated this model on 2026-10-31 (retires 2027-04-30, replacement Mistral Large 4). Neither its page nor the price list (docs.mistral.ai/inference/pricing) has a price any more. Status and recommendation are unchanged until a new default is chosen (#265).",
           "capabilities": {
             "tools": true,
             "json": true,

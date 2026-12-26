@@ -16,6 +16,11 @@ export const OPENROUTER_PREFIX = {
 };
 
 export const isoDate = (d) => new Date(d).toISOString().slice(0, 10);
+const isIsoDate = (s) => {
+  const time = typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(s) : NaN;
+  // Not 2027-02-30, which some engines take for March 2.
+  return !Number.isNaN(time) && isoDate(time) === s;
+};
 const norm = (s) =>
   s
     .toLowerCase()
@@ -322,13 +327,31 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
     for (const m of Object.values(p.models)) {
       if (m.successor && !p.models[m.successor])
         errors.push(`${pid}/${m.id}: successor "${m.successor}" is not in the catalog`);
+      if (m.priceChange) {
+        const { from, pricing } = m.priceChange;
+        if (!isIsoDate(from))
+          errors.push(`${pid}/${m.id}: priceChange.from "${from}" is not a date as YYYY-MM-DD`);
+        if (!m.pricing) errors.push(`${pid}/${m.id}: priceChange without pricing`);
+        // A price that is there today and missing after the change is an omission.
+        const missing = [
+          'inputPer1M',
+          'outputPer1M',
+          ...Object.keys(m.pricing ?? {}).filter((k) => k !== 'inputPer1M' && k !== 'outputPer1M'),
+        ].filter((k) => !Number.isFinite(pricing?.[k]) || pricing[k] < 0);
+        if (missing.length)
+          errors.push(`${pid}/${m.id}: priceChange.pricing has no valid ${missing.join(', ')}`);
+      }
       if (m.status !== 'current') continue;
       if (!m.pricing) {
         warnings.push(`${pid}/${m.id}: current model has no pricing`);
         continue;
       }
       const age = Math.floor((Date.parse(today) - Date.parse(m.pricingAsOf ?? '1970-01-01')) / DAY);
-      if (!m.pricingAsOf || age > maxPricingAgeDays)
+      if (m.pricingUnlistedOn)
+        warnings.push(
+          `${pid}/${m.id}: the provider had no price for it on ${m.pricingUnlistedOn}; the one of ${m.pricingAsOf} is the last known`
+        );
+      else if (!m.pricingAsOf || age > maxPricingAgeDays)
         errors.push(
           `${pid}/${m.id}: pricingAsOf ${m.pricingAsOf ?? 'missing'} is ${m.pricingAsOf ? `${age} days` : 'unknown age'} old (limit ${maxPricingAgeDays})`
         );

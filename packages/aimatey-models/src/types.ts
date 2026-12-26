@@ -49,6 +49,11 @@ export interface CatalogModel {
   readonly priceChange?: { readonly from: string; readonly pricing: CatalogPricing };
   /** ISO date the pricing was last verified. Present whenever pricing is. */
   readonly pricingAsOf?: string;
+  /**
+   * ISO date on which the provider's pages no longer had a price for the model. `pricing` is
+   * then the last one known, of `pricingAsOf`.
+   */
+  readonly pricingUnlistedOn?: string;
   /** Free-text caveat, e.g. scheduled price changes or tiers. */
   readonly pricingNote?: string;
   /** Last ISO date the current price is known to hold (scheduled change follows). */

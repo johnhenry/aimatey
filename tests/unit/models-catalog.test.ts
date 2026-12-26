@@ -456,6 +456,61 @@ describe('checkCatalog', () => {
     expect(r.errors[0]).toMatch(/absent from the provider's live model list/);
   });
 
+  it('only warns about an old price that the provider no longer lists', () => {
+    const c = base();
+    Object.assign(c.providers.acme.models['a-1'], {
+      pricingAsOf: '2026-01-01',
+      pricingUnlistedOn: '2026-10-01',
+    });
+    const { errors, warnings } = checkCatalog(c, { now: NOW });
+    expect(errors).toEqual([]);
+    expect(warnings.join()).toContain('no price for it on 2026-10-01');
+  });
+
+  it.each([
+    ['a clean one', '2027-01-01', { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 0 }, null],
+    ['no date', undefined, { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 1 }, /YYYY-MM-DD/],
+    ['a month', '2027-01', { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 1 }, /YYYY-MM-DD/],
+    [
+      'no such day',
+      '2027-02-30',
+      { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 1 },
+      /"2027-02-30"/,
+    ],
+    [
+      'no output price',
+      '2027-01-01',
+      { inputPer1M: 2, cachedInputPer1M: 1 },
+      /no valid outputPer1M/,
+    ],
+    [
+      'a price as text',
+      '2027-01-01',
+      { inputPer1M: '2', outputPer1M: 4, cachedInputPer1M: 1 },
+      /no valid inputPer1M/,
+    ],
+    [
+      'no price for the cache any more',
+      '2027-01-01',
+      { inputPer1M: 2, outputPer1M: 4 },
+      /no valid cachedInputPer1M/,
+    ],
+    ['no prices', '2027-01-01', undefined, /no valid inputPer1M, outputPer1M, cachedInputPer1M/],
+  ])('priceChange: %s', (_what, from, pricing, error) => {
+    const c = base();
+    Object.assign(c.providers.acme.models['a-1'], {
+      pricing: { inputPer1M: 1, outputPer1M: 2, cachedInputPer1M: 0.1 },
+      priceChange: { from, pricing },
+    });
+    const { errors } = checkCatalog(c, { now: NOW });
+    if (error) {
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(error);
+    } else {
+      expect(errors).toEqual([]);
+    }
+  });
+
   it('fails on a dangling successor', () => {
     const c = base();
     c.providers.acme.models['a-1'].successor = 'nope';
