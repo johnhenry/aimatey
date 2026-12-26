@@ -7,6 +7,7 @@
  */
 
 import type { ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import type { Bridge } from '@johnhenry/aimatey-core';
 import {
   sendSSEHeaders,
@@ -114,6 +115,27 @@ export function onClientDisconnect(res: ServerResponse, callback: () => void): v
   res.on('error', callback);
 }
 
+/** For each connection, what to do for its open responses when it times out. */
+const timeoutCallbacks = new WeakMap<Socket, Set<() => void>>();
+
+/**
+ * Call `callback` when the connection times out, until the returned function is
+ * called. One listener for all responses: a client that sends many requests at
+ * once on a connection would otherwise cause a `MaxListenersExceededWarning`.
+ */
+function onSocketTimeout(socket: Socket, callback: () => void): () => void {
+  let callbacks = timeoutCallbacks.get(socket);
+  if (!callbacks) {
+    const added = (callbacks = new Set());
+    const listener = (): void => added.forEach((call) => call());
+    // The listener stays as long as the connection, so that it is added only once.
+    socket.on('timeout', listener);
+    timeoutCallbacks.set(socket, callbacks);
+  }
+  const all = callbacks.add(callback);
+  return () => void all.delete(callback);
+}
+
 /**
  * A signal that is aborted when the client disconnects before the response has
  * ended. Unlike {@link createAbortController}, it stays quiet after a response
@@ -121,7 +143,9 @@ export function onClientDisconnect(res: ServerResponse, callback: () => void): v
  *
  * When Node.js closes the connection because it was idle for too long
  * (`server.setTimeout()`, `res.setTimeout()`), the client was still waiting. The
- * reason is then a `TimeoutError`, which a `Router` counts as a failure.
+ * reason is then a `TimeoutError`, which a `Router` counts as a failure. Node.js
+ * does not close an idle HTTP/2 connection itself; when the application closes
+ * it, that counts as a cancel by the client.
  */
 export function createDisconnectSignal(res: ServerResponse): AbortSignal | undefined {
   if (typeof res.once !== 'function') {
@@ -136,9 +160,9 @@ export function createDisconnectSignal(res: ServerResponse): AbortSignal | undef
       controller.abort(new DOMException('The connection was idle for too long', 'TimeoutError'));
     }
   };
+  let stopWaiting: (() => void) | undefined;
   const onClose = (): void => {
-    // A connection that is kept alive serves more responses.
-    socket?.removeListener('timeout', onTimeout);
+    stopWaiting?.();
     if (!res.writableEnded) {
       controller.abort(new DOMException('The client disconnected', 'AbortError'));
     }
@@ -146,7 +170,7 @@ export function createDisconnectSignal(res: ServerResponse): AbortSignal | undef
   if (res.closed) {
     onClose();
   } else {
-    socket?.on('timeout', onTimeout);
+    stopWaiting = socket && onSocketTimeout(socket, onTimeout);
     res.once('close', onClose);
   }
   return controller.signal;

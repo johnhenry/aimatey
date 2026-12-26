@@ -11,7 +11,7 @@ import {
   type RequestListener,
   type Server,
 } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
@@ -251,7 +251,40 @@ it('leaves no listeners on a connection that is kept alive', async () => {
   }
   agent.destroy();
   expect(sockets.size).toBe(1);
-  expect(new Set(counts).size).toBe(1);
+  // The first request adds one listener, for all of them.
+  expect(new Set(counts.slice(1)).size).toBe(1);
+  expect(counts[1]! - counts[0]!).toBeLessThanOrEqual(1);
+});
+
+it('uses one listener for many requests at once on a connection, and aborts each of them', async () => {
+  const warnings: Error[] = [];
+  const onWarning = (warning: Error) => void warnings.push(warning);
+  process.on('warning', onWarning);
+  const COUNT = 20;
+  const signals: AbortSignal[] = [];
+  const listeners: number[] = [];
+  const aborted = Promise.withResolvers<void>();
+  const url = await listen((req, res) => {
+    const before = req.socket.listenerCount('timeout');
+    const signal = createDisconnectSignal(res)!;
+    listeners.push(req.socket.listenerCount('timeout') - before);
+    signals.push(signal);
+    if (signals.length === COUNT) {
+      signal.addEventListener('abort', () => aborted.resolve());
+      req.socket.setTimeout(30);
+    }
+  });
+  const client = connect(Number(new URL(url).port), '127.0.0.1');
+  client.on('error', () => {});
+  client.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n'.repeat(COUNT));
+  await aborted.promise;
+  await settle();
+  process.off('warning', onWarning);
+  expect(listeners).toEqual([1, ...Array<number>(COUNT - 1).fill(0)]);
+  expect(signals.map((signal) => (signal.reason as Error).name)).toEqual(
+    Array<string>(COUNT).fill('TimeoutError')
+  );
+  expect(warnings.map((warning) => warning.name)).not.toContain('MaxListenersExceededWarning');
 });
 
 it('an application that handles the timeout itself keeps its response', async () => {
