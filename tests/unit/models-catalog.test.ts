@@ -572,6 +572,10 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
     'omniroute',
     'ollama',
     'lmstudio',
+    // the names of the account's own deployments
+    'azure-openai',
+    // no model is curated: they come from the live list
+    'cloudflare',
   ]);
 
   it('finds the tool-capable adapters', () => {
