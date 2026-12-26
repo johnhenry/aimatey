@@ -1,5 +1,7 @@
 # Pre-Release Checklist - COMPLETE ✅
 
+> Archived. The packages had the names `ai.matey.*` then. Now they are `@johnhenry/aimatey-*`, see the [readme](../../readme.md).
+
 Generated: 2025-11-29
 
 ## Package Structure ✅
@@ -53,8 +55,8 @@ All wrapper modules have subpath exports:
 ## Import Path Fixes ✅
 
 ### Issue: Dot vs Slash Notation
-- ❌ OLD (broken): `aimatey-backend.openai`
-- ✅ NEW (correct): `aimatey-backend/openai`
+- ❌ OLD (broken): `ai.matey.backend.openai`
+- ✅ NEW (correct): `ai.matey.backend/openai`
 
 ### Files Fixed (32 files, 178+ imports)
 - ✅ `demo/demo.mjs` - 13 imports fixed
@@ -68,8 +70,8 @@ All wrapper modules have subpath exports:
 - ✅ `scripts/*.js` - 2 script files fixed
 
 ### Special Cases Fixed
-- ✅ Mock backend moved to correct import: `aimatey-backend.browser/mock`
-- ✅ Wrapper SDK paths updated: `aimatey-wrapper/openai` (not `.openai-sdk`)
+- ✅ Mock backend moved to correct import: `ai.matey.backend.browser/mock`
+- ✅ Wrapper SDK paths updated: `ai.matey.wrapper/openai` (not `.openai-sdk`)
 
 ## Build & Test Verification ✅
 
@@ -88,10 +90,10 @@ All wrapper modules have subpath exports:
 - ✅ **Demo**: `node demo/demo.mjs` runs without errors
 - ✅ **Imports**: Runtime import verification passed
   ```javascript
-  ✓ aimatey-backend/openai
-  ✓ aimatey-frontend/anthropic
-  ✓ aimatey-http/express
-  ✓ aimatey-wrapper/openai
+  ✓ ai.matey.backend/openai
+  ✓ ai.matey.frontend/anthropic
+  ✓ ai.matey.http/express
+  ✓ ai.matey.wrapper/openai
   ```
 
 ## Dependencies ✅
@@ -247,11 +249,11 @@ node demo/demo.mjs
 # Result: ✅ Runs without errors
 
 # Test imports
-node -e "import('aimatey-backend/openai').then(() => console.log('✅'))"
+node -e "import('ai.matey.backend/openai').then(() => console.log('✅'))"
 # Result: ✅
 
 # Test pack
-npm pack --dry-run --workspace=aimatey-backend
+npm pack --dry-run --workspace=ai.matey.backend
 # Result: ✅ Includes all necessary files
 ```
 
@@ -272,38 +274,38 @@ npm pack --dry-run --workspace=aimatey-backend
 ## Recommended Publish Order 📦
 
 1. **Foundation packages first** (no dependencies):
-   - `aimatey-types`
-   - `aimatey-errors`
-   - `aimatey-utils`
+   - `ai.matey.types`
+   - `ai.matey.errors`
+   - `ai.matey.utils`
 
 2. **Core packages** (depend on foundation):
-   - `aimatey-core`
-   - `aimatey-testing`
+   - `ai.matey.core`
+   - `ai.matey.testing`
 
 3. **Provider packages** (depend on core):
-   - `aimatey-backend`
-   - `aimatey-backend.browser`
-   - `aimatey-frontend`
+   - `ai.matey.backend`
+   - `ai.matey.backend.browser`
+   - `ai.matey.frontend`
 
 4. **Infrastructure packages**:
-   - `aimatey-middleware`
-   - `aimatey-http.core`
-   - `aimatey-http`
+   - `ai.matey.middleware`
+   - `ai.matey.http.core`
+   - `ai.matey.http`
 
 5. **Integration packages**:
-   - `aimatey-wrapper`
-   - `aimatey-react.core`
-   - `aimatey-react.hooks`
-   - `aimatey-react.stream`
-   - `aimatey-react.nextjs`
+   - `ai.matey.wrapper`
+   - `ai.matey.react.core`
+   - `ai.matey.react.hooks`
+   - `ai.matey.react.stream`
+   - `ai.matey.react.nextjs`
 
 6. **Native packages**:
-   - `aimatey-native.apple`
-   - `aimatey-native.node-llamacpp`
-   - `aimatey-native.model-runner`
+   - `ai.matey.native.apple`
+   - `ai.matey.native.node-llamacpp`
+   - `ai.matey.native.model-runner`
 
 7. **Meta packages last**:
-   - `aimatey-cli`
+   - `ai.matey.cli`
    - `aimatey` (umbrella package)
 
 ## Status: READY FOR PUBLISH ✅

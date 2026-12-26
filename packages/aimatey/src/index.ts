@@ -23,44 +23,44 @@
 // Import from specific packages instead:
 //
 // Core:
-//   aimatey-core      - Bridge, Router, MiddlewareStack
-//   aimatey-types     - TypeScript type definitions
-//   aimatey-errors    - Error classes
-//   aimatey-utils     - Utility functions
+//   @johnhenry/aimatey-core      - Bridge, Router, MiddlewareStack
+//   @johnhenry/aimatey-types     - TypeScript type definitions
+//   @johnhenry/aimatey-errors    - Error classes
+//   @johnhenry/aimatey-utils     - Utility functions
 //
 // Backend Adapters:
-//   aimatey-backend   - All backend provider adapters
-//   aimatey-backend/openai     - OpenAI adapter
-//   aimatey-backend/anthropic  - Anthropic adapter
-//   aimatey-backend/gemini     - Google Gemini adapter
+//   @johnhenry/aimatey-backend   - All backend provider adapters
+//   @johnhenry/aimatey-backend/openai     - OpenAI adapter
+//   @johnhenry/aimatey-backend/anthropic  - Anthropic adapter
+//   @johnhenry/aimatey-backend/gemini     - Google Gemini adapter
 //   ... and more
 //
 // Frontend Adapters:
-//   aimatey-frontend  - All frontend adapters
-//   aimatey-frontend/openai    - OpenAI frontend
-//   aimatey-frontend/anthropic - Anthropic frontend
+//   @johnhenry/aimatey-frontend  - All frontend adapters
+//   @johnhenry/aimatey-frontend/openai    - OpenAI frontend
+//   @johnhenry/aimatey-frontend/anthropic - Anthropic frontend
 //   ... and more
 //
 // HTTP Integrations:
-//   aimatey-http      - All HTTP framework adapters
-//   aimatey-http/express  - Express.js adapter
-//   aimatey-http/fastify  - Fastify adapter
-//   aimatey-http/hono     - Hono adapter
-//   aimatey-http/koa      - Koa adapter
-//   aimatey-http/node     - Node.js HTTP adapter
-//   aimatey-http.core     - Framework-agnostic HTTP utilities
+//   @johnhenry/aimatey-http      - All HTTP framework adapters
+//   @johnhenry/aimatey-http/express  - Express.js adapter
+//   @johnhenry/aimatey-http/fastify  - Fastify adapter
+//   @johnhenry/aimatey-http/hono     - Hono adapter
+//   @johnhenry/aimatey-http/koa      - Koa adapter
+//   @johnhenry/aimatey-http/node     - Node.js HTTP adapter
+//   @johnhenry/aimatey-http-core     - Framework-agnostic HTTP utilities
 //
 // Middleware:
-//   aimatey-middleware - All middleware components
-//   aimatey-middleware/retry    - Retry middleware
-//   aimatey-middleware/caching  - Caching middleware
-//   aimatey-middleware/logging  - Logging middleware
+//   @johnhenry/aimatey-middleware - All middleware components
+//   @johnhenry/aimatey-middleware/retry    - Retry middleware
+//   @johnhenry/aimatey-middleware/caching  - Caching middleware
+//   @johnhenry/aimatey-middleware/logging  - Logging middleware
 //   ... and more
 //
 // SDK Wrappers:
-//   aimatey-wrapper   - SDK compatibility wrappers
-//   aimatey-wrapper/openai    - OpenAI SDK compatibility
-//   aimatey-wrapper/anthropic - Anthropic SDK compatibility
+//   @johnhenry/aimatey-wrapper   - SDK compatibility wrappers
+//   @johnhenry/aimatey-wrapper/openai    - OpenAI SDK compatibility
+//   @johnhenry/aimatey-wrapper/anthropic - Anthropic SDK compatibility
 
 // Kept equal to package.json by scripts/sync-version-constants.mjs.
 export const VERSION: string = '0.1.1';

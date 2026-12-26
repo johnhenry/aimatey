@@ -9,7 +9,7 @@
  * - Function: Custom function-based adapters for testing and integration
  * - Mock: Mock responses for testing and development
  *
- * @module aimatey-backend.browser
+ * @module
  */
 
 // Chrome AI adapter - uses Chrome's built-in AI

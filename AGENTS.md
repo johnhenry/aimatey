@@ -84,9 +84,10 @@ locally where everything is already hoisted and built.
   picked up by `changeset version`/`changeset publish`, so the fix ships in
   source but never reaches npm until someone notices and backfills one.
 - **The published npm package name doesn't always match the package
-  directory.** `packages/http.core` publishes as `@johnhenry/aimatey-http.core`
-  (renamed from `aimatey-http-core` for naming consistency with other
-  multi-word packages -- see `CHANGELOG.md`'s breaking-change entry); don't
+  directory.** `packages/http.core` publishes as `@johnhenry/aimatey-http-core`
+  (a hyphen, not a dot). Every package is in the `@johnhenry` scope; the same
+  names without the scope do not belong to this project, so never write them in
+  an install command or an import. Don't
   assume directory name mirrors package name when wiring cross-package
   dependencies or docs links.
 
