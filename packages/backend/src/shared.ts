@@ -1854,7 +1854,12 @@ export async function* readOpenAICompatSSE(
         try {
           parsed = JSON.parse(data);
         } catch (parseError) {
-          yield broken(unreadableFrameFailure(backendName, redactor, parseError, data));
+          // Without a line break after it, it is the start of a frame: the stream was cut.
+          yield broken(
+            done
+              ? interruption('the body ended in the middle of an event')
+              : unreadableFrameFailure(backendName, redactor, parseError, data)
+          );
           return;
         }
 
