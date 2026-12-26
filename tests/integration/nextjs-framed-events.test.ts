@@ -43,8 +43,6 @@ async function events(frontend: FrontendAdapter, { fails = false } = {}): Promis
     });
 }
 
-const delta = (content: string) => JSON.stringify({ choices: [{ delta: { content } }] });
-
 class PlainText extends MistralFrontendAdapter {
   override readonly yieldsFramedEvents = false;
 
@@ -55,7 +53,11 @@ class PlainText extends MistralFrontendAdapter {
 
 describe('createChatHandler: the events of a stream', () => {
   it('Mistral: each event once, one [DONE]', async () => {
-    expect(await events(new MistralFrontendAdapter())).toEqual([...TEXTS.map(delta), '[DONE]']);
+    const sent = await events(new MistralFrontendAdapter());
+    expect(sent.pop()).toBe('[DONE]');
+    const texts = sent.map((data) => JSON.parse(data).choices[0].delta.content);
+    // The last event has the finish reason, and no text.
+    expect(texts).toEqual([...TEXTS, '']);
   });
 
   it('Mistral: an error is the last event, without [DONE]', async () => {
