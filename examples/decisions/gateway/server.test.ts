@@ -444,7 +444,7 @@ describe('error envelopes', () => {
     const { get } = await start({ backends: { primary: mock() } });
     const res = await get('/v1/systemone');
     expect(res.status).toBe(405);
-    expect(res.headers.get('allow')).toBe('POST, OPTIONS');
+    expect(res.headers.get('allow')).toBe('POST');
   });
 });
 

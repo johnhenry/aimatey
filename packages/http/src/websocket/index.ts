@@ -16,6 +16,15 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
+import {
+  createRequestGuard,
+  checkRequestOrigin,
+  isAllowedHost,
+  normalizeHosts,
+  normalizeOrigins,
+  type AllowedOrigins,
+  type OriginRequest,
+} from '@johnhenry/aimatey-utils';
 
 /**
  * Structural WebSocket interface (satisfied by ws, Deno, Bun, browsers).
@@ -57,8 +66,32 @@ export interface WebSocketHandlerOptions {
   /** Heartbeat interval in milliseconds (0 disables). @default 30000 */
   heartbeatMs?: number;
 
-  /** Error observability hook. */
+  /**
+   * Origins whose pages may connect, besides those of the server itself. Browsers do not
+   * apply CORS to WebSockets: without a check, every website that a user of the server
+   * visits can connect, send prompts and read the answers.
+   *
+   * The handler needs the upgrade request for the check; see {@link createWebSocketHandler}.
+   */
+  allowedOrigins?: AllowedOrigins;
+
+  /**
+   * Host names of the server, for a server that is only for your computer or your network;
+   * `[]` for one on localhost. A connection under another name is closed, see `allowedHosts`
+   * of the HTTP handlers. Not checked by default.
+   */
+  allowedHosts?: readonly string[];
+
+  /** Error observability hook. Refused connections are logged with `console.warn` without it. */
   onError?: (error: Error) => void;
+}
+
+/** The text of an error. `String()` throws for some values. */
+function textOf(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return typeof error === 'string' ? error : 'The request failed';
 }
 
 /**
@@ -72,22 +105,81 @@ export interface WebSocketHandlerOptions {
  * const handleSocket = createWebSocketHandler(bridge);
  * new WebSocketServer({ port: 8080 }).on('connection', handleSocket);
  * ```
+ *
+ * `ws` passes the upgrade request as the second argument. The handler then closes the
+ * connection of a page whose origin is not allowed, with the code 1008. Where the socket
+ * comes without the request, as in Deno and Bun, pass it too, or check it before the
+ * upgrade with {@link isWebSocketRequestAllowed}:
+ *
+ * @example
+ * ```typescript
+ * Deno.serve((request) => {
+ *   if (!isWebSocketRequestAllowed(request, ['https://app.example.com'])) {
+ *     return new Response('Origin not allowed', { status: 403 });
+ *   }
+ *   const { socket, response } = Deno.upgradeWebSocket(request);
+ *   handleSocket(socket, request);
+ *   return response;
+ * });
+ * ```
  */
 export function createWebSocketHandler(
   bridge: Bridge,
   options: WebSocketHandlerOptions = {}
-): (socket: WebSocketLike) => void {
+): (socket: WebSocketLike, request?: OriginRequest) => void {
   const maxConcurrentStreams = options.maxConcurrentStreams ?? 5;
   const heartbeatMs = options.heartbeatMs ?? 30000;
 
-  return (socket: WebSocketLike): void => {
-    const activeStreams = new Map<string, AbortController>();
+  const { onError } = options;
+  /** Call `onError`. An error in it must not end the process. */
+  const report = (error: unknown): void => {
+    const failed = (): void =>
+      console.error('The onError function of the WebSocket handler failed');
+    try {
+      const done: unknown = onError?.(error instanceof Error ? error : new Error(textOf(error)));
+      // Also of an async function, whose promise nobody waits for
+      Promise.resolve(done).catch(failed);
+    } catch {
+      failed();
+    }
+  };
+  const guard = createRequestGuard({
+    allowedOrigins: options.allowedOrigins,
+    allowedHosts: options.allowedHosts,
+    originSetting: (origin) =>
+      `set the option \`allowedOrigins: [${origin}]\` of the WebSocket handler`,
+    hostSetting: (host) => `set the option \`allowedHosts: [${host}]\` of the WebSocket handler`,
+    warn: onError && ((message) => report(new Error(message))),
+  });
+
+  return (socket: WebSocketLike, request?: OriginRequest): void => {
+    // Something else than a request can be here, for example an index.
+    if (request?.headers && guard(request).refused) {
+      // The client can still send invalid frames. `ws` reports them as an `error` event, and
+      // without a listener that ends the process.
+      const ignore = (): void => {};
+      if (socket.on) {
+        socket.on('error', ignore);
+      } else {
+        socket.addEventListener?.('error', ignore);
+      }
+      try {
+        socket.close(1008, 'Not allowed. The log of the server says what to set.');
+      } catch {
+        // The WebSocket of browsers allows only 1000 and 3000 to 4999 here.
+        socket.close();
+      }
+      return;
+    }
+
+    const activeStreams = new Map<string | number, AbortController>();
+    let closed = false;
 
     const sendMessage = (message: WebSocketServerMessage): void => {
       try {
         socket.send(JSON.stringify(message));
       } catch (error) {
-        options.onError?.(error instanceof Error ? error : new Error(String(error)));
+        report(error);
       }
     };
 
@@ -100,6 +192,7 @@ export function createWebSocketHandler(
     }
 
     const cleanup = (): void => {
+      closed = true;
       if (heartbeat) {
         clearInterval(heartbeat);
       }
@@ -110,6 +203,15 @@ export function createWebSocketHandler(
     };
 
     const runChat = async (id: string, request: unknown): Promise<void> => {
+      if (activeStreams.has(id)) {
+        // Not with this id: the client would take it for the end of the stream that runs.
+        sendMessage({
+          type: 'error',
+          id: null,
+          error: { message: 'A stream with this id is still running. Use another id' },
+        });
+        return;
+      }
       if (activeStreams.size >= maxConcurrentStreams) {
         sendMessage({
           type: 'error',
@@ -139,16 +241,19 @@ export function createWebSocketHandler(
           sendMessage({
             type: 'error',
             id,
-            error: { message: error instanceof Error ? error.message : String(error) },
+            error: { message: textOf(error) },
           });
         }
       } finally {
-        activeStreams.delete(id);
+        // After a `cancel`, a new stream can have the id.
+        if (activeStreams.get(id) === controller) {
+          activeStreams.delete(id);
+        }
       }
     };
 
-    const onMessage = (raw: unknown): void => {
-      let parsed: WebSocketClientMessage;
+    const answerMessage = (raw: unknown): void => {
+      let parsed: unknown;
       try {
         const text =
           typeof raw === 'string'
@@ -156,28 +261,48 @@ export function createWebSocketHandler(
             : raw instanceof Uint8Array
               ? new TextDecoder().decode(raw)
               : String(raw);
-        parsed = JSON.parse(text) as WebSocketClientMessage;
+        parsed = JSON.parse(text);
       } catch {
         sendMessage({ type: 'error', id: null, error: { message: 'Malformed JSON message' } });
         return;
       }
 
-      switch (parsed.type) {
-        case 'chat':
-          if (!parsed.id || parsed.request === undefined) {
+      // JSON can be anything, also `null` and objects that `String()` cannot convert.
+      if (
+        typeof parsed !== 'object' ||
+        parsed === null ||
+        !('type' in parsed) ||
+        typeof parsed.type !== 'string'
+      ) {
+        sendMessage({
+          type: 'error',
+          id: null,
+          error: { message: "A message has to be an object with a string as 'type'" },
+        });
+        return;
+      }
+      const message = parsed as WebSocketClientMessage;
+
+      switch (message.type) {
+        case 'chat': {
+          const id: unknown = message.id;
+          // The type says string; a number has always worked too.
+          const valid = (typeof id === 'string' && id !== '') || typeof id === 'number';
+          if (!valid || message.request === undefined) {
             sendMessage({
               type: 'error',
-              id: parsed.id ?? null,
+              id: valid ? message.id : null,
               error: { message: "'chat' requires 'id' and 'request'" },
             });
             return;
           }
-          void runChat(parsed.id, parsed.request);
+          void runChat(message.id, message.request);
           break;
+        }
 
         case 'cancel':
-          activeStreams.get(parsed.id)?.abort();
-          activeStreams.delete(parsed.id);
+          activeStreams.get(message.id)?.abort();
+          activeStreams.delete(message.id);
           break;
 
         case 'pong':
@@ -188,9 +313,22 @@ export function createWebSocketHandler(
             type: 'error',
             id: null,
             error: {
-              message: `Unknown message type: ${String((parsed as { type?: string }).type)}`,
+              message: `Unknown message type: ${(message as { type: string }).type.slice(0, 100)}`,
             },
           });
+      }
+    };
+
+    // An error in a listener of `ws` ends the process.
+    const onMessage = (raw: unknown): void => {
+      if (closed) {
+        return;
+      }
+      try {
+        answerMessage(raw);
+      } catch (error) {
+        report(error);
+        sendMessage({ type: 'error', id: null, error: { message: 'Message failed' } });
       }
     };
 
@@ -210,10 +348,32 @@ export function createWebSocketHandler(
 }
 
 /**
+ * Whether to accept the upgrade request of a WebSocket: it comes from a page of the server
+ * itself, from one of `allowedOrigins`, or not from a web page. With `allowedHosts`, also
+ * whether it was sent to one of these names, `localhost` or an IP address.
+ */
+export function isWebSocketRequestAllowed(
+  request: OriginRequest,
+  allowedOrigins?: AllowedOrigins,
+  allowedHosts?: readonly string[]
+): boolean {
+  const hosts = normalizeHosts(allowedHosts);
+  return (
+    checkRequestOrigin(request, normalizeOrigins(allowedOrigins)).allowed &&
+    (hosts === undefined || isAllowedHost(request, hosts))
+  );
+}
+
+/**
  * Attach the handler to a `ws`-style server's connection event.
  */
 export function attachWebSocketServer(
-  server: { on(event: 'connection', listener: (socket: WebSocketLike) => void): void },
+  server: {
+    on(
+      event: 'connection',
+      listener: (socket: WebSocketLike, request?: OriginRequest) => void
+    ): void;
+  },
   bridge: Bridge,
   options?: WebSocketHandlerOptions
 ): void {

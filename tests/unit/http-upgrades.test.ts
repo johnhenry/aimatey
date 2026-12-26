@@ -6,6 +6,7 @@
  * streaming handler with a fake socket.
  */
 
+import { EventEmitter } from 'node:events';
 import { describe, it, expect, vi } from 'vitest';
 import {
   CoreHTTPHandler,
@@ -14,7 +15,12 @@ import {
   type GenericRequest,
   type GenericResponse,
 } from '@johnhenry/aimatey-http-core';
-import { createWebSocketHandler, type WebSocketLike } from '@johnhenry/aimatey-http/websocket';
+import {
+  attachWebSocketServer,
+  createWebSocketHandler,
+  isWebSocketRequestAllowed,
+  type WebSocketLike,
+} from '@johnhenry/aimatey-http/websocket';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser';
@@ -322,9 +328,9 @@ describe('createWebSocketHandler', () => {
     expect(types[0]).toBe('start');
     expect(types).toContain('chunk');
     expect(types[types.length - 1]).toBe('done');
-    expect(socket.outbox.every((message) => message.type === 'ping' || message.id === 'req-1')).toBe(
-      true
-    );
+    expect(
+      socket.outbox.every((message) => message.type === 'ping' || message.id === 'req-1')
+    ).toBe(true);
   });
 
   it('rejects malformed JSON', async () => {
@@ -366,8 +372,198 @@ describe('createWebSocketHandler', () => {
     chat('b');
     await settle();
 
-    expect(
-      socket.outbox.some((message) => message.type === 'error' && message.id === 'b')
-    ).toBe(true);
+    expect(socket.outbox.some((message) => message.type === 'error' && message.id === 'b')).toBe(
+      true
+    );
+  });
+});
+
+describe('WebSocket connections of web pages', () => {
+  const chat = {
+    type: 'chat',
+    id: '1',
+    request: { model: 'm', messages: [{ role: 'user', content: 'Hi' }], stream: true },
+  };
+  const APP = 'https://app.example.com';
+  const upgrade = (origin?: string, extra = {}) => ({
+    headers: { host: 'localhost:8080', ...(origin && { origin }), ...extra },
+  });
+
+  /** Connect like `ws` does, and send a request. */
+  async function connect(request: unknown, options = {}) {
+    let connection: ((socket: WebSocketLike, request?: never) => void) | undefined;
+    attachWebSocketServer({ on: (_event, listener) => (connection = listener) }, makeBridge(), {
+      heartbeatMs: 0,
+      ...options,
+    });
+    const socket = makeFakeSocket();
+    connection!(socket, request as never);
+    socket.emit('message', JSON.stringify(chat));
+    await settle();
+    return socket;
+  }
+
+  it.each([
+    ['another website', upgrade('https://other.example'), {}],
+    ['another port', upgrade('http://localhost:5173'), {}],
+    ['a file', upgrade('null'), {}],
+    [
+      'a website that is not in the list',
+      upgrade('https://other.example'),
+      { allowedOrigins: [APP] },
+    ],
+  ])('refuses %s', async (_what, request, options) => {
+    const onError = vi.fn();
+    const socket = await connect(request, { onError, ...options });
+    expect(socket.outbox).toEqual([]);
+    expect(socket.close).toHaveBeenCalledWith(1008, expect.any(String));
+    expect(onError).toHaveBeenCalledOnce();
+    expect(String(onError.mock.calls[0]![0])).toContain('does not accept');
+  });
+
+  it.each([
+    ['a program', upgrade(), {}],
+    ['a page of the server', upgrade('http://localhost:8080'), {}],
+    ['an allowed origin', upgrade(APP), { allowedOrigins: [APP] }],
+    ['every website', upgrade('https://other.example'), { allowedOrigins: '*' }],
+    ['a caller that does not pass the request', undefined, {}],
+    ['a caller that passes something else', 0, {}],
+  ])('accepts %s', async (_what, request, options) => {
+    const socket = await connect(request, options);
+    expect(socket.outbox.at(-1)?.type).toBe('done');
+    expect(socket.close).not.toHaveBeenCalled();
+  });
+
+  // `ws` reports an invalid frame as an error, and an `error` event without a listener throws.
+  it.each(['on', 'addEventListener'] as const)(
+    'survives a bad frame on a connection that it refused (%s)',
+    (style) => {
+      const emitter = new EventEmitter();
+      const socket = { send: vi.fn(), close: vi.fn(), [style]: emitter.on.bind(emitter) };
+      socket.close.mockImplementation(() => emitter.emit('error', new Error('Invalid frame')));
+      createWebSocketHandler(makeBridge(), { heartbeatMs: 0, onError: () => {} })(
+        socket as WebSocketLike,
+        upgrade('https://other.example')
+      );
+      expect(socket.close).toHaveBeenCalledOnce();
+      expect(() => emitter.emit('error', new Error('Invalid frame'))).not.toThrow();
+    }
+  );
+
+  describe('streams with an id', () => {
+    const say = (socket: FakeSocket, message: object) =>
+      socket.emit('message', JSON.stringify(message));
+
+    /** A bridge whose streams run until they are stopped. */
+    function endless() {
+      const count = { running: 0, most: 0 };
+      const chatStream = async function* (_request: unknown, options: { signal: AbortSignal }) {
+        count.most = Math.max(count.most, ++count.running);
+        try {
+          while (!options.signal.aborted) {
+            yield {};
+            await new Promise((resolve) => setTimeout(resolve, 1));
+          }
+        } finally {
+          count.running--;
+        }
+      };
+      const socket = makeFakeSocket();
+      createWebSocketHandler({ chatStream } as never, { heartbeatMs: 0, maxConcurrentStreams: 5 })(
+        socket
+      );
+      return { count, socket };
+    }
+
+    it.each([
+      ['the same id', () => 'a', 1],
+      ['other ids', (i: number) => `id-${i}`, 5],
+    ])('keeps the limit with %s, and stops all at the close', async (_what, id, most) => {
+      const { count, socket } = endless();
+      for (let i = 0; i < 50; i++) {
+        say(socket, { ...chat, id: id(i) });
+      }
+      await settle();
+      expect(count).toEqual({ running: most, most });
+      socket.emit('close');
+      say(socket, chat);
+      await settle();
+      expect(count.running).toBe(0);
+    });
+
+    it('refuses an id in use without an error for the stream that runs', async () => {
+      const { socket } = endless();
+      say(socket, { ...chat, id: 'a' });
+      say(socket, { ...chat, id: 'a' });
+      expect(socket.outbox.find((message) => message.type === 'error')).toMatchObject({
+        id: null,
+        error: { message: expect.stringContaining('still running') as string },
+      });
+      socket.emit('close');
+    });
+
+    it('can use an id again after a cancel, and stops the new stream too', async () => {
+      const { count, socket } = endless();
+      say(socket, { ...chat, id: 'a' });
+      say(socket, { type: 'cancel', id: 'a' });
+      say(socket, { ...chat, id: 'a' });
+      await settle();
+      expect(count.running).toBe(1);
+      say(socket, { ...chat, id: 'a' });
+      await settle();
+      expect(count.running).toBe(1);
+      socket.emit('close');
+      await settle();
+      expect(count.running).toBe(0);
+    });
+  });
+
+  it('closes a socket that does not allow the code 1008', () => {
+    const close = vi.fn((code?: number) => {
+      if (code !== undefined) throw new DOMException('Bad code', 'InvalidAccessError');
+    });
+    const socket = { send: vi.fn(), close, addEventListener: vi.fn() };
+    createWebSocketHandler(makeBridge(), { heartbeatMs: 0, onError: () => {} })(
+      socket,
+      upgrade('https://other.example')
+    );
+    expect(close).toHaveBeenLastCalledWith();
+  });
+
+  it('answers a message that is null with an error', async () => {
+    const socket = await connect(upgrade());
+    expect(() => socket.emit('message', 'null')).not.toThrow();
+    expect(socket.outbox.at(-1)?.type).toBe('error');
+  });
+
+  it('logs once for an origin what to set, without onError', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const handle = createWebSocketHandler(makeBridge(), { heartbeatMs: 0 });
+    handle(makeFakeSocket(), upgrade(APP));
+    handle(makeFakeSocket(), upgrade(APP));
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]![0]).toContain(`allowedOrigins: ['${APP}']`);
+    warn.mockRestore();
+  });
+
+  it('checks the name of the server with allowedHosts', async () => {
+    const rebound = { headers: { host: 'rebound.example', origin: 'http://rebound.example' } };
+    const options = { allowedHosts: [], onError: vi.fn() };
+    expect((await connect(rebound, options)).close).toHaveBeenCalledOnce();
+    expect((await connect(upgrade('http://localhost:8080'), options)).close).not.toHaveBeenCalled();
+    expect(isWebSocketRequestAllowed(rebound)).toBe(true);
+    expect(isWebSocketRequestAllowed(rebound, undefined, [])).toBe(false);
+  });
+
+  it('has a check for before the upgrade', () => {
+    const request = new Request('http://localhost:8080', { headers: { origin: APP } });
+    expect(isWebSocketRequestAllowed(request)).toBe(false);
+    expect(isWebSocketRequestAllowed(request, [APP])).toBe(true);
+  });
+
+  it('gives a close reason that fits in a close frame', async () => {
+    const socket = await connect(upgrade(APP));
+    const [, reason] = vi.mocked(socket.close).mock.calls[0]!;
+    expect(Buffer.byteLength(reason!)).toBeLessThanOrEqual(123);
   });
 });

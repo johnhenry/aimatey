@@ -22,6 +22,13 @@ const bridge = new Bridge(
 );
 
 const server = new WebSocketServer({ port: 8080 });
-server.on('connection', createWebSocketHandler(bridge, { maxConcurrentStreams: 5 }));
+server.on(
+  'connection',
+  createWebSocketHandler(bridge, {
+    maxConcurrentStreams: 5,
+    // Origins of the web pages that may connect. Programs that are not a browser always can.
+    allowedOrigins: ['http://localhost:5173'],
+  })
+);
 
 console.log('WebSocket chat server listening on ws://localhost:8080');

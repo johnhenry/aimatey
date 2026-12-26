@@ -62,7 +62,7 @@ function canStillRespond(res: ServerResponse): boolean {
  *
  * const server = createServer(
  *   NodeHTTPListener(bridge, {
- *     cors: true,
+ *     cors: { origin: ['https://app.example.com'] },
  *     streaming: true,
  *   })
  * );
@@ -75,13 +75,10 @@ export function NodeHTTPListener(
   options: HTTPListenerOptions = {}
 ): HTTPRequestHandler {
   // Create core handler with all business logic
-  // Extract cors option to normalize it
-  const { cors, ...restOptions } = options;
-
   const coreHandler = new CoreHTTPHandler({
     bridge,
-    cors: cors === false || cors === undefined ? undefined : cors === true ? {} : cors,
-    ...(restOptions as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    answerFailedOnError: true,
   });
 
   // Get max body size for adapter
@@ -166,9 +163,13 @@ export function NodeHTTPListener(
 /**
  * Create simple HTTP listener without advanced features
  */
-export function createSimpleListener(bridge: Bridge): HTTPRequestHandler {
+export function createSimpleListener(
+  bridge: Bridge,
+  options: Pick<HTTPListenerOptions, 'cors' | 'allowedHosts'> = {}
+): HTTPRequestHandler {
   return NodeHTTPListener(bridge, {
-    cors: true,
+    cors: options.cors,
+    allowedHosts: options.allowedHosts,
     streaming: true,
     logging: false,
   });
@@ -179,10 +180,12 @@ export function createSimpleListener(bridge: Bridge): HTTPRequestHandler {
  */
 export function createLoggingListener(
   bridge: Bridge,
-  log?: (message: string, ...args: any[]) => void
+  log?: (message: string, ...args: any[]) => void,
+  options: Pick<HTTPListenerOptions, 'cors' | 'allowedHosts'> = {}
 ): HTTPRequestHandler {
   return NodeHTTPListener(bridge, {
-    cors: true,
+    cors: options.cors,
+    allowedHosts: options.allowedHosts,
     streaming: true,
     logging: true,
     log,
@@ -198,12 +201,14 @@ export function createSecureListener(
     validateAuth: NonNullable<HTTPListenerOptions['validateAuth']>;
     rateLimit?: HTTPListenerOptions['rateLimit'];
     cors?: HTTPListenerOptions['cors'];
+    allowedHosts?: HTTPListenerOptions['allowedHosts'];
   }
 ): HTTPRequestHandler {
   return NodeHTTPListener(bridge, {
     validateAuth: options.validateAuth,
     rateLimit: options.rateLimit,
-    cors: options.cors ?? true,
+    cors: options.cors,
+    allowedHosts: options.allowedHosts,
     streaming: true,
   });
 }

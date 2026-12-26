@@ -111,6 +111,11 @@ export class FastifyResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    const value = this.reply.getHeader?.(name);
+    return value === undefined ? undefined : String(value);
+  }
+
   send(data: any): void {
     if (!this.canStartResponse()) {
       return;
@@ -140,6 +145,13 @@ export class FastifyResponseAdapter implements GenericResponse {
 
     // Get the underlying Node.js response for SSE
     const nodeRes = this.reply.raw;
+
+    // The stream does not go through Fastify, so carry over the headers of the reply
+    for (const [name, value] of Object.entries(this.reply.getHeaders?.() ?? {})) {
+      if (value !== undefined && name !== 'content-length') {
+        nodeRes.setHeader(name, value);
+      }
+    }
 
     // Set SSE headers
     const framer = createStreamFramer(options?.framing);

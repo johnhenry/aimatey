@@ -21,7 +21,8 @@ async function main() {
 
   // Create HTTP listener
   const listener = NodeHTTPListener(bridge, {
-    cors: true,
+    // Web pages of other origins that may use the server. Default: none
+    cors: { origin: ['http://localhost:5173'] },
     streaming: true,
     logging: true,
   });

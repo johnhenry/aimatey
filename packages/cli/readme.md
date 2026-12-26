@@ -60,7 +60,7 @@ Run `ai-matey <command> --help` for a command's full option list.
 accepts requests in a provider's wire format, converts them to Aimatey's
 Universal IR, executes them against a loaded backend adapter, and
 converts the response back to that provider's format -- including SSE
-streaming and CORS/OPTIONS handling. This makes any backend adapter a
+streaming. This makes any backend adapter a
 drop-in replacement for the OpenAI/Anthropic/Gemini/Ollama/Mistral HTTP
 API shape.
 
@@ -79,8 +79,22 @@ Options:
 - `--port <number>` -- default `3000`
 - `--host <host>` -- default `localhost`
 - `--format <format>` -- wire format to speak: `openai` (default), `anthropic`, `gemini`, `ollama`, `mistral`
+- `--cors-origin <origin>` -- let web pages of this origin use the proxy, for example `http://localhost:5173`; can be repeated. Default: none
+- `--allowed-host <name>` -- another host name under which the proxy is reached; can be repeated. Default: `localhost`, the value of `--host` and every IP address
 - `--verbose`, `-v` -- log each request/response
 - `--help`, `-h`
+
+Containers, tunnels and names such as `my-mac.local` or `host.docker.internal`
+need `--allowed-host`.
+
+The proxy uses your API keys, so it answers programs, but not web pages:
+a request from a page of another origin gets a 403, unless its origin is
+set with `--cors-origin`. `--cors-origin '*'` lets every website that you
+visit send requests with your keys and read the answers. A request for a
+host name that the proxy does not know also gets a 403, because a website
+can point a name of its own at your computer. Both answers, and the log,
+say which option to set. This is not authentication: with `--host 0.0.0.0`,
+every program in your network can use the proxy.
 
 A backend that can only `decide()` (Jev, Laya, Ollama's decision models)
 is accepted too: it serves the decision routes below and answers chat

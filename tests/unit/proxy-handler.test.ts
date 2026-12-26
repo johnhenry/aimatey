@@ -13,9 +13,11 @@
  * http-core-fixes.test.ts) and assert on what was written.
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import { Readable } from 'node:stream';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 import { createHandler } from '../../packages/cli/src/proxy.js';
 import { FunctionBackendAdapter } from '@johnhenry/aimatey-backend-browser';
 import type { IRChatRequest, IRChatResponse, IRStreamChunk } from '@johnhenry/aimatey-types';
@@ -24,10 +26,13 @@ import type { IRChatRequest, IRChatResponse, IRStreamChunk } from '@johnhenry/ai
 // Test Helpers
 // ============================================================================
 
-function createMockRequest(body: string, method = 'POST'): IncomingMessage {
+function createMockRequest(
+  body: string,
+  method = 'POST',
+  headers: Record<string, string> = { host: 'localhost:3000' }
+): IncomingMessage {
   const readable = Readable.from([Buffer.from(body, 'utf-8')]);
-  (readable as unknown as { method: string }).method = method;
-  return readable as unknown as IncomingMessage;
+  return Object.assign(readable, { method, headers }) as unknown as IncomingMessage;
 }
 
 function createMockResponse() {
@@ -61,10 +66,12 @@ function createMockResponse() {
   };
 }
 
-function makeBackend(overrides: {
-  execute?: FunctionBackendAdapter['execute'];
-  executeStream?: (request: IRChatRequest) => AsyncIterable<IRStreamChunk>;
-} = {}) {
+function makeBackend(
+  overrides: {
+    execute?: FunctionBackendAdapter['execute'];
+    executeStream?: (request: IRChatRequest) => AsyncIterable<IRStreamChunk>;
+  } = {}
+) {
   const execute =
     overrides.execute ??
     (async (request: IRChatRequest): Promise<IRChatResponse> => ({
@@ -90,28 +97,110 @@ function makeBackend(overrides: {
 // ============================================================================
 
 describe('createHandler: CORS and method handling', () => {
-  it('responds to OPTIONS with 200 and CORS headers, no body', async () => {
-    const handler = createHandler(makeBackend(), 'openai', false);
-    const req = createMockRequest('', 'OPTIONS');
+  const APP = 'http://localhost:5173';
+  const OTHER = 'https://other.example';
+  const body = JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'Hi' }] });
+
+  /** The answer to a request, and how often the backend was called for it. */
+  async function answer(
+    headers: Record<string, string>,
+    access?: Parameters<typeof createHandler>[3],
+    method = 'POST'
+  ) {
+    const execute = vi.fn(makeBackend().execute.bind(makeBackend()));
+    const handler = createHandler(makeBackend({ execute }), 'openai', false, access);
     const { res, getHeaders, getStatusCode, getBody } = createMockResponse();
+    await handler(createMockRequest(body, method, headers), res);
+    return {
+      status: getStatusCode(),
+      headers: getHeaders(),
+      body: getBody(),
+      calls: execute.mock.calls.length,
+    };
+  }
 
-    await handler(req, res);
+  beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => void vi.restoreAllMocks());
 
-    expect(getStatusCode()).toBe(200);
-    expect(getHeaders()['Access-Control-Allow-Origin']).toBe('*');
-    expect(getHeaders()['Access-Control-Allow-Methods']).toBe('GET, POST, OPTIONS');
-    expect(getHeaders()['Access-Control-Allow-Headers']).toBe('Content-Type, Authorization');
-    expect(getBody()).toBe('');
+  it('has no CORS headers by default', async () => {
+    for (const method of ['POST', 'OPTIONS']) {
+      const { status, headers } = await answer({ host: 'localhost:3000' }, undefined, method);
+      expect(status).toBe(200);
+      expect(Object.keys(headers).filter((name) => /^access-control/i.test(name))).toEqual([]);
+    }
   });
 
-  it('sets CORS headers on every request, not just OPTIONS', async () => {
-    const handler = createHandler(makeBackend(), 'openai', false);
-    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [] }));
-    const { res, getHeaders } = createMockResponse();
+  it.each([
+    ['another website', { origin: OTHER, 'sec-fetch-site': 'cross-site' }],
+    ['a simple request', { origin: OTHER, 'content-type': 'text/plain' }],
+    ['another port', { origin: APP, 'sec-fetch-site': 'same-site' }],
+    ['a file', { origin: 'null' }],
+  ])('refuses a page: %s', async (_what, headers) => {
+    for (const method of ['POST', 'OPTIONS']) {
+      const refused = await answer({ host: 'localhost:3000', ...headers }, undefined, method);
+      expect(refused).toMatchObject({ status: 403, calls: 0 });
+      expect(refused.headers['Access-Control-Allow-Origin']).toBeUndefined();
+    }
+  });
 
-    await handler(req, res);
+  it('says which option to set', async () => {
+    const { body: text } = await answer({ host: 'localhost:3000', origin: APP });
+    expect(JSON.parse(text).error.message).toContain(`--cors-origin '${APP}'`);
+    expect(console.error).toHaveBeenCalledOnce();
+  });
 
-    expect(getHeaders()['Access-Control-Allow-Origin']).toBe('*');
+  it('allows the pages of --cors-origin', async () => {
+    const access = { corsOrigins: [APP] };
+    const headers = { host: 'localhost:3000', origin: APP, 'sec-fetch-site': 'same-site' };
+    const allowed = await answer(headers, access);
+    expect(allowed).toMatchObject({ status: 200, calls: 1 });
+    expect(allowed.headers).toMatchObject({ 'Access-Control-Allow-Origin': APP, Vary: 'Origin' });
+    const asked = await answer(
+      { ...headers, 'access-control-request-headers': 'authorization,x-own' },
+      access,
+      'OPTIONS'
+    );
+    expect(asked.headers['Access-Control-Allow-Headers']).toBe('authorization,x-own');
+    expect(await answer({ ...headers, origin: OTHER }, access)).toMatchObject({ status: 403 });
+    expect(await answer({ host: 'localhost:3000' }, access)).toMatchObject({ status: 200 });
+  });
+
+  it("allows every website with --cors-origin '*'", async () => {
+    const { status, headers } = await answer(
+      { host: 'localhost:3000', origin: OTHER },
+      { corsOrigins: ['*'] }
+    );
+    expect(status).toBe(200);
+    expect(headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(headers['Access-Control-Allow-Credentials']).toBeUndefined();
+  });
+
+  it.each(['localhost:3000', 'LOCALHOST', '127.0.0.1:3000', '[::1]:3000', '192.168.1.5:3000'])(
+    'answers to the name %s',
+    async (host) => {
+      expect(await answer({ host })).toMatchObject({ status: 200, calls: 1 });
+    }
+  );
+
+  it.each([
+    'rebound.example:3000',
+    'localhost.rebound.example',
+    '127.0.0.1.rebound.example',
+    '127.0.0.1@rebound.example',
+    'proxy',
+  ])('refuses the unknown name %s, also with --cors-origin', async (host) => {
+    const headers = { host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin' };
+    for (const access of [undefined, { corsOrigins: ['*'] }]) {
+      expect(await answer(headers, access)).toMatchObject({ status: 403, calls: 0 });
+    }
+  });
+
+  it('answers to the names of --allowed-host, and says so for others', async () => {
+    expect(await answer({ host: 'proxy:3000' }, { allowedHosts: ['Proxy'] })).toMatchObject({
+      status: 200,
+    });
+    const { body: text } = await answer({ host: 'proxy:3000' });
+    expect(JSON.parse(text).error.message).toMatch(/--allowed-host 'proxy'$/);
   });
 
   it('rejects non-POST, non-OPTIONS methods with 405', async () => {
@@ -179,7 +268,11 @@ describe('createHandler: non-streaming conversion cycle', () => {
     const backend = makeBackend({ execute: executeSpy });
     const handler = createHandler(backend, 'openai', false);
     const req = createMockRequest(
-      JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }], temperature: 0.42 })
+      JSON.stringify({
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'hi' }],
+        temperature: 0.42,
+      })
     );
     const { res } = createMockResponse();
 
@@ -245,14 +338,14 @@ describe('createHandler: streaming', () => {
     }
     const backend = makeBackend({ executeStream: noReasonStream });
     const handler = createHandler(backend, 'openai', false);
-    const req = createMockRequest(
-      JSON.stringify({ model: 'gpt-4o', messages: [], stream: true })
-    );
+    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [], stream: true }));
     const { res, getBody } = createMockResponse();
 
     await handler(req, res);
 
-    const events = getBody().split('\n\n').filter((s) => s.length > 0);
+    const events = getBody()
+      .split('\n\n')
+      .filter((s) => s.length > 0);
     const finalPayload = JSON.parse(events[1]!.replace(/^data: /, ''));
     expect(finalPayload.choices[0].finish_reason).toBe('stop');
   });
@@ -268,14 +361,14 @@ describe('createHandler: streaming', () => {
     }
     const backend = makeBackend({ executeStream: errorStream });
     const handler = createHandler(backend, 'openai', false);
-    const req = createMockRequest(
-      JSON.stringify({ model: 'gpt-4o', messages: [], stream: true })
-    );
+    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [], stream: true }));
     const { res, getBody } = createMockResponse();
 
     await handler(req, res);
 
-    const events = getBody().split('\n\n').filter((s) => s.length > 0);
+    const events = getBody()
+      .split('\n\n')
+      .filter((s) => s.length > 0);
     const errorPayload = JSON.parse(events[1]!.replace(/^data: /, ''));
     expect(errorPayload.error).toEqual({ code: 'UPSTREAM_FAILURE', message: 'backend blew up' });
   });
@@ -328,5 +421,72 @@ describe('createHandler: error paths', () => {
 
     expect(getStatusCode()).toBe(500);
     expect(JSON.parse(getBody()).error.message).toBe('Unsupported format: not-a-real-format');
+  });
+});
+
+describe('createHandler over real HTTP', () => {
+  it.each([
+    [
+      'a stream that fails in the middle',
+      () =>
+        makeBackend({
+          async *executeStream() {
+            yield { type: 'content', delta: 'Hel', sequence: 0 } as IRStreamChunk;
+            throw new Error('mid stream');
+          },
+        }),
+      { stream: true },
+      {},
+      200,
+      /"content":"Hel"[^]*data: \{"error":\{"message":"mid stream"[^]*\n\n$/,
+    ],
+    [
+      'an origin function that throws',
+      makeBackend,
+      {},
+      { corsOrigins: (origin: string) => new URL(origin).hostname === 'good.example' },
+      403,
+      /forbidden/,
+    ],
+  ])('answers with %s', async (_what, backend, extra, access, status, text) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const handler = createHandler(backend(), 'openai', false, access);
+    const done: Promise<void>[] = [];
+    const server = createServer((req, res) => {
+      done.push(handler(req, res));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+        method: 'POST',
+        headers: status === 403 ? { origin: 'null' } : {},
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], ...extra }),
+      });
+      expect(response.status).toBe(status);
+      expect(await response.text()).toMatch(text);
+      // A handler that rejects would end the process of the proxy.
+      await expect(Promise.all(done)).resolves.toBeDefined();
+    } finally {
+      server.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('does not log control characters of a body that is not JSON', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { res, getStatusCode } = createMockResponse();
+    await createHandler(
+      makeBackend(),
+      'openai',
+      false
+    )(createMockRequest('\u001b[2J\nforged line'), res);
+    expect(getStatusCode()).toBe(500);
+    const logged = (error.mock.calls[0]![1] as Error).message;
+    expect(logged).toContain('forged line');
+    // eslint-disable-next-line no-control-regex
+    expect(logged).not.toMatch(/[\u0000-\u001f]/);
+    vi.restoreAllMocks();
   });
 });

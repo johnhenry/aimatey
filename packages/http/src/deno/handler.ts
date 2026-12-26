@@ -26,7 +26,7 @@ import { DenoRequestAdapter, DenoResponseAdapter } from './adapter.js';
  *
  * // Create handler
  * const handler = DenoHandler(bridge, {
- *   cors: true,
+ *   cors: { origin: ['https://app.example.com'] },
  *   streaming: true,
  * });
  *
@@ -39,12 +39,10 @@ export function DenoHandler(
   options: HTTPListenerOptions = {}
 ): (request: Request, connInfo?: { remoteAddr?: { hostname?: string } }) => Promise<Response> {
   // Create core handler with all business logic
-  const { cors, ...restOptions } = options;
-
   const coreHandler = new CoreHTTPHandler({
     bridge,
-    cors: cors === false || cors === undefined ? undefined : cors === true ? {} : cors,
-    ...(restOptions as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    answerFailedOnError: true,
   });
 
   // Return Deno HTTP handler

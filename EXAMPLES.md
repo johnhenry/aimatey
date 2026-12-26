@@ -1464,7 +1464,7 @@ async function main() {
 
   // Create HTTP listener
   const listener = NodeHTTPListener(bridge, {
-    cors: true,
+    cors: { origin: ['http://localhost:5173'] },
     streaming: true,
     logging: true,
   });
@@ -1549,7 +1549,7 @@ async function main() {
   app.use(
     '/v1/chat/completions',
     ExpressMiddleware(bridge, {
-      cors: true,
+      cors: { origin: ['http://localhost:5173'] },
       streaming: true,
     })
   );

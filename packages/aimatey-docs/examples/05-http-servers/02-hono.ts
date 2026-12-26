@@ -54,7 +54,7 @@ async function main() {
 
     // Add built-in middleware
     app.use('*', logger()); // Request logging
-    app.use('*', cors());   // CORS support
+    app.use('*', cors({ origin: 'http://localhost:5173' })); // Web pages that may use the API
 
     // Create bridge
     const bridge = new Bridge(

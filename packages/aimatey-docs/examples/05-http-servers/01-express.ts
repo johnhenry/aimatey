@@ -82,7 +82,7 @@ async function main() {
     app.use(
       '/v1/chat/completions',
       createExpressMiddleware(bridge, {
-        cors: true,          // Enable CORS for web clients
+        cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
         streaming: true,     // Support streaming responses
         timeout: 60000,      // 60 second timeout
       })
@@ -154,7 +154,7 @@ async function main() {
       console.log('💡 Server Features:');
       console.log('   ✓ OpenAI-compatible API format');
       console.log('   ✓ Streaming and non-streaming responses');
-      console.log('   ✓ CORS enabled for web clients');
+      console.log('   ✓ CORS for the origins of your web clients');
       console.log('   ✓ Request/response logging');
       console.log('   ✓ Health check endpoint');
       console.log('   ✓ Error handling\n');

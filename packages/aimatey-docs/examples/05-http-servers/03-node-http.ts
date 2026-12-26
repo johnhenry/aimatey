@@ -63,7 +63,7 @@ async function main() {
 
     // Create HTTP handler
     const aiHandler = createNodeHTTPHandler(bridge, {
-      cors: true,
+      cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
       streaming: true,
       logging: true,
       timeout: 60000,
@@ -71,17 +71,6 @@ async function main() {
 
     // Create server with custom routing
     const server = http.createServer((req, res) => {
-      // CORS preflight
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204, {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
-        });
-        res.end();
-        return;
-      }
-
       // Route handling
       if (req.method === 'GET' && req.url === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -113,7 +102,8 @@ async function main() {
         return;
       }
 
-      if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+      // OPTIONS: the question of a browser whether a page may send the request
+      if (['POST', 'OPTIONS'].includes(req.method!) && req.url === '/v1/chat/completions') {
         aiHandler(req, res);
         return;
       }

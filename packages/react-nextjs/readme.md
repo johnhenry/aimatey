@@ -61,6 +61,20 @@ const bridge = new Bridge(
 export const POST = createChatHandler({ bridge });
 ```
 
+The route answers pages of the app and requests that do not come from a web page. Pages of other origins get a
+403 before the backend runs. To allow some, list them:
+
+```typescript
+export const POST = createChatHandler({ bridge, allowedOrigins: ['https://app.example.com'] });
+```
+
+For an app that only runs on your own computer, also set `allowedHosts: []`, so that a website cannot reach it under
+a name of its own.
+
+The handler does not send CORS headers, and does not see those of `next.config.js`. For a page that has to read the answers, also set them, for example in
+`next.config.js`. A route that you write yourself with `createStreamingResponse()` or `createSSEResponse()` has no such
+check; call `checkRequestOrigin(request)` from `@johnhenry/aimatey-utils` first.
+
 ## Exports
 
 ### Hooks

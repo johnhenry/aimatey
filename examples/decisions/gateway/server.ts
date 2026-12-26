@@ -65,6 +65,7 @@ import {
 import { createDecisionEscalation, createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
 import { createGenericFrontend } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http';
+import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 import type {
   BackendAdapter,
   FrontendAdapter,
@@ -239,7 +240,6 @@ export function createGateway(deps: GatewayDeps): Gateway {
   // every path as a chat request, so an unknown URL would be a 500, not a 404.
   const chatFrontend = createGenericFrontend();
   const delegate = NodeHTTPListener(new Bridge(chatFrontend, backend), {
-    cors: true,
     routes: [{ path: '/v1/chat/completions', methods: ['POST'], frontend: chatFrontend }],
   });
 
@@ -387,13 +387,14 @@ export function createGateway(deps: GatewayDeps): Gateway {
       return;
     }
 
-    if ((dialect || isModels) && req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      });
-      res.end();
+    // The gateway is for programs: no website may use its backends.
+    if (!checkRequestOrigin(req).allowed) {
+      const message = 'This gateway does not accept requests from pages of other websites';
+      if (dialect) {
+        sendError(res, dialect, 403, message);
+      } else {
+        sendJSON(res, 403, { error: { type: 'forbidden', message } });
+      }
       return;
     }
 
@@ -409,9 +410,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
     }
 
     if (dialect) {
-      res.setHeader('Access-Control-Allow-Origin', '*');
       if (req.method !== 'POST') {
-        res.setHeader('Allow', 'POST, OPTIONS');
+        res.setHeader('Allow', 'POST');
         sendError(res, dialect, 405, `Use POST for ${pathname}`);
         return;
       }
@@ -420,7 +420,6 @@ export function createGateway(deps: GatewayDeps): Gateway {
     }
 
     if (isModels && req.method === 'GET') {
-      res.setHeader('Access-Control-Allow-Origin', '*');
       sendJSON(res, 200, { object: 'list', data: await listModels() });
       return;
     }

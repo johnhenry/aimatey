@@ -33,7 +33,7 @@ import { KoaRequestAdapter, KoaResponseAdapter } from './adapter.js';
  *
  * // Add AI chat middleware
  * app.use(KoaMiddleware(bridge, {
- *   cors: true,
+ *   cors: { origin: ['https://app.example.com'] },
  *   streaming: true,
  * }));
  *
@@ -45,12 +45,9 @@ export function KoaMiddleware(
   options: HTTPListenerOptions = {}
 ): (ctx: Context, next: Next) => Promise<void> {
   // Create core handler with all business logic
-  const { cors, ...restOptions } = options;
-
   const coreHandler = new CoreHTTPHandler({
     bridge,
-    cors: cors === false || cors === undefined ? undefined : cors === true ? {} : cors,
-    ...(restOptions as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
+    ...(options as any), // HTTPListenerOptions types are compatible with CoreHandlerOptions at runtime
   });
 
   // Return Koa middleware

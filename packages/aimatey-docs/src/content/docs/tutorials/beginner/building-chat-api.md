@@ -64,7 +64,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors());
+app.use(cors({ origin: 'http://localhost:5173' })); // The web page that may use the API
 app.use(express.json());
 
 // Create bridge
@@ -166,7 +166,7 @@ import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: 'http://localhost:5173' })); // The web page that may use the API
 app.use(express.json());
 
 const bridge = new Bridge(
@@ -493,7 +493,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Express middleware
-app.use(cors());
+app.use(cors({ origin: 'http://localhost:5173' })); // The web page that may use the API
 app.use(express.json({ limit: '1mb' }));
 
 // Rate limiting

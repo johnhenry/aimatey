@@ -146,6 +146,11 @@ export class NodeResponseAdapter implements GenericResponse {
     }
   }
 
+  getHeader(name: string): string | undefined {
+    const value = this.res.getHeader?.(name);
+    return value === undefined ? undefined : String(value);
+  }
+
   send(data: any): void {
     if (!this.canStartResponse()) {
       return;
@@ -229,6 +234,10 @@ export class NodeResponseAdapter implements GenericResponse {
    */
   isWritable(): boolean {
     return this.res.writable && !this.res.writableEnded && !this.res.destroyed;
+  }
+
+  get headersSent(): boolean {
+    return this.res.headersSent;
   }
 
   /**
