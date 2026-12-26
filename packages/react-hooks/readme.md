@@ -151,7 +151,7 @@ const {
 });
 ```
 
-It shows one stream at a time: a new one stops the one before. An unmount stops it too.
+It shows one stream at a time: a new one stops the one before. An unmount stops it too. A source that is an async generator gets `return()`: its `finally` runs when the `await` it is in has ended.
 
 ### useDecision
 

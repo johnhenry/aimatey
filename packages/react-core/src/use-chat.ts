@@ -40,7 +40,7 @@ function withoutEmptyAnswers(messages: Message[], keepToolCalls = false): Messag
   return messages.filter(
     ({ role, content, toolCalls, toolInvocations }) =>
       role !== 'assistant' ||
-      content !== '' ||
+      content.trim() !== '' ||
       (keepToolCalls && Boolean(toolCalls?.length || toolInvocations?.length))
   );
 }

@@ -58,7 +58,9 @@ describe('MistralFrontendAdapter.fromIRStream()', () => {
   it.each([
     ['length', 'length'],
     ['tool_calls', 'length'],
-    ['content_filter', null],
+    ['content_filter', 'error'],
+    ['cancelled', 'error'],
+    ['error', 'error'],
   ])('finish reason %s, without a tool call', async (finishReason, finish_reason) => {
     const all = await events(start, text('a'), done({ finishReason }));
     expect(all.at(-2).choices[0].finish_reason).toBe(finish_reason);
@@ -72,5 +74,7 @@ describe('MistralFrontendAdapter.fromIRStream()', () => {
       model: 'mistral-small',
     });
     expect(last.id).toBe(first.id);
+    const [untimed] = await events({ ...start, metadata: { requestId: 'r1' } }, text('a'));
+    expect(untimed).toMatchObject({ id: 'r1', created: expect.any(Number) });
   });
 });

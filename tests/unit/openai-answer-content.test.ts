@@ -29,6 +29,9 @@ describe('OpenAIFrontendAdapter.fromIR()', () => {
     ['a tool call', [toolUse], null],
     ['a text and a tool call', [text('Hm.'), toolUse], 'Hm.'],
     ['no blocks', [], null],
+    // A custom backend may give these, which our types do not have
+    ['thinking', [{ type: 'thinking', thinking: 'So' } as never, text('Hi')], 'Hi'],
+    ['only reasoning', [{ type: 'reasoning', text: 'So' } as never], null],
     [
       'a text and an image',
       [text('Look'), image],

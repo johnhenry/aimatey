@@ -34,6 +34,8 @@ it('leaves them out of the request, and keeps them on the screen', async () => {
   const { messages, shown } = await send({ initialMessages });
   expect(messages).toEqual(sent);
   expect(shown.slice(0, 4)).toEqual(initialMessages);
+  const spaces = initialMessages.map((m) => (m.id === '2' ? { ...m, content: ' \n' } : m));
+  expect((await send({ initialMessages: spaces })).messages).toEqual(sent);
 });
 
 it('keeps one with tool calls only when these are sent', async () => {

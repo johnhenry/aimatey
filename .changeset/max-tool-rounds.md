@@ -7,4 +7,4 @@
 
 Before, it counted the requests. The tools of the last answer were executed, with their side effects, and then the chat failed without sending their results, so `maxToolRounds: 1` always failed when the model called a tool. Now `1` executes the tools once and gives the answer of the model.
 
-When the answer after the last round has tool calls again, the chat still fails with `Max tool rounds (N) exceeded`, but these tools are not executed. That answer is not kept in the history either, so the next `send()` works. With `0`, tools are not executed, as before.
+When the answer after the last round has tool calls again, the chat still fails with `Max tool rounds (N) exceeded`, now as a `MaxToolRoundsError` whose `response` has that answer, but these tools are not executed. That answer is not kept in the history either, so the next `send()` works. With `0`, tools are not executed, as before.

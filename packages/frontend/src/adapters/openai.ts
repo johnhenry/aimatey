@@ -14,6 +14,7 @@ import type {
   IRChatStream,
   IRMessage,
   MessageContent,
+  ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
@@ -617,7 +618,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
 
       let messageId = '';
       let model = '';
-      let created = 0;
+      let created = Math.floor(Date.now() / 1000);
 
       // Tool-call ids already announced (id/name are only emitted once per call)
       const announcedToolCalls = new Map<string, number>();
@@ -643,7 +644,9 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               resolveServedModel(chunk.metadata.provenance) ??
               chunk.metadata.provenance?.backend ??
               'unknown';
-            created = Math.floor(chunk.metadata.timestamp / 1000);
+            if (Number.isFinite(chunk.metadata.timestamp)) {
+              created = Math.floor(chunk.metadata.timestamp / 1000);
+            }
             break;
 
           case 'tool_use': {
@@ -888,7 +891,10 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
 
     // Separate tool calls from displayable content
     const toolUses = message.content.filter((block) => block.type === 'tool_use');
-    const otherBlocks = message.content.filter((block) => block.type !== 'tool_use');
+    // The format has no place for thinking, which a custom backend may give as a block
+    const otherBlocks = message.content.filter(
+      ({ type }: { type: string }) => !['tool_use', 'thinking', 'reasoning'].includes(type)
+    ) as Exclude<MessageContent, ToolUseContent>[];
 
     const parts: Exclude<OpenAIMessageContent, string> = otherBlocks.map((rawBlock) => {
       const block = requireResolvedContent(rawBlock, 'openai-frontend');
