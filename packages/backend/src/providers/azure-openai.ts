@@ -546,8 +546,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost, when the deployment has the name of its model. Azure's prices for global
-   * deployments are those of OpenAI; other deployments can cost more.
+   * Estimate cost at the prices of OpenAI, when the deployment has the name of its model.
+   * Azure can have other prices for some time, and regional deployments cost more.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
     const model = this.getDeploymentId(request).replace('gpt-35', 'gpt-3.5');
