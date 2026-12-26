@@ -46,6 +46,7 @@ import {
   resolveCapabilities,
   assertNoUnresolvedBlobRefs,
   withTerminationGuard,
+  linkSignals,
 } from '@johnhenry/aimatey-utils';
 import type {
   IRCapabilities,
@@ -1441,9 +1442,8 @@ export class Router implements IRouter {
 
     const startTime = Date.now();
     const abortController = new AbortController();
-    const combinedSignal = signal
-      ? AbortSignal.any([signal, abortController.signal])
-      : abortController.signal;
+    const link = linkSignals(signal, abortController.signal);
+    const combinedSignal = link.signal;
 
     // Create timeout if specified
     let timeoutId: NodeJS.Timeout | undefined;
@@ -1480,6 +1480,9 @@ export class Router implements IRouter {
           };
         }
       });
+
+      // Not when the first one has answered: the others may go on, and can still be aborted.
+      void Promise.all(promises).then(link.release);
 
       let results: Awaited<(typeof promises)[0]>[];
 

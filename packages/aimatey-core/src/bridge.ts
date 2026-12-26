@@ -56,6 +56,7 @@ import {
   createStreamObject,
   withCancellation,
   withStreamCancellation,
+  linkSignals,
 } from '@johnhenry/aimatey-utils';
 import { createRunTools } from './run-tools.js';
 import { mapWithConcurrency } from './concurrency.js';
@@ -1367,7 +1368,8 @@ export class Bridge<
 
     // Shared by every item: in 'throw' mode the first failure aborts the rest.
     const controller = new AbortController();
-    const itemSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    const link = linkSignals(signal, controller.signal);
+    const itemSignal = link.signal;
 
     let done = 0;
     let firstError: { reason: unknown } | undefined;
@@ -1395,7 +1397,7 @@ export class Bridge<
         }
       },
       () => itemSignal.aborted
-    );
+    ).finally(link.release);
 
     if (collect) {
       // Items never started (the caller aborted) are rejections, not holes.

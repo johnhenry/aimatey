@@ -7,6 +7,7 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
 
 /**
  * Streaming response options.
@@ -19,7 +20,66 @@ export interface StreamingResponseOptions {
 }
 
 /**
+ * A response body that sends the items of `stream`. When the client disconnects,
+ * the runtime cancels the body: `link` is aborted and the iterator is closed.
+ */
+function toBody<T>(
+  stream: AsyncIterable<T>,
+  encode: (item: T) => string,
+  { end, link }: { end?: string; link?: LinkedSignal } = {}
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const iterator = stream[Symbol.asyncIterator]();
+  let cancelled = false;
+
+  /** Close the iterator, without waiting: a generator first finishes its current step. */
+  const close = async (): Promise<void> => {
+    try {
+      await iterator.return?.();
+    } catch {
+      // Nobody is there to see it.
+    }
+  };
+
+  return new ReadableStream({
+    async start(controller) {
+      try {
+        for (;;) {
+          const result = await iterator.next();
+          if (cancelled) {
+            return;
+          }
+          if (result.done) {
+            break;
+          }
+          controller.enqueue(encoder.encode(encode(result.value)));
+        }
+        if (end) {
+          controller.enqueue(encoder.encode(end));
+        }
+        controller.close();
+      } catch (error) {
+        if (!cancelled) {
+          void close();
+          controller.error(error);
+        }
+      } finally {
+        link?.release();
+      }
+    },
+    cancel() {
+      cancelled = true;
+      link?.abort(new DOMException('The client disconnected', 'AbortError'));
+      void close();
+    },
+  });
+}
+
+/**
  * Create a streaming Response for Next.js App Router.
+ *
+ * When the client disconnects, the stream is closed. A stream that waits for a
+ * provider at that moment only stops at once if it also gets `request.signal`.
  *
  * @param stream - Async iterable of chunks
  * @param options - Response options
@@ -35,7 +95,7 @@ export interface StreamingResponseOptions {
  *   const { messages } = await request.json();
  *   const bridge = new Bridge({ backend, frontend });
  *
- *   const stream = bridge.chatStream({ messages });
+ *   const stream = bridge.chatStream({ messages }, { signal: request.signal });
  *   return createStreamingResponse(stream);
  * }
  * ```
@@ -46,26 +106,7 @@ export function createStreamingResponse(
 ): Response {
   const { headers = {}, status = 200 } = options;
 
-  let body: ReadableStream<Uint8Array>;
-
-  if (stream instanceof ReadableStream) {
-    body = stream;
-  } else {
-    // Convert async iterable to ReadableStream
-    const encoder = new TextEncoder();
-    body = new ReadableStream({
-      async start(controller) {
-        try {
-          for await (const chunk of stream) {
-            controller.enqueue(encoder.encode(chunk));
-          }
-          controller.close();
-        } catch (error) {
-          controller.error(error);
-        }
-      },
-    });
-  }
+  const body = stream instanceof ReadableStream ? stream : toBody(stream, (chunk) => chunk);
 
   return new Response(body, {
     status,
@@ -81,6 +122,8 @@ export function createStreamingResponse(
 /**
  * Create a Server-Sent Events (SSE) response.
  *
+ * When the client disconnects, the stream is closed, as in {@link createStreamingResponse}.
+ *
  * @param stream - Async iterable of data objects
  * @param options - Response options
  * @returns Web Response with SSE body
@@ -91,7 +134,7 @@ export function createStreamingResponse(
  * import { createSSEResponse } from '@johnhenry/aimatey-react-nextjs/server';
  *
  * export async function POST(request: Request) {
- *   const stream = generateChatStream();
+ *   const stream = generateChatStream(request.signal);
  *   return createSSEResponse(stream);
  * }
  * ```
@@ -100,24 +143,17 @@ export function createSSEResponse<T>(
   stream: AsyncIterable<T>,
   options: StreamingResponseOptions = {}
 ): Response {
-  const { headers = {}, status = 200 } = options;
-  const encoder = new TextEncoder();
+  return sseResponse(stream, options);
+}
 
-  const body = new ReadableStream({
-    async start(controller) {
-      try {
-        for await (const data of stream) {
-          const sseMessage = `data: ${JSON.stringify(data)}\n\n`;
-          controller.enqueue(encoder.encode(sseMessage));
-        }
-
-        // Send done signal
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      }
-    },
+function sseResponse<T>(
+  stream: AsyncIterable<T>,
+  { headers = {}, status = 200 }: StreamingResponseOptions = {},
+  link?: LinkedSignal
+): Response {
+  const body = toBody(stream, (data) => `data: ${JSON.stringify(data)}\n\n`, {
+    end: 'data: [DONE]\n\n',
+    link,
   });
 
   return new Response(body, {
@@ -171,6 +207,8 @@ export interface ChatRequestBody {
 /**
  * Create a chat API route handler for Next.js.
  *
+ * When the client disconnects, the request to the provider is cancelled.
+ *
  * @param options - Handler options
  * @returns Route handler function
  *
@@ -192,6 +230,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
   const { bridge: bridgeOrFactory, validate, transformRequest, transformChunk, onError } = options;
 
   return async function handler(request: Request): Promise<Response> {
+    // Aborted when the client disconnects: the runtime aborts the request, or cancels the body.
+    const link = linkSignals(request.signal);
+    const { signal } = link;
+    let streaming = false;
+
     try {
       // Parse request body
       const body = (await request.json()) as ChatRequestBody;
@@ -216,33 +259,41 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
 
       if (shouldStream) {
         // Streaming response
-        const stream = bridge.chatStream({
-          messages: processedBody.messages.map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-          model: processedBody.model,
-          temperature: processedBody.temperature,
-          maxTokens: processedBody.maxTokens,
-        });
+        const stream = bridge.chatStream(
+          {
+            messages: processedBody.messages.map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            model: processedBody.model,
+            temperature: processedBody.temperature,
+            maxTokens: processedBody.maxTokens,
+          },
+          { signal }
+        );
 
         // Transform chunks if needed
         const transformedStream = transformChunk
           ? transformStreamChunks(stream, transformChunk)
           : stream;
 
-        return createSSEResponse(transformedStream);
+        const response = sseResponse(transformedStream, {}, link);
+        streaming = true;
+        return response;
       } else {
         // Non-streaming response
-        const response = await bridge.chat({
-          messages: processedBody.messages.map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-          model: processedBody.model,
-          temperature: processedBody.temperature,
-          maxTokens: processedBody.maxTokens,
-        });
+        const response = await bridge.chat(
+          {
+            messages: processedBody.messages.map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            model: processedBody.model,
+            temperature: processedBody.temperature,
+            maxTokens: processedBody.maxTokens,
+          },
+          { signal }
+        );
 
         return new Response(JSON.stringify(response), {
           status: 200,
@@ -250,6 +301,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         });
       }
     } catch (error) {
+      // Nobody reads the response any more, and the error is only the abort.
+      if (request.signal.aborted) {
+        return new Response(null, { status: 499 });
+      }
+
       if (onError) {
         return onError(error instanceof Error ? error : new Error(String(error)));
       }
@@ -264,6 +320,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           headers: { 'Content-Type': 'application/json' },
         }
       );
+    } finally {
+      // A stream releases it at its end.
+      if (!streaming) {
+        link.release();
+      }
     }
   };
 }
@@ -312,6 +373,9 @@ async function* transformStreamChunks(
 
 /**
  * Server action for chat completion.
+ *
+ * Next.js does not tell a server action that the client is gone, so the request to
+ * the provider then goes on. Use {@link createChatHandler} if it has to stop.
  *
  * @example
  * ```typescript

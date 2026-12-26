@@ -21,7 +21,7 @@ import type {
   IRDecisionUsage,
   IRWarning,
 } from '@johnhenry/aimatey-types';
-import { decisionConfidence, noulConfidence } from '@johnhenry/aimatey-utils';
+import { decisionConfidence, linkSignals, noulConfidence } from '@johnhenry/aimatey-utils';
 import { createGate, normalize, sumUsage } from './shared.js';
 
 /** Combine the members' numbers for one slot (an option's probability, a score value, a noul value). */
@@ -177,11 +177,18 @@ export function createDecisionEnsemble(
     async decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
       const settled = await Promise.allSettled(
         backends.map((backend) =>
-          gate(() => {
+          gate(async () => {
             const timeout =
               options.timeout !== undefined ? AbortSignal.timeout(options.timeout) : undefined;
-            const s = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
-            return backend.decide!(request, s);
+            if (!signal || !timeout) {
+              return backend.decide!(request, signal ?? timeout);
+            }
+            const link = linkSignals(signal, timeout);
+            try {
+              return await backend.decide!(request, link.signal);
+            } finally {
+              link.release();
+            }
           })
         )
       );
