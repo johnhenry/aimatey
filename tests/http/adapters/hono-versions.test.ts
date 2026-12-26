@@ -62,6 +62,26 @@ describe.each([
     expect(headers.get('content-type')).toBe('text/event-stream');
   });
 
+  it('streams with the headers that a middleware set before and after it', async () => {
+    const other = new Hono();
+    other.use('*', async (c, next) => {
+      c.header('x-before', '1');
+      c.header('set-cookie', 'a=1', { append: true });
+      c.header('set-cookie', 'b=2', { append: true });
+      c.header('cache-control', 'max-age=9');
+      await next();
+      c.header('x-after', '1');
+    });
+    other.post('/', HonoMiddleware(bridge));
+    const { status, headers } = await other.request(url, post(json(true)));
+    expect(status).toBe(200);
+    expect(headers.get('x-before')).toBe('1');
+    expect(headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+    expect(headers.get('x-after')).toBe('1');
+    expect(headers.get('cache-control')).toBe('no-cache');
+    expect(headers.get('content-type')).toBe('text/event-stream');
+  });
+
   it.each([
     ['is not JSON', '{"model"', undefined],
     ['has another content type', 'Hi', 'text/plain'],

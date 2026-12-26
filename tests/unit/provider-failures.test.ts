@@ -331,6 +331,42 @@ describe('an error inside a stream', () => {
       'Busy',
     ],
     [
+      'Gemini without data:, when error is not the first key',
+      gemini,
+      line({ id: 1, error: { message: 'Busy' } }),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, when error is not the first key, over several lines',
+      gemini,
+      JSON.stringify({ meta: { id: 1 }, list: [{}], error: { message: 'Busy' } }, null, 2),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, as an array element with a comma after it',
+      gemini,
+      `[${line({ error: { message: 'Busy' } }).trimEnd()},\n{}]`,
+      'Busy',
+    ],
+    [
+      'Gemini without data:, as a later element of an array',
+      gemini,
+      `[{\n  "candidates": []\n}\n,\n${JSON.stringify({ error: { message: 'Busy' } }, null, 2)}\n,\n{}]`,
+      'Busy',
+    ],
+    [
+      'Gemini without data:, as the first of several elements in an indented array',
+      gemini,
+      JSON.stringify([{ error: { message: 'Busy' } }, { a: 1 }], null, 2),
+      'Busy',
+    ],
+    [
+      'Gemini without data:, as one of several elements in one line',
+      gemini,
+      line([{ a: 1 }, { error: { message: 'Busy' } }]),
+      'Busy',
+    ],
+    [
       'Gemini without data:, in an array in one line',
       gemini,
       line([{ error: { message: 'Busy' } }]),
@@ -381,6 +417,7 @@ it.each([
   ['closed arrays', '{"error":[\n', '[\n', ']\n'],
   ['objects', '', '{"a":1}\n', '{"a":1}\n'],
   ['starts', '', '{"error":[]\n', '{"error":[]\n'],
+  ['broken objects', '', '{x}\n', '{x}\n'],
 ])('Gemini: many lines that look like JSON take no time (%s)', async (_, start, open, close) => {
   const block = start + open.repeat(5_000) + close.repeat(5_000);
   const body = block.repeat(Math.ceil(800_000 / block.length));

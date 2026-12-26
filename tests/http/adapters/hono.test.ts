@@ -140,6 +140,10 @@ function createMockContext(options: {
       }
     },
 
+    newResponse(data: any, status?: number) {
+      return new Response(data, { status: status || 200, headers });
+    },
+
     json(data: any, status?: number) {
       const responseHeaders = new Headers(headers);
       responseHeaders.set('Content-Type', 'application/json');
