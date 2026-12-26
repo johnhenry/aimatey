@@ -143,9 +143,9 @@ function onSocketTimeout(socket: Socket, callback: () => void): () => void {
  *
  * When Node.js closes the connection because it was idle for too long
  * (`server.setTimeout()`, `res.setTimeout()`), the client was still waiting. The
- * reason is then a `TimeoutError`, which a `Router` counts as a failure. Node.js
- * does not close an idle HTTP/2 connection itself; when the application closes
- * it, that counts as a cancel by the client.
+ * reason is then a `TimeoutError`, which a `Router` counts as a failure. On an
+ * idle HTTP/2 connection Node.js lets open responses go on; when the application
+ * closes the connection then, that counts as a cancel by the client.
  */
 export function createDisconnectSignal(res: ServerResponse): AbortSignal | undefined {
   if (typeof res.once !== 'function') {
