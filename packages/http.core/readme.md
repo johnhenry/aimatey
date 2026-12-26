@@ -83,6 +83,10 @@ the request path by `detectStreamFraming(url, query)`:
 | `…:streamGenerateContent` without `alt=sse` | one JSON array | `application/json` | `]` |
 | `/api/chat`, `/api/generate` | NDJSON, one object per line | `application/x-ndjson` | nothing |
 
+The chunks of a frontend that sets `yieldsFramedEvents` (Mistral) are complete SSE
+events already. They are sent as they are, with the framing `framed`, whatever the
+path is. From any other frontend a string is data, and is sent as JSON.
+
 Whether a request streams also follows its API (`requestWantsStream(url, body)`):
 `stream: true` in the body for OpenAI and Anthropic, the URL for Gemini
 (`:streamGenerateContent`), and anything but `stream: false` for Ollama, whose

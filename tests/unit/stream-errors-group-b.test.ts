@@ -1,13 +1,13 @@
 /**
  * In-stream failures on the adapters with an OpenAI-style body and no streamed
- * tool calls (#197 group B). GitHub Models is left out on purpose: the service
- * was retired on 2026-07-30 (#203).
+ * tool calls (#197 group B).
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
+  GitHubModelsBackendAdapter,
   PerplexityBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { describeStreamFailures, openAIFrames, runStream } from './stream-failure-suite.js';
@@ -19,6 +19,7 @@ const perplexity = () => new PerplexityBackendAdapter({ apiKey: 'k' });
 
 describeStreamFailures('Anyscale', () => new AnyscaleBackendAdapter({ apiKey: 'k' }));
 describeStreamFailures('Azure OpenAI', azure);
+describeStreamFailures('GitHub Models', () => new GitHubModelsBackendAdapter({ apiKey: 'k' }));
 describeStreamFailures('Perplexity', perplexity);
 
 describe('what these adapters add to the stream is kept (#197)', () => {

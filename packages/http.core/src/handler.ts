@@ -296,8 +296,11 @@ export class CoreHTTPHandler {
 
         // Frame the stream as the requested API does: OpenAI SSE ending in
         // [DONE], Anthropic named events, Gemini SSE or JSON array, Ollama NDJSON.
+        // A frontend that yields framed events has done this itself.
         await res.stream(convertStream(), {
-          framing: detectStreamFraming(parsedRequest.url || '', parsedRequest.query),
+          framing: activeBridge.frontend?.yieldsFramedEvents
+            ? 'framed'
+            : detectStreamFraming(parsedRequest.url || '', parsedRequest.query),
         });
       } else {
         // Handle non-streaming request
