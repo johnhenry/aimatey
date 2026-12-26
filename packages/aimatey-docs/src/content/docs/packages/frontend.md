@@ -282,6 +282,10 @@ const response = await bridge.chat({
 });
 ```
 
+Tools work as in Mistral's API: `tools` and `tool_choice` in a request, `tool_calls` in the
+answer, and `role: 'tool'` messages with a `tool_call_id` for the results. In a stream the
+calls come whole, in one event before `[DONE]`.
+
 ## Groq and Other OpenAI-Compatible APIs
 
 Groq's API is OpenAI-compatible, so there is no separate Groq frontend adapter -
