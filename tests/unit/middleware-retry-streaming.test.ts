@@ -186,6 +186,17 @@ describe('retry middleware in front of a Router (#420)', () => {
     expect(streamed.calls()).toBe(tried);
   });
 
+  it.each([true, false])('says it with throwBeforeFirstChunk (%s)', async (isRetryable) => {
+    const router = new Router().register('only', flaky(1, isRetryable).adapter);
+    const bridge = new Bridge(new GenericFrontendAdapter(), router);
+    const read = async () => {
+      for await (const _chunk of bridge.chatStream(request, { throwBeforeFirstChunk: true })) {
+        // nothing arrives
+      }
+    };
+    await expect(read()).rejects.toMatchObject({ message: '503 down', isRetryable });
+  });
+
   it('names the failure of the only backend', async () => {
     const router = new Router().register('only', flaky(1).adapter);
     await expect(router.execute(request)).rejects.toMatchObject({
