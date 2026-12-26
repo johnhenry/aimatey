@@ -186,6 +186,47 @@ describe('retry middleware in front of a Router (#420)', () => {
     expect(streamed.calls()).toBe(tried);
   });
 
+  describe('when a parallel fallback is cut off, not failed', () => {
+    /** `a` fails with a retryable error, `b` runs until it is cut. */
+    async function cutOff(cut: (router: Router, abort: AbortController) => void) {
+      const first = flaky(Infinity);
+      let started!: () => void;
+      const running = new Promise<void>((resolve) => (started = resolve));
+      const slow = {
+        ...backend([]).adapter,
+        execute: (_request: never, signal: AbortSignal) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason as Error));
+            started();
+          }),
+      } as unknown as BackendAdapter;
+      const router = new Router({ fallbackStrategy: 'parallel' })
+        .register('a', first.adapter)
+        .register('b', slow);
+      const bridge = new Bridge(new GenericFrontendAdapter(), router);
+      const onRetry = vi.fn();
+      bridge.use(createRetryMiddleware({ maxAttempts: 3, initialDelay: 1, onRetry }));
+      const abort = new AbortController();
+      const failure = bridge.chat(request, { signal: abort.signal }).catch((e: unknown) => e);
+      await running;
+      cut(router, abort);
+      const error = await failure;
+      expect(onRetry).not.toHaveBeenCalled();
+      expect(first.calls()).toBe(1);
+      return error as Error & { isRetryable?: boolean };
+    }
+
+    it('by the caller', async () => {
+      const error = await cutOff((_router, abort) => abort.abort());
+      expect(error.isRetryable ?? false).toBe(false);
+    });
+
+    it('by unregister({ abort: true })', async () => {
+      const error = await cutOff((router) => router.unregister('b', { abort: true }));
+      expect(error.isRetryable ?? false).toBe(false);
+    });
+  });
+
   it.each([true, false])('says it with throwBeforeFirstChunk (%s)', async (isRetryable) => {
     const router = new Router().register('only', flaky(1, isRetryable).adapter);
     const bridge = new Bridge(new GenericFrontendAdapter(), router);
