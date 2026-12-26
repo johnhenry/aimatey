@@ -50,26 +50,15 @@ export function ChatComponent() {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
+import { createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 
 const bridge = new Bridge(
   new OpenAIFrontendAdapter(),
   new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_API_KEY! })
 );
 
-export async function POST(req: Request) {
-  const { messages } = await req.json();
-
-  const stream = await bridge.chatStream({
-    model: 'gpt-4',
-    messages,
-    stream: true,
-  });
-
-  // Return streaming response
-  return new Response(stream, {
-    headers: { 'Content-Type': 'text/event-stream' },
-  });
-}
+// Streams the answer, and stops the provider when the client disconnects
+export const POST = createChatHandler({ bridge });
 ```
 
 ## Exports

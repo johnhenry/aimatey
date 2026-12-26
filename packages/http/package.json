@@ -109,6 +109,7 @@
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.13.0",
     "@johnhenry/aimatey-core": "^0.10.0",
+    "@johnhenry/aimatey-utils": "^0.8.0",
     "@johnhenry/aimatey-http-core": "^0.6.0"
   },
   "peerDependencies": {

@@ -4,6 +4,8 @@
  * @module
  */
 
+import { linkSignals } from '@johnhenry/aimatey-utils';
+
 /**
  * A signal for one streaming request. It aborts when the caller's signal does,
  * and on `close()`, which an adapter calls when its generator ends for any
@@ -15,9 +17,6 @@
  * the connection open.
  */
 export function linkRequest(caller?: AbortSignal): { signal: AbortSignal; close(): void } {
-  const controller = new AbortController();
-  return {
-    signal: caller ? AbortSignal.any([caller, controller.signal]) : controller.signal,
-    close: () => controller.abort(),
-  };
+  const { signal, abort } = linkSignals(caller);
+  return { signal, close: () => abort() };
 }
