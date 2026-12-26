@@ -2,9 +2,9 @@
  * React Hooks Example - Using React Packages
  *
  * Shows how to use the React-specific packages:
- * - aimatey-react.core - Core hooks (useChat, useCompletion)
- * - aimatey-react.hooks - Additional hooks (useAssistant, useTokenCount)
- * - aimatey-react.stream - Stream components (StreamText, TypeWriter)
+ * - @johnhenry/aimatey-react-core - Core hooks (useChat, useCompletion)
+ * - @johnhenry/aimatey-react-hooks - Additional hooks (useAssistant, useTokenCount)
+ * - @johnhenry/aimatey-react-stream - Stream components (StreamText, TypeWriter)
  */
 
 import React from 'react';

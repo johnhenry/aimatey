@@ -29,7 +29,7 @@ Development roadmap and strategic direction for the Universal AI Adapter System.
   OpenAI, Anthropic, Gemini, Mistral, Ollama, Chrome AI, Generic
 - ✅ **3 Browser Backends** in `@johnhenry/aimatey-backend-browser`:
   Chrome AI, Function-based, Mock provider
-- ✅ **Native adapters** in `aimatey-native.*`:
+- ✅ **Native adapters** in `@johnhenry/aimatey-native-*`:
   Apple Silicon (MLX), node-llamacpp, model-runner
 
 ### Middleware & Cross-Cutting Concerns
@@ -267,7 +267,7 @@ function ChatComponent() {
 | aimatey-http | 6 tests (v0.2.2) | 100% | ✅ Production-ready |
 | aimatey-wrapper | 28 tests | 100% | ✅ Production-ready |
 | aimatey-cli | 9 tests | 100% | ✅ Production-ready |
-| aimatey-react.hooks | Build + types | 100% | ✅ Production-ready |
+| aimatey-react-hooks | Build + types | 100% | ✅ Production-ready |
 | aimatey-utils | 50+ utilities | 100% | ✅ Production-ready |
 
 *Full test report: [FINAL-COMPREHENSIVE-TEST-REPORT.md](./archive/FINAL-COMPREHENSIVE-TEST-REPORT.md)*

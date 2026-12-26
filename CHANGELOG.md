@@ -73,7 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HTTP 400 if these sampling params are set to non-default values
 
 ### Changed
-- **BREAKING**: Renamed package `aimatey-http-core` to `aimatey-http.core` for naming consistency with other multi-word packages
+- **BREAKING**: Renamed package `ai.matey.http-core` to `ai.matey.http.core` for naming consistency with other multi-word packages. Its name is now `@johnhenry/aimatey-http-core`
 - Removed deprecated root-level `src/` directory (all code now in `packages/`)
 - Added explicit `implements BackendAdapter` interface declarations to Groq, DeepSeek, LMStudio, and NVIDIA backend adapters for consistency
 
@@ -85,16 +85,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Migration Guide
 
-#### Package Rename: aimatey-http-core → aimatey-http.core
+#### Package Rename: ai.matey.http-core → ai.matey.http.core → @johnhenry/aimatey-http-core
 
 Update your imports:
 
 ```typescript
-// Before (WRONG):
-import { CoreHTTPHandler } from 'aimatey-http-core';
+// Before:
+import { CoreHTTPHandler } from 'ai.matey.http.core';
 
-// After (CORRECT):
-import { CoreHTTPHandler } from 'aimatey-http.core';
+// After:
+import { CoreHTTPHandler } from '@johnhenry/aimatey-http-core';
 ```
 
 If you have this package in your `package.json`, update the dependency name:
@@ -102,15 +102,15 @@ If you have this package in your `package.json`, update the dependency name:
 ```json
 {
   "dependencies": {
-    "aimatey-http.core": "*"
+    "@johnhenry/aimatey-http-core": "^0.7.0"
   }
 }
 ```
 
-This change aligns with the naming convention used by other multi-word packages:
-- `aimatey-react.core`
-- `aimatey-react.hooks`
-- `aimatey-native.model-runner`
+The other packages with a name of several words follow the same pattern:
+- `@johnhenry/aimatey-react-core`
+- `@johnhenry/aimatey-react-hooks`
+- `@johnhenry/aimatey-native-model-runner`
 - etc.
 
 ### Internal Changes

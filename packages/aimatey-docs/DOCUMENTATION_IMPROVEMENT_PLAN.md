@@ -82,7 +82,7 @@ All 7 frontend adapters have been enhanced with comprehensive JSDoc including:
 
 ---
 
-### React-Next.js Package (aimatey-react.nextjs) ✅ COMPLETE
+### React-Next.js Package (@johnhenry/aimatey-react-nextjs) ✅ COMPLETE
 
 **Status:** 2.5 JSDoc/export ratio → 5+ (ACHIEVED)
 
@@ -98,7 +98,7 @@ Enhanced key exports including:
 
 ---
 
-### React-Stream Package (aimatey-react.stream) ✅ COMPLETE
+### React-Stream Package (@johnhenry/aimatey-react-stream) ✅ COMPLETE
 
 **Status:** 3.0 JSDoc/export ratio → 5+ (ACHIEVED)
 
@@ -115,7 +115,7 @@ All utilities now have comprehensive JSDoc with examples.
 
 ---
 
-### Backend-Browser Package (aimatey-backend.browser) ✅ COMPLETE
+### Backend-Browser Package (@johnhenry/aimatey-backend-browser) ✅ COMPLETE
 
 **Status:** 3.0 JSDoc/export ratio → 5+ (ACHIEVED)
 

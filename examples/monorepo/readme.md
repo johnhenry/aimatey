@@ -6,19 +6,21 @@ is available as a separate npm package for optimal bundle sizes and dependency m
 ## Package Structure
 
 ```
-aimatey                    # Umbrella package (backwards compatibility)
-├── aimatey-core           # Core Bridge and Router
-├── aimatey-types          # TypeScript type definitions
-├── aimatey-errors         # Error classes and utilities
-├── aimatey-utils          # Shared utilities
-├── aimatey-testing        # Testing utilities and mocks
-├── aimatey-frontend.*     # Frontend adapters (openai, anthropic, etc.)
-├── aimatey-backend.*      # Backend adapters (openai, anthropic, gemini, etc.)
-├── aimatey-middleware.*   # Middleware packages
-├── aimatey-http.*         # HTTP framework integrations
-├── aimatey-wrapper.*      # SDK wrapper packages
-└── aimatey-react.*        # React hooks and components
+@johnhenry/aimatey            # Umbrella package (backwards compatibility)
+├── aimatey-core              # Core Bridge and Router
+├── aimatey-types             # TypeScript type definitions
+├── aimatey-errors            # Error classes and utilities
+├── aimatey-utils             # Shared utilities
+├── aimatey-testing           # Testing utilities and mocks
+├── aimatey-frontend          # Frontend adapters (/openai, /anthropic, etc.)
+├── aimatey-backend           # Backend adapters (/openai, /anthropic, /gemini, etc.)
+├── aimatey-middleware        # Middleware (/retry, /caching, etc.)
+├── aimatey-http              # HTTP framework integrations (/express, /hono, etc.)
+├── aimatey-wrapper           # SDK wrappers (/openai, /anthropic, etc.)
+└── aimatey-react-*           # React hooks and components
 ```
+
+All of them are in the `@johnhenry` scope on npm, for example `@johnhenry/aimatey-core`.
 
 ## Examples
 
