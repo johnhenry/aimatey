@@ -317,7 +317,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-native.apple`, last unscoped version `0.2.1`.
+> Previously published as `ai.matey.native.apple`, last unscoped version `0.2.1`.
 
 ## 0.2.1
 

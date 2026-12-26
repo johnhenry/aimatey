@@ -173,7 +173,7 @@
 - Updated dependencies
   - @johnhenry/aimatey-types@0.1.0
 
-> Previously published as `aimatey-mcp`, last unscoped version `0.1.0`.
+> Previously published as `ai.matey.mcp`, last unscoped version `0.1.0`.
 
 ## 0.1.0
 

@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-types.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-types)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-types.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-types@0.5.1`.
+> **Note:** Previously published as `ai.matey.types@0.5.1`.
 
 TypeScript type definitions for the aimatey ecosystem
 

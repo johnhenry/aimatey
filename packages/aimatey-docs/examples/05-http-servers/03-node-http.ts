@@ -26,7 +26,7 @@
  */
 
 import http from 'node:http';
-import { createNodeHTTPHandler } from '@johnhenry/aimatey-http';
+import { NodeHTTPListener } from '@johnhenry/aimatey-http';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
@@ -62,7 +62,7 @@ async function main() {
     );
 
     // Create HTTP handler
-    const aiHandler = createNodeHTTPHandler(bridge, {
+    const aiHandler = NodeHTTPListener(bridge, {
       cors: { origin: ['http://localhost:5173'] }, // Web pages that may use the API
       streaming: true,
       logging: true,

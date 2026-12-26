@@ -214,7 +214,7 @@
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-wrapper@0.1.0
 
-> Previously published as `aimatey-react.core`, last unscoped version `0.2.2`.
+> Previously published as `ai.matey.react.core`, last unscoped version `0.2.2`.
 
 ## 0.2.2
 

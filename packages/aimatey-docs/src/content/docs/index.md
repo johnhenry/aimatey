@@ -5,8 +5,8 @@ description: "Introduction to aimatey, the Universal AI Adapter System: one inte
 
 Welcome to **aimatey** - the Universal AI Adapter System that lets you write once and run anywhere.
 
-> Previously published as the unscoped `aimatey.*` family (e.g.
-> `aimatey-core@0.3.4`, `aimatey-backend@0.9.0`). Renamed to
+> Previously published as the unscoped `ai.matey.*` family (e.g.
+> `ai.matey.core@0.3.4`, `ai.matey.backend@0.9.0`). Renamed to
 > `@johnhenry/aimatey-*` and restarted at 0.0.0 — a new address and era, not a
 > maturity signal.
 

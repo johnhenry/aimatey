@@ -1051,7 +1051,7 @@ Err(ValidationError::Temperature) }` — "`temperature` must be strictly positiv
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-backend`, last unscoped version `0.9.0`.
+> Previously published as `ai.matey.backend`, last unscoped version `0.9.0`.
 
 ## 0.9.0
 

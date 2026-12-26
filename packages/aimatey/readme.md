@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey.svg)](https://www.npmjs.com/package/@johnhenry/aimatey)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey@0.2.1`.
+> **Note:** Previously published as `ai.matey@0.2.1`.
 
 Main umbrella package for the aimatey monorepo
 

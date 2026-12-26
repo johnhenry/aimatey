@@ -2316,7 +2316,7 @@ const keyGen = combineKeyGenerators([
 There is no "everything" entry point. `@johnhenry/aimatey` is an umbrella
 placeholder that exports only `VERSION` - import from the specific package
 instead. Every published package is scoped under `@johnhenry/`; the old unscoped
-`aimatey.*` names were retired when the packages were renamed.
+`ai.matey.*` names were retired when the packages were renamed.
 
 | Package | Subpaths |
 |---------|----------|

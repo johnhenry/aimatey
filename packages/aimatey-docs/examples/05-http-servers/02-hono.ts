@@ -29,7 +29,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
-import { createHonoMiddleware } from '@johnhenry/aimatey-http';
+import { HonoMiddleware } from '@johnhenry/aimatey-http';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
@@ -87,7 +87,7 @@ async function main() {
     // Chat completions endpoint
     app.post(
       '/v1/chat/completions',
-      createHonoMiddleware(bridge, {
+      HonoMiddleware(bridge, {
         streaming: true,
         timeout: 60000,
       })

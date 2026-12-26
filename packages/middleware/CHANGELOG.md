@@ -1017,7 +1017,7 @@ you, I was wrong"` is a genuine user and now matches, because catching `the prev
   - @johnhenry/aimatey-types@0.1.0
   - @johnhenry/aimatey-utils@0.1.0
 
-> Previously published as `aimatey-middleware`, last unscoped version `0.3.1`.
+> Previously published as `ai.matey.middleware`, last unscoped version `0.3.1`.
 
 ## 0.3.1
 

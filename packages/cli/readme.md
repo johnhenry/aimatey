@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40johnhenry%2Faimatey-cli.svg)](https://www.npmjs.com/package/@johnhenry/aimatey-cli)
 [![license](https://img.shields.io/npm/l/%40johnhenry%2Faimatey-cli.svg)](LICENSE)
 
-> **Note:** Previously published as `aimatey-cli@0.2.3`.
+> **Note:** Previously published as `ai.matey.cli@0.2.3`.
 
 Command-line interface and conversion utilities
 
