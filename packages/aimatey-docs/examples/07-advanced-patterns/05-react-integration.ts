@@ -144,8 +144,14 @@ export function StreamingChat({ apiKey }: { apiKey: string }) {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
+import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 
 export async function POST(request: Request) {
+  // Only pages of this app. Without it, every website could use your API key.
+  if (!checkRequestOrigin(request).allowed) {
+    return new Response('Forbidden', { status: 403 });
+  }
+
   const { messages } = await request.json();
 
   const bridge = new Bridge(

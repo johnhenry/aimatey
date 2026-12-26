@@ -41,6 +41,7 @@ function main() {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
+import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -53,6 +54,12 @@ export default {
           'Access-Control-Allow-Headers': 'Content-Type',
         },
       });
+    }
+
+    // The CORS headers only stop other pages from reading the answer. Their request still
+    // arrives, and would use your API key.
+    if (!checkRequestOrigin(request, ['https://app.example.com']).allowed) {
+      return new Response('Forbidden', { status: 403 });
     }
 
     try {
@@ -126,10 +133,16 @@ ENVIRONMENT = "production"
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
+import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 
 export const runtime = 'edge'; // Enable Edge Runtime
 
 export async function POST(request: Request) {
+  // Only pages of this app. Without it, every website could use your API key.
+  if (!checkRequestOrigin(request).allowed) {
+    return new Response('Forbidden', { status: 403 });
+  }
+
   const { messages } = await request.json();
 
   const bridge = new Bridge(
@@ -179,9 +192,15 @@ import { serve } from "https://deno.land/std/http/server.ts";
 import { Bridge } from "npm:@johnhenry/aimatey-core";
 import { OpenAIFrontendAdapter } from "npm:@johnhenry/aimatey-frontend/openai";
 import { AnthropicBackendAdapter } from "npm:@johnhenry/aimatey-backend/anthropic";
+import { checkRequestOrigin } from "npm:@johnhenry/aimatey-utils";
 
 serve(async (request: Request) => {
   if (request.method === "POST" && new URL(request.url).pathname === "/chat") {
+    // Only pages of this server. Without it, every website could use your API key.
+    if (!checkRequestOrigin(request).allowed) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
     const { messages } = await request.json();
 
     const bridge = new Bridge(
@@ -216,8 +235,16 @@ serve(async (request: Request) => {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
+import { checkRequestOrigin } from '@johnhenry/aimatey-utils';
 
 export const handler = async (event: any) => {
+  // The CORS header only stops other pages from reading the answer. Their request still
+  // arrives, and would use your API key.
+  const headers = Object.fromEntries(new Headers(event.headers)); // lower-case names
+  if (!checkRequestOrigin({ headers }, ['https://app.example.com']).allowed) {
+    return { statusCode: 403, body: 'Forbidden' };
+  }
+
   const body = JSON.parse(event.body);
 
   const bridge = new Bridge(
