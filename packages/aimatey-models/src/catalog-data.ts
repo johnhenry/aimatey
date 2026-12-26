@@ -557,16 +557,14 @@ export const CATALOG: ModelCatalog = {
         "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (model ids)",
         "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/us-east-1/index.json (AWS price list, us-east-1)",
         "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/us-east-1/index.json (Llama prices)",
-        "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-meta-llama-3-1-8b-instruct.html"
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-meta-llama-3-1-8b-instruct.html",
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-5.html (tools; the same for the other Claude models)"
       ],
-      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter: on demand in us-east-1, from the older AWS price list. `tools` is false for all models here because the backend adapter does not send tools; AWS lists client-side tool calling for Llama 3.1, but not while streaming. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter: on demand in us-east-1, from the older AWS price list. AWS lists client-side tool calling for all models here. Most of the Claude models take only the tool choices `auto` and `none`. `tools` is false for Llama 3.1, which has no tools while streaming. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "recommended": {
         "default": "anthropic.claude-sonnet-5-5",
         "fast": "anthropic.claude-haiku-5-5",
         "best": "anthropic.claude-opus-5-5"
-      },
-      "limits": {
-        "unsupportedTools": true
       },
       "models": {
         "anthropic.claude-fable-5-2": {
@@ -582,7 +580,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -602,7 +600,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -622,7 +620,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.1
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -642,7 +640,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.25
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -662,7 +660,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -682,7 +680,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.1
           },
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
@@ -703,7 +701,7 @@ export const CATALOG: ModelCatalog = {
           },
           "pricingNote": "Prompts up to 100,000 tokens; longer prompts cost 0.50 / 2.50, cache read 0.05.",
           "capabilities": {
-            "tools": false,
+            "tools": true,
             "vision": true,
             "json": true,
             "streaming": true
