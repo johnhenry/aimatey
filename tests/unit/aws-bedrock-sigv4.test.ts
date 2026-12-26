@@ -594,7 +594,7 @@ describe('AWSBedrockBackendAdapter request signing', () => {
     globalThis.fetch = vi.fn(async (u: unknown, init?: unknown) => {
       url = String(u);
       headers = ((init ?? {}) as RequestInit).headers as Record<string, string>;
-      return new Response(new ReadableStream({ start: (c) => c.close() }), {
+      return new Response('{"messageStop":{"stopReason":"end_turn"}}', {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });

@@ -207,6 +207,8 @@ describe('a complete answer', () => {
   it('is not kept waiting by a server that does not end the body', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const result = stream({ parts: [text('Hi'), stop()], then: 'wait' });
+    // Signing the request takes real time.
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
     await vi.advanceTimersByTimeAsync(30_000);
     expect((await result).last).toMatchObject({ type: 'done', interrupted: {} });
   });

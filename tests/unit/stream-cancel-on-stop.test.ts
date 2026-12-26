@@ -99,7 +99,7 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     req.resume();
     closed = new Promise((resolve) => res.on('close', () => resolve('closed')));
-    res.writeHead(200);
+    res.writeHead(200, { 'content-type': 'text/plain' });
     res.write(body);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
