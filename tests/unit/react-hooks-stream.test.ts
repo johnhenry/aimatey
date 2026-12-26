@@ -199,11 +199,23 @@ describe.each(Object.keys(hooks))('%s', (name) => {
   it.each([
     { choices: [{ delta: { role: 'user', content: 'hi' } }] },
     { candidates: [{ content: { role: 'user', parts: [{ text: 'hi' }] } }] },
-    { message: { role: 'tool', content: 'hi' }, done: false },
+    { message: { role: 'user', content: 'hi' }, done: false },
     { type: 'content', role: 'user', delta: 'hi' },
-  ])('does not show a message with another role, %j', async (event) => {
+  ])('does not show a message with the role `user`, %j', async (event) => {
     respond([`data: ${JSON.stringify(event)}\n\n${delta(TEXT)}\n\n`]);
     expect(await run()).toEqual(complete);
+  });
+
+  it.each(['', 'ai', 'Assistant', 'user'])('with the role %j', async (role) => {
+    const formats = [
+      (content: string) => ({ role, content, text: content }),
+      (content: string) => ({ choices: [{ delta: { role, content } }] }),
+    ];
+    for (const format of formats) {
+      respond([first, second].map((text) => `data: ${JSON.stringify(format(text))}\n\n`));
+      const text = role === 'user' ? '' : TEXT;
+      expect(await run()).toEqual({ text, finished: [text], errors: [] });
+    }
   });
 
   it('skips an own text that is the whole answer again', async () => {
@@ -337,7 +349,7 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
 });
 
 describe('useObject, with events of an own server', () => {
-  it('does not read a message with another role', async () => {
+  it('does not read a message with the role `user`', async () => {
     const json = '{"a":"x"}';
     const events = [
       { message: { role: 'user', content: 'hi' } },

@@ -73,10 +73,12 @@ export async function* readEvents(
   }
 }
 
-/** Whether a message can have text of the answer. A server can also send the question back. */
+/**
+ * Whether a message can have text of the answer. A server can also send the question back.
+ * Any other role counts as the answer, because servers name it in many ways.
+ */
 export function isAnswer(message: StreamEvent | null | undefined): boolean {
-  // `model` is the role in Gemini's format.
-  return [undefined, null, 'assistant', 'model'].includes(message?.role);
+  return message?.role !== 'user';
 }
 
 function geminiText(parts: unknown): string | undefined {
