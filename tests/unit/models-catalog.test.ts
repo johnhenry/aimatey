@@ -1,7 +1,7 @@
 /**
  * @johnhenry/aimatey-models: helpers, generator core and checks.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
@@ -43,7 +43,10 @@ const NOW = Date.parse('2026-10-20T12:00:00Z');
 
 describe('shipped catalog', () => {
   it('data/catalog.json and the generated TS module are the same data', () => {
+    // `CATALOG` has the prices of today, the file those before a `priceChange`.
+    vi.spyOn(Date, 'now').mockReturnValue(NOW);
     expect(CATALOG).toEqual(catalogJson);
+    vi.restoreAllMocks();
   });
 
   it('is what the generator produces from overrides.json and live-snapshot.json (#235)', () => {

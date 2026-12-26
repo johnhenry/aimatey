@@ -1455,9 +1455,15 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
-          "pricingAsOf": "2026-12-06",
-          "pricingNote": "Doubles on 2027-01-01 (1.50 / 7.50 / 0.15).",
-          "pricingEffectiveUntil": "2026-12-31",
+          "pricingAsOf": "2026-12-26",
+          "priceChange": {
+            "from": "2027-01-01",
+            "pricing": {
+              "inputPer1M": 1.5,
+              "outputPer1M": 7.5,
+              "cachedInputPer1M": 0.15
+            }
+          },
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1478,9 +1484,15 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.75,
             "cachedInputPer1M": 0.075
           },
-          "pricingAsOf": "2026-12-06",
-          "pricingNote": "Doubles on 2027-01-01.",
-          "pricingEffectiveUntil": "2026-12-31",
+          "pricingAsOf": "2026-12-26",
+          "priceChange": {
+            "from": "2027-01-01",
+            "pricing": {
+              "inputPer1M": 1.5,
+              "outputPer1M": 7.5,
+              "cachedInputPer1M": 0.15
+            }
+          },
           "capabilities": {
             "tools": true,
             "json": true,

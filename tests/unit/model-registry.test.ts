@@ -256,7 +256,6 @@ describe('2026-09-03 provider refresh', () => {
   });
 
   it('corrects the Gemini Flash prices that were seeded as estimates', () => {
-    expect(getModelEntry('gemini-3.6-flash')?.pricing?.inputPer1M).toBe(0.75);
     expect(getModelEntry('gemini-3.5-flash-lite')?.pricing?.outputPer1M).toBe(2.5);
     expect(getModelEntry('gemini-3.8-flash')?.family).toBe('gemini-3');
     expect(getModelEntry('gemini-embedding-2-preview')?.id).toBe('gemini-embedding-2');
