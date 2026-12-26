@@ -25,7 +25,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -44,6 +43,10 @@ import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'meta-llama/Meta-Llama-3.1-8B-Instruct';
 
 // ============================================================================
 // DeepInfra API Types (OpenAI-compatible)
@@ -130,7 +133,6 @@ export interface DeepInfraStreamChunk {
  * - Detailed cost estimation
  * - Vision model support
  * - Function calling support
- * - Competitive pricing starting at $0.40 per 1M tokens
  */
 export class DeepInfraBackendAdapter implements BackendAdapter<
   DeepInfraRequest,
@@ -186,10 +188,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
     ) as DeepInfraMessage[];
 
     const chatRequest: DeepInfraRequest = {
-      model:
-        request.parameters?.model ||
-        this.config.defaultModel ||
-        'meta-llama/Meta-Llama-3.1-8B-Instruct',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: deepinfraMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -472,31 +471,10 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost with detailed pricing.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'meta-llama/Meta-Llama-3.1-8B-Instruct': { input: 0.4, output: 0.4 },
-      'meta-llama/Meta-Llama-3.1-70B-Instruct': { input: 0.6, output: 0.6 },
-      'Qwen/Qwen2.5-72B-Instruct': { input: 0.6, output: 0.6 },
-      'deepseek-ai/DeepSeek-V3': { input: 0.6, output: 2.0 },
-      'mistralai/Mixtral-8x7B-Instruct-v0.1': { input: 0.24, output: 0.24 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('deepinfra', model, request);
   }
 }

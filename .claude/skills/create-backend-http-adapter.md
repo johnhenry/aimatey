@@ -668,33 +668,11 @@ Choose the appropriate streaming pattern for your provider:
 #### Cost Estimation
 
 ```typescript
-  async estimateCost(request: IRChatRequest): Promise<number | null> {
-    // Define pricing (per 1M tokens)
-    const pricing = {
-      'model-name-1': { input: 0.50, output: 1.50 },
-      'model-name-2': { input: 3.00, output: 15.00 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model as keyof typeof pricing];
-
-    if (!modelPricing) {
-      return null;  // Pricing not available for this model
-    }
-
-    // Rough token estimation (4 chars ≈ 1 token)
-    const inputTokens = request.messages.reduce((sum, msg) => {
-      const content = typeof msg.content === 'string' ? msg.content : '';
-      return sum + Math.ceil(content.length / 4);
-    }, 0);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    // Calculate cost
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return inputCost + outputCost;
+  estimateCost(request: IRChatRequest): Promise<number | null> {
+    // Prices stand in the model registry (`aimatey-utils`) or the model catalog
+    // (`aimatey-models`), never in the adapter. Null when none is known.
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('provider-key-in-the-catalog', model, request);
   }
 ```
 
@@ -989,4 +967,4 @@ After creating the backend adapter:
 2. **Frontend adapter** - Create matching frontend adapter
 3. **Documentation** - Add to README supported providers table
 4. **Examples** - Create usage examples
-5. **Cost data** - Add pricing for estimateCost()
+5. **Cost data** - Add the models and prices to the model catalog, for estimateCost()

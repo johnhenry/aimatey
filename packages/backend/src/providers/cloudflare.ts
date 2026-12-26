@@ -35,7 +35,6 @@ import {
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
   buildToolsUnsupportedWarning,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -45,6 +44,10 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 
 // ============================================================================
 // Cloudflare Workers AI API Types (OpenAI-compatible)
@@ -241,8 +244,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
     }));
 
     return {
-      model:
-        request.parameters?.model || this.config.defaultModel || '@cf/meta/llama-3.1-8b-instruct',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: cloudflareMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -592,30 +594,10 @@ export class CloudflareBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost.
-   * Cloudflare uses neuron-based pricing (per inference, not per token).
-   * Approximate cost based on model size.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const neuronPricing: Record<string, number> = {
-      '@cf/meta/llama-3.1-8b-instruct': 0.01, // Small models: ~$0.01 per 1K neurons
-      '@cf/meta/llama-3.1-70b-instruct': 0.1, // Large models: ~$0.10 per 1K neurons
-      '@cf/microsoft/phi-2': 0.005, // Tiny models: ~$0.005 per 1K neurons
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const costPerNeuron = neuronPricing[model];
-
-    if (!costPerNeuron) {
-      return Promise.resolve(null);
-    }
-
-    // Rough approximation: 1 neuron ≈ 1 token
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-    const totalNeurons = inputTokens + outputTokens;
-
-    return Promise.resolve((totalNeurons / 1000) * costPerNeuron);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('cloudflare', model, request);
   }
 }

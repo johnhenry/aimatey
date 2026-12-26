@@ -36,7 +36,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -46,6 +45,10 @@ import {
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'jamba-1.5-mini';
 
 // ============================================================================
 // AI21 Labs API Types (OpenAI-compatible)
@@ -133,7 +136,6 @@ export interface AI21StreamChunk {
  * - RAG support with document parameter
  * - Text-only (no vision support)
  * - Function calling (tools / tool_calls)
- * - Pricing from $0.50 per 1M tokens
  */
 export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Response> {
   readonly metadata: AdapterMetadata;
@@ -191,7 +193,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       }));
 
     const ai21Request: AI21Request = {
-      model: request.parameters?.model || this.config.defaultModel || 'jamba-1.5-mini',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: ai21Messages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -498,29 +500,10 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'jamba-instruct': { input: 0.5, output: 0.7 },
-      'jamba-1.5-mini': { input: 0.2, output: 0.4 },
-      'jamba-1.5-large': { input: 2.0, output: 8.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('ai21', model, request);
   }
 }

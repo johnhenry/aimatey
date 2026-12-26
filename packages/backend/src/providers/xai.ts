@@ -33,7 +33,6 @@ import {
   openAICompatContentToText,
   ToolCallAssembler,
   type OpenAICompatToolFields,
-  estimateTokens,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -42,6 +41,10 @@ import {
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+import { estimateListedCost } from '../pricing.js';
+
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'grok-4.5';
 
 // ============================================================================
 // xAI API Types (OpenAI-compatible)
@@ -130,7 +133,6 @@ export interface XAIStreamChunk {
  * - 2M context window
  * - Vision model support (Grok-vision)
  * - Function calling support
- * - Premium pricing ($5-$15 per 1M tokens)
  */
 export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse> {
   readonly metadata: AdapterMetadata;
@@ -181,7 +183,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
     ) as XAIMessage[];
 
     const chatRequest: XAIRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'grok-4.5',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: xaiMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -454,28 +456,10 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
   }
 
   /**
-   * Estimate cost.
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const pricing: Record<string, { input: number; output: number }> = {
-      'grok-beta': { input: 5.0, output: 15.0 },
-      'grok-vision-beta': { input: 5.0, output: 15.0 },
-    };
-
-    const model = request.parameters?.model || this.config.defaultModel || '';
-    const modelPricing = pricing[model];
-
-    if (!modelPricing) {
-      return Promise.resolve(null);
-    }
-
-    const inputTokens = estimateTokens(request);
-
-    const outputTokens = request.parameters?.maxTokens || 1024;
-
-    const inputCost = (inputTokens / 1_000_000) * modelPricing.input;
-    const outputCost = (outputTokens / 1_000_000) * modelPricing.output;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    return estimateListedCost('xai', model, request);
   }
 }

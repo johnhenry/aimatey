@@ -379,18 +379,11 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Estimate cost for Hugging Face.
+   * Router usage has the price of the provider that serves it, and a dedicated endpoint
+   * costs by the hour, so there is no estimate.
    */
-  estimateCost(request: IRChatRequest): Promise<number | null> {
-    const estimatedTokens = this.estimateTokens(request);
-
-    // Dedicated Inference Endpoint: estimate ~$0.06 per 1000 tokens.
-    if (this.baseURL !== DEFAULT_BASE_URL) {
-      return Promise.resolve((estimatedTokens / 1000) * 0.06);
-    }
-
-    // Router usage is billed per provider; no flat rate to estimate.
-    return Promise.resolve(0);
+  estimateCost(_request: IRChatRequest): Promise<number | null> {
+    return Promise.resolve(null);
   }
 
   // ==========================================================================

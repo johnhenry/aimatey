@@ -13,8 +13,8 @@ import type {
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
 } from '@johnhenry/aimatey-types';
-import { estimateTokens } from '../shared.js';
 import { safeFetch } from '../safe-fetch.js';
+import { estimateListedCost } from '../pricing.js';
 
 /**
  * Backend adapter for Groq API.
@@ -123,22 +123,11 @@ export class GroqBackendAdapter
   }
 
   /**
-   * Estimate cost for Groq (very low cost, optimized for speed).
+   * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    // Groq pricing: ~$0.05 per 1M input tokens, ~$0.10 per 1M output tokens
-    // (Extremely competitive pricing)
-    //
-    // Note: super.estimateCost() (OpenAIBackendAdapter) already returns a
-    // dollar amount, not a token count -- re-multiplying it here would be
-    // off by orders of magnitude. Use estimateTokens() directly instead.
-    const estimatedInputTokens = estimateTokens(request);
-    const estimatedOutputTokens = Math.min(request.parameters?.maxTokens || 1000, 4000);
-
-    const inputCost = (estimatedInputTokens / 1_000_000) * 0.05;
-    const outputCost = (estimatedOutputTokens / 1_000_000) * 0.1;
-
-    return Promise.resolve(inputCost + outputCost);
+    const model = request.parameters?.model || this.config.defaultModel;
+    return estimateListedCost('groq', model, request);
   }
 }
 
