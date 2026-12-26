@@ -614,13 +614,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           : msg.content.map((block) => {
               if (block.type === 'text') {
                 return { text: block.text };
-              } else if (block.type === 'image') {
-                // Convert base64 data or URL to bytes
-                const bytes = block.source.type === 'base64' ? block.source.data : ''; // Simplified: should decode base64
+              } else if (block.type === 'image' && block.source.type === 'base64') {
                 return {
                   image: {
                     format: 'png' as const, // Simplified: should detect format
-                    source: { bytes },
+                    source: { bytes: block.source.data },
                   },
                 };
               }
@@ -787,7 +785,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -830,7 +828,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
     let sequence = 0;
     const link = linkRequest(signal);
     try {

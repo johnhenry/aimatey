@@ -194,14 +194,16 @@ export function isMediaContent(block: { readonly type: string }): block is Media
   return ['image', 'audio', 'document', 'video'].includes(block.type);
 }
 
+/** Looks for one character, as a repetition over a string of some MB overflows the stack. */
+const isFile = (text: string): boolean =>
+  /^data:[^,\s]{0,200},/i.test(text) || (text.length >= 200 && !/[^\w+/=\n\r-]/.test(text));
+
 /**
  * JSON for a prompt, without files: a long string in base64 only costs tokens there.
  */
 export function stringifyWithoutFiles(value: unknown): string {
   return JSON.stringify(value, (_, part: unknown) =>
-    typeof part === 'string' && /^(?:data:[^,]*,|[\w+/=\n\r-]{200,}$)/.test(part)
-      ? `[${part.length} characters]`
-      : part
+    typeof part === 'string' && isFile(part) ? `[${part.length} characters]` : part
   );
 }
 
