@@ -194,7 +194,7 @@ describe('accumulateChunk', () => {
     expect(accumulatorToMessage(acc).content).toBe('Hello');
   });
 
-  it('should degrade malformed accumulated tool args to empty object', () => {
+  it('should leave out a tool call whose accumulated args are malformed', () => {
     let acc = createStreamAccumulator();
     acc = accumulateChunk(acc, {
       type: 'tool_use',
@@ -205,9 +205,7 @@ describe('accumulateChunk', () => {
       index: 0,
     });
 
-    expect(accumulatorToMessage(acc).content).toEqual([
-      { type: 'tool_use', id: 'call_1', name: 'get_weather', input: {} },
-    ]);
+    expect(accumulatorToMessage(acc).content).toBe('');
   });
 
   it('should merge multiple metadata chunks', () => {

@@ -132,53 +132,50 @@ export function accumulateChunk(
  *
  * Returns plain string content when no tool calls were streamed (backward
  * compatible); otherwise structured content blocks: optional leading text
- * followed by one tool_use block per call in index order. Tool argument
- * fragments are parsed as JSON, degrading to `{}` when malformed.
+ * followed by one tool_use block per call in index order. A call whose
+ * arguments are not a JSON object is left out: it was cut short, and a tool must
+ * not run with input that the model did not send.
  *
  * @param accumulator Stream accumulator
  * @returns IR message
  */
 export function accumulatorToMessage(accumulator: StreamAccumulator): IRMessage {
-  const toolCalls = accumulator.toolCalls ? [...accumulator.toolCalls.values()] : [];
-
-  if (toolCalls.length === 0) {
-    return {
-      role: accumulator.role,
-      content: accumulator.content,
-    };
-  }
-
+  const { role, content: text } = accumulator;
+  const calls = [...(accumulator.toolCalls?.values() ?? [])]
+    .sort((a, b) => a.index - b.index)
+    .flatMap(({ id, name, args }) => {
+      const input = parseToolArguments(args);
+      return input ? [{ type: 'tool_use' as const, id, name, input }] : [];
+    });
   return {
-    role: accumulator.role,
-    content: [
-      ...(accumulator.content ? [{ type: 'text' as const, text: accumulator.content }] : []),
-      ...toolCalls
-        .sort((a, b) => a.index - b.index)
-        .map((call) => ({
-          type: 'tool_use' as const,
-          id: call.id,
-          name: call.name,
-          input: parseToolCallArgs(call.args),
-        })),
-    ],
+    role,
+    content:
+      calls.length > 0 ? [...(text ? [{ type: 'text' as const, text }] : []), ...calls] : text,
   };
 }
 
 /**
- * Parse accumulated tool-call arguments defensively.
+ * The input of a tool call from its arguments: JSON text, or an object, which some
+ * servers send instead. No arguments (nothing, blank text or `null`) are `{}`, for a
+ * tool that takes none. `undefined` means that they are not a JSON object, so the
+ * call must not run: they were cut short, or the model wrote them wrongly.
  */
-function parseToolCallArgs(args: string): Record<string, unknown> {
-  if (!args) {
+export function parseToolArguments(
+  args: string | object | null | undefined
+): Record<string, unknown> | undefined {
+  if (typeof args === 'string' && !args.trim()) {
     return {};
   }
   try {
-    const parsed: unknown = JSON.parse(args);
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
+    const parsed: unknown = typeof args === 'string' ? JSON.parse(args) : (args ?? null);
+    if (parsed === null) {
+      return {};
     }
-    return {};
+    return typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 

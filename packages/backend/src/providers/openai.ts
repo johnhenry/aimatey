@@ -48,8 +48,8 @@ import {
   applyModelFilter,
   buildStreamDoneMessage,
   executeOpenAICompatibleEmbed,
-  safeParseJSON,
-  type StreamedToolCall,
+  buildOpenAICompatResponseMessage,
+  ToolCallAssembler,
   streamErrorDetails,
   readOpenAICompatSSE,
   streamFailureChunk,
@@ -461,8 +461,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         | { promptTokens: number; completionTokens: number; totalTokens: number }
         | undefined;
 
-      // Tool calls accumulated by OpenAI tool_calls[].index
-      const toolCallsByIndex = new Map<number, StreamedToolCall>();
+      const toolAssembler = new ToolCallAssembler();
       let doneYielded = false;
 
       const buildDoneChunk = (
@@ -476,7 +475,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
           finishReason,
           usage,
           ...(interrupted && { interrupted }),
-          message: buildStreamDoneMessage(contentBuffer, [...toolCallsByIndex.values()]),
+          message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         };
       };
 
@@ -561,42 +560,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             yield contentChunk;
           }
 
-          // Tool call deltas: accumulate by index and re-emit as IR chunks
-          if (choice.delta?.tool_calls) {
-            for (const toolCallDelta of choice.delta.tool_calls) {
-              let toolCall = toolCallsByIndex.get(toolCallDelta.index);
-
-              if (!toolCall) {
-                toolCall = {
-                  id: toolCallDelta.id ?? `call_${toolCallDelta.index}`,
-                  name: toolCallDelta.function?.name ?? '',
-                  args: '',
-                  index: toolCallDelta.index,
-                };
-                toolCallsByIndex.set(toolCallDelta.index, toolCall);
-              } else {
-                // id/name only arrive on the first delta; backfill if late
-                if (toolCallDelta.id) {
-                  toolCall.id = toolCallDelta.id;
-                }
-                if (toolCallDelta.function?.name) {
-                  toolCall.name = toolCallDelta.function.name;
-                }
-              }
-
-              const inputDelta = toolCallDelta.function?.arguments ?? '';
-              toolCall.args += inputDelta;
-
-              yield {
-                type: 'tool_use',
-                sequence: sequence++,
-                id: toolCall.id,
-                name: toolCall.name,
-                inputDelta,
-                index: toolCall.index,
-              };
-            }
-          }
+          // Tool call deltas: accumulate and re-emit as IR chunks
+          yield* toolAssembler.ingest(choice.delta?.tool_calls, () => sequence++);
 
           // Finish reason: record it; the done chunk is yielded at [DONE]
           // (or stream end) so trailing usage data can be included
@@ -891,24 +856,11 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       const text = this.convertMessageContentFromOpenAI(choice.message.content);
       const toolCalls = choice.message.tool_calls ?? [];
 
-      const message: IRMessage =
-        toolCalls.length > 0
-          ? {
-              role: 'assistant',
-              content: [
-                ...(text ? [{ type: 'text' as const, text }] : []),
-                ...toolCalls.map((call) => ({
-                  type: 'tool_use' as const,
-                  id: call.id,
-                  name: call.function.name,
-                  input: safeParseJSON(call.function.arguments),
-                })),
-              ],
-            }
-          : {
-              role: 'assistant',
-              content: text,
-            };
+      const message = buildOpenAICompatResponseMessage('assistant', text, toolCalls, {
+        finishReason: choice.finish_reason,
+        backendName: this.metadata.name,
+        response,
+      });
 
       // Map finish reason
       const finishReason = this.mapFinishReason(choice.finish_reason || 'stop');
@@ -946,6 +898,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       return irResponse;
     } catch (error) {
+      if (error instanceof AdapterError) {
+        throw error;
+      }
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
         message: `Failed to convert OpenAI response to IR: ${error instanceof Error ? error.message : String(error)}`,

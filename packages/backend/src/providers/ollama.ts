@@ -28,7 +28,11 @@ import type {
   AIModel,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, createWarning } from '@johnhenry/aimatey-utils';
+import {
+  normalizeSystemMessages,
+  createWarning,
+  parseToolArguments,
+} from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
 import {
@@ -36,6 +40,11 @@ import {
   applyModelFilter,
   type StreamedToolCall,
   buildStreamDoneMessage,
+  buildOpenAICompatResponseMessage,
+  invalidToolArgumentsFailure,
+  isCutShort,
+  streamFailureChunk,
+  toolArgumentsText,
   streamErrorDetails,
 } from '../shared.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -440,7 +449,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                 const toolCall: StreamedToolCall = {
                   id: call.id ?? generateToolCallId(index),
                   name: call.function.name,
-                  args: JSON.stringify(call.function.arguments ?? {}),
+                  args: toolArgumentsText(call.function.arguments ?? {}),
                   index,
                 };
                 toolCalls.push(toolCall);
@@ -455,6 +464,18 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
               }
 
               if (chunk.done) {
+                const invalid = toolCalls.find(({ args }) => !parseToolArguments(args));
+                if (invalid && !isCutShort(chunk.done_reason)) {
+                  yield streamFailureChunk(
+                    invalidToolArgumentsFailure(
+                      this.metadata.name,
+                      redactorOf(response).text(invalid.name),
+                      contentBuffer.length
+                    ),
+                    sequence++
+                  );
+                  return;
+                }
                 const message: IRMessage = buildStreamDoneMessage(contentBuffer, toolCalls);
                 yield {
                   type: 'done',
@@ -744,21 +765,12 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   ): IRChatResponse {
     const content = response.message.content;
     const toolCalls = response.message.tool_calls ?? [];
-    const message: IRMessage =
-      toolCalls.length > 0
-        ? {
-            role: 'assistant',
-            content: [
-              ...(content ? [{ type: 'text' as const, text: content }] : []),
-              ...toolCalls.map((call, index) => ({
-                type: 'tool_use' as const,
-                id: call.id ?? generateToolCallId(index),
-                name: call.function.name,
-                input: call.function.arguments ?? {},
-              })),
-            ],
-          }
-        : { role: 'assistant', content };
+    const message = buildOpenAICompatResponseMessage(
+      'assistant',
+      content,
+      toolCalls.map((call, index) => ({ ...call, id: call.id ?? generateToolCallId(index) })),
+      { finishReason: response.done_reason, backendName: this.metadata.name, response }
+    );
     const finishReason: FinishReason = toolCalls.length > 0 ? 'tool_calls' : 'stop';
 
     return {

@@ -300,7 +300,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
     const message: IRMessage = buildOpenAICompatResponseMessage(
       role,
       text,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const finishReasonMap: Record<string, FinishReason> = {

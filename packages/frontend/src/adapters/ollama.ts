@@ -24,7 +24,7 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { createWarning } from '@johnhenry/aimatey-utils';
+import { createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Ollama API Types
@@ -490,14 +490,10 @@ export class OllamaFrontendAdapter implements FrontendAdapter<
             const toolUses: Array<Pick<ToolUseContent, 'id' | 'name' | 'input'>> = [];
             if (calls.size > 0) {
               for (const c of calls.values()) {
-                let input: Record<string, unknown> = {};
-                try {
-                  const parsed: unknown = c.args ? JSON.parse(c.args) : {};
-                  if (isObject(parsed)) {
-                    input = parsed;
-                  }
-                } catch {
-                  // Unparseable arguments: send the call with empty arguments rather than drop it.
+                const input = parseToolArguments(c.args);
+                if (!input) {
+                  // Cut short: a tool must not run with input that the model did not send.
+                  continue;
                 }
                 toolUses.push({ id: c.id, name: c.name, input });
               }

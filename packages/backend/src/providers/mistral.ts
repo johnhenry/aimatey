@@ -488,7 +488,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     const message: IRMessage = buildOpenAICompatResponseMessage(
       'assistant',
       content,
-      choice.message.tool_calls
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
     );
 
     const extraWarnings = [

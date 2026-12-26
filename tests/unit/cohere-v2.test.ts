@@ -336,21 +336,26 @@ describe('Cohere v2 tool calling', () => {
     expect(res.usage?.totalTokens).toBe(13);
   });
 
-  it('blocking: text alongside tool calls keeps a leading text block; bad arguments become {}', async () => {
-    mockJSON({
+  it('blocking: text alongside tool calls keeps a leading text block; bad arguments are an error', async () => {
+    const answer = (args: string) => ({
       id: 'r',
       finish_reason: 'TOOL_CALL',
       message: {
         role: 'assistant',
         content: [{ type: 'text', text: 'Checking' }],
-        tool_calls: [{ id: 'c', function: { name: 'get_weather', arguments: '{oops' } }],
+        tool_calls: [{ id: 'c', function: { name: 'get_weather', arguments: args } }],
       },
     });
+    mockJSON(answer('{"location":"SF"}'));
     const res = await make().execute(makeRequest({ tools: [WEATHER_TOOL] }));
     expect(res.message.content).toEqual([
       { type: 'text', text: 'Checking' },
-      { type: 'tool_use', id: 'c', name: 'get_weather', input: {} },
+      { type: 'tool_use', id: 'c', name: 'get_weather', input: { location: 'SF' } },
     ]);
+    mockJSON(answer('{oops'));
+    await expect(make().execute(makeRequest({ tools: [WEATHER_TOOL] }))).rejects.toThrow(
+      'are not a JSON object'
+    );
   });
 
   it('round trip: tool_use history and tool_result blocks become tool_calls and role:tool messages', () => {
