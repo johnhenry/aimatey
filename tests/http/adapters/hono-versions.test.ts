@@ -106,6 +106,24 @@ describe.each([
   );
 
   it.each([
+    ['a stream', post(json(true))],
+    ['JSON', post(json(false))],
+    ['an error', post('{"model"')],
+  ])('answers %s without the content length of an earlier response', async (_what, init) => {
+    const other = new Hono();
+    other.use('*', async (c, next) => {
+      c.header('content-length', '1');
+      await next();
+    });
+    other.post('/', async (c, next) => {
+      c.res = new Response('x', { headers: { 'content-length': '1' } });
+      return HonoMiddleware(bridge)(c, next);
+    });
+    const { headers } = await other.request(url, init);
+    expect(headers.get('content-length')).toBeNull();
+  });
+
+  it.each([
     ['is not JSON', '{"model"', undefined],
     ['has another content type', 'Hi', 'text/plain'],
   ])('answers 400 when the body %s', async (_when, body, type) => {
