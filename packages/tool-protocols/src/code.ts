@@ -112,6 +112,14 @@ export interface CodeProtocolOptions {
    */
   retryHint?: boolean | string;
   /**
+   * When a snippet called tools without an error but showed nothing, say so: the
+   * feedback names the tools that worked and asks for `console.log` or `return`.
+   * By default it says only that there was no output, which a small model took
+   * for a failed call (#252). Experimental: not measured yet.
+   * @default false
+   */
+  silentHint?: boolean;
+  /**
    * Load tools on demand: when `runTools` gets MORE tools than this number,
    * the system prompt no longer lists them. It declares `tools.search(query)`
    * and `tools.describe(name)` instead ({@link buildOnDemandCodePrompt}), and
@@ -144,6 +152,15 @@ const DEFAULT_MAX_LOG_CHARS = 4000;
 /** The line `retryHint: true` adds after a failed tool call. */
 export const DEFAULT_RETRY_HINT =
   'A tool call in your code failed. If the error shows how to fix the call (for example a wrongly formatted argument), reply with ONE new code block that makes the corrected call. Do not ask the user for something the error message already tells you.';
+
+/** The feedback of `silentHint` for a snippet whose tool calls worked. */
+function silentFeedback(names: readonly string[]): string {
+  const listed = [...new Set(names)].map((name) => `tools.${name}`).join(', ');
+  return (
+    `The code ran without an error, and these calls worked: ${listed}. But it did not show their results, so you cannot see them. ` +
+    'Do not change the arguments. Reply with ONE code block that makes the calls you need again and shows the result with console.log(...) or return.'
+  );
+}
 
 /** First js/javascript/ts fenced block (or an untagged one); tolerates a missing closing fence. */
 export function extractCodeBlock(text: string): string | undefined {
@@ -329,7 +346,15 @@ export function codeProtocol(options: CodeProtocolOptions): ToolProtocol {
         parts.push(`Returned: ${show(run.result)}`);
       }
       if (parts.length === 0) {
-        parts.push('The code ran and produced no output and no return value.');
+        // Not when a call failed and the snippet caught the error, or did not wait for a call.
+        parts.push(
+          options.silentHint &&
+            calls.length > 0 &&
+            results.length === calls.length &&
+            !results.some((r) => r.isError)
+            ? silentFeedback(calls.map((call) => call.name))
+            : 'The code ran and produced no output and no return value.'
+        );
       }
 
       let feedback = truncate(parts.join('\n\n'), maxLogChars);

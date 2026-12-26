@@ -223,7 +223,7 @@ With 3 repeats per cell, one 3B model and an unseeded temperature, a difference 
 - **It does not finish the task.** In two traced runs the corrected snippet was `await tools.get_balance({ accountId: 'ACC-1042' });` with no `console.log` and no `return`. The model was told "The code ran and produced no output and no return value", took that for another failure, and tried made-up ids such as `ACC-1234`. Six of the 10 runs used up all 8 iterations; the other four gave up and asked the user.
 - **It costs more**: about 5 times the tokens and 3 times the model calls, for no extra success.
 
-So `retryHint` stays off by default. What blocks this task now is the message for a snippet that ran but showed nothing; changing that message has not been tried. Raw runs are in `examples/tools/bench/results/qwen2.5-3b-t5-retry-hint.json`.
+So `retryHint` stays off by default. What blocks this task now is the message for a snippet that ran but showed nothing; `codeProtocol({ silentHint: true })` changes that message, and has not been measured yet. Raw runs are in `examples/tools/bench/results/qwen2.5-3b-t5-retry-hint.json`.
 
 ## 200 tools: full prompt or on-demand (issue #246)
 

@@ -364,6 +364,48 @@ describe('code protocol (fake executor)', () => {
     });
   });
 
+  describe('silentHint (#252)', () => {
+    const NOTHING = 'The code ran and produced no output and no return value.';
+    const slow = {
+      ...tools.add,
+      execute: () => new Promise<number>((resolve) => setTimeout(() => resolve(1), 20)),
+    };
+    const feedback = async (code: string, silentHint?: boolean) => {
+      const b = backend([fence(code), 'ok']);
+      await bridgeOf(b).runTools({
+        prompt: 'p',
+        tools: { ...tools, slow },
+        protocol: codeProtocol({ executor: fakeExecutor(), silentHint }),
+      });
+      return String(b.requests[1].messages.at(-1)?.content);
+    };
+    const silent = 'await tools.add({ a: 1, b: 2 }); await tools.add({ a: 3, b: 4 });';
+
+    it('is off by default', async () => {
+      expect(await feedback(silent)).toBe(NOTHING);
+    });
+
+    it('names the calls that worked, each once, and asks to show the result', async () => {
+      const text = await feedback(silent, true);
+      expect(text).toContain('these calls worked: tools.add. ');
+      expect(text).toContain('console.log(...) or return');
+    });
+
+    it.each([
+      ['no tool was called', 'const x = 1;'],
+      ['the snippet hides that a call failed', 'try { await tools.boom({}) } catch {}'],
+      ['a call is still running', 'tools.slow({ a: 1, b: 2 });'],
+    ])('says only that there was no output when %s', async (_what, code) => {
+      expect(await feedback(code, true)).toBe(NOTHING);
+    });
+
+    it('says nothing when the snippet showed something', async () => {
+      expect(await feedback('console.log(await tools.add({ a: 1, b: 2 }))', true)).toBe(
+        'Output:\n3'
+      );
+    });
+  });
+
   it('error feedback counts against maxIterations', async () => {
     await expect(
       bridgeOf(backend([fence('throw new Error("x")')])).runTools({
