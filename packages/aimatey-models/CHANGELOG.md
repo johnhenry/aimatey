@@ -1,5 +1,40 @@
 # @johnhenry/aimatey-models
 
+## 0.5.0
+
+### Minor Changes
+
+- a47740e: Gemini 3.6, 3.7 and 3.8 Flash cost 1.50 / 7.50 per 1M input / output tokens, cached input 0.15, from 2027-01-01 (0.75 / 3.75 / 0.075 before). The registry and the catalog return the price of the current day (UTC), so this needs no further release.
+  - New field `priceChange` of a catalog model: the announced price and its first day. `getModel()` and the other functions already return the right `pricing`. If you read `catalog.json` yourself, compare the date.
+
+### Patch Changes
+
+- 5beef75: The note of AI21 in the catalog says which page has the output limit.
+- f75eaba: `estimateCost()` of the backend adapters takes prices from the model registry and the model catalog (`@johnhenry/aimatey-models`, a new dependency without dependencies of its own). The adapters had price tables of their own, most of them for old models and some wrong, such as `gpt-5.6-terra` on Azure.
+  - More models have an estimate, and `overrideModelPricing()` works for all of these adapters.
+  - The result is `null` when no price is known. Groq, Mistral, NVIDIA, Hugging Face and Cloudflare returned a rough number, or 0, for any model or some models before.
+  - Mistral's estimate now has the output too.
+  - With the `cost-optimized` strategy, the router puts a backend without an estimate after those with one (see the changes of the router). `overrideModelPricing()` sets a price, except for NVIDIA and Hugging Face.
+  - A request without a model is estimated with the default model that the adapter sends. Before, it had no estimate with most of these adapters.
+  - The import of a single adapter, such as `@johnhenry/aimatey-backend/mistral`, grows by up to 15 KB gzipped, because it now has the registry and the catalog; the whole package grows by about 11 KB.
+  - The catalog has `json: false` for Llama 3.1 on Bedrock and for `meta-llama/llama-3.1-70b-instruct` on OpenRouter, which do not have structured outputs.
+
+- 990ada6: Limits that the providers document: xAI takes up to 1,000 tools in a request (the catalog said 128), and the maximum output of `gpt-oss-120b` on Cerebras, `jamba-mini`, `mercury-3` and Groq's `llama-3.1-8b-instant`, and the context window of `qwen3.7-flash`, are now in the catalog.
+- 62710fd: Model prices, read from the pricing pages of OpenAI, Anthropic, Google, Mistral, DeepSeek, xAI and Moonshot on 2026-12-25:
+  - New in the registry: the current Claude, GPT-6, Gemini 4, Grok, Mistral, DeepSeek and Kimi models. Some of them took the price of an older model with a similar id, such as `claude-opus-5-6` (5 / 25 instead of 4 / 20) and `grok-4.7` (3 / 15 instead of 2 / 6).
+  - `gpt-5.6-sol` is 5 / 30 on OpenAI's page (4 / 20 before).
+  - `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are billed at the price of `deepseek-flash`, 0.30 / 1.20.
+  - Cache rates for `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview` and `gemini-2.5-flash-lite`.
+  - `mistral-large-latest` is Mistral Large 4.
+  - A model of another size or purpose without an entry, such as a `-pro`, `-tts` or `-image` model, has no price. Before, it took the price of the model without that suffix.
+  - The catalog has prices for the Kimi models and `gpt-5.3-codex`.
+
+- 7ae0f80: `estimateCost()` of the OpenAI, Anthropic and DeepSeek adapters has the output too, as the other adapters do (#413). Before, it counted only the input, so the `cost-optimized` router took Claude Opus 5.6 for cheaper than Gemini 3.8 Flash.
+  - The result is higher than before. A limit or a report that is built on it changes.
+  - The result is `null` for a model without a known price. Before, it was a rate of 1.25 (OpenAI, DeepSeek) or 1.00 (Anthropic) per 1M tokens for any name. This is also the case for a server of your own behind the OpenAI adapter; `overrideModelPricing()` sets its price.
+  - An adapter of your own that extends `OpenAIBackendAdapter` for another provider: give it an `estimateCost()`, or set the prices of its models with `overrideModelPricing()`.
+  - Catalog: new field `pricingUnlistedOn` for models whose price the provider no longer lists: `grok-build-0.1` and `mistral-medium-3-5`. Their prices are the last known.
+
 ## 0.4.0
 
 ### Minor Changes
