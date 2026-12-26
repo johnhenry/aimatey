@@ -1,5 +1,29 @@
 # @johnhenry/aimatey-models
 
+## 0.4.0
+
+### Minor Changes
+
+- 2e79fb2: **Changed recommendation:** `recommendedModel('anthropic', 'default')` now returns `claude-sonnet-5-6` (was `claude-sonnet-5-5`) and `recommendedModel('anthropic', 'best')` returns `claude-opus-5-6` (was `claude-opus-5-5`), at the same list prices. `fast` stays `claude-haiku-5-5`. Claude Sonnet 5.5, Claude Opus 5.5 and Claude Fable 5.1 are now `legacy`, as on Anthropic's model pages on 2026-12-23, with Sonnet 5.6, Opus 5.6 and Fable 5.2 as `successor`; `successorOf()` follows the longer chain and `mergeLiveModels()` sorts them after the current models. They are still served and `isDeprecated()` is still false for them. To keep the previous models, use their ids directly, for example `getModel('anthropic', 'claude-sonnet-5-5')`.
+
+  Check two things before you take the new recommendation: Anthropic has a data retention requirement for Claude Opus 5.6 (organizations that cannot meet it should stay on `claude-opus-5-5`), and adaptive thinking is always on for Claude Sonnet 5.6, while on Sonnet 5.5 up-front thinking can be turned off.
+
+### Patch Changes
+
+- 4e0a58c: Anthropic: add Claude Fable 5.2 (8 / 40 / cache 0.20 USD per 1M tokens), Claude Opus 5.6 (4 / 20 / 0.20) and Claude Sonnet 5.6 (2 / 10 / 0.10), each with a 1M context window and 128K output, read from Anthropic's pricing and models pages on 2026-12-23. The recommended Anthropic models and the status of the 5.5 / 5.1 models are not changed.
+- 03d3f62: The catalog notes for Perplexity, Anyscale, Replicate and Cloudflare Workers AI are now checked against each provider (`verifiedOn` and `sources` are set). Perplexity ended support for Sonar Chat Completions on 2026-09-27 but still serves synchronous and streaming requests; Anyscale's shared API was removed on 2024-08-01. No models or limits change (#203).
+- e9a899a: The generated catalog lists `pricingAsOf` in a consistent place for eleven models. No value changes. In the repository, `npm run generate` now replays the inputs of the last live refresh, so an offline run no longer drops live-derived data (#235).
+- 132f9e0: GitHub Models: the catalog note now says that GitHub retired the service on 2026-07-30 (with the documentation page as source and `verifiedOn` 2026-12-23) instead of saying its models come from the live list. No models or limits are added, because there is no longer a service to curate.
+- 214a990: Prices and model status read again on 2026-12-24 (#265).
+  - Groq: `openai/gpt-oss-120b` is now 0.33 / 0.71 USD per 1M tokens (was 0.15 / 0.60) and `openai/gpt-oss-20b` 0.17 / 0.36 (was 0.075 / 0.30).
+  - AWS Bedrock: prices now come from AWS's own price list (global inference profiles, standard tier), and Claude Fable 5.2, Opus 5.6 and Sonnet 5.6 are added.
+  - OpenRouter: Claude Fable 5.2, Opus 5.6 and Sonnet 5.6 are added, and the 5.5 models have their cached-input price.
+  - Mistral: Mistral Large 4 has its price (0.70 / 2.10 / cache 0.07), and its id is corrected from `mistral-large-4` to `mistral-large-4-0`, the id on Mistral's model page.
+  - Anthropic: Claude Opus 4.5 is deprecated (retires 2027-01-22) and Claude Sonnet 4.5 is retired (2026-11-30).
+  - AI21, Cerebras, DashScope, DeepInfra, Inception, SambaNova and xAI: prices unchanged, dates updated. `grok-build-0.1` is no longer on xAI's page, so its price keeps its old date.
+
+  No recommended model changes.
+
 ## 0.3.2
 
 ### Patch Changes

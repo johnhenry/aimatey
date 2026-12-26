@@ -1,5 +1,21 @@
 # @johnhenry/aimatey-utils
 
+## 0.7.2
+
+### Patch Changes
+
+- 03d3f62: `clef-flash` costs 0.038 USD per 1M input tokens (was 0.09) and has a 24,576-token context window (was 65,536), as on Cloudflare's pricing and model pages on 2026-12-24 (#194).
+- 1f92b79: Two changes to what a model lookup returns (#194):
+  - `gpt-4o` is priced as OpenAI bills it today, 2.50 / 10.00 per 1M tokens with cached input at 1.25, instead of the 5.00 / 15.00 launch price. Reported costs for `gpt-4o` go down.
+  - The prefix fallback no longer matches an unknown `-mini`, `-nano` or `-lite` model to its larger sibling. `getModelEntry`, `getModelPricingInfo` and the lookups built on them return `null` for such a model instead of the sibling's data. The cost-tracking middleware then uses its provider-level fallback rate. Dated snapshots still match, and `registerModels` adds a missing model.
+
+- 670a752: The model registry has entries for `o3-mini` (1.10 / 4.40 per 1M, cached input 0.55) and `claude-opus-4-6` (5.00 / 25.00, cached input 0.50; alias `claude-opus-4.6`). Neither had an entry or a shorter id to fall back to, so `getModelPricingInfo`, `getModelPricing` and cost tracking returned nothing for them. Prices are those of the `aimatey-models` catalog (#194).
+- 06a993d: The model registry has entries for `gpt-4.1-nano`, `gpt-5.4-mini` and `gpt-5.4-nano`. Without one, each fell through the prefix match to its larger sibling: `gpt-4.1-nano` was priced as `gpt-4.1` (2.00 / 8.00 per 1M instead of 0.10 / 0.40) and `gpt-5.4-mini` as `gpt-5.4` (2.50 / 15.00 instead of 0.75 / 4.50), so cost tracking and `getModelPricing` over-reported them. Prices and limits are those of the `aimatey-models` catalog (#194).
+- Updated dependencies [459f31b]
+- Updated dependencies [83bbe43]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.7.1
 
 ### Patch Changes

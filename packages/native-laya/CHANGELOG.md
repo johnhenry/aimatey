@@ -1,5 +1,20 @@
 # @johnhenry/aimatey-native-laya
 
+## 0.4.0
+
+### Minor Changes
+
+- 6bc4b39: `LayaBackendAdapter` and `LayaJsBackendAdapter` take two new options. `stateFormat: 'prose'` rewrites an object state as sentences before Laya sees it, and `onOverBudget: 'reject'` throws a `ValidationError` (`CONTEXT_LENGTH_EXCEEDED`) instead of running a request that is over the token budget. The defaults (`'json'`, `'warn'`) keep the current behaviour. Prose is read better than nested JSON but makes Laya follow planted instructions much more often, so do not use it with untrusted text; the readme has the numbers. New export: `stateToProse` (#284).
+
+### Patch Changes
+
+- 670a752: The optional peer range for `@receptron/laya` is now `^0.1.2 || ^0.2.0`. With the old `^0.1.2`, installing this package beside `@receptron/laya@0.2.0` (the current release) stopped with an npm peer conflict. `LayaBackendAdapter` was run against 0.1.2 and 0.2.0 with the published weights and returns the same answers on both; no adapter code changed. 0.2.0 adds `answer_confidence` to each wire answer, which stays in `response.raw.answers` (#284).
+- 493fded: `LayaBackendAdapter` (the `@receptron/laya` ONNX backend) reports two things the library does silently, as the laya-js backend already does: a nested-JSON state gets a `request-advisory` warning (Laya reads it poorly and answers collapse to mid-scale), and a question whose state, instructions and options clearly exceed the token budget they share (512, or 1024 for the `multilingual` checkpoint) gets a `token-limit-exceeded` warning that names the question. The length check is an estimate from character count, since the session does not expose its tokenizer. Nothing in the request is rewritten (#284).
+- Updated dependencies [459f31b]
+- Updated dependencies [83bbe43]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.3.0
 
 ### Minor Changes

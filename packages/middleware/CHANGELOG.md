@@ -1,5 +1,27 @@
 # @johnhenry/aimatey-middleware
 
+## 0.5.0
+
+### Minor Changes
+
+- 459f31b: `createConversationHistoryMiddleware` takes `getSessionKey`, which keeps a separate history per conversation; the manager's methods take the same key. Without it, behaviour is unchanged: one history per instance (#274).
+
+### Patch Changes
+
+- 459f31b: The error retry middleware rethrows keeps its class, message, stack and cause (#192).
+- 459f31b: Retry middleware now retries a streaming request that fails before delivering content (the stream throws, or sends an `error` chunk); calling `next()` again no longer throws in that case. Once content has been delivered it does not attempt a retry. A stream that fails this early now rejects `next()` for every middleware, including when the failure is an `error` chunk.
+- Updated dependencies [459f31b]
+- Updated dependencies [03d3f62]
+- Updated dependencies [83bbe43]
+- Updated dependencies [1f92b79]
+- Updated dependencies [670a752]
+- Updated dependencies [06a993d]
+- Updated dependencies [459f31b]
+  - @johnhenry/aimatey-core@0.9.1
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-utils@0.7.2
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.4.0
 
 ### Minor Changes

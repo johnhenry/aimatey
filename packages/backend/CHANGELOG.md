@@ -1,5 +1,47 @@
 # @johnhenry/aimatey-backend
 
+## 0.10.4
+
+### Patch Changes
+
+- cd7e413: `DEFAULT_ANTHROPIC_MODELS`, the list `listModels()` falls back to when Anthropic's models API cannot be reached, now has Claude Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5 and the 5.5 / 5.1 models, with the limits on Anthropic's models page (Opus 5 and Opus 4.8 are 1M context and 128K output, not 200K and 64K). The id `claude-opus-4.5-20251124` was not an Anthropic model id and is now `claude-opus-4-5-20251101`; Claude Sonnet 4.5 is removed because it was retired on 2026-11-30. The adapter's default model does not change (#340).
+- 459f31b: `AnthropicBackendAdapter.listModels()` reads `GET /v1/models` (all pages, cached) and returns `source: 'remote'`. It falls back to the built-in list if the API cannot be read, except with `forceRefresh`, which throws. Adds `invalidateModelCache()` (#205).
+- ddfa7f8: The Anthropic adapter no longer sends `temperature`, `top_p` or `top_k` to Claude Opus 5.x, Fable 5.x and Haiku 5.5, which answer HTTP 400 when they are set. It leaves them out and adds a warning to the response, as it already did for Opus 4.7, Opus 4.8 and Sonnet 5 (#344). `executeStream` now has that warning too, in the metadata of its `start` chunk; before, a stream dropped the parameters without saying so. Claude Mythos Preview, which has the same limit, is covered as well.
+- 8b628ab: The AWS Bedrock adapter no longer sends `temperature` or `topP` to Claude 4.7 and later, which reject them. It leaves them out and adds the same warning as the Anthropic adapter, to the response of `execute` and to the `start` chunk of `executeStream` (#349).
+
+  Claude 4.5 and 4.6 answer HTTP 400 when a request has both `temperature` and `top_p`. The Anthropic and Bedrock adapters now send `temperature` and leave out `top_p` in that case, with a warning. A request with only one of them is sent as before.
+
+- 76217e8: `GitHubModelsBackendAdapter` and the `@johnhenry/aimatey-backend/github-models` subpath are deprecated: GitHub retired GitHub Models on 2026-07-30, so requests to the default URL fail. The first request prints one `console.warn` per process. Nothing else changes; the adapter will be removed in the next major version (#203).
+- c33d28a: **Behaviour change:** `executeStream` on the OpenAI adapter and the adapters that extend it (Groq, DeepSeek, NVIDIA, LM Studio, Moonshot, SambaNova, Inception, OmniRoute) now ends with a retryable `STREAM_INTERRUPTED` error when the body sends `data: [DONE]` but no `finish_reason`. Before, that counted as a complete answer with `finishReason: 'stop'`, so an answer cut by a gateway looked complete. The other OpenAI-style adapters already did this. If your server never sends a `finish_reason`, treat an `error` chunk with code `STREAM_INTERRUPTED` as the end of the stream and use the content received so far. The message of that error no longer says that `[DONE]` was missing. A last chunk that has a `finish_reason` but no `delta` is now read instead of skipped.
+- 8a6354e: `FireworksAIBackendAdapter.executeStream` now reports token usage. Fireworks sends it in a last chunk after `finish_reason`; the adapter had already emitted its `done` chunk by then and dropped it. The `done` chunk is now emitted when the stream ends.
+- 92eecd4: Errors, stream error chunks and warnings about a failed request no longer repeat its credentials:
+  - An API key or custom header with a line break in it made the runtime's error quote the whole value. The error now names the header and says what to check.
+  - Errors of the runtime no longer quote the request URL, only its scheme and host. If `baseURL` is not a valid HTTP URL, or has an `@` after its host (which can be a part of a password that is not percent-encoded), the error keeps its type and code, and its message names the option instead of quoting it.
+  - If the provider repeats a credential of the request in an HTTP error, a stream error, a `decide()` error or data that cannot be read, it is replaced by `[REDACTED]`. That covers `Authorization`, cookies, headers whose names say that they hold a key, token or secret, and the user name, password and query parameters of the URL, as they are or in the usual escapes of URLs and JSON. It does not cover values shorter than six characters, the path of the URL, or a credential that the provider sends back in another encoding.
+  - The class, code and retryability of the adapter's error do not change, with one exception: on Bun, an answer with status 200 and an empty body now gives the same error as on Node and Deno.
+  - `LiteRtLmBackendAdapter` names a model file that it cannot fetch without the user name, password and query of its URL.
+
+- 44ecf2e: The Anthropic and AWS Bedrock adapters send only `temperature` to Claude Opus 4.1 when a request has both `temperature` and `top_p`, and add a warning, as they do for Claude 4.5 and 4.6. Anthropic's release notes say that Opus 4.1 accepts one of the two, not both.
+- ba569cb: **Behaviour change:** `executeStream` on the Cerebras, DashScope, DeepInfra, Fireworks, Mistral and AI21 adapters no longer hides a failed stream (#197). An in-stream error event (`data: {"error": ...}`) now ends the stream with an `error` chunk (`PROVIDER_ERROR`, with the provider's message), a `data:` line that is not JSON ends it with `STREAM_PARSE_ERROR`, and a body that ends without a `finish_reason` ends it with a retryable `STREAM_INTERRUPTED`. Before, these streams skipped the bad frame or ended with no `done` and no `error`, so a cut answer looked complete; callers with retry or fallback will now see the failure. To keep a partial answer, treat an `error` chunk with code `STREAM_INTERRUPTED` as the end of the stream and use the content received so far. Complete streams are unchanged, except that a stream gets one `done` chunk, for the first `finish_reason`.
+- def1eed: **Behaviour change:** `executeStream` on the Azure OpenAI, Perplexity and Anyscale adapters no longer hides a failed stream (#197). An in-stream error event (`data: {"error": ...}`) now ends the stream with an `error` chunk (`PROVIDER_ERROR`, with the provider's message), a `data:` line that is not JSON ends it with `STREAM_PARSE_ERROR`, and a body that ends without a `finish_reason` ends it with a retryable `STREAM_INTERRUPTED`. Before, these streams skipped the bad frame or ended with no `done` and no `error`, so a cut answer looked complete; callers with retry or fallback will now see the failure. To keep a partial answer, treat an `error` chunk with code `STREAM_INTERRUPTED` as the end of the stream and use the content received so far. Complete streams are unchanged, except that a stream gets one `done` chunk, for the first `finish_reason`.
+
+  `GitHubModelsBackendAdapter` is not changed: the service was retired on 2026-07-30 (#203).
+
+- 27b1438: **Behaviour change:** `executeStream` on the Together AI, OpenRouter, Hugging Face, Cohere and Cloudflare adapters no longer hides a failed stream (#197). An in-stream error event (`data: {"error": ...}`) now ends the stream with an `error` chunk (`PROVIDER_ERROR`, with the provider's message), a `data:` line that is not JSON ends it with `STREAM_PARSE_ERROR`, and a body that ends without a `finish_reason` (`message-end` for Cohere) ends it with a retryable `STREAM_INTERRUPTED`. Before, these streams skipped the bad frame or ended with no `done` and no `error`, so a cut answer looked complete; callers with retry or fallback will now see the failure. To keep a partial answer, treat an `error` chunk with code `STREAM_INTERRUPTED` as the end of the stream and use the content received so far. Complete streams are unchanged, except that a stream gets one `done` chunk, for the first `finish_reason`.
+
+  Hugging Face already reported all three cases and Cohere a cut stream, but as an `error` chunk with code `StreamError` and `details.errorCode` `STREAM_ERROR`. They now use the codes above, and a cut stream is marked `details.retryable: true`.
+
+- c87c6c3: `XAIBackendAdapter.executeStream` no longer hides a failed stream. An in-stream error event (`data: {"error": ...}`) now ends the stream with an `error` chunk (`PROVIDER_ERROR`, with the provider's message), a `data:` line that is not JSON ends it with `STREAM_PARSE_ERROR`, and a body that ends without a `finish_reason` ends it with a retryable `STREAM_INTERRUPTED` instead of ending with no `done` chunk at all. This is the behaviour `OpenAIBackendAdapter` got in #195. Both adapters now read the body with one shared, exported helper, `readOpenAICompatSSE` (with `streamFailureChunk` and `streamInterruptedFailure`), which also accepts `data:` lines without a space after the colon. The other adapters with their own SSE loop are not changed yet (#197).
+- Updated dependencies [459f31b]
+- Updated dependencies [03d3f62]
+- Updated dependencies [83bbe43]
+- Updated dependencies [1f92b79]
+- Updated dependencies [670a752]
+- Updated dependencies [06a993d]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-utils@0.7.2
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.10.3
 
 ### Patch Changes

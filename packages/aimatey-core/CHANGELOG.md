@@ -1,5 +1,21 @@
 # @johnhenry/aimatey-core
 
+## 0.9.1
+
+### Patch Changes
+
+- 459f31b: `new Bridge(frontend, backend, config)` throws a `ValidationError` when `config` is an array (middleware passed there was silently ignored; use `bridge.use`). `BridgeEventData` now lets a listener read `request`, `response` and `error` without narrowing by cast.
+- 459f31b: Retry middleware now retries a streaming request that fails before delivering content (the stream throws, or sends an `error` chunk); calling `next()` again no longer throws in that case. Once content has been delivered it does not attempt a retry. A stream that fails this early now rejects `next()` for every middleware, including when the failure is an `error` chunk.
+- Updated dependencies [459f31b]
+- Updated dependencies [03d3f62]
+- Updated dependencies [83bbe43]
+- Updated dependencies [1f92b79]
+- Updated dependencies [670a752]
+- Updated dependencies [06a993d]
+  - @johnhenry/aimatey-types@0.12.0
+  - @johnhenry/aimatey-utils@0.7.2
+  - @johnhenry/aimatey-errors@0.5.4
+
 ## 0.9.0
 
 ### Minor Changes
