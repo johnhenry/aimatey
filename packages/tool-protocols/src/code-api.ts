@@ -11,6 +11,11 @@ type Schema = Record<string, unknown>;
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
+/** How code reaches a tool: `tools.add`, `tools["get-x"]`. */
+export function toolAccess(name: string): string {
+  return IDENTIFIER.test(name) ? `tools.${name}` : `tools[${JSON.stringify(name)}]`;
+}
+
 const isObject = (v: unknown): v is Schema => typeof v === 'object' && v !== null;
 
 function literal(value: unknown): string {
