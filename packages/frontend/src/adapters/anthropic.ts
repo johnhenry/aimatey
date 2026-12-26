@@ -18,7 +18,12 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { convertStreamMode, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import {
+  convertStreamMode,
+  requireResolvedContent,
+  restoreAnthropicThinking,
+  takeAnthropicThinking,
+} from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Anthropic API Types
@@ -87,7 +92,9 @@ export type AnthropicContentBlock =
       tool_use_id: string;
       content: string | { type: 'text'; text: string }[];
       is_error?: boolean;
-    };
+    }
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string };
 
 /**
  * Anthropic message structure in a conversation.
@@ -158,6 +165,9 @@ export interface AnthropicRequest {
 
   /** Enable streaming responses via Server-Sent Events */
   stream?: boolean;
+
+  /** How Claude thinks, for example `{ type: 'adaptive' }`. Only the Anthropic backend reads it. */
+  thinking?: { type: string; [field: string]: unknown };
 
   /** Optional metadata for tracking and abuse prevention */
   metadata?: {
@@ -292,7 +302,9 @@ export type AnthropicStreamEvent =
       index: number;
       delta:
         | { type: 'text_delta'; text: string }
-        | { type: 'input_json_delta'; partial_json: string };
+        | { type: 'input_json_delta'; partial_json: string }
+        | { type: 'thinking_delta'; thinking: string }
+        | { type: 'signature_delta'; signature: string };
     }
   | { type: 'content_block_stop'; index: number }
   | {
@@ -414,6 +426,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           topP: request.top_p,
           topK: request.top_k,
           stopSequences: request.stop_sequences,
+          ...(request.thinking && { custom: { thinking: request.thinking } }),
         },
         tools: request.tools?.map((tool) => ({
           name: tool.name,
@@ -469,7 +482,10 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
   fromIR(response: IRChatResponse): Promise<AnthropicResponse> {
     try {
       // Convert message content
-      const content = this.convertContentFromIR(response.message.content);
+      const content = restoreAnthropicThinking(
+        response.message,
+        this.convertContentFromIR(response.message.content)
+      ) as AnthropicContentBlock[];
 
       // Map finish reason
       const stopReason = this.mapFinishReason(response.finishReason);
@@ -542,6 +558,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       let nextBlockIndex = 0;
       let openBlockIndex: number | null = null;
       let openTextBlockIndex: number | null = null;
+      let openThinkingBlockIndex: number | null = null;
       const toolBlockIndexById = new Map<string, number>();
 
       for await (const chunk of processedStream) {
@@ -617,6 +634,34 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 index: blockIndex,
                 delta: { type: 'input_json_delta', partial_json: chunk.inputDelta },
               };
+            }
+            break;
+          }
+
+          case 'metadata': {
+            // Thinking: the events of the API, with the index of our own blocks
+            const { event } = (chunk.providerMetadata?.anthropic ?? {}) as {
+              event?: AnthropicStreamEvent;
+            };
+            if (event?.type === 'content_block_start') {
+              if (openBlockIndex !== null) {
+                yield { type: 'content_block_stop', index: openBlockIndex };
+                openTextBlockIndex = null;
+              }
+              openBlockIndex = nextBlockIndex++;
+              openThinkingBlockIndex = openBlockIndex;
+              yield { ...event, index: openBlockIndex };
+            } else if (
+              openThinkingBlockIndex !== null &&
+              openThinkingBlockIndex === openBlockIndex
+            ) {
+              if (event?.type === 'content_block_delta') {
+                yield { ...event, index: openThinkingBlockIndex };
+              } else if (event?.type === 'content_block_stop') {
+                yield { ...event, index: openThinkingBlockIndex };
+                openBlockIndex = null;
+                openThinkingBlockIndex = null;
+              }
             }
             break;
           }
@@ -703,18 +748,15 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic message to IR message.
    */
   private convertMessageToIR(message: AnthropicMessage): IRMessage {
-    // Convert content
-    let content: string | MessageContent[];
-
     if (typeof message.content === 'string') {
-      content = message.content;
-    } else {
-      content = message.content.map((block) => this.convertContentBlockToIR(block));
+      return { role: message.role, content: message.content };
     }
 
+    const { blocks, metadata } = takeAnthropicThinking(message.content);
     return {
       role: message.role,
-      content,
+      content: blocks.map((block) => this.convertContentBlockToIR(block)),
+      ...(metadata && { metadata }),
     };
   }
 
