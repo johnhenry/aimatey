@@ -2950,15 +2950,19 @@ export class Router implements IRouter {
       // failures rather than asserting retryable (#70). A thrown non-Error
       // carries no classification, and becomes a non-retryable leaf.
       const raised = error instanceof AggregateError ? error.errors : [error];
-      const backendErrors = raised.map((e: unknown) =>
+      const fallbackErrors = raised.map((e: unknown) =>
         e instanceof Error ? e : new Error(String(e))
       );
+      // The primary failed first. It counts too: if it can be retried, so can the
+      // request, also when every fallback failed for good.
+      const backendErrors = [primaryError, ...fallbackErrors];
 
       throw new RouterError({
         code: ErrorCode.ALL_BACKENDS_FAILED,
-        message: `All parallel fallback backends failed: ${backendErrors.map((e) => e.message).join(', ')}`,
-        attemptedBackends: available,
+        message: `All parallel fallback backends failed: ${fallbackErrors.map((e) => e.message).join(', ')}`,
+        attemptedBackends: [...attemptedBackends, ...available],
         backendErrors,
+        cause: primaryError,
         provenance: { router: this.metadata.name },
       });
     }
