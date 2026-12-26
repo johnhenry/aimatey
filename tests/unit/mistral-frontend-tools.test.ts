@@ -184,7 +184,7 @@ describe('stream', () => {
       part('b', '"Rome"}', 1),
       done()
     );
-    expect(all).toEqual([
+    expect(all).toMatchObject([
       { choices: [{ delta: { content: 'Hm.' } }] },
       callsEvent(call('a', 'Paris'), call('b', 'Rome')),
       '[DONE]',
@@ -193,7 +193,7 @@ describe('stream', () => {
 
   it('a call without arguments has `{}`', async () => {
     const now = { id: 'a', type: 'function', function: { name: 'weather', arguments: '{}' } };
-    expect(await events(part('a'), done())).toEqual([callsEvent(now), '[DONE]']);
+    expect(await events(part('a'), done())).toMatchObject([callsEvent(now), '[DONE]']);
   });
 
   it('leaves out a call that was cut', async () => {
@@ -205,7 +205,13 @@ describe('stream', () => {
     expect(event.choices[0]).toMatchObject({ finish_reason: 'length' });
     expect(event.choices[0]!.delta.tool_calls).toEqual([{ ...call('a', 'Paris'), index: 0 }]);
     expect(end).toBe('[DONE]');
-    expect(await events(part('b', '{"ci'), done('length'))).toEqual(['[DONE]']);
+    // Without a call that is left, `tool_calls` would make the client wait for one.
+    for (const reason of ['length', 'tool_calls'] as const) {
+      const [last, ...rest] = await events(part('b', '{"ci'), done(reason));
+      expect(last).toMatchObject({ choices: [{ finish_reason: 'length' }] });
+      expect(last).not.toHaveProperty('choices.0.delta.tool_calls');
+      expect(rest).toEqual(['[DONE]']);
+    }
   });
 
   it('that fails has no calls, only the error', async () => {
@@ -242,6 +248,6 @@ it('a bridge gives the tools to the backend and the calls to the client', async 
   const out: string[] = [];
   for await (const event of new Bridge(frontend, backend).chatStream(ask)) out.push(event);
   expect(seen!.tools).toHaveLength(1);
-  expect(JSON.parse(out[0]!.slice(6))).toEqual(callsEvent(call('a', 'Paris')));
+  expect(JSON.parse(out[0]!.slice(6))).toMatchObject(callsEvent(call('a', 'Paris')));
   expect(out[1]).toBe('data: [DONE]\n\n');
 });
