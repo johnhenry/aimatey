@@ -87,12 +87,7 @@ const adapters: Array<
         'PROHIBITED_CONTENT',
         'SPII',
       ],
-      error: [
-        'MALFORMED_FUNCTION_CALL',
-        'MALFORMED_RESPONSE',
-        'UNEXPECTED_TOOL_CALL',
-        'TOO_MANY_TOOL_CALLS',
-      ],
+      error: ['MALFORMED_FUNCTION_CALL', 'MALFORMED_RESPONSE', 'TOO_MANY_TOOL_CALLS'],
     },
   ],
   [
