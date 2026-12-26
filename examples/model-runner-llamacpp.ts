@@ -16,7 +16,7 @@
  */
 
 import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter, isOpenAIStreamError } from '@johnhenry/aimatey-frontend/openai';
+import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
 import { NodeLlamaCppBackend } from '@johnhenry/aimatey-native-node-llamacpp';
 
 const modelPath = process.argv[2];
@@ -35,8 +35,9 @@ const backend = new NodeLlamaCppBackend({
 
 const bridge = new Bridge(new OpenAIFrontendAdapter(), backend);
 
-async function basicExample() {
-  console.log('=== Basic Usage ===\n');
+try {
+  // Loads the model. Without it, the first request does.
+  await backend.initialize();
 
   const response = await bridge.chat({
     model: 'local', // The model file decides
@@ -54,32 +55,6 @@ async function basicExample() {
       : content.map((part) => (part.type === 'text' ? part.text : '')).join('');
   console.log('Answer:', text.trim());
   console.log('Usage (estimated):', response.usage);
-}
-
-async function streamingExample() {
-  console.log('\n=== Streaming ===\n');
-
-  const stream = await bridge.chatStream({
-    model: 'local',
-    messages: [{ role: 'user', content: 'Write a short poem about coding.' }],
-    max_tokens: 200,
-    stream: true,
-  });
-
-  for await (const chunk of stream) {
-    if (isOpenAIStreamError(chunk)) {
-      throw new Error(chunk.error.message);
-    }
-    process.stdout.write(chunk.choices[0]?.delta.content ?? '');
-  }
-  console.log();
-}
-
-try {
-  // Loads the model. Without it, the first request does.
-  await backend.initialize();
-  await basicExample();
-  await streamingExample();
 } catch (error) {
   console.error('Example failed:', error);
   process.exitCode = 1;
