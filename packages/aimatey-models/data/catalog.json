@@ -2640,7 +2640,7 @@
         "https://docs.ai21.com/reference/jamba-1-6-api-ref",
         "https://www.ai21.com/pricing/"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing. It also states a maximum of 4096 output tokens for Jamba models.",
+      "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page also states a maximum of 4096 output tokens for Jamba models. It is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing.",
       "recommended": {
         "default": "jamba-mini"
       },
