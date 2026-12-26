@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-frontend",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "description": "Frontend adapters for Aimatey - Universal AI Adapter System",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -109,7 +109,7 @@
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.13.0",
     "@johnhenry/aimatey-errors": "^0.5.5",
-    "@johnhenry/aimatey-utils": "^0.8.0"
+    "@johnhenry/aimatey-utils": "^0.8.1"
   },
   "devDependencies": {
     "@johnhenry/aimatey-testing": "^0.3.2",

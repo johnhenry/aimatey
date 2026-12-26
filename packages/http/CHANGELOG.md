@@ -1,5 +1,24 @@
 # @johnhenry/aimatey-http
 
+## 0.4.0
+
+### Minor Changes
+
+- 99e4279: `HonoMiddleware` works with Hono 5, and the peer range includes `^5.0.0` (#372). Before, every request with a JSON body was answered with status 500 there.
+  - The middleware no longer replaces `body` on the Hono context with the parsed body, so `c.body()` keeps working after it. A handler that read the parsed body from `c.body` can use `await c.req.json()` on Hono 3.6 and later, which keeps the body. On 3.0.0 to 3.4.0 the body can be read only once, and the middleware has read it.
+  - New: `HonoRequestAdapter.setBody(body)`. A body that the application assigned to the context itself is still read, on Hono 3 and 4.
+
+### Patch Changes
+
+- edb5cfa: `HonoMiddleware` streams with the content type `text/event-stream` on every supported version of Hono (#389). On 3.0.0, 3.12.12 and 4.0.0 it was `text/plain`, which a browser's `EventSource` refuses, and the other headers of the answer, such as those for CORS, were missing.
+- 2d5e955: The packages no longer need `AbortSignal.any()`, which the Edge runtime of Next.js does not have when it runs locally (#388). There, since backend 0.11.0, a stream with a signal ended in an error chunk.
+
+  New in `aimatey-utils`: `linkSignals(...signals)` combines signals into one, keeps the reason, and has `release()`, which removes its listeners from them when the work has ended.
+
+- Updated dependencies [2d5e955]
+  - @johnhenry/aimatey-utils@0.8.1
+  - @johnhenry/aimatey-core@0.10.1
+
 ## 0.3.0
 
 ### Minor Changes
