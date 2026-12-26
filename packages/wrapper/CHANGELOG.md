@@ -1,5 +1,20 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.2.12
+
+### Patch Changes
+
+- 440a288: `useChat({ direct: { backend } })` works without `maxToolRounds` (#473). Before, every message failed with `Max tool rounds (0) exceeded`, and the backend was not called. Without a setting there are now up to 10 rounds, as the docs say.
+
+  `maxToolRounds: 0`, in `useChat` and in `createChat()`, had the same failure. It now means that no tools are executed: the question is sent, and the answer comes back with its tool calls.
+
+- Updated dependencies [9dfddbb]
+- Updated dependencies [ac141ae]
+- Updated dependencies [179b4e1]
+  - @johnhenry/aimatey-frontend@0.7.3
+  - @johnhenry/aimatey-types@0.14.1
+  - @johnhenry/aimatey-utils@0.9.2
+
 ## 0.2.11
 
 ### Patch Changes
