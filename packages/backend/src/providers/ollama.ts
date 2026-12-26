@@ -44,6 +44,7 @@ import {
   invalidToolArgumentsFailure,
   isCutShort,
   streamFailureChunk,
+  streamInterruptedFailure,
   toolArgumentsText,
   streamErrorDetails,
 } from '../shared.js';
@@ -118,6 +119,8 @@ export interface OllamaResponse {
   load_duration?: number;
   prompt_eval_count?: number;
   eval_count?: number;
+  /** A failure in the middle of a stream. */
+  error?: string;
 }
 
 // ============================================================================
@@ -413,13 +416,10 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          // At the end of the body, a last line without a newline is read too.
+          buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
             if (!line.trim()) {
@@ -428,6 +428,18 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
 
             try {
               const chunk: OllamaResponse = JSON.parse(line);
+
+              if (chunk.error && doneAt === undefined) {
+                yield streamFailureChunk(
+                  {
+                    code: ErrorCode.PROVIDER_ERROR,
+                    message: `${this.metadata.name} stream error: ${redactorOf(response).text(chunk.error)}`,
+                    details: {},
+                  },
+                  sequence++
+                );
+                return;
+              }
 
               if (chunk.message?.content) {
                 contentBuffer += chunk.message.content;
@@ -506,6 +518,17 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
               );
             }
           }
+
+          if (done) {
+            break;
+          }
+        }
+
+        if (doneAt === undefined) {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
         }
       } catch (error) {
         // Lost after `done` was the last chunk: the answer is complete.

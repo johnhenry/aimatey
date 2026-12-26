@@ -1471,18 +1471,22 @@ class StreamCompletion {
   finishSeen = false;
   /** Whether the answer went on after a finish reason. */
   resumed = false;
-  /** Whether a finish reason said that the token limit or a content filter cut the answer. */
-  cutShort = false;
+  /** Choices whose finish reason said that the token limit or a content filter cut them. */
+  private readonly cutShort = new Set<number>();
   textLength = 0;
 
   get complete(): boolean {
     return this.finishSeen && this.open.size === 0;
   }
 
-  /** The name of a tool call whose arguments are not a JSON object, if there is one. */
+  /**
+   * The name of a tool call whose arguments are not a JSON object, if there is one.
+   * Not in a choice that was cut short: there the finish reason already says so.
+   */
   get invalidToolCall(): string | undefined {
-    return [...this.tools.values()]
-      .flatMap((assembler) => assembler.calls)
+    return [...this.tools]
+      .filter(([index]) => !this.cutShort.has(index))
+      .flatMap(([, assembler]) => assembler.calls)
       .find(({ args }) => !parseToolArguments(args))?.name;
   }
 
@@ -1522,10 +1526,19 @@ class StreamCompletion {
       if (choice?.finish_reason) {
         this.open.delete(index);
         this.finishSeen = true;
-        this.cutShort = isCutShort(choice.finish_reason);
+        this.finish(index, choice.finish_reason);
       }
     }
     return true;
+  }
+
+  /** Note whether the finish reason of a choice says that it was cut. The last one counts. */
+  private finish(index: number, reason: string | null | undefined): void {
+    if (isCutShort(reason)) {
+      this.cutShort.add(index);
+    } else {
+      this.cutShort.delete(index);
+    }
   }
 
   /** Whether a chunk can belong to the response so far, by its `id`. */
@@ -1550,7 +1563,7 @@ class StreamCompletion {
     }
     if (type === 'message-end') {
       this.finishSeen = !['ERROR', 'TIMEOUT'].includes(delta?.finish_reason ?? '');
-      this.cutShort = isCutShort(delta?.finish_reason);
+      this.finish(0, delta?.finish_reason);
       this.open.clear();
     } else {
       this.open.add(0);
@@ -1613,15 +1626,16 @@ function dropFailedFinish(value: unknown): { chunk: unknown; failed?: string } {
  * and only usage should follow. A stream that breaks from there (lost
  * connection, malformed line, error event, or not ended within `graceMs`)
  * yields `done` with `interrupted`, because a retry would pay for the same
- * answer twice. It is still a `failure` when the arguments of a tool call are
- * not a JSON object, or when the answer had gone on after a finish reason, which
+ * answer twice. It is still a `failure` when a tool call cannot run (see below),
+ * or when the answer had gone on after a finish reason, which
  * shows that the finish reason was not to be trusted. While more of the answer
  * is arriving after a finish reason, the read is as strict as before it, and
  * there is no time limit any more.
  *
- * A stream that ends normally is a `failure` too when such a tool call is in it,
- * because a tool must not run with input that the model did not send. If the
- * finish reason says that the token limit or a content filter cut it, it stays `done`.
+ * A stream that ends normally is a `failure` too when the arguments of a tool call
+ * are not a JSON object, because a tool must not run with input that the model did
+ * not send. If the finish reason of that choice says that the token limit or a
+ * content filter cut it, it stays `done`, however the stream ends.
  *
  * By default there is no time limit at all: text that comes after a finish
  * reason and a long pause must not be lost. The caller can abort the request;
@@ -1687,11 +1701,11 @@ export async function* readOpenAICompatSSE(
 
   /**
    * The failure for a stream that ended normally, but with a tool call that cannot
-   * run. After the token limit or a filter the finish reason already says that it was cut.
+   * run.
    */
   const unusable = (): OpenAICompatSSEFailure | undefined => {
     const name = completion.invalidToolCall;
-    return completion.finishSeen && !completion.cutShort && name !== undefined
+    return completion.finishSeen && name !== undefined
       ? invalidToolArgumentsFailure(backendName, redactor.text(name), completion.textLength)
       : undefined;
   };

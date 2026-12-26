@@ -47,6 +47,7 @@ import {
   invalidToolArgumentsFailure,
   isCutShort,
   streamFailureChunk,
+  streamInterruptedFailure,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
@@ -404,13 +405,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          // At the end of the body, a last line without a newline is read too.
+          buffer = done ? '' : lines.pop() || '';
 
           for (const line of lines) {
             // Parse SSE format: "event: <type>" or "data: <json>"
@@ -589,7 +587,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       sequence: sequence++,
                       error: { code: type, message },
                     };
-                    break;
+                    return;
                   }
                 }
               } catch (parseError) {
@@ -604,6 +602,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
               }
             }
           }
+
+          if (done) {
+            break;
+          }
+        }
+
+        if (doneAt === undefined) {
+          yield streamFailureChunk(
+            streamInterruptedFailure(this.metadata.name, contentBuffer.length),
+            sequence++
+          );
         }
       } catch (error) {
         // Lost after `done` was the last chunk: the answer is complete.
