@@ -183,7 +183,30 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     expect(await run()).toEqual(complete);
   });
 
-  it('reads only the format of a frontend once it was used, not the own field', async () => {
+  it.each([
+    ['the question sent back', { message: { role: 'user', content: 'hi' } }, ''],
+    ['the question, in the own field', { role: 'user', content: 'hi', text: 'hi' }, ''],
+    ['a status', { response: 'ok' }, 'ok'],
+    ['a string', 'starting', 'starting'],
+  ])('shows the own texts after %s', async (_, before, shown) => {
+    const own = (text: string) => ({ content: text, text });
+    const events = [before, own(first), own(second)];
+    respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+    const text = shown + TEXT;
+    expect(await run()).toEqual({ text, finished: [text], errors: [] });
+  });
+
+  it.each([
+    { choices: [{ delta: { role: 'user', content: 'hi' } }] },
+    { candidates: [{ content: { role: 'user', parts: [{ text: 'hi' }] } }] },
+    { message: { role: 'tool', content: 'hi' }, done: false },
+    { type: 'content', role: 'user', delta: 'hi' },
+  ])('does not show a message with another role, %j', async (event) => {
+    respond([`data: ${JSON.stringify(event)}\n\n${delta(TEXT)}\n\n`]);
+    expect(await run()).toEqual(complete);
+  });
+
+  it('skips an own text that is the whole answer again', async () => {
     const formats = [
       (content: string) => ({ message: { content }, done: false }),
       (response: string) => ({ response, done: false }),
@@ -314,6 +337,17 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
 });
 
 describe('useObject, with events of an own server', () => {
+  it('does not read a message with another role', async () => {
+    const json = '{"a":"x"}';
+    const events = [
+      { message: { role: 'user', content: 'hi' } },
+      { type: 'content', role: 'user', delta: 'hi' },
+      { delta: json },
+    ];
+    respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+    expect((await runObject()).finish).toEqual({ object: { a: 'x' }, error: undefined });
+  });
+
   it.each(['object', 'partial', 'delta'])('reads only `%s` once it was used', async (field) => {
     const json = '{"a":"x"}';
     const own = { [field]: field === 'object' ? JSON.parse(json) : json };

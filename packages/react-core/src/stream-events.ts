@@ -73,6 +73,12 @@ export async function* readEvents(
   }
 }
 
+/** Whether a message can have text of the answer. A server can also send the question back. */
+export function isAnswer(message: StreamEvent | null | undefined): boolean {
+  // `model` is the role in Gemini's format.
+  return [undefined, null, 'assistant', 'model'].includes(message?.role);
+}
+
 function geminiText(parts: unknown): string | undefined {
   return Array.isArray(parts)
     ? parts.map((part?: StreamEvent | null) => (part?.thought ? '' : (part?.text ?? ''))).join('')
@@ -81,21 +87,32 @@ function geminiText(parts: unknown): string | undefined {
 
 /**
  * The texts of the events of an answer. A server of your own has the text in a field of
- * its own, which `ownText` reads. The first text decides whether the answer uses that, or
- * the format of one of our frontends, and only that is read from then on: the last event
- * can have the whole answer again, in the other one.
+ * its own, which `ownText` reads.
+ *
+ * The last event of an answer can have the whole text again, in the other format. So when
+ * the own field was used once, no event is read in the format of our frontends any more,
+ * and after a text in such a format, an own text that is all the text so far is skipped.
  */
 export async function* readTexts(
   body: ReadableStream<Uint8Array>,
   ownText: (event: StreamEvent) => unknown
 ): AsyncGenerator<string, void, undefined> {
-  let isOwn: boolean | undefined;
+  let isOwn = false;
+  let shown = '';
   for await (const event of readEvents(body)) {
-    const own = typeof event === 'string' ? undefined : ownText(event);
-    const hasOwn = typeof own === 'string' && own !== '';
-    const text = (isOwn ?? hasOwn) ? (hasOwn ? own : '') : textOf(event);
+    const own = typeof event === 'string' || !isAnswer(event) ? undefined : ownText(event);
+    let text = '';
+    if (typeof own === 'string' && own) {
+      if (!isOwn && own === shown) {
+        continue;
+      }
+      isOwn = true;
+      text = own;
+    } else if (!isOwn) {
+      text = textOf(event);
+    }
     if (text) {
-      isOwn ??= hasOwn;
+      shown += text;
       yield text;
     }
   }
@@ -106,11 +123,16 @@ export function textOf(event: StreamEvent | string): string {
   if (typeof event === 'string') {
     return event; // Chrome AI
   }
+  const choice = event.choices?.[0]?.delta;
+  const candidate = event.candidates?.[0]?.content;
+  if (![event, choice, candidate, event.message].every(isAnswer)) {
+    return '';
+  }
   const text: unknown =
-    event.choices?.[0]?.delta?.content ?? // OpenAI, Mistral
+    choice?.content ?? // OpenAI, Mistral
     (event.type === 'content' ? event.delta : undefined) ?? // Generic
     (event.type === 'content_block_delta' ? event.delta?.text : undefined) ?? // Anthropic
-    geminiText(event.candidates?.[0]?.content?.parts) ??
+    geminiText(candidate?.parts) ??
     (event.type === undefined ? event.message?.content : undefined) ?? // Ollama, chat
     event.response; // Ollama, generate
   return typeof text === 'string' ? text : '';
