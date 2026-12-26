@@ -24,10 +24,15 @@ import type {
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
+import { normalizeSystemMessages, parseToolArguments } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  buildOpenAICompatResponseMessage,
+  buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
+  invalidToolArgumentsFailure,
+  toolBlocksToText,
+  ToolCallAssembler,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
   failedFinishFailure,
@@ -55,7 +60,32 @@ import { resolveClaudeSampling } from './anthropic.js';
 
 export type BedrockMessageContent =
   | { text: string }
-  | { image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } } };
+  | { image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } } }
+  | BedrockToolUseContent
+  | {
+      toolResult: {
+        toolUseId: string;
+        content: Array<{ text: string }>;
+        /** Only sent for errors: not every model takes it. */
+        status?: 'error';
+      };
+    };
+
+export interface BedrockToolUseContent {
+  toolUse: { toolUseId: string; name: string; input: Record<string, unknown> };
+}
+
+export interface BedrockToolConfig {
+  tools: Array<{
+    toolSpec: {
+      name: string;
+      description?: string;
+      inputSchema: { json: Record<string, unknown> };
+    };
+  }>;
+  /** Not every model takes `any` and `tool`. */
+  toolChoice?: { auto: object } | { any: object } | { tool: { name: string } };
+}
 
 export interface BedrockMessage {
   role: 'user' | 'assistant';
@@ -78,11 +108,13 @@ export interface BedrockRequest {
   messages: BedrockMessage[];
   system?: BedrockSystemContent[];
   inferenceConfig?: BedrockInferenceConfig;
+  toolConfig?: BedrockToolConfig;
   // Note: Bedrock Converse API doesn't support streaming in all regions/models
 }
 
 export type BedrockStopReason =
   | 'end_turn'
+  | 'tool_use'
   | 'max_tokens'
   | 'stop_sequence'
   | 'content_filtered'
@@ -94,6 +126,7 @@ export type BedrockStopReason =
  */
 const BEDROCK_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
   ['end_turn', 'stop'],
+  ['tool_use', 'tool_calls'],
   ['stop_sequence', 'stop'],
   ['max_tokens', 'length'],
   ['model_context_window_exceeded', 'length'],
@@ -107,7 +140,7 @@ export interface BedrockResponse {
   output: {
     message: {
       role: 'assistant';
-      content: Array<{ text: string }>;
+      content: Array<{ text: string } | BedrockToolUseContent>;
     };
   };
   stopReason: BedrockStopReason;
@@ -123,8 +156,14 @@ export interface BedrockResponse {
 
 export interface BedrockStreamChunk {
   messageStart?: { role: 'assistant' };
-  contentBlockStart?: { contentBlockIndex: number };
-  contentBlockDelta?: { delta: { text: string }; contentBlockIndex: number };
+  contentBlockStart?: {
+    start?: { toolUse?: { toolUseId: string; name: string } };
+    contentBlockIndex: number;
+  };
+  contentBlockDelta?: {
+    delta: { text?: string; toolUse?: { input: string } };
+    contentBlockIndex: number;
+  };
   contentBlockStop?: { contentBlockIndex: number };
   messageStop?: { stopReason: BedrockStopReason };
   metadata?: {
@@ -176,6 +215,36 @@ function streamError(
     details: { ...streamedErrorDetails(status), ...(status === 424 && { retryable: true }) },
   };
 }
+
+/**
+ * The tools of a request. There is no choice `none`, so that leaves them out.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolConfiguration.html
+ */
+function toolConfig({ tools, toolChoice }: IRChatRequest): BedrockToolConfig | undefined {
+  if (!tools?.length || toolChoice === 'none') {
+    return undefined;
+  }
+  return {
+    tools: tools.map(({ name, description, parameters }) => ({
+      toolSpec: {
+        name,
+        // An empty one is refused.
+        ...(description && { description }),
+        inputSchema: { json: parameters as unknown as Record<string, unknown> },
+      },
+    })),
+    ...(toolChoice && {
+      toolChoice:
+        typeof toolChoice === 'object'
+          ? { tool: { name: toolChoice.name } }
+          : toolChoice === 'required'
+            ? { any: {} }
+            : { auto: {} },
+    }),
+  };
+}
+
+const isToolResult = (block: BedrockMessageContent): boolean => 'toolResult' in block;
 
 /** The payload of an exception. Its name says what failed, also when this is not JSON. */
 function errorValue(payload: string): unknown {
@@ -467,7 +536,7 @@ export async function signAwsRequestV4(input: SigV4SignInput): Promise<SigV4Sign
  * - Unified API for multiple foundation models
  * - AWS SigV4 authentication
  * - Vision support (select models)
- * - No function calling in Converse API
+ * - Function calling (select models; some have it only without streaming)
  * - Enterprise features (VPC, encryption, compliance)
  * - Pay-per-use pricing
  *
@@ -496,7 +565,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       capabilities: {
         streaming: true, // Note: Not supported in all regions/models
         multiModal: true, // Vision supported in some models
-        tools: false, // Converse API doesn't support function calling
+        tools: true, // Function calling (select models)
         structuredOutput: 'fallback',
         maxContextTokens: 200000, // Claude 3 models support 200K
         systemMessageStrategy: 'separate-parameter', // Uses system field
@@ -520,8 +589,13 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Convert IR to Bedrock format.
    */
   public fromIR(request: IRChatRequest): BedrockRequest {
+    const tools = toolConfig(request);
     const { messages, systemParameter } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(
+        // Bedrock refuses the calls and results of a conversation without `toolConfig`.
+        tools ? request.messages : toolBlocksToText(request.messages),
+        request.responseFormat
+      ),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
@@ -544,10 +618,30 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   },
                 };
               }
+              if (block.type === 'tool_use') {
+                return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
+              }
+              if (block.type === 'tool_result') {
+                const text =
+                  typeof block.content === 'string'
+                    ? block.content
+                    : block.content.map((part) => part.text).join('');
+                return {
+                  toolResult: {
+                    toolUseId: block.toolUseId,
+                    // A blank text is refused.
+                    content: text ? [{ text }] : [],
+                    ...(block.isError && { status: 'error' as const }),
+                  },
+                };
+              }
               return { text: JSON.stringify(block) };
             });
 
-      return { role, content };
+      // A blank text beside a call is refused too.
+      return content.some((block) => 'toolUse' in block)
+        ? { role, content: content.filter((block) => !('text' in block) || block.text.trim()) }
+        : { role, content };
     });
 
     // Converse rejects a conversation that does not alternate between user and
@@ -561,6 +655,16 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         previous.content.push(...message.content);
       } else {
         bedrockMessages.push({ role: message.role, content: [...message.content] });
+      }
+    }
+
+    // The results of parallel calls are now in one message. Claude wants them before the text.
+    for (const message of bedrockMessages) {
+      if (message.content.some(isToolResult)) {
+        message.content = [
+          ...message.content.filter(isToolResult),
+          ...message.content.filter((block) => !isToolResult(block)),
+        ];
       }
     }
 
@@ -578,6 +682,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           ? [...request.parameters.stopSequences]
           : undefined,
       },
+      ...(tools && { toolConfig: tools }),
     };
 
     // Add system messages
@@ -620,14 +725,24 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     originalRequest: IRChatRequest,
     latencyMs: number
   ): IRChatResponse {
-    const rawContent = response.output.message.content.map((c) => c.text).join('');
+    const { content } = response.output.message;
+    const rawContent = content.map((block) => ('text' in block ? block.text : '')).join('');
 
-    const message: IRMessage = {
-      role: 'assistant',
-      content: originalRequest.responseFormat
-        ? extractStructuredOutputJSON(rawContent)
-        : rawContent,
-    };
+    const message: IRMessage = buildOpenAICompatResponseMessage(
+      'assistant',
+      originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
+      content.flatMap((block) =>
+        'toolUse' in block
+          ? [
+              {
+                id: block.toolUse.toolUseId,
+                function: { name: block.toolUse.name, arguments: block.toolUse.input },
+              },
+            ]
+          : []
+      ),
+      { finishReason: response.stopReason, backendName: this.metadata.name }
+    );
 
     return {
       message,
@@ -748,6 +863,9 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         });
       }
       let contentBuffer = '';
+      const toolAssembler = new ToolCallAssembler();
+      /** The id of the call in each content block. */
+      const callIds = new Map<number, string>();
 
       yield {
         type: 'start',
@@ -774,7 +892,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         type: 'done',
         sequence: sequence++,
         finishReason: finished!.reason,
-        message: { role: 'assistant', content: contentBuffer },
+        message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
         ...(usage && { usage }),
         ...(interrupted && { interrupted }),
       });
@@ -839,6 +957,26 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 yield includeBoth ? { ...contentChunk, accumulated: contentBuffer } : contentChunk;
               }
 
+              const { contentBlockStart, contentBlockDelta } = event;
+              const call = contentBlockStart?.start?.toolUse;
+              if (contentBlockStart && call) {
+                finished = undefined;
+                callIds.set(contentBlockStart.contentBlockIndex, call.toolUseId);
+                yield* toolAssembler.ingest(
+                  [{ id: call.toolUseId, function: { name: call.name } }],
+                  () => sequence++
+                );
+              }
+              const input = contentBlockDelta?.delta?.toolUse?.input;
+              if (contentBlockDelta && input) {
+                finished = undefined;
+                const id = callIds.get(contentBlockDelta.contentBlockIndex);
+                yield* toolAssembler.ingest(
+                  [{ ...(id && { id }), function: { arguments: input } }],
+                  () => sequence++
+                );
+              }
+
               if (event.messageStop) {
                 const { stopReason } = event.messageStop;
                 const reason = BEDROCK_FINISH_REASONS.get(stopReason) ?? 'stop';
@@ -847,6 +985,18 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                     failedFinishFailure(
                       this.metadata.name,
                       redactor.text(stopReason),
+                      contentBuffer.length
+                    ),
+                    sequence++
+                  );
+                  return;
+                }
+                const invalid = toolAssembler.calls.find(({ args }) => !parseToolArguments(args));
+                if (invalid && reason !== 'length' && reason !== 'content_filter') {
+                  yield streamFailureChunk(
+                    invalidToolArgumentsFailure(
+                      this.metadata.name,
+                      redactor.text(invalid.name),
                       contentBuffer.length
                     ),
                     sequence++

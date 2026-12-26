@@ -26,6 +26,8 @@ import {
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
+  buildToolWarnings,
+  toolBlocksToText,
   streamErrorDetails,
 } from '../shared.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
@@ -152,7 +154,10 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   public fromIR(request: IRChatRequest): ReplicateRequest {
     const { messages, systemParameter } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(
+        toolBlocksToText(request.messages),
+        request.responseFormat
+      ),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
@@ -227,6 +232,13 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       aborted: 'cancelled',
     };
 
+    const extraWarnings = [
+      ...(originalRequest.responseFormat
+        ? [buildResponseFormatFallbackWarning(this.metadata.name)]
+        : []),
+      ...buildToolWarnings(originalRequest, this.metadata.name),
+    ];
+
     return {
       message,
       finishReason: finishReasonMap[prediction.status] || 'stop',
@@ -250,11 +262,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
             : latencyMs,
           ...(originalRequest.responseFormat ? { responseFormatEnforced: false } : {}),
         },
-        warnings: originalRequest.responseFormat
-          ? [
-              ...(originalRequest.metadata.warnings ?? []),
-              buildResponseFormatFallbackWarning(this.metadata.name),
-            ]
+        warnings: extraWarnings.length
+          ? [...(originalRequest.metadata.warnings ?? []), ...extraWarnings]
           : originalRequest.metadata.warnings,
       },
       raw: prediction as unknown as Record<string, unknown>,
@@ -296,6 +305,10 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
+    const extraWarnings = [
+      ...(request.responseFormat ? [buildResponseFormatFallbackWarning(this.metadata.name)] : []),
+      ...buildToolWarnings(request, this.metadata.name),
+    ];
 
     // Before the prediction exists: a consumer that stops here has nothing to pay for.
     yield {
@@ -303,11 +316,8 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       sequence: sequence++,
       metadata: {
         ...request.metadata,
-        warnings: request.responseFormat
-          ? [
-              ...(request.metadata.warnings ?? []),
-              buildResponseFormatFallbackWarning(this.metadata.name),
-            ]
+        warnings: extraWarnings.length
+          ? [...(request.metadata.warnings ?? []), ...extraWarnings]
           : request.metadata.warnings,
         provenance: {
           ...request.metadata.provenance,
