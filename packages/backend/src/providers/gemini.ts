@@ -50,6 +50,7 @@ import {
   streamedErrorText,
   streamFailureChunk,
   streamInterruptedFailure,
+  unreadableFrameFailure,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -456,12 +457,27 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
           for (const line of lines) {
             const data = line.startsWith('data:') ? line.slice(5).trim() : plainError(line);
-            if (data === undefined) {
+            // Some proxies end the stream as OpenAI does.
+            if (!data || data === '[DONE]') {
               continue;
             }
 
+            let chunk: GeminiResponse;
             try {
-              const chunk: GeminiResponse = JSON.parse(data);
+              chunk = JSON.parse(data) as GeminiResponse;
+            } catch (parseError) {
+              // At the end of the body it is the start of a frame: the stream was cut.
+              if (done || doneAt !== undefined) {
+                continue;
+              }
+              yield streamFailureChunk(
+                unreadableFrameFailure(this.metadata.name, redactorOf(response), parseError, data),
+                sequence++
+              );
+              return;
+            }
+
+            try {
               const candidate = chunk.candidates?.[0];
               if (!candidate) {
                 const reason = chunk.error
@@ -591,7 +607,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             } catch (parseError) {
               const redactor = redactorOf(response);
               console.warn(
-                'Failed to parse Gemini SSE chunk:',
+                'Failed to read Gemini SSE chunk:',
                 redactor.text(data),
                 redactor.unreadable(parseError, data)
               );

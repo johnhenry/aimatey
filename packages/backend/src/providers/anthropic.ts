@@ -50,6 +50,7 @@ import {
   streamedErrorDetails,
   streamFailureChunk,
   streamInterruptedFailure,
+  unreadableFrameFailure,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   streamErrorDetails,
@@ -440,13 +441,32 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             if (line.startsWith('data:')) {
               const data = line.slice(5).trim();
 
-              if (!data) {
+              // Some proxies end the stream as OpenAI does.
+              if (!data || data === '[DONE]') {
                 continue;
               }
 
+              let event: AnthropicStreamEvent;
               try {
-                const event: AnthropicStreamEvent = JSON.parse(data);
+                event = JSON.parse(data) as AnthropicStreamEvent;
+              } catch (parseError) {
+                // At the end of the body it is the start of a frame: the stream was cut.
+                if (done || doneAt !== undefined) {
+                  continue;
+                }
+                yield streamFailureChunk(
+                  unreadableFrameFailure(
+                    this.metadata.name,
+                    redactorOf(response),
+                    parseError,
+                    data
+                  ),
+                  sequence++
+                );
+                return;
+              }
 
+              try {
                 // Handle different event types
                 switch (event.type) {
                   case 'message_start':
@@ -626,10 +646,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                   }
                 }
               } catch (parseError) {
-                // Skip malformed chunks
+                // Skip events without the fields that they should have
                 const redactor = redactorOf(response);
                 console.warn(
-                  'Failed to parse SSE event:',
+                  'Failed to read SSE event:',
                   redactor.text(data),
                   redactor.unreadable(parseError, data)
                 );

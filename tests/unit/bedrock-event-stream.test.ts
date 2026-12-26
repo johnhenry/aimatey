@@ -374,3 +374,16 @@ describe('lines of JSON from a proxy', () => {
     expect(await lastError({ parts, type })).toMatchObject({ code: 'STREAM_INTERRUPTED' });
   });
 });
+
+it('a message whose payload is not JSON ends the stream, one without a payload does not', async () => {
+  const bad = event('contentBlockDelta', '{"delta":');
+  expect(
+    await lastError({ parts: [start, text('Hi'), bad, text('!'), stop(), metadata] })
+  ).toMatchObject({ code: 'STREAM_PARSE_ERROR', details: { data: '{"delta":' } });
+  const empty = event('contentBlockDelta', '');
+  const { text: answer, last } = await stream({
+    parts: [start, text('Hi'), empty, stop(), metadata],
+  });
+  expect(answer).toBe('Hi');
+  expect(last.type).toBe('done');
+});
