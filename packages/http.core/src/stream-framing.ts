@@ -15,6 +15,9 @@
  * | `gemini-array` | `application/json`       | a JSON array, element by element| `]`            |
  * | `ollama`       | `application/x-ndjson`   | `<json>\n`                      | (nothing)      |
  *
+ * A chunk of `openai` or `generic` that is a complete SSE event already (the
+ * Mistral frontend yields these) is sent as it is, and nothing is added at the end.
+ *
  * `gemini` is `streamGenerateContent?alt=sse`; without `alt=sse` Gemini
  * streams one JSON array (`gemini-array`).
  *
@@ -47,6 +50,22 @@ export function streamHeaders(framing: StreamFraming): Record<string, string> {
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   };
+}
+
+/**
+ * Whether a chunk is one complete event already, `data: <JSON object or [DONE]>\n\n`,
+ * as the Mistral frontend yields them. Any other string is data.
+ */
+function isFramedEvent(chunk: unknown): chunk is string {
+  const data = typeof chunk === 'string' && /^data: ([^\r\n]+)\n\n$/.exec(chunk)?.[1];
+  if (!data || data === '[DONE]') {
+    return !!data;
+  }
+  try {
+    return data.startsWith('{') && !!JSON.parse(data);
+  } catch {
+    return false;
+  }
 }
 
 /** A framer for one streamed response. */
@@ -97,12 +116,21 @@ export function createStreamFramer(framing: StreamFraming = 'generic'): StreamFr
 
     case 'openai':
     case 'generic':
-    default:
+    default: {
+      let framed = false;
       return {
         contentType: 'text/event-stream',
-        frame: (chunk) => `data: ${JSON.stringify(chunk)}\n\n`,
-        end: () => 'data: [DONE]\n\n',
+        frame(chunk) {
+          if (isFramedEvent(chunk)) {
+            framed = true;
+            return chunk;
+          }
+          return `data: ${JSON.stringify(chunk)}\n\n`;
+        },
+        // A frontend that frames its chunks also sends its own `[DONE]`.
+        end: () => (framed ? '' : 'data: [DONE]\n\n'),
       };
+    }
   }
 }
 

@@ -14,9 +14,11 @@ import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Hono } from 'hono';
 import { NodeHTTPListener, HonoMiddleware } from '@johnhenry/aimatey-http';
+import { handleStreamingRequest } from '@johnhenry/aimatey-http-core';
 import { Bridge } from '@johnhenry/aimatey-core';
 import {
   GeminiFrontendAdapter,
+  MistralFrontendAdapter,
   OllamaFrontendAdapter,
   OllamaGenerateFrontendAdapter,
   OpenAIFrontendAdapter,
@@ -165,6 +167,26 @@ describe('Node listener stream framing', () => {
       totalTokenCount: 5,
     });
   });
+
+  it.each(['NodeHTTPListener', 'handleStreamingRequest'])(
+    'Mistral: each event once, one [DONE] (%s)',
+    async (handler) => {
+      let port: number;
+      if (handler === 'NodeHTTPListener') {
+        port = await serve(new MistralFrontendAdapter());
+      } else {
+        const bridge = bridgeFor(new MistralFrontendAdapter());
+        server = createServer((_req, res) => void handleStreamingRequest(bridge, openaiBody, res));
+        await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+        port = (server.address() as AddressInfo).port;
+      }
+      const res = await post(port, '/v1/chat/completions', openaiBody);
+      expect(res.contentType).toContain('text/event-stream');
+      const event = (content: string) =>
+        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+      expect(res.body).toBe(`${event('Hello')}${event(' world')}data: [DONE]\n\n`);
+    }
+  );
 
   it('Gemini without alt=sse: one JSON array', async () => {
     const port = await serve(new GeminiFrontendAdapter());
