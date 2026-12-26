@@ -43,6 +43,7 @@ import {
   buildOpenAICompatResponseMessage,
   invalidToolArgumentsFailure,
   isCutShort,
+  streamedErrorText,
   streamFailureChunk,
   streamInterruptedFailure,
   toolArgumentsText,
@@ -120,7 +121,7 @@ export interface OllamaResponse {
   prompt_eval_count?: number;
   eval_count?: number;
   /** A failure in the middle of a stream. */
-  error?: string;
+  error?: string | { message?: string };
 }
 
 // ============================================================================
@@ -160,6 +161,14 @@ export function isOllamaDecisionModel(name: string, parentModel?: string): boole
     DECISION_MODEL_RE.test(base) ||
     (parentModel !== undefined && DECISION_MODEL_RE.test(parentModel.toLowerCase()))
   );
+}
+
+/** The finish reason for a `done_reason`. Ollama has no own one for tool calls. */
+function mapDoneReason(reason: string | undefined, hasToolCalls: boolean): FinishReason {
+  if (reason === 'length') {
+    return 'length';
+  }
+  return hasToolCalls ? 'tool_calls' : 'stop';
 }
 
 // ============================================================================
@@ -433,7 +442,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                 yield streamFailureChunk(
                   {
                     code: ErrorCode.PROVIDER_ERROR,
-                    message: `${this.metadata.name} stream error: ${redactorOf(response).text(chunk.error)}`,
+                    message: `${this.metadata.name} stream error: ${redactorOf(response).text(streamedErrorText(chunk.error))}`,
                     details: {},
                   },
                   sequence++
@@ -497,7 +506,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
                 yield {
                   type: 'done',
                   sequence: sequence++,
-                  finishReason: toolCalls.length > 0 ? 'tool_calls' : 'stop',
+                  finishReason: mapDoneReason(chunk.done_reason, toolCalls.length > 0),
                   usage:
                     chunk.prompt_eval_count && chunk.eval_count
                       ? {
@@ -806,7 +815,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       toolCalls.map((call, index) => ({ ...call, id: call.id ?? generateToolCallId(index) })),
       { finishReason: response.done_reason, backendName: this.metadata.name, response }
     );
-    const finishReason: FinishReason = toolCalls.length > 0 ? 'tool_calls' : 'stop';
+    const finishReason = mapDoneReason(response.done_reason, toolCalls.length > 0);
 
     return {
       message,

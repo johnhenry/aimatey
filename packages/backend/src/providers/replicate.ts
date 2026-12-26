@@ -48,7 +48,7 @@ export interface ReplicateInput {
 
 export interface ReplicatePrediction {
   id: string;
-  status: 'starting' | 'processing' | 'succeeded' | 'failed' | 'canceled';
+  status: 'starting' | 'processing' | 'succeeded' | 'failed' | 'canceled' | 'aborted';
   input: ReplicateInput;
   output?: string | string[]; // Can be string or array of strings
   error?: string;
@@ -198,8 +198,10 @@ export class ReplicateBackendAdapter implements BackendAdapter<
 
     const finishReasonMap: Record<string, FinishReason> = {
       succeeded: 'stop',
-      failed: 'stop',
-      canceled: 'stop',
+      failed: 'error',
+      canceled: 'cancelled',
+      // The deadline passed before it started.
+      aborted: 'cancelled',
     };
 
     return {
@@ -267,6 +269,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
         prediction.status !== 'succeeded' &&
         prediction.status !== 'failed' &&
         prediction.status !== 'canceled' &&
+        prediction.status !== 'aborted' &&
         attempts < this.maxPollAttempts
       ) {
         await new Promise((resolve) => setTimeout(resolve, this.pollInterval));
