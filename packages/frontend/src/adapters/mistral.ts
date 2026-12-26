@@ -267,7 +267,8 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    * This async generator method transforms a stream of IR chunks into
    * Mistral-formatted SSE responses. It yields Server-Sent Event strings
    * with the "data: " prefix containing JSON with delta content, and
-   * emits "data: [DONE]" when the stream completes.
+   * emits "data: [DONE]" when the stream completes. A stream that fails ends with
+   * an error object in Mistral's format (`{"object":"error","message":...}`) instead.
    *
    * @param stream - Universal IR chat stream
    * @param _options - Optional stream conversion options (currently unused)
@@ -285,12 +286,33 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
     stream: AsyncGenerator<IRStreamChunk>,
     _options?: StreamConversionOptions
   ): AsyncGenerator<string> {
-    for await (const chunk of stream) {
-      if (chunk.type === 'content') {
-        yield `data: ${JSON.stringify({ choices: [{ delta: { content: chunk.delta } }] })}\n\n`;
-      } else if (chunk.type === 'done') {
-        yield `data: [DONE]\n\n`;
+    try {
+      for await (const chunk of stream) {
+        if (chunk.type === 'content') {
+          yield `data: ${JSON.stringify({ choices: [{ delta: { content: chunk.delta } }] })}\n\n`;
+        } else if (chunk.type === 'done') {
+          yield `data: [DONE]\n\n`;
+        } else if (chunk.type === 'error') {
+          const { message, code, details } = chunk.error;
+          yield this.streamError(
+            message,
+            typeof details?.type === 'string' ? details.type : 'api_error',
+            typeof details?.code === 'string' ? details.code : code
+          );
+          return;
+        }
       }
+    } catch (error) {
+      // A stream that throws must not end as if it had finished.
+      yield this.streamError(
+        error instanceof Error ? error.message : String(error),
+        'api_error',
+        'stream_error'
+      );
     }
+  }
+
+  private streamError(message: string, type: string, code: string): string {
+    return `data: ${JSON.stringify({ object: 'error', message, type, param: null, code })}\n\n`;
   }
 }
