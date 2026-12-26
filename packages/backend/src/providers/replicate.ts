@@ -290,6 +290,9 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    *
    * Waits for the prediction like {@link execute}, and yields its output as one chunk.
    * A failed or canceled prediction ends the stream with an error.
+   *
+   * Pass a `signal` to stop early. A reader that leaves without one is noticed only
+   * when the prediction has ended, because nothing is yielded before.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     let sequence = 0;
