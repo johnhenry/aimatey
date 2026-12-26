@@ -68,7 +68,8 @@ export interface ChatConfig {
 
   /**
    * Maximum number of consecutive tool call rounds.
-   * Prevents infinite loops when autoExecuteTools is enabled.
+   * Prevents infinite loops when autoExecuteTools is enabled. With 0, tools are not
+   * executed: the answer comes back with its tool calls.
    * @default 10
    */
   readonly maxToolRounds?: number;
