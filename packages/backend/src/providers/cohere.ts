@@ -49,6 +49,9 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'command-r7b-12-2024';
+
 // ============================================================================
 // Cohere v2 API Types
 // ============================================================================
@@ -281,7 +284,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     }
 
     const cohereRequest: CohereRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'command-r7b-12-2024',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: wireMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -678,7 +681,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('cohere', model, request);
   }
 

@@ -57,6 +57,9 @@ import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4-Pro';
+
 // ============================================================================
 // Together AI API Types (OpenAI-compatible)
 // ============================================================================
@@ -221,7 +224,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
     ) as TogetherAIMessage[];
 
     const togetherRequest: TogetherAIRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'deepseek-ai/DeepSeek-V4-Pro',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: togetherMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -667,7 +670,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('together', model, request);
   }
 }

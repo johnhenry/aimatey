@@ -46,6 +46,9 @@ import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/syste
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'anthropic/claude-haiku-4.5';
+
 // ============================================================================
 // OpenRouter API Types (OpenAI-compatible with extensions)
 // ============================================================================
@@ -237,7 +240,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // on Bedrock Sept 2026; anthropic/claude-haiku-4.5 is the current
       // fast/cheap Claude tier (exact OpenRouter slug not independently
       // verified against their live catalog - confirm before relying on it).
-      model: request.parameters?.model || this.config.defaultModel || 'anthropic/claude-haiku-4.5',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: openrouterMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -620,7 +623,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('openrouter', model, request);
   }
 }

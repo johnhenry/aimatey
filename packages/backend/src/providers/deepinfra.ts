@@ -45,6 +45,9 @@ import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'meta-llama/Meta-Llama-3.1-8B-Instruct';
+
 // ============================================================================
 // DeepInfra API Types (OpenAI-compatible)
 // ============================================================================
@@ -185,10 +188,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
     ) as DeepInfraMessage[];
 
     const chatRequest: DeepInfraRequest = {
-      model:
-        request.parameters?.model ||
-        this.config.defaultModel ||
-        'meta-llama/Meta-Llama-3.1-8B-Instruct',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: deepinfraMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -474,7 +474,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('deepinfra', model, request);
   }
 }

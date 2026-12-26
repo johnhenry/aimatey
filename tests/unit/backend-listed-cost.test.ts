@@ -81,6 +81,25 @@ describe('estimateCost of the backend adapters', () => {
     );
   });
 
+  it.each([
+    ['Mistral', 0.3],
+    ['XAI', 6],
+    // The defaults of these adapters have no known price.
+    ['OpenRouter', null],
+    ['Perplexity', null],
+  ])('%s: a request without a model costs what its default model does', async (name, price) => {
+    const backend = adapter(name);
+    const unnamed = { ...request(''), parameters: { maxTokens: 1_000_000 } };
+    const sent = (backend.fromIR(unnamed) as { model: string }).model;
+    const cost = await backend.estimateCost?.(unnamed);
+    expect(cost).toEqual(await backend.estimateCost?.(request(sent)));
+    if (price === null) {
+      expect(cost).toBeNull();
+    } else {
+      expect(cost).toBeCloseTo(price, 3);
+    }
+  });
+
   it('expects 1024 tokens when the request does not limit the output', async () => {
     const cost = await adapter('Mistral').estimateCost?.({
       ...request('mistral-large-4-0'),

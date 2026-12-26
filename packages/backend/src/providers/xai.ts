@@ -43,6 +43,9 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'grok-4.5';
+
 // ============================================================================
 // xAI API Types (OpenAI-compatible)
 // ============================================================================
@@ -180,7 +183,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
     ) as XAIMessage[];
 
     const chatRequest: XAIRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'grok-4.5',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: xaiMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -456,7 +459,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('xai', model, request);
   }
 }

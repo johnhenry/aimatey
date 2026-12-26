@@ -372,7 +372,7 @@
         },
         "pricingAsOf": "2026-12-24"
       },
-      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter: on demand in us-east-1, from the older AWS price list. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
+      "notes": "Only the recommended and newest Claude ids are listed. The two Llama 3.1 ids are there for the prices of the backend adapter: on demand in us-east-1, from the older AWS price list. `tools` is false for all models here because the backend adapter does not send tools; AWS lists client-side tool calling for Llama 3.1, but not while streaming. Prices are AWS's standard tier for the global inference profile (global.*); regional profiles cost 10% more. The Claude ids listed here can be called only through an inference profile, with a prefix such as global. or us. in front of the id. Bedrock sets its own lifecycle dates and offers global.* / regional inference-profile prefixes; the live listModels() result is authoritative for what an account can invoke. Non-Anthropic Bedrock models (Amazon Nova etc.) are not verified here.",
       "models": {
         "anthropic.claude-fable-5-2": {
           "name": "Claude Fable 5.2 (Bedrock)",
@@ -468,7 +468,7 @@
           "capabilities": {
             "tools": false,
             "vision": false,
-            "json": true,
+            "json": false,
             "streaming": true
           },
           "pricing": {
@@ -486,7 +486,7 @@
           "capabilities": {
             "tools": false,
             "vision": false,
-            "json": true,
+            "json": false,
             "streaming": true
           },
           "pricing": {
@@ -1628,7 +1628,7 @@
           "capabilities": {
             "tools": true,
             "vision": false,
-            "json": true,
+            "json": false,
             "streaming": true
           },
           "pricing": {

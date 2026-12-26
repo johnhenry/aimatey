@@ -39,6 +39,9 @@ import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemon
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'sonar';
+
 // ============================================================================
 // Perplexity AI API Types (OpenAI-compatible with search extensions)
 // ============================================================================
@@ -192,7 +195,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       model:
         // 'llama-3.1-sonar-*-online' models were retired when Perplexity
         // renamed its lineup to the plain 'sonar' family.
-        request.parameters?.model || this.config.defaultModel || 'sonar',
+        request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: perplexityMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -525,7 +528,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('perplexity', model, request);
   }
 }

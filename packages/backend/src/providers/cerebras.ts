@@ -43,6 +43,9 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'llama3.1-8b';
+
 // ============================================================================
 // Cerebras API Types (OpenAI-compatible)
 // ============================================================================
@@ -191,7 +194,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
     ) as CerebrasMessage[];
 
     const cerebrasRequest: CerebrasRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'llama3.1-8b',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: cerebrasMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -486,7 +489,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('cerebras', model, request);
   }
 }

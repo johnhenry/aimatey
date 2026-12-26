@@ -57,6 +57,9 @@ import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/ai
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+/** The model of a request that names none, when the config has no `defaultModel`. */
+const DEFAULT_MODEL = 'mistral-small-2501';
+
 // ============================================================================
 // Mistral API Types (OpenAI-compatible)
 // ============================================================================
@@ -347,7 +350,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel;
+    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
     return estimateListedCost('mistral', model, request);
   }
 
@@ -458,7 +461,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       }));
 
     return {
-      model: request.parameters?.model || this.config.defaultModel || 'mistral-small-2501',
+      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
       messages: mistralMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,

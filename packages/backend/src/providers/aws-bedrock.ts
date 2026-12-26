@@ -1005,7 +1005,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * the model; there is no estimate for other profiles.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = (request.parameters?.model || this.config.defaultModel)?.replace(/^global\./, '');
+    const model = this.resolveModelId(request).replace(/^global\./, '');
     return estimateListedCost('aws-bedrock', model, request);
   }
 }
