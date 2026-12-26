@@ -95,7 +95,7 @@ export function historyCut(history: readonly IRMessage[], maxMessages: number): 
   };
   let cut = history.findIndex((_, index) => index >= earliest && isCut(index));
   if (cut < 0) {
-    cut = history.findLastIndex(startsTurn);
+    cut = history.map(startsTurn).lastIndexOf(true);
   }
   // Without any message of the user only the number counts
   return cut < 0 ? earliest : cut;
