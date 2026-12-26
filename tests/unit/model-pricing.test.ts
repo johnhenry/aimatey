@@ -108,7 +108,7 @@ describe('getModelPricing', () => {
     // `-latest` is Mistral Large 4 since its release, 0.7 / 2.1 for 1M tokens.
     expect(pricing).not.toBeNull();
     expect(pricing?.input).toBe(0.0007);
-    expect(pricing?.output).toBe(0.0021);
+    expect(pricing?.output).toBeCloseTo(0.0021, 10);
   });
 
   it('should return pricing for DeepSeek models', () => {
