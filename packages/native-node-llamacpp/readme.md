@@ -63,6 +63,17 @@ console.log(response.choices[0]?.message.content);
 - Quantized `Q4_K_M` models are a good speed/quality starting point.
 - Watch memory: the model file size approximates RAM/VRAM needed.
 - The first request loads the model; keep the backend instance alive between requests.
+- Each request is a conversation of its own, so send all of its messages every time. The backend
+  remembers nothing between requests.
+- A conversation that is longer than `contextSize` loses its oldest exchanges, and the response has a
+  `token-limit-exceeded` warning in `metadata.warnings`. The system message and the last question
+  always stay; if they alone do not fit, the request fails with `CONTEXT_LENGTH_EXCEEDED`.
+- The model reads the whole conversation again for each request, so a long chat gets slower with every
+  turn. Measured once with a 0.6B model on a busy laptop: 0.1 s before a short answer without a
+  history, about 10 s with 4,700 tokens and 22 s with 8,200. A smaller `contextSize` sets a limit.
+- The answer has to fit into the context too: up to half of it is kept free for `maxTokens`
+  (default 512). An answer that is cut off has the finish reason `length`.
+- Requests on one backend take turns. An abort signal stops a request that runs or waits.
 
 ## License
 
