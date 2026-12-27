@@ -1,5 +1,12 @@
 # @johnhenry/aimatey-native-node-llamacpp
 
+## 0.1.20
+
+### Patch Changes
+
+- Updated dependencies [6e3b6f8]
+  - @johnhenry/aimatey-utils@0.14.0
+
 ## 0.1.19
 
 ### Patch Changes

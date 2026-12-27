@@ -1,5 +1,26 @@
 # @johnhenry/aimatey-backend
 
+## 0.19.0
+
+### Minor Changes
+
+- 6e3b6f8: An Anthropic client gets the citations of an answer from the Anthropic backend (#575), plain and in a stream, where each text is a block of its own then, as the API has it. When the client sends the answer back with the next request, they go along. Before, the answer came without them.
+
+  In the IR they are in `providerMetadata.anthropic.citations` of a text block, and a stream has them in `metadata` chunks. The content of an answer with one text is a list and not a string if that text has citations. Other clients and providers get the text as before. `mapContentText()` of `aimatey-utils`, which the redaction of the validation middleware uses, changes the quotes in citations too. With `transformText` of the `Bridge`, an answer has no citations, as they quote the text from before.
+
+- 1e0c9dc: The Bedrock backend sends `parameters.custom.thinking` to Claude, as the Anthropic backend does, so the `thinking` of an Anthropic client arrives too. Other models still do not get it, with a warning.
+
+  **Requests can fail that worked before:** a thinking setting that the model refuses, such as `type: 'enabled'` for a model that only has `adaptive`, now fails the request. Before, the backend ignored the setting, with a warning. The same goes for an application inference profile of a model other than Claude, as its ARN does not say which model it is. Leave the setting out there.
+
+- a0f034e: The Bedrock backend keeps the thinking of Claude (#498). It was dropped before, so in a tool loop Claude lost the reasoning behind its call. It is in the same place as with the Anthropic backend, `metadata.anthropic` of the message, so keep the whole message in a history. An Anthropic client gets and sends it as blocks of its own API, in streams too, and a conversation can go on with the other of the two backends.
+
+  Thinking is left out, with a warning, when the system prompt, the tools or the messages before it changed, as newer models refuse it then. The reasoning of other models on Bedrock is not kept, as it has no signature.
+
+### Patch Changes
+
+- Updated dependencies [6e3b6f8]
+  - @johnhenry/aimatey-utils@0.14.0
+
 ## 0.18.0
 
 ### Minor Changes

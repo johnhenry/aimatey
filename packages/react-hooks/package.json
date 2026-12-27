@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-react-hooks",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "Additional React hooks for Aimatey - useAssistant, useStream, useTokenCount",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -37,8 +37,8 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.16.0",
-    "@johnhenry/aimatey-react-core": "^0.2.4",
-    "@johnhenry/aimatey-utils": "^0.13.0"
+    "@johnhenry/aimatey-react-core": "^0.2.5",
+    "@johnhenry/aimatey-utils": "^0.14.0"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
