@@ -92,6 +92,43 @@ describe.each(adapters)('%s', (_, backend) => {
   });
 });
 
+it('DashScope has a name of its own, and no number is below 0', async () => {
+  provider({
+    ...plain,
+    prompt_tokens_details: { cached_tokens: -5, cache_creation_input_tokens: 50 },
+  });
+  const usage = {
+    ...inIR,
+    details: { cache_read_input_tokens: 0, cache_creation_input_tokens: 50 },
+  };
+  expect(await usagesOf(new backends.DashScopeBackendAdapter(config))).toEqual([usage, usage]);
+});
+
+it.each([
+  ['moonshot-backend', 'kimi-k3.1-pro', 1],
+  ['deepseek-backend', 'deepseek-flash', 1],
+  ['openai-backend', 'gpt-5.5', 1],
+  ['openai-backend', 'gpt-4o', 1],
+  ['groq-backend', 'openai/gpt-oss-120b', 1],
+  ['openai-backend', 'gpt-5.6', 1.25],
+  ['openrouter-backend', 'openai/gpt-6-luna', 1.25],
+  ['openrouter-backend', 'anthropic/claude-sonnet-5-6', 1.25],
+  ['anthropic-backend', 'my-alias', 1.25],
+])('writing to the cache, %s with %s: %d times the input', (name, model, factor) => {
+  const usage = {
+    promptTokens: 1_000_000,
+    completionTokens: 0,
+    totalTokens: 1_000_000,
+    details: { cache_creation_input_tokens: 1_000_000 },
+  };
+  const cost = (more: object = {}) =>
+    calculateCost(usage, name, model, {
+      models: [{ model, pricing: { inputCostPer1M: 10, outputCostPer1M: 1, ...more } }],
+    }).inputCost;
+  expect(cost()).toBeCloseTo(10 * factor);
+  expect(cost({ cacheWriteCostPer1M: 3 })).toBeCloseTo(3);
+});
+
 it('Gemini', async () => {
   const usageMetadata = {
     promptTokenCount: 160,

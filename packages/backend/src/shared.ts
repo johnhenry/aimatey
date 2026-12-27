@@ -2087,8 +2087,8 @@ export type OpenAICompatChatSSEEvent = OpenAICompatSSEEvent & {
  */
 export function cacheDetails(read: unknown, written?: unknown): Pick<IRUsage, 'details'> {
   const details = {
-    ...(typeof read === 'number' && { cache_read_input_tokens: read }),
-    ...(typeof written === 'number' && { cache_creation_input_tokens: written }),
+    ...(typeof read === 'number' && { cache_read_input_tokens: Math.max(0, read) }),
+    ...(typeof written === 'number' && { cache_creation_input_tokens: Math.max(0, written) }),
   };
   return Object.keys(details).length > 0 ? { details } : {};
 }
@@ -2096,9 +2096,17 @@ export function cacheDetails(read: unknown, written?: unknown): Pick<IRUsage, 'd
 /** {@link cacheDetails} of a `usage` in OpenAI's format, whose `prompt_tokens` has both parts. */
 export function promptCacheDetails(usage: object | null | undefined): Pick<IRUsage, 'details'> {
   const { prompt_tokens_details: parts } = (usage ?? {}) as {
-    prompt_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;
+    prompt_tokens_details?: {
+      cached_tokens?: unknown;
+      cache_write_tokens?: unknown;
+      /** The name in DashScope */
+      cache_creation_input_tokens?: unknown;
+    } | null;
   };
-  return cacheDetails(parts?.cached_tokens, parts?.cache_write_tokens);
+  return cacheDetails(
+    parts?.cached_tokens,
+    parts?.cache_write_tokens ?? parts?.cache_creation_input_tokens
+  );
 }
 
 /**
