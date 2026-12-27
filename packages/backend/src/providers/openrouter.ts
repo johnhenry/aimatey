@@ -11,6 +11,7 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   AdapterMetadata,
+  IRUsage,
 } from '@johnhenry/aimatey-types';
 import type {
   IRDecisionRequest,
@@ -23,7 +24,7 @@ import type {
   StreamDoneChunk,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -41,6 +42,8 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -329,6 +332,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {
@@ -386,17 +390,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       const data = (await response.json()) as OpenRouterResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `OpenRouter request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'OpenRouter', this.metadata.name, signal);
     }
   }
 
@@ -436,9 +430,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       }
       let contentBuffer = '';
       let finishReason: FinishReason | undefined;
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
       const toolAssembler = new ToolCallAssembler();
       let interrupted: StreamDoneChunk['interrupted'];
       const buildDone = (): IRStreamChunk => {
@@ -485,6 +477,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             promptTokens: chunk.usage.prompt_tokens,
             completionTokens: chunk.usage.completion_tokens,
             totalTokens: chunk.usage.total_tokens,
+            ...promptCacheDetails(chunk.usage),
           };
         }
         const delta = choice?.delta?.content;

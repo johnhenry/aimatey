@@ -23,7 +23,7 @@ import type {
   FinishReason,
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   contentToNote,
   type MediaContent,
@@ -55,6 +55,7 @@ import {
   streamInterruptedFailure,
   unreadableFrameFailure,
   isIdleLine,
+  requestError,
 } from '../shared.js';
 import { CorruptEventStreamError, EventStreamDecoder } from '../event-stream.js';
 import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../safe-fetch.js';
@@ -826,17 +827,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const data = (await response.json()) as BedrockResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `AWS Bedrock request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'AWS Bedrock', this.metadata.name, signal);
     }
   }
 

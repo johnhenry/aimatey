@@ -17,6 +17,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { cachedTokens, parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
 
 // Mistral API Types (defined locally to avoid cross-package type warnings)
@@ -193,9 +194,11 @@ export interface MistralResponse {
   };
 }
 
-/** A message of a request. One without tools is passed on as it is. */
 /** Mistral's blocks for files, which our type does not have. Others stay as they are. */
 function blockToIR(block: MessageContent): MessageContent {
+  if (typeof block !== 'object' || block === null) {
+    throw new TypeError('a part of `content` must be an object');
+  }
   const { type, ...fields } = block as unknown as Record<string, unknown>;
   if (type === 'image_url') {
     // Mistral takes the URL with and without an object around it
@@ -214,6 +217,7 @@ function blockToIR(block: MessageContent): MessageContent {
   return block;
 }
 
+/** A message of a request. One without tools is passed on as it is. */
 function messageToIR(msg: MistralMessage): IRMessage {
   if (msg.role === 'tool' && msg.tool_call_id) {
     return {
@@ -223,7 +227,7 @@ function messageToIR(msg: MistralMessage): IRMessage {
     };
   }
   // Mistral also takes a list of blocks, which our type does not have.
-  const list = msg.content as string | MessageContent[];
+  const list = (msg.content ?? '') as string | MessageContent[];
   const content = Array.isArray(list) ? list.map(blockToIR) : list;
   if (!msg.tool_calls?.length) {
     return { role: msg.role, content };
@@ -321,9 +325,20 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    */
   toIR(request: MistralRequest): Promise<IRChatRequest> {
     const { tools, tool_choice: choice } = request;
+    let messages: IRMessage[];
+    try {
+      messages = request.messages.map(messageToIR);
+    } catch (error) {
+      throw new AdapterConversionError({
+        code: ErrorCode.ADAPTER_CONVERSION_ERROR,
+        message: `Failed to convert Mistral request to IR: ${error instanceof Error ? error.message : String(error)}`,
+        provenance: { frontend: this.metadata.name },
+        cause: error instanceof Error ? error : undefined,
+      });
+    }
 
     return Promise.resolve({
-      messages: request.messages.map(messageToIR),
+      messages,
       ...(tools?.length && {
         tools: tools.map(({ function: tool }) => ({
           name: tool.name,

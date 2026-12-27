@@ -35,7 +35,13 @@ import type {
   ListModelsResult,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
+import {
+  AdapterError,
+  ProviderError,
+  NetworkError,
+  StreamError,
+  ErrorCode,
+} from '@johnhenry/aimatey-errors';
 import { connectionErrorCode, httpError, redactorOf, safeFetch } from './safe-fetch.js';
 
 // ============================================================================
@@ -1577,6 +1583,48 @@ export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = [
 ] as const;
 
 /**
+ * The error to throw for one that `execute()` caught, with the codes that streams have too (see
+ * {@link caughtErrorChunk}): a `NetworkError` when the provider was not reached or hung up in the
+ * answer, a `StreamError` with `STREAM_CANCELLED` when the caller cancelled the request, which is
+ * not retryable, else a `ProviderError`, with `PROVIDER_TIMEOUT` for a deadline that passed. When
+ * the address is no URL, it is an `AdapterError` with `NETWORK_ERROR` that is not retryable.
+ *
+ * @param provider The name for the message
+ */
+export function requestError(
+  error: unknown,
+  provider: string,
+  backend: string,
+  signal: AbortSignal | undefined
+): AdapterError {
+  if (error instanceof AdapterError) {
+    return error;
+  }
+  const chunk = errorToStreamChunk(error, 0, { signal, code: connectionErrorCode(error) });
+  const { code, details } = chunk.error;
+  const options = {
+    message: `${provider} request failed: ${error instanceof Error ? error.message : String(error)}`,
+    provenance: { backend },
+    cause: error instanceof Error ? error : undefined,
+  };
+  if (code === ErrorCode.STREAM_CANCELLED) {
+    return new StreamError({ ...options, code });
+  }
+  // Such as an address that is no URL. A `NetworkError` is always retryable.
+  if (details?.retryable === false) {
+    return new AdapterError({ ...options, code: code as ErrorCode, isRetryable: false });
+  }
+  if (code === ErrorCode.NETWORK_ERROR || code === ErrorCode.STREAM_INTERRUPTED) {
+    return new NetworkError({ ...options, code: ErrorCode.NETWORK_ERROR });
+  }
+  return new ProviderError({
+    ...options,
+    code: code === ErrorCode.PROVIDER_TIMEOUT ? code : ErrorCode.PROVIDER_ERROR,
+    isRetryable: true,
+  });
+}
+
+/**
  * The terminal `error` chunk for an error that `executeStream()` caught. A request that got no
  * answer is a `NETWORK_ERROR`, a connection that broke in the answer `STREAM_INTERRUPTED`.
  *
@@ -2082,6 +2130,34 @@ export type OpenAICompatChatSSEEvent = OpenAICompatSSEEvent & {
 };
 
 /**
+ * `details` of {@link IRUsage}, with the part of the prompt that was read from the cache, and
+ * that was written to it. Nothing when the provider named neither.
+ */
+export function cacheDetails(read: unknown, written?: unknown): Pick<IRUsage, 'details'> {
+  const details = {
+    ...(typeof read === 'number' && { cache_read_input_tokens: Math.max(0, read) }),
+    ...(typeof written === 'number' && { cache_creation_input_tokens: Math.max(0, written) }),
+  };
+  return Object.keys(details).length > 0 ? { details } : {};
+}
+
+/** {@link cacheDetails} of a `usage` in OpenAI's format, whose `prompt_tokens` has both parts. */
+export function promptCacheDetails(usage: object | null | undefined): Pick<IRUsage, 'details'> {
+  const { prompt_tokens_details: parts } = (usage ?? {}) as {
+    prompt_tokens_details?: {
+      cached_tokens?: unknown;
+      cache_write_tokens?: unknown;
+      /** The name in DashScope */
+      cache_creation_input_tokens?: unknown;
+    } | null;
+  };
+  return cacheDetails(
+    parts?.cached_tokens,
+    parts?.cache_write_tokens ?? parts?.cache_creation_input_tokens
+  );
+}
+
+/**
  * Token usage of an OpenAI-style chunk, or undefined when it has none. A count
  * that is left out is worked out from the other two, or else 0.
  */
@@ -2099,7 +2175,12 @@ function readOpenAICompatUsage(value: unknown): IRUsage | undefined {
     total === undefined ? 0 : Math.max(0, total - (known ?? 0));
   const promptTokens = prompt ?? rest(completion);
   const completionTokens = completion ?? rest(prompt);
-  return { promptTokens, completionTokens, totalTokens: total ?? promptTokens + completionTokens };
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: total ?? promptTokens + completionTokens,
+    ...promptCacheDetails(usage),
+  };
 }
 
 /**

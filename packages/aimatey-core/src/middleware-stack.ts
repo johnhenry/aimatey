@@ -587,9 +587,8 @@ function middlewareLabel(name: string | undefined, index: number): string {
  *
  * `call()` invokes the final handler and remembers any failure it raised, so a
  * middleware frame can tell a failure it merely *carried* from one it raised
- * itself. Marks are weakly keyed by the thrown object and scoped to a single
- * execution, so nothing is retained and no mark carries over to another
- * request.
+ * itself. Marks are keyed by the thrown value, which can also be a text, and
+ * scoped to a single execution, so no mark carries over to another request.
  */
 interface FinalHandlerBoundary<T> {
   /** Run the final handler, marking anything it throws. */
@@ -599,21 +598,18 @@ interface FinalHandlerBoundary<T> {
 }
 
 function createFinalHandlerBoundary<T>(finalHandler: () => Promise<T>): FinalHandlerBoundary<T> {
-  const raised = new WeakSet<object>();
+  const raised = new Set<unknown>();
 
   return {
     call: async (): Promise<T> => {
       try {
         return await finalHandler();
       } catch (error) {
-        if (typeof error === 'object' && error !== null) {
-          raised.add(error);
-        }
+        raised.add(error);
         throw error;
       }
     },
-    raisedBelow: (error: unknown): boolean =>
-      typeof error === 'object' && error !== null && raised.has(error),
+    raisedBelow: (error: unknown): boolean => raised.has(error),
   };
 }
 

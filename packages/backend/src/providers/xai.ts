@@ -19,7 +19,7 @@ import type {
   IRMessage,
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -39,6 +39,8 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -242,6 +244,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {
@@ -291,17 +294,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
       const data = (await response.json()) as XAIResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `xAI request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'xAI', this.metadata.name, signal);
     }
   }
 

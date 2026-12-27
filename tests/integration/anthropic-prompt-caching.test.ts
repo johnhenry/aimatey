@@ -244,7 +244,7 @@ it('the cost reads the cache', () => {
   const { input_tokens: _, ...details } = usage;
   const tokens = { promptTokens: 160, completionTokens: 0, totalTokens: 160, details };
   const cost = (pricing: object, counted: object = tokens) =>
-    calculateCost(counted as never, 'p', 'm', {
+    calculateCost(counted as never, 'anthropic-backend', 'm', {
       models: [{ model: 'm', pricing: { inputCostPer1M: 1e6, outputCostPer1M: 0, ...pricing } }],
     }).inputCost;
   expect(cost({})).toBeCloseTo(10 + 100 + 20 * 1.25 + 30 * 2);

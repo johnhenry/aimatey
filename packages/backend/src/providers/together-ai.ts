@@ -39,6 +39,8 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -282,6 +284,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {
@@ -503,17 +506,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       const data = (await response.json()) as TogetherAIResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Together AI request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Together AI', this.metadata.name, signal);
     }
   }
 

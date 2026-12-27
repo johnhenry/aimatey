@@ -11,6 +11,7 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   AdapterMetadata,
+  IRUsage,
 } from '@johnhenry/aimatey-types';
 import type {
   IRChatRequest,
@@ -26,7 +27,6 @@ import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import type { IRDecisionRequest, IRDecisionResponse } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
-  NetworkError,
   ProviderError,
   StreamError,
   ErrorCode,
@@ -67,9 +67,11 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
-import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
@@ -438,21 +440,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       return irResponse;
     } catch (error) {
-      // Re-throw adapter errors
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      // Wrap unknown errors
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `OpenAI request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: {
-          backend: this.metadata.name,
-        },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'OpenAI', this.metadata.name, signal);
     }
   }
 
@@ -504,9 +492,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       let contentBuffer = '';
 
       let finishReasonReceived: FinishReason | undefined;
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
 
       const toolAssembler = new ToolCallAssembler();
       let doneYielded = false;
@@ -570,6 +556,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
               promptTokens: chunk.usage.prompt_tokens,
               completionTokens: chunk.usage.completion_tokens,
               totalTokens: chunk.usage.total_tokens,
+              ...promptCacheDetails(chunk.usage),
             };
           }
 
@@ -913,6 +900,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
               promptTokens: response.usage.prompt_tokens,
               completionTokens: response.usage.completion_tokens,
               totalTokens: response.usage.total_tokens,
+              ...promptCacheDetails(response.usage),
             }
           : undefined,
         metadata: {
@@ -1090,34 +1078,20 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * Make HTTP request to OpenAI API.
    */
   private async makeRequest(request: OpenAIRequest, signal?: AbortSignal): Promise<OpenAIResponse> {
-    try {
-      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-        signal,
-      });
+    const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+      baseURL: this.baseURL,
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+      signal,
+    });
 
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-
-      const data = (await response.json()) as OpenAIResponse;
-      return data;
-    } catch (error) {
-      if (isFetchFailure(error)) {
-        throw new NetworkError({
-          code: ErrorCode.NETWORK_ERROR,
-          message: `Network request failed: ${error.message}`,
-          provenance: {
-            backend: this.metadata.name,
-          },
-          cause: error,
-        });
-      }
-      throw error;
+    if (!response.ok) {
+      throw await httpError(response, { backend: this.metadata.name });
     }
+
+    const data = (await response.json()) as OpenAIResponse;
+    return data;
   }
 
   /**
