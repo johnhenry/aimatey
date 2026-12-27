@@ -106,6 +106,21 @@ describe('the assert helpers', () => {
     expect(assertion).toThrow(message);
   });
 
+  it.each([null, undefined, '', '1', false, [], NaN, -1])('refuse %j as a token count', (count) => {
+    for (const field of Object.keys(usage)) {
+      const wrong = response({ usage: { ...usage, [field]: count } });
+      expect(() => assertValidChatResponse(wrong)).toThrow(`\`usage.${field}\` is`);
+      expect(() => assertReasonableUsage(wrong)).toThrow(/usage/);
+    }
+  });
+
+  it.each([{}, { text: null }, { text: '' }])('refuse a text block with %j as text', (fields) => {
+    const block = { type: 'text', ...fields } as MessageContent;
+    expect(() => assertResponseHasText(response({ message: saying(block) }))).toThrow(
+      'The response has no text'
+    );
+  });
+
   it('check a stream', async () => {
     async function* stream(...chunks: object[]) {
       yield* chunks as IRStreamChunk[];

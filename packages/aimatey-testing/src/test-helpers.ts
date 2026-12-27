@@ -46,7 +46,11 @@ export function assertValidChatResponse(response: IRChatResponse): void {
   );
   check(isPresent(usage), 'The response has no `usage`');
   for (const field of ['promptTokens', 'completionTokens', 'totalTokens'] as const) {
-    check(usage![field] >= 0, `\`usage.${field}\` is ${usage![field]}, not a count`);
+    const count: unknown = usage![field];
+    check(
+      typeof count === 'number' && count >= 0,
+      `\`usage.${field}\` is ${JSON.stringify(count)}, not a count`
+    );
   }
   checkOneOf(
     finishReason,
@@ -134,7 +138,7 @@ export function assertValidMessageContent(content: MessageContent): void {
 export function assertResponseHasText(response: IRChatResponse): void {
   check(Array.isArray(response.message.content), 'Response content must be an array');
   const text = response.message.content.find((c: MessageContent) => c.type === 'text');
-  check(text?.type === 'text' && text.text.length > 0, 'The response has no text');
+  check(text?.type === 'text' && Boolean(text.text?.length), 'The response has no text');
 }
 
 /**
@@ -319,6 +323,10 @@ export function assertReasonableUsage(response: IRChatResponse): void {
   const { usage } = response;
   check(isPresent(usage), 'Response must have usage statistics');
   const { promptTokens, completionTokens, totalTokens } = usage!;
+  check(
+    [promptTokens, completionTokens, totalTokens].every((count) => typeof count === 'number'),
+    `The token counts of \`usage\` are not all numbers: ${JSON.stringify(usage)}`
+  );
   check(promptTokens > 0, `\`usage.promptTokens\` is ${promptTokens}`);
   check(completionTokens > 0, `\`usage.completionTokens\` is ${completionTokens}`);
   check(
