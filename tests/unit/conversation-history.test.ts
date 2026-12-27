@@ -134,9 +134,8 @@ describe('trimHistory', () => {
         createMessage('user', 'How are you?'),
       ];
       const result = trimHistory(history, 1, 'fifo');
-      expect(result).toHaveLength(2);
-      expect(result[0].content).toBe('Hi');
-      expect(result[1].content).toBe('How are you?');
+      // Not with the answer first
+      expect(result.map(({ content }) => content)).toEqual(['How are you?']);
     });
   });
 

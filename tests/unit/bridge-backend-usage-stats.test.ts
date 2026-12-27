@@ -726,10 +726,10 @@ describe('Bridge events are emitted (#68)', () => {
     expect(reached).toBe(2);
   });
 
-  it('emits exactly the six event types on() documents, and no others', async () => {
-    // Pins both halves of the on() JSDoc: the six that fire, and the five that are
-    // declared on BridgeEventType but that nothing emits. If one of the latter ever
-    // starts firing, the doc has gone stale again and this fails.
+  it('emits exactly the event types that on() documents for a single backend, and no others', async () => {
+    // Pins the on() JSDoc: the six that fire, the two that need a router
+    // (router-backend-events.test.ts), and the three that nothing emits. If one of the
+    // latter ever starts firing, the doc has gone stale again and this fails.
     const emitted = new Set<string>();
     const record = (bridge: Bridge) =>
       bridge.on('*', (event) => {

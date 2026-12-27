@@ -37,7 +37,8 @@ export interface ChatConfig {
 
   /**
    * Maximum number of messages to keep in history.
-   * Older messages are dropped when limit is exceeded.
+   * Older turns are dropped when limit is exceeded; the last turn stays whole, with all its
+   * tool calls, even when it is longer.
    * @default 100
    */
   readonly historyLimit?: number;
@@ -68,7 +69,10 @@ export interface ChatConfig {
 
   /**
    * Maximum number of consecutive tool call rounds.
-   * Prevents infinite loops when autoExecuteTools is enabled. With 0, tools are not
+   * Prevents infinite loops when autoExecuteTools is enabled. In a round, the tools of an
+   * answer are executed and their results are sent, so one message makes at most
+   * `maxToolRounds + 1` requests. When the last answer has tool calls again, they are not
+   * executed, and the chat fails with `Max tool rounds (N) exceeded`. With 0, tools are not
    * executed: the answer comes back with its tool calls.
    * @default 10
    */
