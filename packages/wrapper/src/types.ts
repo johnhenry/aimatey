@@ -37,7 +37,8 @@ export interface ChatConfig {
 
   /**
    * Maximum number of messages to keep in history.
-   * Older messages are dropped when limit is exceeded.
+   * Older turns are dropped when limit is exceeded; the last turn stays whole, with all its
+   * tool calls, even when it is longer.
    * @default 100
    */
   readonly historyLimit?: number;
