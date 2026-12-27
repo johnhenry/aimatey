@@ -276,6 +276,80 @@ describe('thinking that no longer fits', () => {
     );
   });
 
+  it.each([
+    ['none', 'auto'],
+    ['auto', 'none'],
+  ] as const)('is left out when the choice of tools goes from %s to %s', async (made, then) => {
+    bedrock(content);
+    const { message } = await backend().execute(request([question], { toolChoice: made }));
+    const fetch = bedrock([text('Noon')]);
+    const history = [question, message, next(content)];
+    const { metadata } = await backend().execute(request(history, { toolChoice: then }));
+    expect(JSON.stringify(sent(fetch))).not.toMatch(/reasoning/);
+    expect(metadata.warnings).toContainEqual(
+      expect.objectContaining({ category: 'content-redacted' })
+    );
+  });
+
+  it('stays when no tools are offered both times', async () => {
+    const plain = [thought('Hm', 'SIG1'), text('Noon')];
+    bedrock(plain);
+    const more = { toolChoice: 'none' as const };
+    const call: IRMessage[] = [
+      question,
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'time', input: {} }] },
+      { role: 'tool', content: [{ type: 'tool_result', toolUseId: 'a', content: 'noon' }] },
+    ];
+    const { message } = await backend().execute(request(call, more));
+    const { messages } = backend().fromIR(request([...call, message, question], more));
+    expect(messages[3]).toEqual({ role: 'assistant', content: plain });
+  });
+
+  it('of an Anthropic client is left out before a call that is sent as text', async () => {
+    const fetch = bedrock([text('Noon')]);
+    const thinking = (signature: string) => ({
+      type: 'thinking' as const,
+      thinking: '',
+      signature,
+    });
+    await new Bridge(new AnthropicFrontendAdapter(), backend()).chat({
+      model: CLAUDE,
+      max_tokens: 9,
+      tools: [{ name: 'time', description: 'd', input_schema: parameters }],
+      tool_choice: { type: 'none' },
+      messages: [
+        question,
+        { role: 'assistant', content: [thinking('OLD'), { type: 'text', text: 'Hi' }] },
+        question,
+        {
+          role: 'assistant',
+          content: [thinking('OLD'), { type: 'tool_use', id: 'a', name: 'time', input: {} }],
+        },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: 'noon' }] },
+        { role: 'assistant', content: [thinking('NEW'), { type: 'text', text: 'Noon' }] },
+        question,
+      ],
+    });
+    expect(JSON.stringify(sent(fetch))).not.toContain('OLD');
+    expect(sent(fetch).messages[5].content).toEqual([thought('', 'NEW'), text('Noon')]);
+  });
+
+  it('without a signature leaves no empty message', async () => {
+    const fetch = bedrock([text('Noon')]);
+    await new Bridge(new AnthropicFrontendAdapter(), backend()).chat({
+      model: CLAUDE,
+      max_tokens: 9,
+      messages: [
+        question,
+        { role: 'assistant', content: [{ type: 'thinking', thinking: 'Hm', signature: '' }] },
+        question,
+      ],
+    });
+    expect(sent(fetch).messages).toEqual([
+      { role: 'user', content: Array(2).fill(text(question.content)) },
+    ]);
+  });
+
   it('leaves no empty message', async () => {
     bedrock(alone);
     const { message } = await backend().execute(request([question]));
@@ -327,6 +401,50 @@ describe('others', () => {
     expect(
       backend().fromIR(request([question, answer.message, next(content)])).messages[1]!.content
     ).toEqual(content);
+  });
+
+  it.each<[string, IRMessage, string]>([
+    [
+      'an image by URL',
+      {
+        role: 'user',
+        content: [{ type: 'image', source: { type: 'url', url: 'https://example.com/a.png' } }],
+      },
+      'time',
+    ],
+    ['a long name of a tool', question, 'time'.repeat(20)],
+  ])('%s, which the two get differently, ends it', async (_, asked, name) => {
+    const more = { parameters: { model: 'claude-sonnet-5-6' }, tools: [{ ...tools[0]!, name }] };
+    const claude = new AnthropicBackendAdapter({ apiKey: 'k' });
+    const made = [thought('Hm', 'SIG1'), text('Noon')];
+    bedrock(made);
+    const ofBedrock = await backend().execute(request([asked], { tools: more.tools }));
+    const history = (message: IRMessage) => [asked, message, question];
+    expect(JSON.stringify(claude.fromIR(request(history(ofBedrock.message), more)))).not.toContain(
+      'SIG'
+    );
+    expect(
+      backend().fromIR(request(history(ofBedrock.message), { tools: more.tools })).messages[1]
+    ).toEqual({ role: 'assistant', content: made });
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        id: 'm',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-sonnet-5-6',
+        content: made.map(asAnthropic),
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    );
+    const ofClaude = await claude.execute(request([asked], more));
+    expect(
+      JSON.stringify(backend().fromIR(request(history(ofClaude.message), { tools: more.tools })))
+    ).not.toContain('SIG');
+    expect(JSON.stringify(claude.fromIR(request(history(ofClaude.message), more)))).toContain(
+      'SIG'
+    );
   });
 
   it('another model gets none of it', async () => {
