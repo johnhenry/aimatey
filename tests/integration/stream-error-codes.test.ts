@@ -35,7 +35,7 @@ const answer: RequestListener = (req, res) => {
     setTimeout(() => res.destroy(), 20);
     return;
   }
-  res.writeHead(Number(what), { 'content-type': 'application/json' });
+  res.writeHead(Number(what), { 'content-type': 'application/json', 'retry-after': '2' });
   res.end(JSON.stringify({ error: { message: 'Not now' } }));
 };
 
@@ -87,7 +87,7 @@ it('knows all backends', () => {
 });
 
 describe.each(adapters)('%s', (_, Adapter) => {
-  it.each([400, 401, 403, 404, 429, 500, 503])('%i: the code of chat()', async (status) => {
+  it.each([400, 401, 403, 404, 429, 500, 503])('%i: the code of chat(), and Retry-After', async (status) => {
     const backend = create(Adapter, `${url}/${status}`);
     const thrown = await backend.execute(request).then(
       () => undefined,
@@ -95,7 +95,12 @@ describe.each(adapters)('%s', (_, Adapter) => {
     );
     expect(await errorOf(backend)).toMatchObject({
       code: thrown!.code,
-      details: { errorCode: thrown!.code, retryable: thrown!.isRetryable, statusCode: status },
+      details: {
+        errorCode: thrown!.code,
+        retryable: thrown!.isRetryable,
+        statusCode: status,
+        retryAfter: 2000,
+      },
     });
   });
 
