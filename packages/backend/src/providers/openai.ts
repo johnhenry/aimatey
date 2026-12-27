@@ -33,10 +33,12 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  audioFormat,
   contentToNote,
   normalizeSystemMessages,
   requireResolvedContent,
   toolResultText,
+  type MediaContent,
 } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -389,12 +391,27 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   }
 
   /**
+   * The name of the format for `input_audio`, which takes no URL. OpenAI itself only has MP3 and
+   * WAV; another server gets the name of any format, as some take more.
+   */
+  private audioFormatOf(source: MediaContent['source']): string | undefined {
+    if (source.type !== 'base64') {
+      return undefined;
+    }
+    const other = /^\s*audio\/(?:x-)?([\w.+-]+)/i.exec(source.mediaType)?.[1]?.toLowerCase();
+    return (
+      audioFormat(source.mediaType) ??
+      (isOpenAIHost(this.baseURL) ? undefined : other === 'mp4' ? 'm4a' : other)
+    );
+  }
+
+  /**
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: 'base64',
+      audio: (source) => this.audioFormatOf(source) !== undefined,
     });
     try {
       // Convert IR to OpenAI format
@@ -433,7 +450,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: 'base64',
+      audio: (source) => this.audioFormatOf(source) !== undefined,
     });
     let sequence = 0;
     const link = linkRequest(signal);
@@ -1001,19 +1018,13 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                     };
                   }
 
-                case 'audio':
-                  if (block.source.type === 'base64') {
-                    // OpenAI supports input_audio for base64 audio content
-                    return {
-                      type: 'input_audio' as const,
-                      input_audio: {
-                        data: block.source.data,
-                        format: block.source.mediaType.split('/')[1] || 'mp3',
-                      },
-                    };
-                  }
-                  // It takes no URL of audio
-                  return { type: 'text' as const, text: contentToNote(block) };
+                case 'audio': {
+                  const { source } = block;
+                  const format = this.audioFormatOf(source);
+                  return source.type === 'base64' && format
+                    ? { type: 'input_audio' as const, input_audio: { data: source.data, format } }
+                    : { type: 'text' as const, text: contentToNote(block) };
+                }
 
                 default:
                   // It has no documents or video in chat

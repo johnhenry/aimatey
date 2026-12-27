@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
-import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend';
+import { AnthropicFrontendAdapter, OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import type { BackendAdapter, IRChatRequest, MessageContent } from '@johnhenry/aimatey-types';
 import { contentToNote, stringifyWithoutFiles } from '@johnhenry/aimatey-utils';
 
@@ -87,6 +87,68 @@ describe.each(adapters)('%s', (_, adapter) => {
       );
     }
   });
+});
+
+it.each([
+  ['audio/mpeg', 'mp3', 'audio/mpeg'],
+  ['audio/mp3', 'mp3', 'audio/mp3'],
+  ['audio/wav', 'wav', 'audio/wav'],
+  ['audio/x-wav', 'wav', 'audio/wav'],
+  ['Audio/Wave; rate=8000', 'wav', 'audio/wav'],
+  ['audio/ogg', undefined, 'audio/ogg'],
+])('audio of the type %s has the name of the provider', async (mediaType, openai, gemini) => {
+  const audio: MessageContent = { type: 'audio', source: base64(mediaType) };
+  const asOpenAI = new backends.OpenAIBackendAdapter({
+    ...config,
+    baseURL: 'https://api.openai.com/v1',
+  });
+  const { content } = asOpenAI.fromIR(request([audio])).messages[0]!;
+  // OpenAI itself takes only two formats
+  expect((content as unknown[])[1]).toEqual(
+    openai
+      ? { type: 'input_audio', input_audio: { data, format: openai } }
+      : { type: 'text', text: `[Audio: attachment (${mediaType})]` }
+  );
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve(Response.json({ choices: [{ message: { content: 'Hi' } }] }))
+  );
+  const { metadata } = await asOpenAI.execute(request([audio]));
+  expect((metadata.warnings ?? []).map(({ category }) => category)).toEqual(
+    openai ? [] : ['content-type-unsupported']
+  );
+
+  const asGemini = new backends.GeminiBackendAdapter(config).fromIR(request([audio]));
+  expect(asGemini.contents[0]!.parts[1]).toEqual({ inlineData: { mimeType: gemini, data } });
+
+  if (openai) {
+    const answer = await new OpenAIFrontendAdapter().fromIR({
+      message: { role: 'assistant', content: [audio] },
+      finishReason: 'stop',
+      metadata: { requestId: 'r', timestamp: 0 },
+    });
+    expect(answer.choices[0]!.message.content).toEqual([
+      { type: 'input_audio', input_audio: { data, format: openai } },
+    ]);
+  }
+});
+
+it.each([
+  ['audio/ogg; codecs=opus', 'ogg'],
+  ['audio/x-flac', 'flac'],
+  ['audio/mp4', 'm4a'],
+  ['audio/mpeg', 'mp3'],
+])('another server gets audio of the type %s', async (mediaType, format) => {
+  const audio: MessageContent = { type: 'audio', source: base64(mediaType) };
+  const backend = new backends.OpenAIBackendAdapter({ ...config, baseURL: 'http://localhost/v1' });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve(Response.json({ choices: [{ message: { content: 'Hi' } }] }))
+  );
+  const { content } = backend.fromIR(request([audio])).messages[0]!;
+  expect((content as unknown[])[1]).toEqual({
+    type: 'input_audio',
+    input_audio: { data, format },
+  });
+  expect((await backend.execute(request([audio]))).metadata.warnings ?? []).toEqual([]);
 });
 
 it('knows all backends', () => {
