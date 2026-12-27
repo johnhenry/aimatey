@@ -294,7 +294,11 @@ async function errorAnswer(
     [details?.errorCode, ownCode, reason].find((value) => typeof value === 'string') ??
     (isFetch ? ErrorCode.NETWORK_ERROR : ErrorCode.INTERNAL_ERROR);
   // Another code, for example that of a failed `fetch()`, is a provider that was not reached
-  const category = ERROR_CODE_CATEGORIES[code as ErrorCode] ?? ErrorCategory.NETWORK;
+  // Here nothing was sent yet, so a stream that broke is the same
+  const category =
+    code === ErrorCode.STREAM_INTERRUPTED
+      ? ErrorCategory.NETWORK
+      : (ERROR_CODE_CATEGORIES[code as ErrorCode] ?? ErrorCategory.NETWORK);
   const upstream = Number(own.statusCode ?? own.status ?? details?.statusCode);
   const status =
     upstream >= 400 && upstream <= 599

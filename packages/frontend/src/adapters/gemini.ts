@@ -32,7 +32,12 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { urlToSource, createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
+import {
+  cachedTokens,
+  urlToSource,
+  createWarning,
+  parseToolArguments,
+} from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Gemini API Types
@@ -373,8 +378,10 @@ function toGeminiUsage(usage: Partial<IRUsage> | undefined): GeminiUsageMetadata
   }
   const prompt = usage.promptTokens ?? 0;
   const completion = usage.completionTokens ?? 0;
+  const { read } = cachedTokens(usage);
   return {
     promptTokenCount: prompt,
+    ...(read !== undefined && { cachedContentTokenCount: read }),
     candidatesTokenCount: completion,
     totalTokenCount: usage.totalTokens ?? prompt + completion,
   };

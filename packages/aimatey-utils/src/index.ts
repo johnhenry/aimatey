@@ -62,6 +62,9 @@ export * from './stream-contract.js';
 // JSON serializability
 export * from './json.js';
 
+// Token usage
+export * from './usage.js';
+
 // Media source helpers (blob references)
 export * from './content-sources.js';
 export * from './anthropic-cache.js';

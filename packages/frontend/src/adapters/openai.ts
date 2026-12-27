@@ -21,6 +21,7 @@ import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   audioFormat,
+  cachedTokens,
   urlToSource,
   convertStreamMode,
   requireResolvedContent,
@@ -269,6 +270,9 @@ export interface OpenAIResponse {
 
     /** Total tokens used (prompt + completion) */
     total_tokens: number;
+
+    /** Parts of `prompt_tokens`, if the provider named them */
+    prompt_tokens_details?: OpenAIPromptTokensDetails;
   };
 }
 
@@ -359,7 +363,28 @@ export interface OpenAIStreamChunk {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
+    prompt_tokens_details?: OpenAIPromptTokensDetails;
   };
+}
+
+/** The part of the prompt that the provider read from its cache, and that it wrote to it. */
+export interface OpenAIPromptTokensDetails {
+  cached_tokens?: number;
+  cache_write_tokens?: number;
+}
+
+function promptDetails(usage: Partial<IRUsage>): {
+  prompt_tokens_details?: OpenAIPromptTokensDetails;
+} {
+  const { read, written } = cachedTokens(usage);
+  return read === undefined && written === undefined
+    ? {}
+    : {
+        prompt_tokens_details: {
+          cached_tokens: read ?? 0,
+          ...(written !== undefined && { cache_write_tokens: written }),
+        },
+      };
 }
 
 /**
@@ -585,6 +610,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               prompt_tokens: response.usage.promptTokens,
               completion_tokens: response.usage.completionTokens,
               total_tokens: response.usage.totalTokens,
+              ...promptDetails(response.usage),
             }
           : undefined,
       };
@@ -759,6 +785,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
                       completion_tokens: usage.completionTokens,
                       total_tokens:
                         usage.totalTokens ?? usage.promptTokens + usage.completionTokens,
+                      ...promptDetails(usage),
                     },
                   }
                 : {}),

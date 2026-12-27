@@ -250,13 +250,10 @@ export interface ConversationState {
   readonly error: Error | null;
 
   /**
-   * Cumulative token usage across the conversation.
+   * Cumulative token usage across the conversation. `details` has the numbers of the prompt
+   * cache, if the provider gave them.
    */
-  readonly totalUsage: {
-    readonly promptTokens: number;
-    readonly completionTokens: number;
-    readonly totalTokens: number;
-  };
+  readonly totalUsage: IRUsage;
 
   /**
    * Number of requests made.

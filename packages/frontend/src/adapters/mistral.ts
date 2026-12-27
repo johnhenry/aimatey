@@ -17,7 +17,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
-import { parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
+import { cachedTokens, parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
 
 // Mistral API Types (defined locally to avoid cross-package type warnings)
 /** A tool call of the model. */
@@ -187,6 +187,9 @@ export interface MistralResponse {
 
     /** Total tokens used */
     total_tokens: number;
+
+    /** The part of `prompt_tokens` that came from the cache, if the provider named it */
+    prompt_tokens_details?: { cached_tokens?: number };
   };
 }
 
@@ -249,6 +252,14 @@ function finishReasonOf(
     return null;
   }
   return reason === 'stop' || reason === 'length' || reason === 'tool_calls' ? reason : 'error';
+}
+
+/** Mistral only names the part of the prompt that came from the cache. */
+function promptDetails(
+  usage: Partial<IRUsage>
+): Pick<MistralResponse['usage'], 'prompt_tokens_details'> {
+  const { read } = cachedTokens(usage);
+  return read === undefined ? {} : { prompt_tokens_details: { cached_tokens: read } };
 }
 
 function toolCallsOf(content: string | readonly MessageContent[]): MistralToolCall[] {
@@ -391,6 +402,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
             prompt_tokens: response.usage.promptTokens,
             completion_tokens: response.usage.completionTokens,
             total_tokens: response.usage.totalTokens,
+            ...promptDetails(response.usage),
           }
         : { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     });
@@ -485,7 +497,8 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
             reason = 'length';
           }
 
-          const { promptTokens, completionTokens, totalTokens } = { ...usage, ...chunk.usage };
+          const total = { ...usage, ...chunk.usage };
+          const { promptTokens, completionTokens, totalTokens } = total;
           yield event({ content: '', ...(hasCalls && { tool_calls: toolCalls }) }, reason, {
             ...(promptTokens !== undefined &&
               completionTokens !== undefined && {
@@ -493,6 +506,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
                   prompt_tokens: promptTokens,
                   completion_tokens: completionTokens,
                   total_tokens: totalTokens ?? promptTokens + completionTokens,
+                  ...promptDetails(total),
                 },
               }),
           });

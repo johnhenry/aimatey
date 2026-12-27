@@ -7,7 +7,7 @@
  * @module
  */
 
-import { historyCut } from '@johnhenry/aimatey-utils';
+import { addUsage, historyCut } from '@johnhenry/aimatey-utils';
 import type {
   IRMessage,
   IRChatRequest,
@@ -87,7 +87,7 @@ export class Chat {
   private _messages: IRMessage[] = [];
   private _isLoading = false;
   private _error: Error | null = null;
-  private _totalUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  private _totalUsage: IRUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
   private _requestCount = 0;
 
   // Event listeners
@@ -137,7 +137,7 @@ export class Chat {
   /**
    * Get cumulative token usage.
    */
-  get totalUsage(): Readonly<typeof this._totalUsage> {
+  get totalUsage(): IRUsage {
     return this._totalUsage;
   }
 
@@ -688,9 +688,7 @@ export class Chat {
   }
 
   private updateUsage(usage: IRUsage): void {
-    this._totalUsage.promptTokens += usage.promptTokens;
-    this._totalUsage.completionTokens += usage.completionTokens;
-    this._totalUsage.totalTokens += usage.totalTokens;
+    this._totalUsage = addUsage(this._totalUsage, usage);
   }
 
   private trimHistory(): void {
