@@ -235,7 +235,7 @@ describe('createHandler: non-streaming conversion cycle', () => {
 
     const body = JSON.parse(getBody());
     expect(body.object).toBe('chat.completion');
-    expect(body.model).toBe('test-backend'); // provenance.backend, no servedModel reported
+    expect(body.model).toBe('gpt-4o');
     expect(body.choices[0].message.content).toBe('Hello from backend');
     expect(body.choices[0].finish_reason).toBe('stop');
     expect(body.usage).toEqual({ prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 });

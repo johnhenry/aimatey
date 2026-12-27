@@ -122,8 +122,14 @@ too: named events for `anthropic`, a stream or a list by the URL for
 a request to `/api/chat` is streamed unless it says `stream: false`.
 
 An error has the format of the client as well, with the status that the
-provider answered and its `Retry-After`. A request that is not valid gets a
-400, a provider that cannot be reached a 502.
+provider answered and its `Retry-After`. A provider that cannot be reached is
+a 502.
+
+The provider decides about values such as a high `temperature`. The proxy
+itself answers with a 400, which says what is wrong, for: an empty list of
+messages, a value of the wrong type (`"0.5"`, `stream: "true"`), the old role
+`function`, tools of the type `custom`, a file by `file_id`, and content that
+the adapter does not know.
 
 Fields that an adapter does not know are left out without a warning. For
 `openai` these are among others `n`, `logprobs`, `parallel_tool_calls`,

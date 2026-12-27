@@ -376,7 +376,7 @@ describe('errors', () => {
       );
       const response = await anthropic.post('/v1/messages', { ...ask, stream });
       expect(response.status).toBe(status);
-      expect(response.headers.get('retry-after')).toBe(status === 429 ? '7' : null);
+      expect(response.headers.get('retry-after')).toBe('7');
       expect(await response.json()).toEqual({
         type: 'error',
         error: { type, message: expect.stringContaining('Not now') },
@@ -401,6 +401,40 @@ describe('errors', () => {
   });
 
   it.each([
+    [{ stream: 'true' }, '`stream` must be true or false'],
+    [{ temperature: '0.5' }, 'Temperature must be a number'],
+    [{ messages: [{ role: 'function', name: 'f', content: 'x' }] }, 'role: function'],
+    [{ tools: [{ type: 'custom', custom: { name: 'c' } }] }, 'type "custom"'],
+    [
+      { messages: [{ role: 'user', content: [{ type: 'file', file: { file_id: 'f' } }] }] },
+      'file_id',
+    ],
+    [{ messages: [{ role: 'user', content: [{ type: 'video_url' }] }] }, 'type "video_url"'],
+  ])('400 with a text that says what is wrong: %j', async (fields, text) => {
+    const { sent, post } = await start('openai', 'openai');
+    const response = await post('/', { ...ask, ...fields });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toContain(text);
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    [Object.assign(new Error('Slow'), { status: 429, headers: { 'retry-after': '3' } }), 429, '3'],
+    [new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }), 502, null],
+    [new TypeError('fetch failed'), 502, null],
+    [new TypeError('x is not a function'), 500, null],
+  ])('of a backend module of its own: %s', async (error, status, retryAfter) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const backend = new OpenAIBackendAdapter({ apiKey: 'k' });
+    vi.spyOn(backend, 'execute').mockRejectedValue(error);
+    const handler = createHandler(backend as BackendAdapter, 'openai', false);
+    const url = await listen((req, res) => void handler(req, res));
+    const response = await fetch(url, { method: 'POST', body: JSON.stringify(ask) });
+    expect(response.status).toBe(status);
+    expect(response.headers.get('retry-after')).toBe(retryAfter);
+  });
+
+  it.each([
     ['openai', '{not json', { error: { type: 'invalid_request_error' } }],
     ['openai', {}, { error: { type: 'invalid_request_error' } }],
     [
@@ -408,7 +442,7 @@ describe('errors', () => {
       { messages: [null] },
       { type: 'error', error: { type: 'invalid_request_error' } },
     ],
-    ['anthropic', { ...ask, max_tokens: -1 }, { type: 'error' }],
+    ['anthropic', { ...ask, max_tokens: '9' }, { type: 'error' }],
     ['gemini', { contents: [{}] }, { error: { code: 400, status: 'INVALID_ARGUMENT' } }],
     ['ollama', [], { error: expect.any(String) }],
     ['mistral', {}, { object: 'error', type: 'invalid_request_error' }],
@@ -419,6 +453,95 @@ describe('errors', () => {
     expect(await response.json()).toMatchObject(error);
     expect(sent).toHaveLength(0);
   });
+});
+
+describe('is not stricter than the provider', () => {
+  const messages = [{ role: 'user', content: 'Hi' }];
+  const png = 'data:image/png;base64,AAAA';
+
+  it.each([false, true])('numbers out of the limits, stream: %s', async (stream) => {
+    const { sent, post } = await start('openai', 'openai');
+    const fields = { temperature: 2.5, top_p: 2, frequency_penalty: 3, max_tokens: 0 };
+    const response = await post('/', { model: 'm', messages, stream, ...fields });
+    expect(response.status).toBe(200);
+    expect(sent[0]!.body).toMatchObject(fields);
+  });
+
+  it('messages without text: a system message is left out, others stay', async () => {
+    const { sent, post } = await start('openai', 'openai');
+    const response = await post('/', {
+      model: 'm',
+      messages: [
+        { role: 'system', content: '' },
+        ...messages,
+        { role: 'assistant', content: '' },
+        { role: 'user', content: [] },
+      ],
+    });
+    expect(response.status).toBe(200);
+    expect(sent[0]!.body.messages).toEqual([
+      ...messages,
+      { role: 'assistant', content: '' },
+      { role: 'user', content: '' },
+    ]);
+  });
+
+  it('OpenAI: `refusal` and `file` parts', async () => {
+    const { sent, post } = await start('openai', 'anthropic');
+    const pdf = { filename: 'a.pdf', file_data: 'data:application/pdf;base64,AAAA' };
+    const response = await post('/', {
+      model: 'm',
+      messages: [
+        ...messages,
+        { role: 'assistant', content: [{ type: 'refusal', refusal: 'No.' }] },
+        { role: 'user', content: [{ type: 'file', file: pdf }] },
+      ],
+    });
+    expect(response.status).toBe(200);
+    const [, refusal, file] = sent[0]!.body.messages;
+    expect(refusal.content).toEqual([{ type: 'text', text: 'No.' }]);
+    expect(file.content[0]).toMatchObject({
+      type: 'document',
+      title: 'a.pdf',
+      source: { type: 'base64', media_type: 'application/pdf', data: 'AAAA' },
+    });
+  });
+
+  it.each([png, { url: png }])('Mistral: `image_url` as %j', async (image_url) => {
+    const { sent, post } = await start('mistral', 'openai');
+    const content = [
+      { type: 'text', text: 'Look' },
+      { type: 'image_url', image_url },
+    ];
+    await post('/', { model: 'm', messages: [{ role: 'user', content }] });
+    expect(sent[0]!.body.messages[0].content[1]).toEqual({
+      type: 'image_url',
+      image_url: { url: png },
+    });
+  });
+
+  it('Ollama: `num_predict: -1` is no limit', async () => {
+    const { sent, post } = await start('ollama', 'openai');
+    const body = { model: 'm', messages, stream: false, options: { num_predict: -1 } };
+    expect((await post('/api/chat', body)).status).toBe(200);
+    expect(sent[0]!.body).not.toHaveProperty('max_tokens');
+  });
+});
+
+it.each([
+  ['openai', '/'],
+  ['anthropic', '/'],
+  ['gemini', '/v1beta/models/asked:streamGenerateContent?alt=sse'],
+  ['ollama', '/api/chat'],
+  ['mistral', '/'],
+])('a stream names the model, not the backend: %s', async (format, path) => {
+  const { post } = await start(format, 'openai');
+  const messages = [{ role: 'user', content: 'Hi' }];
+  const contents = [{ parts: [{ text: 'Hi' }] }];
+  const body = format === 'gemini' ? { contents } : { model: 'asked', messages, stream: true };
+  const text = await (await post(path, body)).text();
+  expect(text).toMatch(/"(model|modelVersion)":"(asked|gpt-x)"/);
+  expect(text).not.toMatch(/openai-backend|unknown|mistral-small/);
 });
 
 describe('streams of the other formats', () => {

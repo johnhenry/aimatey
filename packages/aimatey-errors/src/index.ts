@@ -573,6 +573,7 @@ function redactBody(body: unknown): unknown {
  * 404/410 about a model `UNSUPPORTED_MODEL` (non-retryable), 5xx retryable.
  *
  * @param headers - Optional response headers (`Headers` or a plain object) used for `Retry-After`.
+ * Its wait in ms is in `details.retryAfter`, whatever the status is.
  */
 export function createErrorFromHttpResponse(
   statusCode: number,
@@ -589,11 +590,16 @@ export function createErrorFromHttpResponse(
   const detail = providerMessage ?? (statusText ? redactSecrets(statusText) : `HTTP ${statusCode}`);
 
   const requestId = extractRequestId(headers);
+  const retryAfter = parseRetryAfter(headers);
+  const fromHeaders = {
+    ...(requestId !== undefined && { requestId }),
+    ...(retryAfter !== undefined && { retryAfter }),
+  };
   const httpContext = {
     statusCode,
     statusText,
     responseBody: redactedBody,
-    ...(requestId !== undefined && { requestId }),
+    ...fromHeaders,
   } as HttpErrorContext;
   const common = {
     provenance,
@@ -604,7 +610,7 @@ export function createErrorFromHttpResponse(
       statusText,
       responseBody: redactedBody,
       providerMessage,
-      ...(requestId !== undefined && { requestId }),
+      ...fromHeaders,
     },
   };
 
@@ -625,7 +631,6 @@ export function createErrorFromHttpResponse(
   }
 
   if (statusCode === 429) {
-    const retryAfter = parseRetryAfter(headers);
     return new RateLimitError({
       ...common,
       message: `Rate limit exceeded (${statusCode}): ${detail}`,

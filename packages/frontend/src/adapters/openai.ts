@@ -465,14 +465,21 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           seed: request.seed,
           user: request.user,
         },
-        tools: request.tools?.map((tool) => ({
-          name: tool.function.name,
-          description: tool.function.description ?? '',
-          parameters: tool.function.parameters ?? {
-            type: 'object',
-            properties: {},
-          },
-        })),
+        tools: request.tools?.map((tool, index) => {
+          if (!tool.function) {
+            throw new TypeError(
+              `tools[${index}]: tools of the type "${String(tool.type)}" are not supported, only "function"`
+            );
+          }
+          return {
+            name: tool.function.name,
+            description: tool.function.description ?? '',
+            parameters: tool.function.parameters ?? {
+              type: 'object',
+              properties: {},
+            },
+          };
+        }),
         toolChoice:
           request.tool_choice === undefined
             ? undefined
@@ -830,6 +837,23 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               data: block.input_audio.data,
             },
           };
+        }
+        // Parts that our type does not have
+        const other = block as unknown as {
+          type?: unknown;
+          refusal?: unknown;
+          file?: { file_data?: unknown; filename?: unknown };
+        };
+        if (other.type === 'refusal') {
+          return { type: 'text', text: String(other.refusal ?? '') };
+        }
+        if (other.type === 'file') {
+          return this.convertFileToIR(other.file);
+        }
+        if (other.type !== 'image_url') {
+          throw new TypeError(
+            `content parts of the type "${String(other.type)}" are not supported`
+          );
         } else {
           // Some clients send the URL without the object around it
           const image = block.image_url as { url: string } | string | undefined;
@@ -866,6 +890,21 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
       role: message.role === 'developer' ? 'system' : message.role,
       content,
       name: message.name,
+    };
+  }
+
+  /** The `file` part of a message. A file that OpenAI stores cannot go to another provider. */
+  private convertFileToIR(file?: { file_data?: unknown; filename?: unknown }): MessageContent {
+    const source = typeof file?.file_data === 'string' ? urlToSource(file.file_data) : undefined;
+    if (source?.type !== 'base64') {
+      throw new TypeError(
+        'a content part of the type "file" needs `file_data`, a data: URL in base64; `file_id` is not supported'
+      );
+    }
+    return {
+      type: 'document',
+      source,
+      ...(typeof file?.filename === 'string' && { filename: file.filename }),
     };
   }
 

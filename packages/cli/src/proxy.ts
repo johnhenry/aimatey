@@ -34,8 +34,11 @@ import {
 } from '@johnhenry/aimatey-http-core';
 import {
   ErrorCategory,
+  resolveServedModel,
   type BackendAdapter,
   type FrontendAdapter,
+  type IRChatRequest,
+  type IRMessage,
   type IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import {
@@ -53,6 +56,7 @@ import {
   AdapterError,
   ERROR_CODE_CATEGORIES,
   ErrorCode,
+  parseRetryAfter,
   ValidationError,
 } from '@johnhenry/aimatey-errors';
 import { loadBackend } from './utils/backend-loader.js';
@@ -164,12 +168,94 @@ function requestOf(body: unknown, format: string, url: string): Record<string, u
   if (!Array.isArray(messages) || !messages.every(isObject)) {
     throw invalidRequest(`The request needs \`${list}\`, a list of objects`);
   }
+  if (typeof (body.stream ?? false) !== 'boolean') {
+    throw invalidRequest('`stream` must be true or false');
+  }
   return {
     // Gemini has the model in the URL
     ...(format === 'gemini' && { model: geminiModelFromURL(url) }),
     // For these APIs, a parameter that is `null` is one that is not there
     ...Object.fromEntries(Object.entries(body).filter(([, value]) => value !== null)),
   };
+}
+
+/** The parameters whose limits differ from provider to provider. */
+const LIMITED = [
+  'temperature',
+  'topP',
+  'topK',
+  'maxTokens',
+  'frequencyPenalty',
+  'presencePenalty',
+] as const;
+
+const isEmpty = ({ content }: IRMessage): boolean => content.length === 0;
+
+/**
+ * A `Bridge` for one request. The proxy is not stricter than the provider: what `Bridge`
+ * refuses, a number out of its limits or a message without text, goes around its check, and
+ * the provider decides. A system message without text says nothing, and is left out.
+ */
+function bridgeFor(frontend: FrontendAdapter, backend: BackendAdapter): Bridge {
+  let original: IRChatRequest | undefined;
+  const checked: FrontendAdapter = Object.create(frontend, {
+    toIR: {
+      value: async (request: unknown): Promise<IRChatRequest> => {
+        const ir = await frontend.toIR!(request);
+        const messages = ir.messages.filter(
+          (message) => message.role !== 'system' || !isEmpty(message)
+        );
+        original = { ...ir, messages };
+        return {
+          ...original,
+          messages: messages.map((message) =>
+            isEmpty(message) ? { ...message, content: '(empty)' } : message
+          ),
+          parameters: Object.fromEntries(
+            Object.entries(ir.parameters ?? {}).filter(
+              ([name, value]) =>
+                typeof value !== 'number' || !(LIMITED as readonly string[]).includes(name)
+            )
+          ),
+        };
+      },
+    },
+  }) as FrontendAdapter;
+  const restore = (context: { request: IRChatRequest }): void => {
+    const { messages, parameters } = original!;
+    context.request = {
+      ...context.request,
+      ...(messages.some(isEmpty) && {
+        messages: messages.map((message) =>
+          isEmpty(message) ? { ...message, content: '' } : message
+        ),
+      }),
+      parameters: { ...parameters, ...context.request.parameters },
+    };
+  };
+  /** Clients expect a model in the answer. Without one the frontends write the backend's name. */
+  const named = (metadata: IRChatRequest['metadata']): IRChatRequest['metadata'] => {
+    const { provenance, custom } = metadata ?? {};
+    const model = custom?.model ?? original?.parameters?.model;
+    return resolveServedModel(provenance) || typeof model !== 'string'
+      ? metadata
+      : { ...metadata, provenance: { ...provenance, servedModel: model } };
+  };
+  return new Bridge(checked, backend)
+    .use(async (context, next) => {
+      restore(context);
+      const response = await next();
+      return { ...response, metadata: named(response.metadata) };
+    })
+    .useStreaming(async (context, next) => {
+      restore(context);
+      const stream = await next();
+      return (async function* () {
+        for await (const chunk of stream) {
+          yield chunk.type === 'start' ? { ...chunk, metadata: named(chunk.metadata) } : chunk;
+        }
+      })();
+    }) as Bridge;
 }
 
 function framingOf(frontend: FrontendAdapter, format: string, url: string): StreamFraming {
@@ -189,12 +275,27 @@ async function errorAnswer(
   // `Bridge` wraps an error that is not an `AdapterError`, or is one of another copy of the package
   const { code: outer, cause } = thrown as { code?: string; cause?: unknown };
   const error = outer === ErrorCode.INTERNAL_ERROR && cause ? cause : thrown;
-  const { details, provenance, ...own } = error as Partial<AdapterError> & { retryAfter?: number };
+  // `status` and `headers` are those of the errors of SDKs
+  const {
+    details,
+    provenance,
+    code: ownCode,
+    ...own
+  } = (error ?? {}) as Partial<AdapterError> & {
+    retryAfter?: number;
+    status?: unknown;
+    headers?: unknown;
+  };
+  // A failed `fetch()` is a `TypeError` with the reason in `cause`
+  const reason = ((error as Error | undefined)?.cause as { code?: unknown } | undefined)?.code;
+  const isFetch = error instanceof TypeError && /fetch/i.test(error.message);
   // A stream that fails has the original error in `details`
-  const code = String(details?.errorCode ?? own.code ?? ErrorCode.INTERNAL_ERROR);
+  const code =
+    [details?.errorCode, ownCode, reason].find((value) => typeof value === 'string') ??
+    (isFetch ? ErrorCode.NETWORK_ERROR : ErrorCode.INTERNAL_ERROR);
   // Another code, for example that of a failed `fetch()`, is a provider that was not reached
   const category = ERROR_CODE_CATEGORIES[code as ErrorCode] ?? ErrorCategory.NETWORK;
-  const upstream = Number(own.statusCode ?? details?.statusCode);
+  const upstream = Number(own.statusCode ?? own.status ?? details?.statusCode);
   const status =
     upstream >= 400 && upstream <= 599
       ? upstream
@@ -227,7 +328,7 @@ async function errorAnswer(
   )) {
     body = typeof event === 'string' ? JSON.parse(event.slice('data: '.length)) : event;
   }
-  const retryAfter = own.retryAfter ?? details?.retryAfter;
+  const retryAfter = own.retryAfter ?? details?.retryAfter ?? parseRetryAfter(own.headers);
   return { status, body, ...(typeof retryAfter === 'number' && { retryAfter }) };
 }
 
@@ -261,7 +362,6 @@ export function createHandler(
     );
   }
   const frontend = new Frontend();
-  const bridge = new Bridge(frontend, backend);
   if (!chatEnabled && !decisionsEnabled) {
     throw new AdapterError({
       code: ErrorCode.UNSUPPORTED_FEATURE,
@@ -398,6 +498,7 @@ export function createHandler(
           ? requestWantsStream(url, request)
           : request.stream === true;
 
+      const bridge = bridgeFor(frontend, backend);
       if (wantsStream) {
         const framing = framingOf(frontend, format, url);
         const framer = createStreamFramer(framing);
