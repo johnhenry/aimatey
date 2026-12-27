@@ -78,9 +78,12 @@ function serve(text: string, size = text.length || 1, fails?: Error) {
 }
 afterEach(() => vi.restoreAllMocks());
 
-async function read(backend: BackendAdapter): Promise<IRStreamChunk[]> {
+async function read(
+  backend: Pick<BackendAdapter, 'executeStream'>,
+  signal?: AbortSignal
+): Promise<IRStreamChunk[]> {
   const chunks: IRStreamChunk[] = [];
-  for await (const chunk of backend.executeStream!(request)) chunks.push(chunk);
+  for await (const chunk of backend.executeStream!(request, signal)) chunks.push(chunk);
   return chunks;
 }
 const modelOf = ([start]: IRStreamChunk[]) =>
