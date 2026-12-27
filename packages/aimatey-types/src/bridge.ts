@@ -147,7 +147,7 @@ export interface RequestOptions {
    *
    * Tool calls, their arguments, and reasoning do not pass through it. Middleware
    * and bridge events, for example for a cache or a log, get the text from before.
-   * `raw` is not in the answer then, because it has the old text.
+   * `raw` and citations are not in the answer then, because they have the old text.
    *
    * It must return a string. Anything else, also a promise, fails the request.
    */
