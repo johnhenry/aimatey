@@ -176,6 +176,13 @@ it('warns when a mark moves behind the results of tools, or is left out', async 
   expect(await warningsOf([...start, { role: 'user', content: [result, marked('a')] }])).toEqual(
     []
   );
+  // A mark inside the result goes with it
+  const inside = { ...result, content: [marked('r')] };
+  const text = { type: 'text' as const, text: 'a' };
+  expect(await warningsOf([...start, { role: 'user', content: [text, inside] }])).toEqual([
+    expect.stringContaining('1 cache_control mark(s) are now at another place'),
+  ]);
+  expect(await warningsOf([...start, { role: 'user', content: [inside, text] }])).toEqual([]);
   // The API refuses an empty text
   expect(await warningsOf([{ role: 'system', content: [marked('')] }, ...start])).toEqual([
     expect.stringContaining('1 cache_control mark(s) were not sent'),
@@ -212,6 +219,25 @@ it('thinking stays when only a mark moved', async () => {
   );
   expect(sent().messages[1].content[0]).toEqual(thinking);
   expect(next.metadata.warnings).toBeUndefined();
+});
+
+it.each([
+  ['the same', { cache_control: 'a' }, true],
+  ['another', { cache_control: 'b' }, false],
+])('a field of a tool that is named cache_control is data: %s', async (_, input, stays) => {
+  const thinking = { type: 'thinking', thinking: 'So', signature: 's' };
+  const model = { parameters: { model: 'claude-opus-5-6' } };
+  const history = (call: object): IRMessage[] => [
+    { role: 'user', content: 'q' },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'f', input: { ...call } }] },
+    { role: 'user', content: [{ type: 'tool_result', toolUseId: 't', content: 'r' }] },
+  ];
+  const sent = answer({ ...message, content: [thinking, ...message.content] });
+  const first = await backend.execute(ir(history({ cache_control: 'a' }), model));
+  await backend.execute(
+    ir([...history(input), first.message, { role: 'user', content: 'more' }], model)
+  );
+  expect(JSON.stringify(sent().messages).includes('"thinking"')).toBe(stays);
 });
 
 it('the cost reads the cache', () => {
