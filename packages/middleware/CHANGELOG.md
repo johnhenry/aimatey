@@ -1,5 +1,25 @@
 # @johnhenry/aimatey-middleware
 
+## 0.9.2
+
+### Patch Changes
+
+- 016b544: The Gemini backend and those with OpenAI's format read how much of the prompt came from the provider's cache (#541). As with the Anthropic backend, the numbers are in `usage.details`: `cache_read_input_tokens`, and `cache_creation_input_tokens` where the provider names it. So the clients of the frontends get them too, for example from OpenAI to OpenAI.
+
+  **The cost of such requests changes.** The cost tracking middleware counted cached input as normal input. It now takes `cachedInputCostPer1M` for it, and `cacheWriteCostPer1M` for input written to the cache; without that price it is 1.25 times the normal one for Anthropic (as before, 2 times for an hour) and for OpenAI from GPT-5.6 on, as they document it, and the normal one for all others.
+
+- a29310a: A stream whose deadline (`signal: AbortSignal.timeout(ms)`) passes always ends with an error for the client, also when the backend just ends or goes on. A timeout that a backend throws as it is counts as `PROVIDER_TIMEOUT` in `stream:error` and in the statistics.
+
+  The cost tracking middleware does not take `gpt-35-turbo`, Azure's name for GPT-3.5, for a new model.
+
+- Updated dependencies [016b544]
+- Updated dependencies [56ea99e]
+- Updated dependencies [a29310a]
+- Updated dependencies [87117e4]
+  - @johnhenry/aimatey-types@0.16.1
+  - @johnhenry/aimatey-core@0.14.0
+  - @johnhenry/aimatey-utils@0.12.1
+
 ## 0.9.1
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-react-core
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [016b544]
+- Updated dependencies [56ea99e]
+- Updated dependencies [a29310a]
+- Updated dependencies [87117e4]
+  - @johnhenry/aimatey-types@0.16.1
+  - @johnhenry/aimatey-core@0.14.0
+  - @johnhenry/aimatey-utils@0.12.1
+
 ## 0.2.2
 
 ### Patch Changes

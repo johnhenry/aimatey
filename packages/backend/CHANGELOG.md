@@ -1,5 +1,32 @@
 # @johnhenry/aimatey-backend
 
+## 0.17.0
+
+### Minor Changes
+
+- 016b544: The Gemini backend and those with OpenAI's format read how much of the prompt came from the provider's cache (#541). As with the Anthropic backend, the numbers are in `usage.details`: `cache_read_input_tokens`, and `cache_creation_input_tokens` where the provider names it. So the clients of the frontends get them too, for example from OpenAI to OpenAI.
+
+  **The cost of such requests changes.** The cost tracking middleware counted cached input as normal input. It now takes `cachedInputCostPer1M` for it, and `cacheWriteCostPer1M` for input written to the cache; without that price it is 1.25 times the normal one for Anthropic (as before, 2 times for an hour) and for OpenAI from GPT-5.6 on, as they document it, and the normal one for all others.
+
+- 28f8ccb: `chat()` throws the same codes in every backend when there is no answer, and those of streams (#538):
+
+  |                                            | Code               | Class           | `isRetryable` |
+  | ------------------------------------------ | ------------------ | --------------- | ------------- |
+  | The provider cannot be reached             | `NETWORK_ERROR`    | `NetworkError`  | `true`        |
+  | The connection breaks in the answer        | `NETWORK_ERROR`    | `NetworkError`  | `true`        |
+  | A deadline passes, `AbortSignal.timeout()` | `PROVIDER_TIMEOUT` | `ProviderError` | `true`        |
+  | The caller cancels the request             | `STREAM_CANCELLED` | `StreamError`   | `false`       |
+  | `baseURL` is no URL                        | `NETWORK_ERROR`    | `AdapterError`  | `false`       |
+
+  **This can change what your code catches.** Before, all of these were a `ProviderError` with `PROVIDER_ERROR` and `isRetryable: true`; only the OpenAI backend, those that extend it, Anthropic and Hugging Face had a `NetworkError` for a provider that cannot be reached. A check with `instanceof ProviderError` no longer finds a connection that failed, nor a request that was cancelled. Middleware for retries no longer repeats a request that was cancelled.
+
+### Patch Changes
+
+- Updated dependencies [016b544]
+- Updated dependencies [87117e4]
+  - @johnhenry/aimatey-types@0.16.1
+  - @johnhenry/aimatey-utils@0.12.1
+
 ## 0.16.0
 
 ### Minor Changes
