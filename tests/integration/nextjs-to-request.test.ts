@@ -220,6 +220,28 @@ describe('mistakes in the options', () => {
     expect(onError.mock.calls[0]![0].message).toContain('10.0.0.1');
   });
 
+  it.each([true, false])('a request without messages is a 400, stream: %s', async (stream) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const openAI = setup(new OpenAIFrontendAdapter());
+    const gemini = setup(new GeminiFrontendAdapter());
+    for (const [options, body] of [
+      [{ bridge: openAI.bridge }, { messages: [] }],
+      [{ bridge: openAI.bridge }, {}],
+      [{ bridge: openAI.bridge, transformRequest: () => ({ messages: [], stream }) }, { messages }],
+      [{ bridge: openAI.bridge, toRequest: () => ({ model: 'm', messages: [] }) }, { messages }],
+      [{ bridge: gemini.bridge, toRequest: () => ({ model: 'm', contents: [] }) }, { messages }],
+    ] as const) {
+      const response = await post(options as CreateChatHandlerOptions, { ...body, stream });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'The request has no messages' });
+    }
+    expect(log).toHaveBeenCalledTimes(5);
+    const onError = () => new Response('mine', { status: 422 });
+    const own = await post({ bridge: openAI.bridge, onError }, { messages: [], stream });
+    expect(own.status).toBe(422);
+    expect([...openAI.seen, ...gemini.seen]).toEqual([]);
+  });
+
   it('toRequest without a result: a 500 without details', async () => {
     const { bridge } = setup(new OpenAIFrontendAdapter());
     const onError = vi.fn(() => new Response('mine'));

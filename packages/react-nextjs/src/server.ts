@@ -233,7 +233,7 @@ export interface CreateChatHandlerOptions {
   transformChunk?: (text: string) => string;
   /**
    * Makes the answer to an error. Without it, the browser gets a 500 with the message of the
-   * error. For an error thrown by `toRequest`, `transformRequest`, `validate`, `transformChunk`
+   * error, or a 400 for a request without messages. For an error thrown by `toRequest`, `transformRequest`, `validate`, `transformChunk`
    * or the function that gives the bridge, it is a general text, and the error itself is only
    * logged. It is not called for a stream that has begun: the browser gets the general text in
    * the stream.
@@ -284,6 +284,25 @@ const OTHER_REQUESTS: readonly unknown[] = [
 /** A mistake in the options of a route: the client does not get the text. */
 class ChatHandlerOptionsError extends Error {}
 
+/** A request without messages: a 400, before a stream begins. */
+class NoMessagesError extends Error {
+  override readonly name = 'NoMessagesError';
+  constructor() {
+    super('The request has no messages');
+  }
+}
+
+/** Whether `request`, in the format of the frontend, has no messages. */
+async function isWithoutMessages(bridge: Bridge, request: object): Promise<boolean> {
+  try {
+    const ir = await (bridge as Partial<Bridge>).frontend?.toIR(request as never);
+    return ir?.messages.length === 0;
+  } catch {
+    // The bridge says what is wrong with it
+    return false;
+  }
+}
+
 function checkFrontend(bridge: Bridge): void {
   // A bridge for a test can be without one
   const { name, provider } = (bridge as Partial<Bridge>).frontend?.metadata ?? {};
@@ -297,10 +316,13 @@ function checkFrontend(bridge: Bridge): void {
 
 /** The fields that a client may set, under the names that the frontends read. */
 function requestOf(bridge: Bridge, body: ChatRequestBody): object {
-  const { model, temperature, maxTokens } = body;
+  const { messages, model, temperature, maxTokens } = body;
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new NoMessagesError();
+  }
   const isOllama = (bridge as Partial<Bridge>).frontend?.metadata?.name === 'ollama-frontend';
   return {
-    messages: body.messages.map(({ role, content }) => ({ role, content })),
+    messages: messages.map(({ role, content }) => ({ role, content })),
     model,
     temperature,
     maxTokens,
@@ -407,6 +429,10 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           );
         }
         wantsStream = (chatRequest as { stream?: boolean }).stream ?? wantsStream;
+        inOption = false;
+        if (await isWithoutMessages(bridge, chatRequest)) {
+          throw new NoMessagesError();
+        }
       } else {
         checkFrontend(bridge);
         const processedBody = transformRequest ? transformRequest(body) : body;
@@ -478,7 +504,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
 
       console.error('Chat handler error:', error);
       return new Response(JSON.stringify({ error: message }), {
-        status: 500,
+        status: error instanceof NoMessagesError ? 400 : 500,
         headers: { 'Content-Type': 'application/json' },
       });
     } finally {
