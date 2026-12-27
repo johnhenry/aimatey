@@ -1,5 +1,34 @@
 # @johnhenry/aimatey-frontend
 
+## 0.9.0
+
+### Minor Changes
+
+- 00f4964: Prompt caching of the Anthropic API works through this package (#497). `cache_control` on messages, `system`, tools and the whole request reaches the API, and `system` can be a list of texts. Before, the marks were dropped without a warning.
+
+  **`usage.promptTokens` goes up for requests that use the cache.** It is all input now, also what Claude read from the cache or wrote to it. Before, it was only the `input_tokens` of the API, which leave out both. `usage.details` has `cache_read_input_tokens` and `cache_creation_input_tokens`. `AnthropicFrontendAdapter` gives a client the numbers as the API counts them.
+
+  `createCostTrackingMiddleware()` reads these details: input from the cache has its own price (`cachedInputCostPer1M`, or that of the model registry), and so has input written to it (`cacheWriteCostPer1M`, by default 1.25 times the price of input, or 2 times for a lifetime of an hour).
+
+  The backend adds a `parameter-unsupported` warning when it has to leave out a mark, or to move it.
+
+- 91e49ed: `MistralFrontendAdapter` gives the `finish_reason` `error`, as Mistral's API does, when a filter cut the answer, or it failed or was cancelled. Before, it was `null`, which says that the answer goes on.
+
+  `OpenAIFrontendAdapter` leaves `thinking` and `reasoning` blocks of a custom backend out of an answer. They were JSON in the text.
+
+  In the streams of both, `created` is the current time when the backend gives none.
+
+### Patch Changes
+
+- a7cf2f8: A `data:` URL of a client, as OpenAI clients use for images, becomes a `base64` source in the IR. As a URL, it reached Gemini and Bedrock only as a note, and Anthropic as an address, which its API does not take. The function for it is `urlToSource()` in `@johnhenry/aimatey-utils`.
+- 4c55ff9: `MistralFrontendAdapter` keeps the blocks of an assistant message whose `content` is a list and that also calls tools. They ended up as a list inside a text block.
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.8.0
 
 ### Minor Changes

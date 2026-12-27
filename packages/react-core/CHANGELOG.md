@@ -1,5 +1,22 @@
 # @johnhenry/aimatey-react-core
 
+## 0.2.1
+
+### Patch Changes
+
+- 91e49ed: When the model calls tools again after the last of the `maxToolRounds`, `createChat()` throws a `MaxToolRoundsError`, which has that answer in `response`. The message is still `Max tool rounds (N) exceeded`.
+
+  `useChat` also leaves assistant messages that have only spaces out of its requests, as it does with empty ones.
+
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [91e49ed]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-wrapper@0.4.0
+  - @johnhenry/aimatey-core@0.12.1
+
 ## 0.2.0
 
 ### Minor Changes
