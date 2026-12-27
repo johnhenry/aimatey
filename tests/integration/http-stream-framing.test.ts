@@ -188,9 +188,13 @@ describe('Node listener stream framing', () => {
     it('Mistral: each event once, one [DONE]', async () => {
       const res = await answer(new MistralFrontendAdapter(), openaiBody);
       expect(res.contentType).toContain('text/event-stream');
-      const event = (content: string) =>
-        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
-      expect(res.body).toBe(`${event('Hello')}${event(' world')}data: [DONE]\n\n`);
+      const frames = res.body.split('\n\n');
+      expect(frames.splice(-2)).toEqual(['data: [DONE]', '']);
+      const texts = frames.map((frame) => {
+        expect(frame).toMatch(/^data: \{.*\}$/);
+        return JSON.parse(frame.slice(6)).choices[0].delta.content;
+      });
+      expect(texts).toEqual(['Hello', ' world', '']);
     });
 
     it('Chrome AI: text that looks like an event stays text', async () => {

@@ -215,16 +215,23 @@ router.setFallbackChain(['anthropic', 'groq', 'deepseek']);
 
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
-// Router has no event emitter - poll its stats instead
+// Each failover, as it happens
+bridge.on('backend:failover', (event) => {
+  if ('backend' in event) {
+    console.log(`${event.previousBackend} -> ${event.backend}: ${event.reason}`);
+  }
+});
+
+// The state of the router
 const { totalFallbacks } = router.getStats();
 for (const info of router.getBackendInfo()) {
   console.log(`${info.name}: healthy=${info.isHealthy} circuit=${info.circuitBreakerState}`);
 }
 ```
 
-:::caution
-Fallback applies to `bridge.chat()` only. On the streaming path a failing
-backend yields a single `error` chunk - `Router.executeStream()` does not retry.
+:::note
+A stream falls back too, until a backend has sent its first text or tool call. After
+that a failure ends the stream with an `error` chunk.
 :::
 
 ### Results

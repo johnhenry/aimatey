@@ -73,8 +73,11 @@ export interface OpenAIMessage {
   /** Message role: system (instructions), user (input), assistant (AI response), or tool (function results) */
   role: 'system' | 'user' | 'assistant' | 'tool';
 
-  /** Message content - can be text string or array of content blocks for multimodal */
-  content: OpenAIMessageContent;
+  /**
+   * Message content. In an answer it is the text, or `null` without one, for example when the
+   * model only calls tools. It is an array of content blocks only when it has images or audio.
+   */
+  content: OpenAIMessageContent | null;
 
   /** Optional name for the message author (useful for multi-user or tool messages) */
   name?: string;
@@ -92,6 +95,16 @@ export interface OpenAIMessage {
     };
   }>;
 }
+
+/**
+ * A message of a request. Its content can be `null` or missing, as in an assistant message
+ * that only calls tools: OpenAI answers with `null`, and clients send that message back.
+ *
+ * @see OpenAIMessage
+ */
+export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content'> & {
+  content?: OpenAIMessageContent | null;
+};
 
 /**
  * OpenAI Chat Completions API request structure.
@@ -122,7 +135,7 @@ export interface OpenAIRequest {
   model: string;
 
   /** Array of conversation messages */
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[];
 
   /** Sampling temperature 0-2. Higher = more random. Default 1 */
   temperature?: number;
@@ -766,7 +779,9 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
   /**
    * Convert OpenAI message to IR message.
    */
-  private convertMessageToIR(message: OpenAIMessage): IRMessage {
+  private convertMessageToIR(request: OpenAIRequestMessage): IRMessage {
+    const message = { ...request, content: request.content ?? '' };
+
     // Tool result message (role 'tool') becomes a tool_result content block
     if (message.role === 'tool' && message.tool_call_id) {
       return {
@@ -875,7 +890,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
     const toolUses = message.content.filter((block) => block.type === 'tool_use');
     const otherBlocks = message.content.filter((block) => block.type !== 'tool_use');
 
-    const content: OpenAIMessageContent = otherBlocks.map((rawBlock) => {
+    const parts: Exclude<OpenAIMessageContent, string> = otherBlocks.map((rawBlock) => {
       const block = requireResolvedContent(rawBlock, 'openai-frontend');
       switch (block.type) {
         case 'text':
@@ -940,6 +955,13 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           return { type: 'text' as const, text: JSON.stringify(block) };
       }
     });
+
+    // An answer of OpenAI's API has its text as a string, and `null` without one
+    const content = parts.every((part) => part.type === 'text')
+      ? parts.length > 0
+        ? parts.map((part) => part.text).join('')
+        : null
+      : parts;
 
     return {
       role: message.role,

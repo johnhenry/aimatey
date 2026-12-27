@@ -187,7 +187,7 @@ useChat({
     // Optional: Auto-execute tools (default: false)
     autoExecuteTools: true,
 
-    // Optional: Max tool rounds (default: 10)
+    // Optional: Max rounds of tools whose results are sent (default: 10)
     maxToolRounds: 5,
   },
   // Common options still work

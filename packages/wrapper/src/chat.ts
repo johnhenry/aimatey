@@ -404,12 +404,7 @@ export class Chat {
   // ==========================================================================
 
   private async executeWithToolLoop(options?: SendOptions): Promise<ChatResponse> {
-    let rounds = 0;
-
-    // The question itself is always sent, also with no rounds for tools.
-    while (rounds === 0 || rounds < this.config.maxToolRounds) {
-      rounds++;
-
+    for (let rounds = 0; ; rounds++) {
       const request = await this.buildRequest(options);
       const irResponse = await this.backend.execute(request, options?.signal);
       const response = this.processResponse(irResponse);
@@ -418,33 +413,15 @@ export class Chat {
       this.addMessage(irResponse.message);
       this.emit('message', { message: irResponse.message, response });
 
-      // Check for tool calls
-      if (
-        response.toolCalls &&
-        response.toolCalls.length > 0 &&
-        this.config.autoExecuteTools &&
-        this.config.maxToolRounds > 0 &&
-        this.config.onToolCall
-      ) {
-        // Execute tools and add results to history
-        await this.executeToolCalls(response.toolCalls);
-        // Continue the loop to get the next response
-        continue;
+      // Execute tools, and continue the loop to get the next response
+      if (!(await this.runToolRound(response, rounds))) {
+        return response;
       }
-
-      return response;
     }
-
-    throw new Error(`Max tool rounds (${this.config.maxToolRounds}) exceeded`);
   }
 
   private async executeStreamWithToolLoop(options?: StreamOptions): Promise<ChatResponse> {
-    let rounds = 0;
-
-    // The question itself is always sent, also with no rounds for tools.
-    while (rounds === 0 || rounds < this.config.maxToolRounds) {
-      rounds++;
-
+    for (let rounds = 0; ; rounds++) {
       const request = await this.buildRequest(options);
 
       // Check if backend supports streaming
@@ -544,22 +521,37 @@ export class Chat {
       this.emit('stream-done', { response: finalResponse });
       this.emit('message', { message: finalResponse.message, response: finalResponse });
 
-      // Check for tool calls
-      if (
-        finalResponse.toolCalls &&
-        finalResponse.toolCalls.length > 0 &&
-        this.config.autoExecuteTools &&
-        this.config.maxToolRounds > 0 &&
-        this.config.onToolCall
-      ) {
-        await this.executeToolCalls(finalResponse.toolCalls);
-        continue;
+      // Execute tools, and continue the loop to get the next response
+      if (!(await this.runToolRound(finalResponse, rounds))) {
+        return finalResponse;
       }
+    }
+  }
 
-      return finalResponse;
+  /**
+   * Execute the tools that a response asks for, and add their results to the history.
+   *
+   * @param rounds - The rounds before this one
+   * @returns Whether there are results to send
+   * @throws When all rounds are used. The tools of the response are not executed then.
+   */
+  private async runToolRound(response: ChatResponse, rounds: number): Promise<boolean> {
+    const { autoExecuteTools, maxToolRounds, onToolCall } = this.config;
+    // Compared so that NaN means no rounds, not a loop without an end
+    if (!response.toolCalls?.length || !autoExecuteTools || !onToolCall || !(maxToolRounds > 0)) {
+      return false;
     }
 
-    throw new Error(`Max tool rounds (${this.config.maxToolRounds}) exceeded`);
+    if (!(rounds < maxToolRounds)) {
+      // A tool call without a result would make a provider refuse the next message
+      if (this._messages.at(-1) === response.message) {
+        this._messages.pop();
+      }
+      throw new Error(`Max tool rounds (${maxToolRounds}) exceeded`);
+    }
+
+    await this.executeToolCalls(response.toolCalls);
+    return true;
   }
 
   private async executeToolCalls(toolCalls: readonly ToolCall[]): Promise<void> {

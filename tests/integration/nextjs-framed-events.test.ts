@@ -24,15 +24,8 @@ const backend = (fails = false) =>
   }) as unknown as BackendAdapter;
 
 /** The data of each event in the answer of the handler. */
-async function events(
-  frontend: FrontendAdapter,
-  options: { fails?: boolean; transformChunk?: (chunk: string) => string } = {}
-): Promise<string[]> {
-  const { fails, transformChunk } = options;
-  const handler = createChatHandler({
-    bridge: new Bridge(frontend, backend(fails)),
-    transformChunk,
-  });
+async function events(frontend: FrontendAdapter, { fails = false } = {}): Promise<string[]> {
+  const handler = createChatHandler({ bridge: new Bridge(frontend, backend(fails)) });
   const response = await handler(
     new Request('http://localhost/api/chat', {
       method: 'POST',
@@ -50,8 +43,6 @@ async function events(
     });
 }
 
-const delta = (content: string) => JSON.stringify({ choices: [{ delta: { content } }] });
-
 class PlainText extends MistralFrontendAdapter {
   override readonly yieldsFramedEvents = false;
 
@@ -62,18 +53,17 @@ class PlainText extends MistralFrontendAdapter {
 
 describe('createChatHandler: the events of a stream', () => {
   it('Mistral: each event once, one [DONE]', async () => {
-    expect(await events(new MistralFrontendAdapter())).toEqual([...TEXTS.map(delta), '[DONE]']);
+    const sent = await events(new MistralFrontendAdapter());
+    expect(sent.pop()).toBe('[DONE]');
+    const texts = sent.map((data) => JSON.parse(data).choices[0].delta.content);
+    // The last event has the finish reason, and no text.
+    expect(texts).toEqual([...TEXTS, '']);
   });
 
   it('Mistral: an error is the last event, without [DONE]', async () => {
     const sent = await events(new MistralFrontendAdapter(), { fails: true });
     expect(sent).toHaveLength(3);
     expect(JSON.parse(sent[2]!)).toMatchObject({ object: 'error', message: 'broken' });
-  });
-
-  it('Mistral: transformChunk gets the whole event', async () => {
-    const transformChunk = (event: string) => event.replace('Hi', 'Ho');
-    expect((await events(new MistralFrontendAdapter(), { transformChunk }))[0]).toBe(delta('Ho'));
   });
 
   it('a subclass that yields raw text can turn the flag off: text stays text', async () => {

@@ -74,7 +74,7 @@ const response = await bridge.chat({
 ```typescript
 interface OpenAIRequest {
   model: string;
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[]; // content can be null, for example with tool_calls
   temperature?: number;
   max_tokens?: number;
   top_p?: number;
@@ -281,6 +281,10 @@ const response = await bridge.chat({
   temperature: 0.7
 });
 ```
+
+Tools work as in Mistral's API: `tools` and `tool_choice` in a request, `tool_calls` in the
+answer, and `role: 'tool'` messages with a `tool_call_id` for the results. In a stream the
+calls come whole, in one event before `[DONE]`.
 
 ## Groq and Other OpenAI-Compatible APIs
 

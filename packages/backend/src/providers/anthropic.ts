@@ -159,6 +159,7 @@ export type AnthropicContentBlock =
       type: 'tool_result';
       tool_use_id: string;
       content: string | { type: 'text'; text: string }[];
+      is_error?: boolean;
     };
 
 /**
@@ -167,6 +168,35 @@ export type AnthropicContentBlock =
 export interface AnthropicMessage {
   role: 'user' | 'assistant';
   content: string | AnthropicContentBlock[];
+}
+
+/**
+ * The results of all tools that one answer called belong in the one user message after it, and
+ * come before anything else in it. The API answers 400 otherwise.
+ *
+ * @see https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
+ */
+function joinToolResults(messages: AnthropicMessage[]): AnthropicMessage[] {
+  const isResult = (block: AnthropicContentBlock): boolean => block.type === 'tool_result';
+  const joined: AnthropicMessage[] = [];
+  /** The last message, when it has results. */
+  let open: AnthropicContentBlock[] | undefined;
+
+  for (const message of messages) {
+    const { role, content } = message;
+    if (role !== 'user' || typeof content === 'string' || !content.some(isResult)) {
+      open = undefined;
+      joined.push(message);
+      continue;
+    }
+    if (open) {
+      joined.pop();
+    }
+    const blocks = [...(open ?? []), ...content];
+    open = [...blocks.filter(isResult), ...blocks.filter((block) => !isResult(block))];
+    joined.push({ role, content: open });
+  }
+  return joined;
 }
 
 /**
@@ -872,8 +902,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       );
 
       // Convert messages
-      const anthropicMessages: AnthropicMessage[] = messages.map((msg) =>
-        this.convertMessageToAnthropic(msg)
+      const anthropicMessages = joinToolResults(
+        messages.map((msg) => this.convertMessageToAnthropic(msg))
       );
 
       // Validate max_tokens is present (required by Anthropic)
@@ -1133,6 +1163,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         ? { type: 'text', text: c.text }
                         : { type: 'text', text: '' }
                     ),
+              ...(block.isError ? { is_error: true } : {}),
             };
 
           default:
@@ -1143,7 +1174,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     }
 
     return {
-      role: message.role as 'user' | 'assistant',
+      // Anthropic has no `tool` role: the results of tools are in a user message
+      role: message.role === 'assistant' ? 'assistant' : 'user',
       content,
     };
   }

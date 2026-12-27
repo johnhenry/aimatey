@@ -186,10 +186,13 @@ on(event: BridgeEventType | '*', listener: BridgeEventListener): Bridge
 - `'stream:start'` - Stream started
 - `'stream:complete'` - Stream completed
 - `'stream:error'` - Stream failed
+- `'backend:selected'` - A `Router` tries a backend for the request (`event.backend`)
+- `'backend:failover'` - Before that, when it takes over from one that failed
+  (`event.previousBackend`, and `event.reason`, an `ErrorCode`)
 
-The `BridgeEventType` union also declares `'request:cancelled'`, `'stream:chunk'`,
-`'backend:selected'`, `'backend:failover'` and `'middleware:executed'`. Listeners
-registered for those are accepted but are never invoked - nothing emits them yet.
+The `BridgeEventType` union also declares `'request:cancelled'`, `'stream:chunk'` and
+`'middleware:executed'`. Listeners registered for those are accepted but are never
+invoked - nothing emits them yet.
 
 **Example:**
 ```typescript
@@ -698,7 +701,7 @@ const adapter = new OpenAIFrontendAdapter();
 ```typescript
 interface OpenAIRequest {
   model: string;
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[]; // content can be null, for example with tool_calls
   temperature?: number;
   max_tokens?: number;
   top_p?: number;
