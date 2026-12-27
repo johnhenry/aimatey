@@ -214,7 +214,8 @@ export class AppleBackend implements BackendAdapter {
       );
       return this.toIR(response, request);
     } catch (error) {
-      if (error instanceof StreamError) {
+      // An error of this adapter knows whether a retry can help.
+      if (error instanceof AdapterError) {
         throw error;
       }
       throw new ProviderError({
