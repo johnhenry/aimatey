@@ -130,6 +130,7 @@ describe.each(adapters)('%s', (_, Adapter) => {
     ['a connection that breaks', '/cut', 'NETWORK_ERROR', NetworkError, true],
     ['a deadline', '/hang', 'PROVIDER_TIMEOUT', ProviderError, true],
     ['a cancelled request', '/hang', 'STREAM_CANCELLED', StreamError, false],
+    ['an address that is no URL', 'no url', 'NETWORK_ERROR', AdapterError, false],
   ])('chat(), %s', async (_what, path, code, Class, isRetryable) => {
     const backend = create(Adapter, path.startsWith('/') ? url + path : path);
     const controller = new AbortController();

@@ -26,12 +26,7 @@ import type {
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
-import {
-  AdapterConversionError,
-  NetworkError,
-  StreamError,
-  ErrorCode,
-} from '@johnhenry/aimatey-errors';
+import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   foreignAnthropicBlock,
   contentToNote,
@@ -76,7 +71,7 @@ import {
   requestError,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
-import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
 /**
@@ -1409,34 +1404,20 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     request: AnthropicRequest,
     signal?: AbortSignal
   ): Promise<AnthropicResponse> {
-    try {
-      const response = await safeFetch(`${this.baseURL}/messages`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-        signal,
-      });
+    const response = await safeFetch(`${this.baseURL}/messages`, {
+      baseURL: this.baseURL,
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+      signal,
+    });
 
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-
-      const data = (await response.json()) as AnthropicResponse;
-      return data;
-    } catch (error) {
-      if (isFetchFailure(error)) {
-        throw new NetworkError({
-          code: ErrorCode.NETWORK_ERROR,
-          message: `Network request failed: ${error.message}`,
-          provenance: {
-            backend: this.metadata.name,
-          },
-          cause: error,
-        });
-      }
-      throw error;
+    if (!response.ok) {
+      throw await httpError(response, { backend: this.metadata.name });
     }
+
+    const data = (await response.json()) as AnthropicResponse;
+    return data;
   }
 
   /**

@@ -27,7 +27,6 @@ import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import type { IRDecisionRequest, IRDecisionResponse } from '@johnhenry/aimatey-types';
 import {
   AdapterConversionError,
-  NetworkError,
   ProviderError,
   StreamError,
   ErrorCode,
@@ -67,7 +66,7 @@ import {
   promptCacheDetails,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
-import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
+import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
 // ============================================================================
@@ -1064,34 +1063,20 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * Make HTTP request to OpenAI API.
    */
   private async makeRequest(request: OpenAIRequest, signal?: AbortSignal): Promise<OpenAIResponse> {
-    try {
-      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-        signal,
-      });
+    const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+      baseURL: this.baseURL,
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+      signal,
+    });
 
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-
-      const data = (await response.json()) as OpenAIResponse;
-      return data;
-    } catch (error) {
-      if (isFetchFailure(error)) {
-        throw new NetworkError({
-          code: ErrorCode.NETWORK_ERROR,
-          message: `Network request failed: ${error.message}`,
-          provenance: {
-            backend: this.metadata.name,
-          },
-          cause: error,
-        });
-      }
-      throw error;
+    if (!response.ok) {
+      throw await httpError(response, { backend: this.metadata.name });
     }
+
+    const data = (await response.json()) as OpenAIResponse;
+    return data;
   }
 
   /**

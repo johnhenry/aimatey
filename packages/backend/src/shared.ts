@@ -1586,7 +1586,8 @@ export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = [
  * The error to throw for one that `execute()` caught, with the codes that streams have too (see
  * {@link caughtErrorChunk}): a `NetworkError` when the provider was not reached or hung up in the
  * answer, a `StreamError` with `STREAM_CANCELLED` when the caller cancelled the request, which is
- * not retryable, else a `ProviderError`, with `PROVIDER_TIMEOUT` for a deadline that passed.
+ * not retryable, else a `ProviderError`, with `PROVIDER_TIMEOUT` for a deadline that passed. When
+ * the address is no URL, it is an `AdapterError` with `NETWORK_ERROR` that is not retryable.
  *
  * @param provider The name for the message
  */
@@ -1600,17 +1601,21 @@ export function requestError(
     return error;
   }
   const chunk = errorToStreamChunk(error, 0, { signal, code: connectionErrorCode(error) });
-  const code = chunk.error.code;
+  const { code, details } = chunk.error;
   const options = {
     message: `${provider} request failed: ${error instanceof Error ? error.message : String(error)}`,
     provenance: { backend },
     cause: error instanceof Error ? error : undefined,
   };
-  if (code === ErrorCode.NETWORK_ERROR || code === ErrorCode.STREAM_INTERRUPTED) {
-    return new NetworkError({ ...options, code: ErrorCode.NETWORK_ERROR });
-  }
   if (code === ErrorCode.STREAM_CANCELLED) {
     return new StreamError({ ...options, code });
+  }
+  // Such as an address that is no URL. A `NetworkError` is always retryable.
+  if (details?.retryable === false) {
+    return new AdapterError({ ...options, code: code as ErrorCode, isRetryable: false });
+  }
+  if (code === ErrorCode.NETWORK_ERROR || code === ErrorCode.STREAM_INTERRUPTED) {
+    return new NetworkError({ ...options, code: ErrorCode.NETWORK_ERROR });
   }
   return new ProviderError({
     ...options,

@@ -448,6 +448,10 @@ as `ProviderError` with `PROVIDER_TIMEOUT` (the provider itself timed out).
 Failures on the streaming path. `isRetryable` is computed: it is `true` only
 when the code is `STREAM_INTERRUPTED`.
 
+`chat()` throws it too, with `STREAM_CANCELLED`, when the caller cancels the
+request with its `signal`. A deadline, `AbortSignal.timeout()`, is a
+`ProviderError` with `PROVIDER_TIMEOUT` instead.
+
 ```typescript
 new StreamError({
   code: ErrorCode.STREAM_INTERRUPTED,
