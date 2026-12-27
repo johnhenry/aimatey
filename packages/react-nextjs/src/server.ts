@@ -82,13 +82,30 @@ function toBody<T>(
   });
 }
 
+/** The chunk itself. The type asks for a string, but JavaScript and an `any` do not. */
+function textOnly(chunk: unknown): string {
+  if (typeof chunk === 'object') {
+    const error = new TypeError(
+      'createStreamingResponse() sends text as it is, but the stream has objects. ' +
+        'Use createSSEResponse() for the stream of a Bridge.'
+    );
+    // The status is sent already, and not every runtime shows why a body broke off
+    console.error(error);
+    throw error;
+  }
+  return chunk as string;
+}
+
 /**
- * Create a streaming Response for Next.js App Router.
+ * Create a streaming Response for Next.js App Router. It sends the chunks as they are, so they
+ * have to be text: your own, or complete events of a `Bridge` whose frontend writes them
+ * (`yieldsFramedEvents`, as `MistralFrontendAdapter`). The other frontends yield objects; use
+ * {@link createSSEResponse} for them.
  *
  * When the client disconnects, the stream is closed. A stream that waits for a
  * provider at that moment only stops at once if it also gets `request.signal`.
  *
- * @param stream - Async iterable of chunks
+ * @param stream - Async iterable of texts. At an object, the body breaks off with a `TypeError`
  * @param options - Response options
  * @returns Web Response with streaming body
  *
@@ -98,13 +115,14 @@ function toBody<T>(
  * import { createStreamingResponse } from '@johnhenry/aimatey-react-nextjs/server';
  * import { Bridge } from '@johnhenry/aimatey-core';
  * import { toUserMessage } from '@johnhenry/aimatey-errors';
+ * import { MistralFrontendAdapter } from '@johnhenry/aimatey-frontend';
+ *
+ * const bridge = new Bridge(new MistralFrontendAdapter(), backend);
  *
  * export async function POST(request: Request) {
- *   const { messages } = await request.json();
- *   const bridge = new Bridge(frontend, backend);
  *
  *   // Without `describeError`, the client gets the text of the provider's error as it is
- *   const stream = bridge.chatStream({ messages }, {
+ *   const stream = bridge.chatStream(await request.json(), {
  *     signal: request.signal,
  *     describeError: (error) => {
  *       console.error(error);
@@ -121,7 +139,7 @@ export function createStreamingResponse(
 ): Response {
   const { headers = {}, status = 200 } = options;
 
-  const body = stream instanceof ReadableStream ? stream : toBody(stream, (chunk) => chunk);
+  const body = stream instanceof ReadableStream ? stream : toBody(stream, textOnly);
 
   return new Response(body, {
     status,
