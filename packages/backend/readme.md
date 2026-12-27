@@ -205,7 +205,7 @@ const messages = [
 ];
 ```
 
-`usage.promptTokens` is all input. `usage.details` has the part that was read from the cache (`cache_read_input_tokens`) and written to it (`cache_creation_input_tokens`). When both are 0, nothing was cached. The cost tracking middleware reads them.
+`usage.promptTokens` is all input. `usage.details` has the part that was read from the cache (`cache_read_input_tokens`) and written to it (`cache_creation_input_tokens`). When both are 0, nothing was cached. The cost tracking middleware reads them. The frontends for OpenAI, Mistral and Gemini give them in the field of their format, such as `prompt_tokens_details.cached_tokens`; the totals of `createChat()` and `runTools()` add them up.
 
 The adapter adds no marks, and does not count them: the API limits their number. When it has to leave out a mark, or to move it, there is a `parameter-unsupported` warning. Other backends ignore the marks, also Bedrock.
 

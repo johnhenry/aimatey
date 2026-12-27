@@ -28,7 +28,7 @@ import type {
   ToolProtocolResult,
 } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { validateToolArgs, type ToolCallResult } from '@johnhenry/aimatey-utils';
+import { addUsage, validateToolArgs, type ToolCallResult } from '@johnhenry/aimatey-utils';
 import { resolveToolProtocol } from './tool-protocols.js';
 
 /**
@@ -193,11 +193,7 @@ export function createRunTools(
       const response = await bridge.executeIR(request, { signal });
 
       if (response.usage) {
-        totalUsage = {
-          promptTokens: totalUsage.promptTokens + response.usage.promptTokens,
-          completionTokens: totalUsage.completionTokens + response.usage.completionTokens,
-          totalTokens: totalUsage.totalTokens + response.usage.totalTokens,
-        };
+        totalUsage = addUsage(totalUsage, response.usage);
       }
 
       // What the gate and tools see as history: the conversation plus this reply
