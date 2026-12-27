@@ -16,6 +16,7 @@ const library = vi.hoisted(() => ({
   opened: 0,
   closed: 0,
   instructions: undefined as string | undefined,
+  model: { isAvailable: true, availability: 'available' },
 }));
 
 vi.mock('node:os', async (original) => ({
@@ -24,7 +25,11 @@ vi.mock('node:os', async (original) => ({
 }));
 
 vi.mock('@johnhenry/apple-foundation-models', () => ({
-  SystemLanguageModel: { default: { isAvailable: true, availability: 'available' } },
+  SystemLanguageModel: {
+    get default() {
+      return library.model;
+    },
+  },
   SamplingMode: { Random: 'random', Greedy: 'greedy' },
   Instructions: class {
     constructor(readonly text: string) {}
@@ -70,6 +75,7 @@ let backend: AppleBackend;
 beforeEach(() => {
   backend = new AppleBackend({ samplingMode: 'random' });
   library.opened = library.closed = 0;
+  library.model = { isAvailable: true, availability: 'available' };
   library.close = () => Promise.resolve();
   library.respond = (prompt) => Promise.resolve({ content: `re: ${prompt}` });
   library.stream = async function* () {
@@ -108,6 +114,21 @@ describe('Apple backend', () => {
     const chunks = await collect(backend.executeStream(request));
     expect(chunks.at(-1)).toMatchObject({ type: 'error', error: { message: 'guardrail' } });
     expect(library).toMatchObject({ opened: 2, closed: 2 });
+  });
+
+  it('says that a retry does not help if this Mac does not have the model', async () => {
+    library.model = { isAvailable: false, availability: 'deviceNotEligible' };
+    const message = 'Apple Foundation Model is not available. Status: deviceNotEligible';
+    await expect(backend.execute(request)).rejects.toMatchObject({ message, isRetryable: false });
+    expect(await collect(backend.executeStream(request))).toMatchObject([
+      { type: 'error', error: { message, details: { retryable: false } } },
+    ]);
+    expect(library.opened).toBe(0);
+  });
+
+  it('says that a retry may help after an error of the library', async () => {
+    library.respond = () => Promise.reject(new Error('Swift process exited with code 1'));
+    await expect(backend.execute(request)).rejects.toMatchObject({ isRetryable: true });
   });
 
   it('gives the answer although the session cannot be closed', async () => {
