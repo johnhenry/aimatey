@@ -140,7 +140,7 @@ it('the cost of cached input is its own price', async () => {
   const { usage } = await new backends.OpenAIBackendAdapter(config).execute(request);
   const pricing = { inputCostPer1M: 10, outputCostPer1M: 1, cachedInputCostPer1M: 1 };
   const { inputCost } = calculateCost(usage!, 'openai-backend', 'm', {
-    pricing: { 'openai-backend': { m: pricing } },
-  } as never);
+    models: [{ model: 'm', pricing }],
+  });
   expect(inputCost).toBeCloseTo(4 + 0.6);
 });
