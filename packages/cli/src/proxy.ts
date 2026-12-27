@@ -255,7 +255,7 @@ function bridgeFor(frontend: FrontendAdapter, backend: BackendAdapter): Bridge {
           yield chunk.type === 'start' ? { ...chunk, metadata: named(chunk.metadata) } : chunk;
         }
       })();
-    }) as Bridge;
+    });
 }
 
 function framingOf(frontend: FrontendAdapter, format: string, url: string): StreamFraming {
