@@ -401,6 +401,26 @@ describe('errors', () => {
   });
 
   it.each([
+    ['anthropic', false],
+    ['anthropic', true],
+    ['openai', false],
+    ['openai', true],
+  ] as const)('502 when the %s provider hangs up, stream: %s', async (provider, stream) => {
+    const upstream = await listen((_, res) => {
+      res.writeHead(200, { 'content-type': stream ? 'text/event-stream' : 'application/json' });
+      res.write(stream ? ': hello\n\n' : '{');
+      setTimeout(() => res.destroy(), 20);
+    });
+    const Backend = provider === 'openai' ? OpenAIBackendAdapter : AnthropicBackendAdapter;
+    const backend = new Backend({ apiKey: 'k', baseURL: `${upstream}/v1` }) as BackendAdapter;
+    const handler = createHandler(backend, provider, false);
+    const url = await listen((req, res) => void handler(req, res));
+    const response = await fetch(url, { method: 'POST', body: JSON.stringify({ ...ask, stream }) });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: { type: 'api_error' } });
+  });
+
+  it.each([
     [{ stream: 'true' }, '`stream` must be true or false'],
     [{ temperature: '0.5' }, 'Temperature must be a number'],
     [{ messages: [{ role: 'function', name: 'f', content: 'x' }] }, 'role: function'],
