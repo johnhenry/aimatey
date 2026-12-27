@@ -1,5 +1,8 @@
 /** Which of the two functions for a route of your own fits which stream (#598). */
 
+import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { MistralFrontendAdapter, OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
@@ -45,6 +48,25 @@ it('createStreamingResponse() sends text as it is', async () => {
     yield 'b';
   }
   expect(await createStreamingResponse(texts()).text()).toBe('ab');
+});
+
+it('createStreamingResponse() sends a file stream as it is', async () => {
+  const file = fileURLToPath(import.meta.url);
+  // Small pieces, which also cut characters such as this one: é
+  const response = createStreamingResponse(createReadStream(file, { highWaterMark: 7 }));
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(await readFile(file));
+});
+
+it('createStreamingResponse() sends each kind of bytes as they are', async () => {
+  const bytes = new TextEncoder().encode('xéy');
+  async function* kinds() {
+    yield bytes;
+    yield Buffer.from(bytes);
+    yield bytes.buffer;
+    // Only the part that the view shows
+    yield bytes.subarray(1, 3);
+  }
+  expect(await createStreamingResponse(kinds()).text()).toBe('xéyxéyxéyé');
 });
 
 it('createSSEResponse() makes events of the objects', async () => {

@@ -132,8 +132,8 @@ const stream = bridge.chatStream(body, {
 return createSSEResponse(stream);
 ```
 
-`createStreamingResponse()` is for a stream of text, which it sends as it is, and for a frontend that writes complete
-events, such as Mistral's. It refuses objects.
+`createStreamingResponse()` is for a stream of text or bytes, which it sends as it is, and for a frontend that writes complete
+events, such as Mistral's. It refuses other objects.
 
 The route of `createChatHandler()` answers pages of the app and requests that do not come from a web page. Pages of other origins get a
 403 before the backend runs. To allow some, list them:
