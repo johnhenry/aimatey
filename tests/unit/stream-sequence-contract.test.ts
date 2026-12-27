@@ -157,8 +157,7 @@ describe('terminal error chunk continues the stream sequence', () => {
       new HuggingFaceBackendAdapter({ apiKey: 'k' }).executeStream(createRequest())
     );
 
-    expect(chunks.map((c) => c.type)).toEqual(['error']);
-    expectContiguousFromZero(chunks);
+    expect(chunks).toMatchObject([{ type: 'error', sequence: 0 }]);
   });
 
   it("a failed stream survives the repo's own strict validateStream()", async () => {
