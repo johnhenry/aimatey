@@ -43,6 +43,7 @@ import {
   mapOpenAICompatFinishReason,
   requestError,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -443,6 +444,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         };
       };
 
+      const answer = await peekModel(response.body);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -452,6 +454,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
@@ -459,7 +462,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // Frame parsing, in-stream error events and malformed frames are handled
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           interrupted = event.interrupted;
           continue;

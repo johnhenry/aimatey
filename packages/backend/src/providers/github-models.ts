@@ -35,6 +35,7 @@ import {
   streamInterruptedFailure,
   requestError,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
@@ -378,6 +379,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
+      const answer = await peekModel(response.body);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -390,13 +392,14 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
 
       // The shared reader reports an error event, a malformed frame and a broken stream.
       let doneYielded = false;
-      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }

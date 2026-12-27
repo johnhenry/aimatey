@@ -731,6 +731,12 @@ export function redactorOf(source: unknown): Redactor {
   );
 }
 
+/** `target`, with the redactor of `source`. */
+export function withRedactorOf<T extends object>(target: T, source: unknown): T {
+  redactors.set(target, redactorOf(source));
+  return target;
+}
+
 /**
  * The error for an answer that is not ok. `body` is its text, if it has already
  * been read.

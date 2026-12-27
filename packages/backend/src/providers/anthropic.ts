@@ -643,6 +643,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           ...request.metadata.provenance,
                           backend: this.metadata.name,
                           locality: 'external',
+                          servedModel: model,
                         },
                         custom: {
                           ...request.metadata.custom,

@@ -64,6 +64,7 @@ import {
   mapOpenAICompatFinishReason,
   requestError,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -500,7 +501,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         };
       };
 
-      // Yield start chunk
+      const answer = await peekModel(response.body);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -511,6 +512,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             backend: this.metadata.name,
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
+            servedModel: answer.model,
           },
         },
       };
@@ -518,7 +520,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       // Read stream. Frame parsing, in-stream error events and malformed
       // frames are handled by the shared reader (#195, #197).
       const redactor = redactorOf(response);
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           // Stream complete - yield the done chunk (deferred until here
           // so the trailing include_usage chunk can be folded in). Without a

@@ -55,6 +55,7 @@ import {
   caughtErrorChunk,
   requestError,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
@@ -397,6 +398,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         });
       }
 
+      const answer = await peekModel(response.body);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -407,6 +409,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
             backend: this.metadata.name,
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
+            servedModel: answer.model,
           },
           warnings: this.withToolChoiceWarnings(request),
         },
@@ -417,7 +420,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       // JSON in `inputDelta` rather than incremental fragments.
       const toolCalls: StreamedToolCall[] = [];
 
-      const reader = response.body.getReader();
+      const reader = answer.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       // Sequence number of the `done` chunk, once it was sent.
