@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-patterns",
-  "version": "0.3.10",
+  "version": "0.3.11",
   "description": "Production integration patterns for Aimatey - complexity routing, parallel aggregation, failover, cost optimization, batch processing",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -38,9 +38,9 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.16.1",
-    "@johnhenry/aimatey-core": "^0.14.1",
+    "@johnhenry/aimatey-core": "^0.14.2",
     "@johnhenry/aimatey-errors": "^0.5.9",
-    "@johnhenry/aimatey-utils": "^0.13.0"
+    "@johnhenry/aimatey-utils": "^0.14.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-native-apple
 
+## 0.2.2
+
+### Patch Changes
+
+- 3b0b150: The Apple backend reports a deadline that passed, as with `AbortSignal.timeout()`, as `PROVIDER_TIMEOUT`, which is retryable, plain and in a stream. The other backends do so too. It was `STREAM_CANCELLED`, as if the caller had cancelled the request, so a retry or a fallback did not happen.
+- 02eda02: `execute()` of the Apple backend no longer marks an error as retryable when the Mac does not have the model, for example because Apple Intelligence is off. A retry middleware tried such a request again and again. Streams had it right. The message is now the same as in a stream, without `Apple Foundation Models execution failed:` in front.
+- Updated dependencies [6e3b6f8]
+  - @johnhenry/aimatey-utils@0.14.0
+
 ## 0.2.1
 
 ### Patch Changes
