@@ -322,23 +322,26 @@ it('the stream helpers of the official SDKs read the answers', async () => {
   });
 });
 
-it('passes on images, documents, a list as `system`, and stop sequences', async () => {
+it('passes on images, documents, `system` as a list, `cache_control`, and stop sequences', async () => {
   const { sent, post } = await start('anthropic', 'anthropic');
+  const mark = { type: 'ephemeral' };
+  const system = [{ type: 'text', text: 'Be brief.', cache_control: mark }];
   const content = [
-    { type: 'text', text: 'What is it?' },
+    { type: 'text', text: 'What is it?', cache_control: mark },
     { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
     { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'BBBB' } },
   ];
   await post('/v1/messages', {
     model: 'claude-x',
     max_tokens: 9,
-    system: [{ type: 'text', text: 'Be brief.' }],
+    cache_control: mark,
+    system,
     stop_sequences: ['END'],
     messages: [{ role: 'user', content }],
   });
   const { body } = sent[0]!;
   expect(body.messages).toEqual([{ role: 'user', content }]);
-  expect(JSON.stringify(body.system)).toContain('Be brief.');
+  expect(body).toMatchObject({ system, cache_control: mark });
   expect(body.stop_sequences).toEqual(['END']);
 
   const openai = await start('openai', 'openai');
