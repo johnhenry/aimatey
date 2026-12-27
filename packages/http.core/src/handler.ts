@@ -528,14 +528,21 @@ export class CoreHTTPHandler {
     }
 
     let described = error;
+    let status: number | undefined;
 
     // Call error handler
     if (this.options.onError) {
       try {
+        const look = res.watch?.();
         await this.options.onError(error, req, res);
-        // One that only logs has sent nothing. Not every response object can tell.
-        if (res.answered !== false || res.signal?.aborted) {
+        const use = look?.();
+        if (!use || use.touched || res.signal?.aborted) {
           return;
+        }
+        // It only logs, or only sets a status. Then it can be there to hide the text of the error.
+        status = use.status;
+        if (status !== undefined) {
+          described = new Error('');
         }
       } catch (handlerError) {
         if (!this.options.answerFailedOnError || res.headersSent) {
@@ -543,7 +550,7 @@ export class CoreHTTPHandler {
         }
         // The client still gets an answer: the built-in one, unless `onError` has sent one.
         console.error('The onError function failed:', handlerError, 'It was called for:', error);
-        if (res.answered || !res.isWritable()) {
+        if (!res.isWritable()) {
           return;
         }
         // `onError` can be there to hide the text of the error, so send only the one of the status.
@@ -556,7 +563,7 @@ export class CoreHTTPHandler {
     // The shared mapper, not a private copy. handler.ts used to carry its
     // own, and the two disagreed about identical input -- a timeout was 408
     // here and 504 there, among others (#105).
-    const statusCode = getHTTPStatusCode(error);
+    const statusCode = status ?? getHTTPStatusCode(error);
 
     // The client gets another text, so the full one has to be somewhere
     if (

@@ -12,6 +12,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import {
   sendSSEHeaders,
   createStreamFramer,
@@ -92,6 +94,7 @@ export class KoaRequestAdapter implements GenericRequest {
  */
 export class KoaResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headersSent: boolean = false;
 
   readonly signal: AbortSignal | undefined;
@@ -101,6 +104,7 @@ export class KoaResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     this._statusCode = code;
     if (!this._headersSent) {
       this.ctx.status = code;
@@ -192,9 +196,16 @@ export class KoaResponseAdapter implements GenericResponse {
     return !this.ctx.response.headerSent && this.isWritable();
   }
 
-  get answered(): boolean {
-    // A body that is set on the context itself counts too
-    return this._headersSent || this.ctx.response.headerSent || this.ctx.body !== undefined;
+  watch(): () => ResponseUse {
+    return watchResponse(
+      this.touch,
+      () =>
+        this._headersSent ||
+        this.ctx.response.headerSent ||
+        this.ctx.body !== undefined ||
+        this.ctx.respond === false,
+      this.ctx.res
+    );
   }
 
   /**
@@ -216,9 +227,11 @@ export class KoaResponseAdapter implements GenericResponse {
   }
 
   /**
-   * Get the underlying Koa context object
+   * Get the underlying Koa context object. Who takes it in `onError` answers with it: the
+   * handler sends nothing then
    */
   get raw(): Context {
+    this.touch.raw = true;
     return this.ctx;
   }
 }

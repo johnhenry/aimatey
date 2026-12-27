@@ -12,6 +12,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import {
   createStreamFramer,
   createDisconnectSignal,
@@ -93,6 +95,7 @@ export class ExpressRequestAdapter implements GenericRequest {
  */
 export class ExpressResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headersSent: boolean = false;
 
   readonly signal: AbortSignal | undefined;
@@ -102,6 +105,7 @@ export class ExpressResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     this._statusCode = code;
     if (!this._headersSent) {
       this.res.status(code);
@@ -185,8 +189,12 @@ export class ExpressResponseAdapter implements GenericResponse {
     }
   }
 
-  get answered(): boolean {
-    return this._headersSent || this.res.headersSent;
+  watch(): () => ResponseUse {
+    return watchResponse(
+      this.touch,
+      () => this._headersSent || this.res.headersSent || this.res.writableEnded,
+      this.res
+    );
   }
 
   isWritable(): boolean {
@@ -194,9 +202,11 @@ export class ExpressResponseAdapter implements GenericResponse {
   }
 
   /**
-   * Get the underlying Express response object
+   * Get the underlying Express response object. Who takes it in `onError` answers with it: the
+   * handler sends nothing then
    */
   get raw(): Response {
+    this.touch.raw = true;
     return this.res;
   }
 }

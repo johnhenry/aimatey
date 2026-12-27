@@ -27,6 +27,7 @@ export type {
   MatchedRoute,
   GenericRequest,
   GenericResponse,
+  ResponseUse,
   GenericStreamOptions,
   GenericAuthValidator,
   GenericErrorHandler,

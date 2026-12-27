@@ -12,6 +12,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import { createStreamFramer } from '@johnhenry/aimatey-http-core';
 import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
 
@@ -107,6 +109,7 @@ export class HonoRequestAdapter implements GenericRequest {
  */
 export class HonoResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headers: Map<string, string> = new Map();
   private _sent: boolean = false;
 
@@ -120,6 +123,7 @@ export class HonoResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     if (!this._sent) {
       this._statusCode = code;
     }
@@ -254,9 +258,8 @@ export class HonoResponseAdapter implements GenericResponse {
     return headers;
   }
 
-  get answered(): boolean {
-    // A response that is set on the context itself counts too
-    return this._sent || this.c.finalized === true;
+  watch(): () => ResponseUse {
+    return watchResponse(this.touch, () => this._sent || this.c.finalized === true);
   }
 
   isWritable(): boolean {
@@ -264,9 +267,11 @@ export class HonoResponseAdapter implements GenericResponse {
   }
 
   /**
-   * Get the underlying Hono context object
+   * Get the underlying Hono context object. Who takes it in `onError` answers with it: the
+   * handler sends nothing then
    */
   get raw(): Context {
+    this.touch.raw = true;
     return this.c;
   }
 }

@@ -12,6 +12,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import {
   parseRequest,
   sendSSEHeaders,
@@ -126,6 +128,7 @@ export class NodeRequestAdapter implements GenericRequest {
  */
 export class NodeResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headersSent: boolean = false;
 
   readonly signal: AbortSignal | undefined;
@@ -135,6 +138,7 @@ export class NodeResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     this._statusCode = code;
     if (!this._headersSent) {
       this.res.statusCode = code;
@@ -222,8 +226,12 @@ export class NodeResponseAdapter implements GenericResponse {
     return this.isWritable() && !this.res.headersSent;
   }
 
-  get answered(): boolean {
-    return this._headersSent || this.res.headersSent;
+  watch(): () => ResponseUse {
+    return watchResponse(
+      this.touch,
+      () => this._headersSent || this.res.headersSent || this.res.writableEnded,
+      this.res
+    );
   }
 
   /**
@@ -246,9 +254,11 @@ export class NodeResponseAdapter implements GenericResponse {
   }
 
   /**
-   * Get the underlying Node.js response object
+   * Get the underlying Node.js response object. Who takes it in `onError` answers with it: the
+   * handler sends nothing then
    */
   get raw(): ServerResponse {
+    this.touch.raw = true;
     return this.res;
   }
 }
