@@ -370,7 +370,10 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = false;
@@ -399,7 +402,10 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {

@@ -931,7 +931,44 @@ export type SentMedia = Partial<
 > & {
   /** Takes the blocks of the Anthropic API: files by id, and media in the results of tools. */
   readonly anthropic?: true;
+  /** The parameters of {@link CHECKED_PARAMETERS} that it sends. Default: the penalties. */
+  readonly parameters?: readonly CheckedParameter[];
 };
+
+/** Parameters that some backends do not send. `cache_control` is not here: it is only about cost. */
+const CHECKED_PARAMETERS = [
+  'topK',
+  'seed',
+  'frequencyPenalty',
+  'presencePenalty',
+  'user',
+  'thinking',
+] as const;
+type CheckedParameter = (typeof CHECKED_PARAMETERS)[number];
+
+/** Warnings for the parameters that a backend does not send. A penalty of 0 is the same as none. */
+function parameterWarnings(
+  { parameters }: IRChatRequest,
+  backendName: string,
+  sent: readonly CheckedParameter[] = ['frequencyPenalty', 'presencePenalty']
+): IRWarning[] {
+  return CHECKED_PARAMETERS.filter((name) => {
+    const value = name === 'thinking' ? parameters?.custom?.thinking : parameters?.[name];
+    return (
+      !sent.includes(name) &&
+      value !== undefined &&
+      value !== null &&
+      !(name.endsWith('Penalty') && value === 0) &&
+      (value as { type?: unknown }).type !== 'disabled'
+    );
+  }).map((name) => ({
+    category: 'parameter-unsupported',
+    severity: 'warning',
+    message: `${backendName} does not send '${name}'; it was left out`,
+    field: name === 'thinking' ? 'parameters.custom.thinking' : `parameters.${name}`,
+    source: backendName,
+  }));
+}
 
 const isSent = ({ type, source }: MediaContent, sent: SentMedia): boolean => {
   const takes = sent[type];
@@ -976,7 +1013,10 @@ function notedTypes(block: MessageContent, sent: SentMedia): string[] {
     : [];
 }
 
-/** The request with a warning for the media that the provider gets only a note about. */
+/**
+ * The request with warnings for the parameters that are not sent, and for the media that the
+ * provider gets only a note about.
+ */
 export function withMediaWarning(
   request: IRChatRequest,
   backendName: string,
@@ -987,19 +1027,25 @@ export function withMediaWarning(
       typeof content === 'string' ? [] : content.flatMap((block) => notedTypes(block, sent))
     )
   );
-  if (types.size === 0) {
+  const warnings = parameterWarnings(request, backendName, sent.parameters);
+  if (types.size > 0) {
+    warnings.push({
+      category: 'content-type-unsupported',
+      severity: 'warning',
+      message: `${backendName} cannot send this content (${[...types].join(', ')}); the model only got a note that it was there.`,
+      field: 'messages',
+      source: backendName,
+    });
+  }
+  if (warnings.length === 0) {
     return request;
   }
-  const warning: IRWarning = {
-    category: 'content-type-unsupported',
-    severity: 'warning',
-    message: `${backendName} cannot send this content (${[...types].join(', ')}); the model only got a note that it was there.`,
-    field: 'messages',
-    source: backendName,
-  };
   return {
     ...request,
-    metadata: { ...request.metadata, warnings: [...(request.metadata.warnings ?? []), warning] },
+    metadata: {
+      ...request.metadata,
+      warnings: [...(request.metadata.warnings ?? []), ...warnings],
+    },
   };
 }
 

@@ -166,7 +166,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, { parameters: ['seed'] });
     try {
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -195,7 +195,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, { parameters: ['seed'] });
     let sequence = 0;
     const link = linkRequest(signal);
     try {

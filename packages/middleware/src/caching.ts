@@ -39,6 +39,7 @@ import type {
   IRMetadata,
   IRWarning,
 } from '@johnhenry/aimatey-types';
+import { nativeFields, type NativeFormat } from '@johnhenry/aimatey-utils';
 import { stableHash } from './hash.js';
 
 // ============================================================================
@@ -155,6 +156,21 @@ export function resolveCacheScope<R extends { readonly metadata?: IRMetadata }>(
   return principal !== undefined && principal !== '' ? principal : undefined;
 }
 
+/** Fields that do not change the answer. Some have another value in each request. */
+const WITHOUT_EFFECT = new Set([
+  'metadata',
+  'prompt_cache_key',
+  'prompt_cache_retention',
+  'safety_identifier',
+]);
+
+function answerFields(request: IRChatRequest, format: NativeFormat): object | undefined {
+  const fields = Object.entries(nativeFields(request, format)).filter(
+    ([name]) => !WITHOUT_EFFECT.has(name)
+  );
+  return fields.length > 0 ? Object.fromEntries(fields) : undefined;
+}
+
 /**
  * The default cache key for a request within a resolved caller `scope`.
  *
@@ -181,6 +197,10 @@ function defaultCacheKey(request: IRChatRequest, scope: string | undefined): str
     toolChoice: request.toolChoice,
     // Claude answers otherwise with another setting
     thinking: request.parameters?.custom?.thinking,
+    // What a client asked of its own provider, such as `reasoning_effort`
+    openai: answerFields(request, 'openai'),
+    anthropic: answerFields(request, 'anthropic'),
+    responseFormat: request.responseFormat,
   };
 
   // Generate hash.

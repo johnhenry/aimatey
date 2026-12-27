@@ -297,7 +297,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    * Uses polling to wait for async prediction.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, { parameters: ['topK'] });
     try {
       const startTime = Date.now();
       const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
@@ -317,7 +317,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    * when the prediction has ended, because nothing is yielded before.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, { parameters: ['topK'] });
     let sequence = 0;
     const extraWarnings = [
       ...(request.responseFormat ? [buildResponseFormatFallbackWarning(this.metadata.name)] : []),
