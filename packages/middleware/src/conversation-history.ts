@@ -301,7 +301,8 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
     if (trackResponses && maxHistorySize !== 0) {
       // Add the new user message(s) from this request to history
       const newUserMessages = context.request.messages.filter(
-        (msg) => msg.role === 'user' || msg.role === 'assistant'
+        // A call without its result would be refused in the next request
+        (msg) => msg.role !== 'system'
       );
 
       // Find messages that aren't already in history

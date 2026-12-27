@@ -94,6 +94,16 @@ export interface OpenAIMessage {
 }
 
 /**
+ * A message of a request. Its content can be `null` or missing, as in an assistant message
+ * that only calls tools: OpenAI answers with `null`, and clients send that message back.
+ *
+ * @see OpenAIMessage
+ */
+export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content'> & {
+  content?: OpenAIMessageContent | null;
+};
+
+/**
  * OpenAI Chat Completions API request structure.
  *
  * Defines all parameters for making a chat completion request to OpenAI's API.
@@ -122,7 +132,7 @@ export interface OpenAIRequest {
   model: string;
 
   /** Array of conversation messages */
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[];
 
   /** Sampling temperature 0-2. Higher = more random. Default 1 */
   temperature?: number;
@@ -766,7 +776,9 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
   /**
    * Convert OpenAI message to IR message.
    */
-  private convertMessageToIR(message: OpenAIMessage): IRMessage {
+  private convertMessageToIR(request: OpenAIRequestMessage): IRMessage {
+    const message = { ...request, content: request.content ?? '' };
+
     // Tool result message (role 'tool') becomes a tool_result content block
     if (message.role === 'tool' && message.tool_call_id) {
       return {
