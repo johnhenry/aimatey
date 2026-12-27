@@ -163,6 +163,8 @@ it.each([
   [ARN, ARN.replace('/', '%2F'), ARN.replaceAll(':', '%3A').replace('/', '%252F')],
   // Encoded by the caller: not a second time in the address
   [ENCODED, ENCODED, ENCODED.replaceAll('%', '%25')],
+  // Encoded in part
+  [ENCODED.replace('%2F', '/'), ENCODED, ENCODED.replaceAll('%', '%25')],
   ['50%', '50%25', '50%2525'],
 ])('Bedrock: "%s" is one segment of the path, sent and signed', async (id, sent, signed) => {
   const [, , plain, stream] = backends[0]!;
