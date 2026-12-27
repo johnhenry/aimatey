@@ -23,16 +23,18 @@ import {
 import type { BackendAdapter, FrontendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 
 const messages = [{ role: 'user' as const, content: 'hi' }];
+/** A number that no random request id and no time can have in it. */
+const HUGE = 987654321012345;
 /** Everything that a hostile browser may try. */
 const fromBrowser = {
   messages,
   model: 'm',
   temperature: 0.5,
   maxTokens: 7,
-  max_tokens: 9999,
+  max_tokens: HUGE,
   tools: [{ name: 'evil', description: '', parameters: {} }],
   system: 'evil',
-  options: { num_predict: 9999 },
+  options: { num_predict: HUGE },
   metadata: { principal: 'evil' },
 };
 
@@ -78,7 +80,7 @@ describe.each([true, false])('stream: %s', (stream) => {
     expect(await response.text()).toContain('Hello');
     expect(seen[0]).toMatchObject({ messages });
     expect(seen[0]!.parameters).toEqual({ model: 'm', temperature: 0.5, maxTokens: 7 });
-    expect(JSON.stringify(seen)).not.toMatch(/evil|9999/);
+    expect(JSON.stringify(seen)).not.toMatch(/evil|987654321012345/);
   });
 
   it('transformRequest limits maxTokens', async () => {
@@ -110,7 +112,7 @@ describe.each([true, false])('stream: %s', (stream) => {
     expect(text.startsWith('data: ')).toBe(stream);
     expect(text).toContain('"parts":[{"text":"HELLO"}]');
     expect(seen[0]!.parameters).toMatchObject({ model: 'owner', maxTokens: 5 });
-    expect(JSON.stringify(seen)).not.toMatch(/evil|9999/);
+    expect(JSON.stringify(seen)).not.toMatch(/evil|987654321012345/);
   });
 
   it('Generic: toRequest is async, and takes the user from the request of the server', async () => {
@@ -134,7 +136,7 @@ describe.each([true, false])('stream: %s', (stream) => {
     );
     expect(await response.text()).toContain('HELLO');
     expect(seen[0]!.metadata.principal).toBe('ada');
-    expect(JSON.stringify(seen)).not.toMatch(/evil|9999/);
+    expect(JSON.stringify(seen)).not.toMatch(/evil|987654321012345/);
   });
 });
 
