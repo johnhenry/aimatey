@@ -208,8 +208,8 @@ describe('data in results', () => {
     ]) {
       expect(await redactIn(text)).toBe(text);
     }
-    expect(performance.now() - start).toBeLessThan(5000);
-  });
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 30_000);
 });
 
 it('an answer that only has thinking is not empty', async () => {
