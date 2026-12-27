@@ -28,6 +28,7 @@ import type {
   StreamErrorChunk,
   IRMessage,
   MessageContent,
+  TextContent,
   IRChatResponse,
   IRMetadata,
   IRUsage,
@@ -229,7 +230,8 @@ export async function* transformStream(
 
 /**
  * Change the text of a stream, chunk by chunk. `accumulated` and the message of
- * the `done` chunk follow, so the text in them is the changed one too.
+ * the `done` chunk follow, so the text in them is the changed one too. Citations
+ * are left out, because they quote the old text.
  *
  * @param stream Original stream
  * @param transform Gets the text of a chunk and returns the new one
@@ -249,7 +251,7 @@ export async function* transformStreamText(
     } else if (chunk.type === 'done' && chunk.message) {
       const content = replaceText(chunk.message.content, (old) => text ?? newText(transform, old));
       yield { ...chunk, message: { ...chunk.message, content } };
-    } else {
+    } else if (!isCitation(chunk)) {
       yield chunk;
     }
   }
@@ -257,7 +259,8 @@ export async function* transformStreamText(
 
 /**
  * Change the text of a whole answer. The function gets all text of the message at once.
- * `raw`, the answer of the provider, is left out, because it has the old text in it.
+ * `raw`, the answer of the provider, and citations are left out, because they have the old
+ * text in them.
  *
  * @param response Original response
  * @param transform Gets the text and returns the new one
@@ -289,7 +292,26 @@ function newText(transform: (text: string) => string, old: string): string {
   );
 }
 
-/** Replace all text of a message; the new text takes the place of the first text block. */
+/** Whether the chunk only brings a citation of the Anthropic API. */
+function isCitation(chunk: IRStreamChunk): boolean {
+  const { event } = ((chunk.type === 'metadata' && chunk.providerMetadata?.anthropic) || {}) as {
+    event?: { delta?: { type?: string } };
+  };
+  return event?.delta?.type === 'citations_delta';
+}
+
+/** The block without its citations: they belong to the old text, and quote it. */
+function withoutCitations({ providerMetadata, ...block }: TextContent): TextContent {
+  const { anthropic, ...others } = providerMetadata ?? {};
+  const { citations: _citations, ...kept } = (anthropic ?? {}) as { citations?: unknown };
+  const metadata = { ...others, ...(Object.keys(kept).length > 0 && { anthropic: kept }) };
+  return { ...block, ...(Object.keys(metadata).length > 0 && { providerMetadata: metadata }) };
+}
+
+/**
+ * Replace all text of a message; the new text takes the place of the first text block.
+ * Citations are left out.
+ */
 function replaceText(
   content: IRMessage['content'],
   replace: (text: string) => string
@@ -297,13 +319,13 @@ function replaceText(
   if (typeof content === 'string') {
     return replace(content);
   }
-  const first = content.find((block) => block.type === 'text');
+  const first = content.find((block): block is TextContent => block.type === 'text');
   if (!first) {
     return content;
   }
   const text = replace(content.map((block) => (block.type === 'text' ? block.text : '')).join(''));
   return content.flatMap((block): MessageContent[] =>
-    block === first ? [{ ...first, text }] : block.type === 'text' ? [] : [block]
+    block === first ? [{ ...withoutCitations(first), text }] : block.type === 'text' ? [] : [block]
   );
 }
 

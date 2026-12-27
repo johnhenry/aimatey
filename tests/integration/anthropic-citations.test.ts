@@ -196,3 +196,46 @@ it('a change of all texts, such as a redaction, changes the quotes too', async (
     },
   });
 });
+
+it('entries of a list that are no citations stay as they are', () => {
+  const citations = [null, 'green', [1], { cited_text: 'green' }];
+  const block = {
+    type: 'text' as const,
+    text: 'green',
+    providerMetadata: { anthropic: { citations } },
+  };
+  expect(mapContentText(block, () => '***')).toEqual({
+    type: 'text',
+    text: '***',
+    providerMetadata: { anthropic: { citations: [null, 'green', [1], { cited_text: '***' }] } },
+  });
+});
+
+it('transformText leaves them out, as they quote the text from before', async () => {
+  const thinking = { type: 'thinking', thinking: 'Hm', signature: 'A' };
+  const options = { transformText: (value: string) => value.replaceAll(/blue|green/g, '***') };
+  const bridge = new Bridge(new AnthropicFrontendAdapter(), anthropic());
+  const ir = await new AnthropicFrontendAdapter().toIR(request);
+  const changed = text.replaceAll(/blue|green/g, '***');
+
+  for (const blocks of [content, [thinking, ...content]]) {
+    reply(blocks);
+    const answer = await bridge.chat(request, options);
+    expect(answer.content.filter(({ type }) => type === 'text')).toEqual([
+      { type: 'text', text: changed },
+    ]);
+    expect(JSON.stringify(await bridge.executeIR(ir, options))).not.toMatch(/blue|green|cited/);
+
+    const events: AnthropicStreamEvent[] = [];
+    for await (const event of bridge.chatStream({ ...request, stream: true }, options)) {
+      events.push(event);
+    }
+    expect(JSON.stringify(events)).not.toMatch(/blue|green|cited|citations/);
+    const chunks: IRStreamChunk[] = [];
+    for await (const chunk of bridge.executeIRStream(ir, options)) {
+      chunks.push(chunk);
+    }
+    expect(JSON.stringify(chunks)).not.toMatch(/blue|green|cited|citations/);
+    expect(chunks.at(-1)).toMatchObject({ type: 'done' });
+  }
+});
