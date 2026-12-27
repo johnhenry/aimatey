@@ -109,6 +109,8 @@ it.each([
   ['deepseek-backend', 'deepseek-flash', 1],
   ['openai-backend', 'gpt-5.5', 1],
   ['openai-backend', 'gpt-4o', 1],
+  // Azure's name of GPT-3.5
+  ['azure-openai-backend', 'gpt-35-turbo', 1],
   ['groq-backend', 'openai/gpt-oss-120b', 1],
   ['openai-backend', 'gpt-5.6', 1.25],
   ['openrouter-backend', 'openai/gpt-6-luna', 1.25],
