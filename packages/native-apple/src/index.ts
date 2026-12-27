@@ -343,13 +343,24 @@ export class AppleBackend implements BackendAdapter {
     };
   }
 
-  private abortedError(signal: AbortSignal): StreamError {
-    return new StreamError({
-      code: ErrorCode.STREAM_CANCELLED,
-      message: 'Apple Foundation Models request aborted',
+  /** A deadline that passed (`AbortSignal.timeout()`) can be retried, a cancelled request not. */
+  private abortedError({ reason }: AbortSignal): AdapterError {
+    const options = {
       provenance: { backend: this.metadata.name },
-      cause: signal.reason instanceof Error ? signal.reason : undefined,
-    });
+      cause: reason instanceof Error ? reason : undefined,
+    };
+    return (reason as { name?: unknown } | null | undefined)?.name === 'TimeoutError'
+      ? new ProviderError({
+          ...options,
+          code: ErrorCode.PROVIDER_TIMEOUT,
+          message: 'Apple Foundation Models did not answer in time',
+          isRetryable: true,
+        })
+      : new StreamError({
+          ...options,
+          code: ErrorCode.STREAM_CANCELLED,
+          message: 'Apple Foundation Models request aborted',
+        });
   }
 
   private throwIfAborted(signal: AbortSignal | undefined): void {
