@@ -276,19 +276,19 @@ describe('an answer that is not complete', () => {
 });
 
 describe('an error inside the stream', () => {
-  it.each<[string, number, boolean]>([
-    ['throttlingException', 429, true],
+  it.each<[string, number, boolean, string?]>([
+    ['throttlingException', 429, true, 'RATE_LIMIT_EXCEEDED'],
     ['internalServerException', 500, true],
     ['serviceUnavailableException', 503, true],
     ['modelStreamErrorException', 424, true],
-    ['validationException', 400, false],
-  ])('%s', async (type, statusCode, retryable) => {
+    ['validationException', 400, false, 'INVALID_REQUEST'],
+  ])('%s', async (type, statusCode, retryable, code = 'PROVIDER_ERROR') => {
     for (const answer of [
       { parts: [text('Hi'), exception(type)] },
       { parts: [bytes(`${JSON.stringify({ [type]: { message: 'Busy' } })}`)], type: 'text/plain' },
     ]) {
       expect(await lastError(answer)).toMatchObject({
-        code: 'PROVIDER_ERROR',
+        code,
         message: `aws-bedrock-backend stream error: ${type}: Busy`,
         details: { statusCode, retryable },
       });
@@ -314,7 +314,7 @@ describe('an error inside the stream', () => {
     ['<html>', 'validationException: <html>'],
   ])('with the payload "%s", which is not JSON, has its name and status', async (payload, text) => {
     expect(await lastError({ parts: [exception('validationException', payload)] })).toMatchObject({
-      code: 'PROVIDER_ERROR',
+      code: 'INVALID_REQUEST',
       message: `aws-bedrock-backend stream error: ${text}`,
       details: { statusCode: 400, retryable: false },
     });

@@ -30,7 +30,7 @@ import {
   buildResponseFormatFallbackWarning,
   buildToolWarnings,
   toolBlocksToText,
-  streamErrorDetails,
+  caughtErrorChunk,
 } from '../shared.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -382,21 +382,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       }
       yield { type: 'done', sequence: sequence++, finishReason, message };
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          // A warm-up has its own code, so that a router can tell it from a fault.
-          code:
-            error instanceof ProviderError && error.code === ErrorCode.MODEL_LOADING
-              ? error.code
-              : error instanceof Error
-                ? error.name
-                : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-          details: streamErrorDetails(error),
-        },
-      };
+      yield caughtErrorChunk(error, sequence++, signal);
     } finally {
       link.close();
     }

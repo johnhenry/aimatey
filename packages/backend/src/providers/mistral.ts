@@ -48,7 +48,7 @@ import {
   ToolCallAssembler,
   type ToolCallDelta,
   type OpenAICompatToolFields,
-  streamErrorDetails,
+  caughtErrorChunk,
   readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
@@ -322,15 +322,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         );
       }
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-          details: streamErrorDetails(error),
-        },
-      };
+      yield caughtErrorChunk(error, sequence++, signal);
     } finally {
       link.close();
     }

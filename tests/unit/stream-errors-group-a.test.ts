@@ -68,33 +68,48 @@ describe('what these adapters add to the stream is kept (#197)', () => {
     }
   });
 
-  it.each<[string, string[], object, object]>([
+  it.each<[string, string[], object, object, string?]>([
     ['at the start', [], {}, { retryable: true }],
     ['after text', [content('Hi')], {}, { retryable: true }],
-    ['with a 429', [], { raw_status_code: 429 }, { retryable: true, statusCode: 429 }],
-    ['with a 400', [], { raw_status_code: 400 }, { retryable: false, statusCode: 400 }],
-  ])('Mistral: an error event says what went wrong, %s', async (_, before, status, details) => {
-    const event = {
-      object: 'error',
-      message: 'Service tier capacity exceeded',
-      type: 'service_tier_capacity_exceeded',
-      param: null,
-      code: '3505',
-      ...status,
-    };
-    const { chunks } = await runStream(adapters.Mistral(), [
-      ...before,
-      `data: ${JSON.stringify(event)}\n\n`,
-    ]);
-    expect(chunks.at(-1)).toMatchObject({
-      type: 'error',
-      error: {
-        code: 'PROVIDER_ERROR',
-        message: expect.stringContaining('Service tier capacity exceeded'),
-        details: { type: 'service_tier_capacity_exceeded', code: '3505', ...details },
-      },
-    });
-  });
+    [
+      'with a 429',
+      [],
+      { raw_status_code: 429 },
+      { retryable: true, statusCode: 429 },
+      'RATE_LIMIT_EXCEEDED',
+    ],
+    [
+      'with a 400',
+      [],
+      { raw_status_code: 400 },
+      { retryable: false, statusCode: 400 },
+      'INVALID_REQUEST',
+    ],
+  ])(
+    'Mistral: an error event says what went wrong, %s',
+    async (_, before, status, details, code = 'PROVIDER_ERROR') => {
+      const event = {
+        object: 'error',
+        message: 'Service tier capacity exceeded',
+        type: 'service_tier_capacity_exceeded',
+        param: null,
+        code: '3505',
+        ...status,
+      };
+      const { chunks } = await runStream(adapters.Mistral(), [
+        ...before,
+        `data: ${JSON.stringify(event)}\n\n`,
+      ]);
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'error',
+        error: {
+          code,
+          message: expect.stringContaining('Service tier capacity exceeded'),
+          details: { type: 'service_tier_capacity_exceeded', code: '3505', ...details },
+        },
+      });
+    }
+  );
 
   it('Cerebras: time_info stays on the done chunk', async () => {
     const time = { completion_time: 1, prompt_time: 2, total_time: 3 };

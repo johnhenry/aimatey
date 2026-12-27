@@ -185,7 +185,9 @@ describe('an error in the stream is the last chunk', () => {
   ])('Anthropic, when %s', async (_when, rest, breaks) => {
     const chunks = await run(anthropic!(), anthropicText + rest, breaks);
     expect(types(chunks)).toEqual(['content', 'error']);
-    expect(chunks.at(-1)).toMatchObject({ error: { code: 'overloaded_error', message: 'Busy' } });
+    expect(chunks.at(-1)).toMatchObject({
+      error: { code: 'PROVIDER_ERROR', message: 'Busy', details: { type: 'overloaded_error' } },
+    });
   });
 
   it('Gemini', async () => {

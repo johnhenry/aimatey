@@ -23,6 +23,77 @@ import type {
   StreamContractViolation,
   StreamErrorChunk,
 } from '@johnhenry/aimatey-types';
+import { AdapterError, ErrorCode, RateLimitError } from '@johnhenry/aimatey-errors';
+
+// ============================================================================
+// Errors
+// ============================================================================
+
+/**
+ * Structured `details` for a terminal stream `error` chunk, so a consumer can
+ * classify a failed stream the same way it classifies a thrown error: the
+ * adapter's error code, whether a retry is worthwhile, the provider's HTTP
+ * status and message, and the rate-limit wait (ms) when there was one.
+ * Streams report failures as chunks rather than throwing.
+ */
+function errorDetails(error: AdapterError): Record<string, unknown> {
+  return {
+    errorCode: error.code,
+    retryable: error.isRetryable,
+    ...(error.statusCode !== undefined && { statusCode: error.statusCode }),
+    ...(error.providerMessage !== undefined && { providerMessage: error.providerMessage }),
+    ...(typeof error.details?.requestId === 'string' && { requestId: error.details.requestId }),
+    ...(typeof error.details?.retryAfter === 'number' && { retryAfter: error.details.retryAfter }),
+    ...(error instanceof RateLimitError &&
+      error.retryAfter !== undefined && { retryAfter: error.retryAfter }),
+  };
+}
+
+export interface ErrorToStreamChunkOptions {
+  /** The signal of the caller, to know a cancelled request from a failed one. */
+  readonly signal?: AbortSignal;
+  /** The code for an error that has none of its own. @default 'PROVIDER_ERROR' */
+  readonly code?: ErrorCode;
+}
+
+/**
+ * The terminal `error` chunk for an error that a backend caught in `executeStream()`. Its
+ * `code` is always an `ErrorCode`, never the name of a JavaScript error, and its
+ * `details.retryable` says whether a retry can help.
+ *
+ * - An `AdapterError` keeps its code.
+ * - A deadline that passed (`AbortSignal.timeout()`) is a `PROVIDER_TIMEOUT`.
+ * - A request that the caller cancelled is `STREAM_CANCELLED`, which is not retryable.
+ * - Every other error gets `options.code`.
+ */
+export function errorToStreamChunk(
+  error: unknown,
+  sequence: number,
+  { signal, code = ErrorCode.PROVIDER_ERROR }: ErrorToStreamChunkOptions = {}
+): StreamErrorChunk {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof AdapterError) {
+    return {
+      type: 'error',
+      sequence,
+      error: { code: error.code, message, details: errorDetails(error) },
+    };
+  }
+  const names = [error, signal?.aborted ? signal.reason : undefined].map(
+    (value) => (value as { name?: unknown } | null | undefined)?.name
+  );
+  const errorCode = names.includes('TimeoutError')
+    ? ErrorCode.PROVIDER_TIMEOUT
+    : signal?.aborted || names.includes('AbortError')
+      ? ErrorCode.STREAM_CANCELLED
+      : code;
+  const retryable = errorCode !== ErrorCode.STREAM_CANCELLED;
+  return {
+    type: 'error',
+    sequence,
+    error: { code: errorCode, message, details: { errorCode, retryable } },
+  };
+}
 
 // ============================================================================
 // Text of a message

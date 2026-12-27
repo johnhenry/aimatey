@@ -30,7 +30,7 @@
 import type { BackendAdapter, AdapterMetadata } from '@johnhenry/aimatey-types';
 import type { IRChatRequest, IRChatResponse, IRChatStream } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode, ProviderError, StreamError } from '@johnhenry/aimatey-errors';
-import { contentToNote } from '@johnhenry/aimatey-utils';
+import { contentToNote, errorToStreamChunk } from '@johnhenry/aimatey-utils';
 import { platform } from 'node:os';
 
 // Dynamic import to handle @johnhenry/apple-foundation-models
@@ -297,19 +297,7 @@ export class AppleBackend implements BackendAdapter {
         },
       };
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code:
-            error instanceof StreamError
-              ? error.code
-              : error instanceof Error
-                ? error.name
-                : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-        },
-      };
+      yield errorToStreamChunk(error, sequence++, { signal });
     } finally {
       // Not awaited: it only takes effect when the chunk that is on its way has arrived.
       chunks?.return?.()?.catch(() => {});

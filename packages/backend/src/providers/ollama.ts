@@ -52,7 +52,7 @@ import {
   unreadableFrameFailure,
   isIdleLine,
   toolArgumentsText,
-  streamErrorDetails,
+  caughtErrorChunk,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -568,25 +568,12 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         reader.releaseLock();
       }
     } catch (error) {
-      // A warm-up is reported under its own code so the router can tell it from
-      // a fault; everything else keeps the error's name, as before.
+      // A warm-up is reported under its own code so the router can tell it from a fault.
       const warming =
         error instanceof ProviderError && error.code === ErrorCode.MODEL_LOADING
           ? error
           : await this.loadingFromDeadline(error, signal, model);
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: warming
-            ? ErrorCode.MODEL_LOADING
-            : error instanceof Error
-              ? error.name
-              : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-          details: streamErrorDetails(error),
-        },
-      };
+      yield caughtErrorChunk(warming ?? error, sequence++, signal);
     } finally {
       link.close();
     }

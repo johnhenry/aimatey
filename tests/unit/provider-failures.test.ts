@@ -267,11 +267,17 @@ describe('an error inside a stream', () => {
     ['Anthropic, a new type', anthropic, anthropicError('new_error'), undefined, false],
   ])('%s is classified like the HTTP status', async (_, create, body, statusCode, retryable) => {
     const chunk = await lastChunk(create(), body);
-    const { message, details } = (chunk as Extract<IRStreamChunk, { type: 'error' }>).error;
+    const { code, message, details } = (chunk as Extract<IRStreamChunk, { type: 'error' }>).error;
     expect(message).toContain('Busy');
     expect(details?.statusCode).toBe(statusCode);
     expect(details?.retryable ?? false).toBe(retryable);
-    expect(details?.errorCode).toBe(statusCode === 429 ? 'RATE_LIMIT_EXCEEDED' : undefined);
+    const codes: Record<number, string> = {
+      400: 'INVALID_REQUEST',
+      401: 'INVALID_API_KEY',
+      429: 'RATE_LIMIT_EXCEEDED',
+    };
+    expect(code).toBe(codes[statusCode ?? 0] ?? 'PROVIDER_ERROR');
+    expect(details?.errorCode).toBe(code);
   });
 
   const good = { gemini: sse(geminiAnswer('STOP')), openai: openaiText + openaiEnd };

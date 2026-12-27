@@ -32,7 +32,11 @@ import type {
   StreamEvent,
 } from '@johnhenry/aimatey-types';
 import type { Router } from '@johnhenry/aimatey-types';
-import { BridgeEventType } from '@johnhenry/aimatey-types';
+import {
+  BridgeEventType,
+  type IRStreamChunk,
+  type StreamErrorChunk,
+} from '@johnhenry/aimatey-types';
 import type {
   Middleware,
   MiddlewareContext,
@@ -45,6 +49,7 @@ import {
   createMiddlewareContext,
   createStreamingMiddlewareContext,
 } from './middleware-stack.js';
+import { errorFromChunk } from './chunk-error.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -465,6 +470,22 @@ export class Bridge<
       request: enrichedRequest,
     });
 
+    let failed = false;
+    const reportFailure = (error: unknown): void => {
+      failed = true;
+      this._failedRequests++;
+      const errorCode = error instanceof AdapterError ? error.code : 'UNKNOWN';
+      this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
+      this.emit({
+        type: BridgeEventType.STREAM_ERROR,
+        timestamp: Date.now(),
+        requestId: enrichedRequest.metadata.requestId,
+        request: enrichedRequest,
+        error: error instanceof Error ? error : new Error(String(error)),
+        durationMs: Date.now() - startTime,
+      });
+    };
+
     try {
       // Step 4: Validate IR request
       validateIRChatRequest(enrichedRequest, {
@@ -501,10 +522,16 @@ export class Bridge<
       const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
-      const finalStream = this.captureStreamBackend(
+      // A backend reports a failure as a chunk, which most frontends pass on as a value.
+      let errorChunk: StreamErrorChunk | undefined;
+      const finalStream = this.watchStream(
         this.enrichStream(this.guardStream(primedStream, options?.signal)),
-        (name) => {
-          servedBy = name;
+        (chunk) => {
+          if (chunk.type === 'start') {
+            servedBy = chunk.metadata?.provenance?.backend;
+          } else if (chunk.type === 'error') {
+            errorChunk = chunk;
+          }
         }
       );
       const frontendStream = this.requireChatFrontend().fromIRStream(
@@ -521,7 +548,19 @@ export class Bridge<
           break;
         }
         chunkSequence++;
+        // Before the chunk goes out: many consumers stop at an error.
+        if (errorChunk && !failed) {
+          reportFailure(errorFromChunk(errorChunk));
+        }
         yield chunk as InferFrontendStreamChunk<TFrontend>;
+      }
+
+      // Cancelled by the caller: not a failure
+      if (errorChunk && !failed && !options?.signal?.aborted) {
+        reportFailure(errorFromChunk(errorChunk));
+      }
+      if (failed) {
+        return;
       }
 
       // Track success (after stream completes)
@@ -540,20 +579,9 @@ export class Bridge<
         durationMs,
       });
     } catch (error) {
-      // Track failure
-      this._failedRequests++;
-      const errorCode = error instanceof AdapterError ? error.code : 'UNKNOWN';
-      this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
-
-      // Emit STREAM_ERROR event
-      this.emit({
-        type: BridgeEventType.STREAM_ERROR,
-        timestamp: Date.now(),
-        requestId: enrichedRequest.metadata.requestId,
-        request: enrichedRequest,
-        error: error instanceof Error ? error : new Error(String(error)),
-        durationMs: Date.now() - startTime,
-      });
+      if (!failed) {
+        reportFailure(error);
+      }
 
       // Re-throw adapter errors, wrap others
       if (error instanceof AdapterError) {
@@ -1722,35 +1750,13 @@ export class Bridge<
     }
   }
 
-  /**
-   * Pass a stream through, reporting the backend named on its `start` chunk.
-   *
-   * `chat()` learns who served it from the enriched response; a stream has no single
-   * response object, so the same answer is read off the `start` chunk - the chunk
-   * backends carry response metadata on - once {@link enrichStream} has applied the
-   * provenance rule to it.
-   *
-   * Distinct from {@link trackContextBackend}, which narrows the *middleware context*
-   * off the raw pre-enrichment stream so middleware sees the value while the stream is
-   * still running. This one runs after enrichment, for statistics only, and so is
-   * deliberately not folded into {@link enrichStream}: that generator is shared with
-   * `executeIRStream()`, which does not participate in bridge statistics.
-   *
-   * A stream with no `start` chunk, or a `start` chunk with no metadata for
-   * {@link enrichStream} to stamp, reports `undefined` and the caller falls back to the
-   * bridge's own backend name.
-   *
-   * @param stream Enriched IR stream to pass through
-   * @param onBackend Called with `provenance.backend` from the start chunk
-   */
-  private async *captureStreamBackend(
+  /** Pass `stream` through, and show each chunk to `onChunk` first. */
+  private async *watchStream(
     stream: IRChatStream,
-    onBackend: (backendName: string | undefined) => void
+    onChunk: (chunk: IRStreamChunk) => void
   ): IRChatStream {
     for await (const chunk of stream) {
-      if (chunk.type === 'start') {
-        onBackend(chunk.metadata?.provenance?.backend);
-      }
+      onChunk(chunk);
       yield chunk;
     }
   }

@@ -21,7 +21,7 @@
  */
 
 import { createErrorFromHttpResponse, type AdapterError } from '@johnhenry/aimatey-errors';
-import type { ErrorProvenance } from '@johnhenry/aimatey-types';
+import { ErrorCode, type ErrorProvenance } from '@johnhenry/aimatey-types';
 
 type HeaderMap = Record<string, string>;
 
@@ -520,6 +520,30 @@ function rebuild(source: unknown, sensitive: Sensitive, depth = 0): Error {
   return copy;
 }
 
+/** Where the connection failed, for errors of {@link safeFetch}. */
+const connectionErrors = new WeakMap<object, ErrorCode>();
+
+/**
+ * `NETWORK_ERROR` for an error of {@link safeFetch} itself, `STREAM_INTERRUPTED` for one from
+ * reading the body, `undefined` for any other error.
+ */
+export const connectionErrorCode = (error: unknown): ErrorCode | undefined =>
+  connectionErrors.get(error as object);
+
+/** `guard` that remembers the errors under `code`. A body that is not JSON came in full. */
+const marking =
+  (guard: Guard, code: ErrorCode): Guard =>
+  async (run) => {
+    try {
+      return await guard(run);
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && !(error instanceof SyntaxError)) {
+        connectionErrors.set(error, code);
+      }
+      throw error;
+    }
+  };
+
 /** Copies of errors that {@link isFetchFailure} holds for. */
 const fetchFailures = new WeakSet<object>();
 
@@ -890,5 +914,7 @@ export async function safeFetch(
     }
   };
   const redactor = redactorFor(() => sensitive().credentials);
-  return guardResponse(await guard(() => fetchImpl(url, init)), guard, redactor);
+  const request = marking(guard, ErrorCode.NETWORK_ERROR);
+  const body = marking(guard, ErrorCode.STREAM_INTERRUPTED);
+  return guardResponse(await request(() => fetchImpl(url, init)), body, redactor);
 }
