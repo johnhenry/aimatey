@@ -27,6 +27,7 @@ import type {
   StreamDoneChunk,
   StreamErrorChunk,
   IRMessage,
+  MessageContent,
   IRChatResponse,
   IRMetadata,
   IRUsage,
@@ -224,6 +225,86 @@ export async function* transformStream(
       yield transformed;
     }
   }
+}
+
+/**
+ * Change the text of a stream, chunk by chunk. `accumulated` and the message of
+ * the `done` chunk follow, so the text in them is the changed one too.
+ *
+ * @param stream Original stream
+ * @param transform Gets the text of a chunk and returns the new one
+ * @returns Stream with the new text
+ * @throws {TypeError} When the function returns something else than a string
+ */
+export async function* transformStreamText(
+  stream: IRChatStream,
+  transform: (text: string) => string
+): IRChatStream {
+  let text: string | undefined;
+  for await (const chunk of stream) {
+    if (chunk.type === 'content') {
+      const delta = newText(transform, chunk.delta);
+      text = (text ?? '') + delta;
+      yield { ...chunk, delta, ...(chunk.accumulated !== undefined && { accumulated: text }) };
+    } else if (chunk.type === 'done' && chunk.message) {
+      const content = replaceText(chunk.message.content, (old) => text ?? newText(transform, old));
+      yield { ...chunk, message: { ...chunk.message, content } };
+    } else {
+      yield chunk;
+    }
+  }
+}
+
+/**
+ * Change the text of a whole answer. The function gets all text of the message at once.
+ * `raw`, the answer of the provider, is left out, because it has the old text in it.
+ *
+ * @param response Original response
+ * @param transform Gets the text and returns the new one
+ * @returns Response with the new text
+ * @throws {TypeError} When the function returns something else than a string
+ */
+export function transformResponseText(
+  { raw: _raw, ...response }: IRChatResponse,
+  transform: (text: string) => string
+): IRChatResponse {
+  const content = replaceText(response.message.content, (old) => newText(transform, old));
+  return { ...response, message: { ...response.message, content } };
+}
+
+/** The result of the function, which JavaScript does not check. The error must not have the text. */
+function newText(transform: (text: string) => string, old: string): string {
+  const text: unknown = transform(old);
+  if (typeof text === 'string') {
+    return text;
+  }
+  const isPromise = typeof (text as PromiseLike<unknown> | undefined)?.then === 'function';
+  if (isPromise) {
+    // Nobody waits for it, and its failure must not end the process.
+    void Promise.resolve(text).catch(() => {});
+  }
+  const got = isPromise ? 'a promise' : text === null ? 'null' : typeof text;
+  throw new TypeError(
+    `The function that changes the text must return a string, but returned ${got}`
+  );
+}
+
+/** Replace all text of a message; the new text takes the place of the first text block. */
+function replaceText(
+  content: IRMessage['content'],
+  replace: (text: string) => string
+): IRMessage['content'] {
+  if (typeof content === 'string') {
+    return replace(content);
+  }
+  const first = content.find((block) => block.type === 'text');
+  if (!first) {
+    return content;
+  }
+  const text = replace(content.map((block) => (block.type === 'text' ? block.text : '')).join(''));
+  return content.flatMap((block): MessageContent[] =>
+    block === first ? [{ ...first, text }] : block.type === 'text' ? [] : [block]
+  );
 }
 
 /**
