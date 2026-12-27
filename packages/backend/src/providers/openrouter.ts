@@ -11,6 +11,7 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   AdapterMetadata,
+  IRUsage,
 } from '@johnhenry/aimatey-types';
 import type {
   IRDecisionRequest,
@@ -41,6 +42,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -329,6 +331,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {
@@ -436,9 +439,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       }
       let contentBuffer = '';
       let finishReason: FinishReason | undefined;
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
       const toolAssembler = new ToolCallAssembler();
       let interrupted: StreamDoneChunk['interrupted'];
       const buildDone = (): IRStreamChunk => {
@@ -485,6 +486,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             promptTokens: chunk.usage.prompt_tokens,
             completionTokens: chunk.usage.completion_tokens,
             totalTokens: chunk.usage.total_tokens,
+            ...promptCacheDetails(chunk.usage),
           };
         }
         const delta = choice?.delta?.content;

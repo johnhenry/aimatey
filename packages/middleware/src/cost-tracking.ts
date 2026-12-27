@@ -33,7 +33,7 @@ export interface ProviderPricing {
   cachedInputCostPer1M?: number;
 
   /**
-   * Optional: Price of input tokens written to the prompt cache of Anthropic. The default is
+   * Optional: Price of input tokens written to the provider's prompt cache. The default is
    * 1.25 times `inputCostPer1M`, and 2 times for a lifetime of an hour.
    */
   cacheWriteCostPer1M?: number;
@@ -488,7 +488,7 @@ export async function recordCost(
   await config.onCost?.(cost);
 }
 
-/** The cost of the input, with the prompt cache of Anthropic (`usage.details`). */
+/** The cost of the input, with the prompt cache of the provider (`usage.details`). */
 function inputCostOf({ promptTokens, details }: IRUsage, pricing: ProviderPricing): number {
   const count = (value: unknown): number => (typeof value === 'number' && value > 0 ? value : 0);
   const lifetimes = details?.cache_creation as { ephemeral_1h_input_tokens?: number } | undefined;

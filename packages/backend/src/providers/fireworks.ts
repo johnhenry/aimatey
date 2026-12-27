@@ -11,6 +11,7 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   AdapterMetadata,
+  IRUsage,
 } from '@johnhenry/aimatey-types';
 import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import {
@@ -31,6 +32,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -270,6 +272,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         promptTokens: response.usage.prompt_tokens,
         completionTokens: response.usage.completion_tokens,
         totalTokens: response.usage.total_tokens,
+        ...promptCacheDetails(response.usage),
       },
       metadata: {
         ...originalRequest.metadata,
@@ -382,9 +385,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       }
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
 
       yield {
         type: 'start',
@@ -424,6 +425,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
             promptTokens: chunk.usage.prompt_tokens,
             completionTokens: chunk.usage.completion_tokens,
             totalTokens: chunk.usage.total_tokens,
+            ...promptCacheDetails(chunk.usage),
           };
         }
 
