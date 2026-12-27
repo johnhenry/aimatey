@@ -820,9 +820,14 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
             },
           };
         } else {
+          // Some clients send the URL without the object around it
+          const image = block.image_url as { url: string } | string | undefined;
           return {
             type: 'image',
-            source: urlToSource(block.image_url.url),
+            source: urlToSource(
+              typeof image === 'string' ? image : (image?.url as string),
+              'image_url.url'
+            ),
           };
         }
       });

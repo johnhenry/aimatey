@@ -795,7 +795,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         if (block.source.type === 'url') {
           return {
             type: 'image',
-            source: urlToSource(block.source.url),
+            source: urlToSource(block.source.url, 'source.url'),
           };
         } else {
           return {
@@ -816,7 +816,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           type: 'document',
           source:
             source.type === 'url'
-              ? urlToSource(source.url)
+              ? urlToSource(source.url, 'source.url')
               : { type: 'base64', mediaType: source.media_type, data: source.data },
           ...(title && { filename: title }),
           ...((context || citations) && {
