@@ -595,8 +595,8 @@ bridge.use(validation);
 
 - **Looked at:** the text of messages, the results of tools, the title, context and text of documents and search results, and transcripts of audio.
 - **Not looked at:** the input of tool calls, Claude's thinking, addresses of linked files, and what is inside a file, such as a PDF or an image.
-- **JSON in the result of a tool:** only values that are strings. Keys and numbers stay as they are, so a phone number that is given as a JSON number is not found.
-- **Phone numbers in results** need a separator or a `+` (`555-123-4567`, `+15551234567`), since a Unix time or an id has ten digits too. Give your own `piiPatterns` for another rule; those are used everywhere as they are.
+- **JSON in the result of a tool:** only values that are strings. Keys and numbers stay as they are, so a phone number that is given as a JSON number is not found. JSON in one line of a longer result, also after `data: `, and in a fenced block counts too.
+- **Phone numbers:** the default pattern finds only US forms. In results they need a separator or a `+` (`555-123-4567`, `+15551234567`), since a Unix time or an id has ten digits too. Give your own `piiPatterns` for another rule; those are used everywhere as they are.
 
 With `piiAction: 'block'`, PII in the result of a tool refuses the request. The result stays in the history, so every later request of that conversation is refused as well, until you remove it.
 

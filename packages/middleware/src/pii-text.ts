@@ -39,7 +39,7 @@ function mapJSONStrings(json: string, change: Change): string {
     if (json[next] !== ':') {
       const value = JSON.parse(json.slice(start, end + 1)) as string;
       // JSON in a string, as some tools give, is JSON too. A number in one is a text.
-      const changed = isJSON(value, /^\s*[[{"]/) ? mapJSONStrings(value, change) : change(value);
+      const changed = mapJSONOrLines(value, change);
       if (changed !== value) {
         result += json.slice(copied, start) + JSON.stringify(changed);
         copied = end + 1;
@@ -50,8 +50,13 @@ function mapJSONStrings(json: string, change: Change): string {
   return result + json.slice(copied);
 }
 
+const OBJECT_OR_ARRAY = /^\s*(?:\{\s*["}]|\[\s*[[{"\d\-tfn\]])/;
+const STRING = /^\s*"/;
+const NUMBER = /^\s*[\d-]/;
+
 function isJSON(text: string, start: RegExp): boolean {
-  if (!start.test(text)) {
+  // A failed parse is slow, and a log has many lines, so first a look at both ends
+  if (!start.test(text) || (start === OBJECT_OR_ARRAY && !/[\]}]/.test(text.trimEnd().slice(-1)))) {
     return false;
   }
   try {
@@ -62,14 +67,68 @@ function isJSON(text: string, start: RegExp): boolean {
   }
 }
 
-/** Apply `change` to a text in the result of a tool: to all of it, or to the strings in JSON. */
-export function mapToolText(text: string, change: Change): string {
-  return isJSON(text, /^\s*[[{"\d-]/) ? mapJSONStrings(text, change) : change(text);
+const mapJSONOrLines = (text: string, change: Change): string =>
+  isJSON(text, OBJECT_OR_ARRAY) || isJSON(text, STRING)
+    ? mapJSONStrings(text, change)
+    : mapLines(text, change);
+
+/**
+ * For text that is not JSON as a whole: JSON in one line, also after `data: `, and in a fenced
+ * block is JSON still. The text around it is changed in one piece.
+ */
+function mapLines(text: string, change: Change): string {
+  const lines = text.split('\n');
+  const result: string[] = [];
+  let other: string[] = [];
+  const addJSON = (before: string, json: string) => {
+    if (other.length > 0) {
+      result.push(change(other.join('\n')));
+      other = [];
+    }
+    result.push(before + mapJSONStrings(json, change));
+  };
+  // Each line is looked at once for a fence, so many fences without an end cost nothing
+  const fences = lines.flatMap((line, i) => (/^\s*```/.test(line) ? [i] : []));
+  let nextFence = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (i === fences[nextFence]) {
+      nextFence++;
+      other.push(line);
+      const end = fences[nextFence];
+      const block = end === undefined ? '' : lines.slice(i + 1, end).join('\n');
+      if (isJSON(block, OBJECT_OR_ARRAY)) {
+        addJSON('', block);
+        i = end! - 1;
+      }
+      continue;
+    }
+    const before = /^\s*data:/.exec(line)?.[0] ?? '';
+    const json = line.slice(before.length);
+    if (isJSON(json, OBJECT_OR_ARRAY)) {
+      addJSON(before, json);
+    } else {
+      other.push(line);
+    }
+  }
+  if (other.length > 0) {
+    result.push(change(other.join('\n')));
+  }
+  return result.join('\n');
 }
 
-/** `\n` before an address in text with escapes, such as code or cut JSON, is no part of it. */
+/** Apply `change` to a text in the result of a tool: to all of it, or to the strings in JSON. */
+export function mapToolText(text: string, change: Change): string {
+  // A number alone is JSON
+  return isJSON(text, NUMBER) ? text : mapJSONOrLines(text, change);
+}
+
+/**
+ * `\n` or `\u003c` before an address in text with escapes, such as code or cut JSON, is no part of
+ * it, and `\u0040` is an `@`.
+ */
 const EMAIL =
-  /(?:(?<=\\[nrt])|(?<![\w.%+-]|\\(?=[nrt])))[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}\b/g;
+  /(?:(?<=\\(?:[nrt]|u[\da-fA-F]{4}))|(?<![\w.%+-]|\\(?=[nrt]|u[\da-fA-F]{4})))[A-Za-z0-9._%+-]+(?:@|\\u0040)[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}\b/g;
 
 /**
  * With a separator or a `+`, on one line, and not a part of a longer number. `123.4567890` and
