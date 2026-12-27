@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-native-model-runner
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [f92cd00]
+- Updated dependencies [b784e7e]
+- Updated dependencies [3e151fc]
+  - @johnhenry/aimatey-utils@0.13.0
+
 ## 0.2.0
 
 ### Minor Changes
