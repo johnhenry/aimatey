@@ -1,5 +1,34 @@
 # @johnhenry/aimatey-backend
 
+## 0.15.0
+
+### Minor Changes
+
+- 00f4964: Prompt caching of the Anthropic API works through this package (#497). `cache_control` on messages, `system`, tools and the whole request reaches the API, and `system` can be a list of texts. Before, the marks were dropped without a warning.
+
+  **`usage.promptTokens` goes up for requests that use the cache.** It is all input now, also what Claude read from the cache or wrote to it. Before, it was only the `input_tokens` of the API, which leave out both. `usage.details` has `cache_read_input_tokens` and `cache_creation_input_tokens`. `AnthropicFrontendAdapter` gives a client the numbers as the API counts them.
+
+  `createCostTrackingMiddleware()` reads these details: input from the cache has its own price (`cachedInputCostPer1M`, or that of the model registry), and so has input written to it (`cacheWriteCostPer1M`, by default 1.25 times the price of input, or 2 times for a lifetime of an hour).
+
+  The backend adds a `parameter-unsupported` warning when it has to leave out a mark, or to move it.
+
+### Patch Changes
+
+- a5e6515: Three details of prompt caching with the Anthropic API:
+  - A `cache_control` mark inside the result of a tool that has to move to the front of its message gets the warning about moved marks too.
+  - When a field of the input of a tool call that is named `cache_control` changes, the thinking after it is left out, as for every other change. It is data of the caller, not a mark.
+  - `createConversationHistoryMiddleware()` sends a system prompt once that is in `initialHistory` and in the request, also when it is a list of texts.
+
+- 00f4964: `AnthropicBackendAdapter` sends all system messages of a conversation (#521). Before, it sent only the first one, and left out the others without a warning. **The prompt gets longer for conversations with several system messages**, and Claude gets all of them.
+- eb6f9bc: `AWSBedrockBackendAdapter` sends an image with its own format (#504): `png`, `jpeg`, `gif` or `webp`, from the media type. Before, each image was sent as `png`. An image of another type becomes a note, with a `content-type-unsupported` warning.
+- a7cf2f8: `AnthropicBackendAdapter` goes on when the caller did not keep the `metadata` of one answer in the middle of a conversation. The API refuses thinking with a gap in it, so every later request had a 400. Now the thinking before the gap is left out.
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.14.0
 
 ### Minor Changes

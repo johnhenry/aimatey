@@ -1,5 +1,36 @@
 # @johnhenry/aimatey-middleware
 
+## 0.9.0
+
+### Minor Changes
+
+- 00f4964: Prompt caching of the Anthropic API works through this package (#497). `cache_control` on messages, `system`, tools and the whole request reaches the API, and `system` can be a list of texts. Before, the marks were dropped without a warning.
+
+  **`usage.promptTokens` goes up for requests that use the cache.** It is all input now, also what Claude read from the cache or wrote to it. Before, it was only the `input_tokens` of the API, which leave out both. `usage.details` has `cache_read_input_tokens` and `cache_creation_input_tokens`. `AnthropicFrontendAdapter` gives a client the numbers as the API counts them.
+
+  `createCostTrackingMiddleware()` reads these details: input from the cache has its own price (`cachedInputCostPer1M`, or that of the model registry), and so has input written to it (`cacheWriteCostPer1M`, by default 1.25 times the price of input, or 2 times for a lifetime of an hour).
+
+  The backend adds a `parameter-unsupported` warning when it has to leave out a mark, or to move it.
+
+### Patch Changes
+
+- a5e6515: Three details of prompt caching with the Anthropic API:
+  - A `cache_control` mark inside the result of a tool that has to move to the front of its message gets the warning about moved marks too.
+  - When a field of the input of a tool call that is named `cache_control` changes, the thinking after it is left out, as for every other change. It is data of the caller, not a mark.
+  - `createConversationHistoryMiddleware()` sends a system prompt once that is in `initialHistory` and in the request, also when it is a list of texts.
+
+- 48a1189: `createValidationMiddleware()` and conversations with tools:
+  - `allowedRoles` can have `'tool'` (#516). Without it in the list, the results of tools are refused, and the type did not allow it.
+  - `moderationCallback` is not called for a message without text, such as one that only calls a tool. A moderation API can refuse an empty input.
+
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-core@0.12.1
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.8.0
 
 ### Minor Changes
