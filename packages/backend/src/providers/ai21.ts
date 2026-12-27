@@ -43,6 +43,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
@@ -260,6 +261,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {

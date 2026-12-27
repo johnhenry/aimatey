@@ -50,6 +50,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  promptCacheDetails,
 } from '../shared.js';
 import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -308,6 +309,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
             promptTokens: chunk.usage.prompt_tokens,
             completionTokens: chunk.usage.completion_tokens,
             totalTokens: chunk.usage.total_tokens,
+            ...promptCacheDetails(chunk.usage),
           };
         }
         const choice = chunk.choices?.[0];
@@ -479,6 +481,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         promptTokens,
         completionTokens,
         totalTokens: response.usage?.total_tokens ?? promptTokens + completionTokens,
+        ...promptCacheDetails(response.usage),
       },
       metadata: {
         ...originalRequest.metadata,
