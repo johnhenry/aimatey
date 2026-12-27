@@ -1,5 +1,41 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.3.0
+
+### Minor Changes
+
+- 3575109: `maxToolRounds` of `createChat()`, and of `useChat` with `direct`, counts rounds of tools whose results are sent to the model (#479). **One more request may be sent than before**: with `maxToolRounds: N`, one message makes up to `N + 1` requests, by default 11 in place of 10.
+
+  Before, it counted the requests. The tools of the last answer were executed, with their side effects, and then the chat failed without sending their results, so `maxToolRounds: 1` always failed when the model called a tool. Now `1` executes the tools once and gives the answer of the model.
+
+  When the answer after the last round has tool calls again, the chat still fails with `Max tool rounds (N) exceeded`, but these tools are not executed. That answer is not kept in the history either, so the next `send()` works. With `0`, tools are not executed, as before.
+
+- a5d7242: The answers of `OpenAIFrontendAdapter`, and so those of the OpenAI wrapper and of an HTTP server that speaks OpenAI's format, have their text as a string in `message.content`, as OpenAI's API does (#483). An answer without a text, for example one that only calls tools, has `null`. Before, a message with blocks had a list: `[{ "type": "text", "text": "Hm." }]`, or `[]` for a tool call.
+
+  Code that read the list has to read the string now. In TypeScript, `OpenAIMessage.content` can be `null`. Only an answer with images or audio still has a list, since OpenAI's format has no other place for them.
+
+### Patch Changes
+
+- 203aa1b: `historyLimit` of `createChat()`, and `trimHistory()`, which the history middleware uses, only cut before a message of the user that is not the result of a tool (#510). They counted messages only, so a history could start with an answer, or with a result whose call was gone, which providers refuse.
+
+  A history can now have a few messages less than the limit. The last turn stays whole, with all its tool calls, even when it is longer than the limit.
+
+  The history middleware also keeps results with the role `tool`; their calls stayed in the history without them.
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [2c66929]
+- Updated dependencies [831ec3a]
+- Updated dependencies [b5a066b]
+- Updated dependencies [a5d7242]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-frontend@0.8.0
+  - @johnhenry/aimatey-errors@0.5.7
+
 ## 0.2.13
 
 ### Patch Changes
