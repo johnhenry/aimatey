@@ -24,6 +24,9 @@ import {
   urlToSource,
   withAnthropicCacheControl,
   type AnthropicCacheControl,
+  type AnthropicCitation,
+  anthropicCitationsFromIR,
+  anthropicCitationsToIR,
   foreignAnthropicBlockToIR,
   convertStreamMode,
   requireResolvedContent,
@@ -91,7 +94,7 @@ import {
  * ```
  */
 export type AnthropicContentBlock = (
-  | { type: 'text'; text: string }
+  | { type: 'text'; text: string; citations?: readonly AnthropicCitation[] | null }
   | {
       type: 'image';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
@@ -362,6 +365,7 @@ export type AnthropicStreamEvent =
       index: number;
       delta:
         | { type: 'text_delta'; text: string }
+        | { type: 'citations_delta'; citation: AnthropicCitation }
         | { type: 'input_json_delta'; partial_json: string }
         | { type: 'thinking_delta'; thinking: string }
         | { type: 'signature_delta'; signature: string };
@@ -733,6 +737,22 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       let openTextBlockIndex: number | null = null;
       let openThinkingBlockIndex: number | null = null;
       const toolBlockIndexById = new Map<string, number>();
+      /** Opens a text block on the first text (or after a tool block). */
+      const openText = function* (): Generator<AnthropicStreamEvent> {
+        if (openTextBlockIndex !== null) {
+          return;
+        }
+        if (openBlockIndex !== null) {
+          yield { type: 'content_block_stop', index: openBlockIndex };
+        }
+        openTextBlockIndex = nextBlockIndex++;
+        openBlockIndex = openTextBlockIndex;
+        yield {
+          type: 'content_block_start',
+          index: openTextBlockIndex,
+          content_block: { type: 'text', text: '' },
+        };
+      };
 
       for await (const chunk of processedStream) {
         switch (chunk.type) {
@@ -759,23 +779,10 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             break;
 
           case 'content':
-            // Open a text block on first text delta (or after a tool block)
-            if (openTextBlockIndex === null) {
-              if (openBlockIndex !== null) {
-                yield { type: 'content_block_stop', index: openBlockIndex };
-              }
-              openTextBlockIndex = nextBlockIndex++;
-              openBlockIndex = openTextBlockIndex;
-              yield {
-                type: 'content_block_start',
-                index: openTextBlockIndex,
-                content_block: { type: 'text', text: '' },
-              };
-            }
-
+            yield* openText();
             yield {
               type: 'content_block_delta',
-              index: openTextBlockIndex,
+              index: openTextBlockIndex!,
               delta: { type: 'text_delta', text: chunk.delta },
             };
             break;
@@ -818,7 +825,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           }
 
           case 'metadata': {
-            // Thinking: the events of the API, with the index of our own blocks
+            // Thinking and citations: the events of the API, with the index of our own blocks
             const { event } = (chunk.providerMetadata?.anthropic ?? {}) as {
               event?: AnthropicStreamEvent;
             };
@@ -830,6 +837,18 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
               openBlockIndex = nextBlockIndex++;
               openThinkingBlockIndex = openBlockIndex;
               yield { ...event, index: openBlockIndex };
+            } else if (
+              event?.type === 'content_block_delta' &&
+              event.delta.type === 'citations_delta'
+            ) {
+              // It can come before the first text of its block
+              yield* openText();
+              yield { ...event, index: openTextBlockIndex! };
+            } else if (event?.type === 'content_block_stop' && openTextBlockIndex !== null) {
+              // The next text is a block of its own
+              yield { ...event, index: openTextBlockIndex };
+              openBlockIndex = null;
+              openTextBlockIndex = null;
             } else if (
               openThinkingBlockIndex !== null &&
               openThinkingBlockIndex === openBlockIndex
@@ -971,6 +990,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         return {
           type: 'text',
           text: block.text,
+          ...anthropicCitationsToIR(block.citations),
         };
 
       case 'image':
@@ -1053,7 +1073,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       const block = requireResolvedContent(rawBlock, 'anthropic-frontend');
       switch (block.type) {
         case 'text':
-          return { type: 'text', text: block.text };
+          return { type: 'text', text: block.text, ...anthropicCitationsFromIR(block) };
 
         case 'image':
           if (block.source.type === 'url') {
