@@ -58,7 +58,12 @@ import {
 } from '../anthropic-cache.js';
 import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-prefix.js';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
-import { getModelCache } from '@johnhenry/aimatey-utils';
+import {
+  acceptNativeFields,
+  getModelCache,
+  isStrictTool,
+  nativeFields,
+} from '@johnhenry/aimatey-utils';
 import {
   withMediaWarning,
   buildStaticResult,
@@ -285,14 +290,16 @@ export interface AnthropicRequest {
     description?: string;
     input_schema: Record<string, unknown>;
     cache_control?: AnthropicCacheControl;
+    strict?: boolean;
   }>;
   tool_choice?:
-    | { type: 'auto' }
-    | { type: 'any' }
+    | { type: 'auto'; disable_parallel_tool_use?: boolean }
+    | { type: 'any'; disable_parallel_tool_use?: boolean }
     | { type: 'none' }
-    | { type: 'tool'; name: string };
+    | { type: 'tool'; name: string; disable_parallel_tool_use?: boolean };
   output_config?: {
-    format: { type: 'json_schema'; schema: Record<string, unknown> };
+    format?: { type: 'json_schema'; schema: Record<string, unknown> };
+    [field: string]: unknown;
   };
 }
 
@@ -484,6 +491,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       document: true,
       anthropic: true,
     });
+    request = acceptNativeFields(request, 'anthropic');
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -531,6 +539,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       document: true,
       anthropic: true,
     });
+    request = acceptNativeFields(request, 'anthropic');
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -1108,8 +1117,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
       const sampling = resolveClaudeSampling(request, model, this.metadata.name);
 
+      const {
+        disable_parallel_tool_use: oneTool,
+        output_config: outputConfig,
+        ...fields
+      } = nativeFields(request, 'anthropic');
+      const toolChoice = this.convertToolChoice(request.toolChoice);
+
       // Build Anthropic request
       const anthropicRequest: AnthropicRequest = {
+        ...fields,
         model,
         messages: anthropicMessages,
         system: convertSystem(systemMessages),
@@ -1135,16 +1152,21 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           description: tool.description,
           input_schema: tool.parameters as unknown as Record<string, unknown>,
           cache_control: anthropicCacheControl(tool),
+          ...(isStrictTool(tool, 'anthropic') && { strict: true }),
         })),
-        tool_choice: this.convertToolChoice(request.toolChoice),
+        tool_choice:
+          oneTool && toolChoice && toolChoice.type !== 'none'
+            ? { ...toolChoice, disable_parallel_tool_use: true }
+            : toolChoice,
         output_config: request.responseFormat
           ? {
+              ...(outputConfig as object | undefined),
               format: {
                 type: 'json_schema',
                 schema: request.responseFormat.schema as unknown as Record<string, unknown>,
               },
             }
-          : undefined,
+          : (outputConfig as AnthropicRequest['output_config']),
       };
 
       return {

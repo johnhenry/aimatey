@@ -40,7 +40,12 @@ import {
   toolResultText,
   type MediaContent,
 } from '@johnhenry/aimatey-utils';
-import { getModelCache } from '@johnhenry/aimatey-utils';
+import {
+  acceptNativeFields,
+  getModelCache,
+  isStrictTool,
+  nativeFields,
+} from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
 import { postSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
@@ -405,6 +410,11 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     );
   }
 
+  /** Whether a client's own fields go out. Not for the providers that extend this class. */
+  private get sendsNativeFields(): boolean {
+    return this.metadata.name === 'openai-backend';
+  }
+
   /**
    * Execute non-streaming chat completion request.
    */
@@ -413,6 +423,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
+    request = this.sendsNativeFields ? acceptNativeFields(request, 'openai') : request;
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
@@ -452,6 +463,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
+    request = this.sendsNativeFields ? acceptNativeFields(request, 'openai') : request;
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -812,6 +824,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       // Build OpenAI request
       const model = request.parameters?.model || this.config.defaultModel || 'gpt-5.6-luna';
       const openaiRequest: OpenAIRequest = {
+        ...(this.sendsNativeFields && nativeFields(request, 'openai')),
         model,
         messages: openaiMessages,
         temperature: request.parameters?.temperature,
@@ -832,6 +845,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             name: tool.name,
             description: tool.description,
             parameters: tool.parameters as unknown as Record<string, unknown>,
+            ...(this.sendsNativeFields && isStrictTool(tool, 'openai') && { strict: true }),
           },
         })),
         tool_choice: this.convertToolChoice(request.toolChoice),

@@ -29,6 +29,9 @@ import {
   restoreAnthropicThinking,
   stringifyWithoutFiles,
   takeAnthropicThinking,
+  collectNativeFields,
+  createWarning,
+  droppedFieldWarning,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -198,14 +201,27 @@ export interface AnthropicRequest {
     description?: string;
     input_schema: Record<string, unknown>;
     cache_control?: AnthropicCacheControl;
+    /** Whether calls follow the schema exactly. Only the Anthropic backend sends it. */
+    strict?: boolean;
+    /** Tools of another type than `custom`, such as web search, are left out with a warning. */
+    type?: string;
   }>;
 
   /** Controls how Claude uses tools */
   tool_choice?:
-    | { type: 'auto' }
-    | { type: 'any' }
+    | { type: 'auto'; disable_parallel_tool_use?: boolean }
+    | { type: 'any'; disable_parallel_tool_use?: boolean }
     | { type: 'none' }
-    | { type: 'tool'; name: string };
+    | { type: 'tool'; name: string; disable_parallel_tool_use?: boolean };
+
+  /** A schema for the answer, and settings such as `effort` that only the Anthropic backend sends */
+  output_config?: {
+    format?: { type: 'json_schema'; schema: Record<string, unknown> } | null;
+    [field: string]: unknown;
+  };
+
+  /** Whether priority capacity may be used. Only the Anthropic backend sends it. */
+  service_tier?: string;
 }
 
 /**
@@ -399,6 +415,36 @@ function anthropicErrorType(code: string): string {
   }
 }
 
+/** The fields that go into the IR. */
+const KNOWN_FIELDS: ReadonlySet<string> = new Set([
+  'model',
+  'messages',
+  'system',
+  'cache_control',
+  'max_tokens',
+  'temperature',
+  'top_p',
+  'top_k',
+  'stop_sequences',
+  'stream',
+  'thinking',
+  'metadata',
+  'tools',
+  'tool_choice',
+]);
+
+/** Fields that only the Anthropic backend sends. */
+const NATIVE_FIELDS: ReadonlySet<string> = new Set([
+  'disable_parallel_tool_use',
+  'inference_geo',
+  'output_config',
+  'service_tier',
+]);
+
+/** Whether the client describes the tool itself. Others are known to Claude by their `type`. */
+const isCustomTool = (tool: { type?: string; input_schema?: unknown }): boolean =>
+  tool.type === undefined || tool.type === null || tool.type === 'custom' || !!tool.input_schema;
+
 /**
  * Frontend adapter for Anthropic Messages API.
  */
@@ -464,6 +510,45 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         messages.unshift(systemMessage);
       }
 
+      // The schema has a place in the IR, so other providers get it too
+      const { format, ...outputConfig } = request.output_config ?? {};
+      const schema = format?.type === 'json_schema' ? format.schema : undefined;
+      const choice = request.tool_choice;
+      const { kept, dropped } = collectNativeFields(
+        {
+          ...request,
+          output_config: Object.keys(outputConfig).length > 0 ? outputConfig : undefined,
+          'output_config.format': schema ? undefined : format,
+          disable_parallel_tool_use:
+            (choice && 'disable_parallel_tool_use' in choice && choice.disable_parallel_tool_use) ||
+            undefined,
+        },
+        KNOWN_FIELDS,
+        NATIVE_FIELDS
+      );
+
+      const tools = request.tools?.filter(isCustomTool);
+      dropped.push(
+        ...(tools ?? []).flatMap((tool) => (tool.strict ? [`tools.${tool.name}.strict`] : []))
+      );
+      const warnings = [
+        ...dropped.map((field) => droppedFieldWarning(field, this.metadata.name)),
+        ...(request.tools ?? [])
+          .filter((tool) => !isCustomTool(tool))
+          .map(({ name, type }) =>
+            createWarning(
+              'tool-unsupported',
+              `The tool '${name}' was not sent to the provider: tools of the type '${type}' are not supported`,
+              { field: `tools.${name}`, source: this.metadata.name }
+            )
+          ),
+      ];
+      const custom = {
+        ...(request.thinking && { thinking: request.thinking }),
+        ...(request.cache_control && { cache_control: request.cache_control }),
+        ...(Object.keys(kept).length > 0 && { anthropic: kept }),
+      };
+
       // Build IR request
       const irRequest: IRChatRequest = {
         messages,
@@ -474,22 +559,23 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           topP: request.top_p,
           topK: request.top_k,
           stopSequences: request.stop_sequences,
-          ...((request.thinking || request.cache_control) && {
-            custom: {
-              ...(request.thinking && { thinking: request.thinking }),
-              ...(request.cache_control && { cache_control: request.cache_control }),
-            },
-          }),
+          ...(Object.keys(custom).length > 0 && { custom }),
         },
-        tools: request.tools?.map((tool) => ({
+        tools: (tools?.length || !request.tools?.length ? tools : undefined)?.map((tool) => ({
           name: tool.name,
           description: tool.description ?? '',
           parameters: tool.input_schema,
-          ...(tool.cache_control && {
-            metadata: { anthropic: { cache_control: tool.cache_control } },
+          ...((tool.cache_control || tool.strict) && {
+            metadata: {
+              anthropic: {
+                ...(tool.cache_control && { cache_control: tool.cache_control }),
+                ...(tool.strict && { strict: true }),
+              },
+            },
           }),
         })),
-        toolChoice: this.convertToolChoiceToIR(request.tool_choice),
+        toolChoice: this.convertToolChoiceToIR(choice, request.tools),
+        ...(schema && { responseFormat: { type: 'json_schema' as const, schema } }),
         stream: request.stream ?? false,
         metadata: {
           requestId: crypto.randomUUID(),
@@ -499,7 +585,12 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           },
           custom: {
             anthropicMetadata: request.metadata,
+            // Only the Anthropic backend sends it: no other provider gets to know the user
+            ...(typeof request.metadata?.user_id === 'string' && {
+              userId: request.metadata.user_id,
+            }),
           },
+          ...(warnings.length > 0 && { warnings }),
         },
       };
 
@@ -782,9 +873,20 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic tool_choice to IR toolChoice.
    */
   private convertToolChoiceToIR(
-    toolChoice: AnthropicRequest['tool_choice']
+    toolChoice: AnthropicRequest['tool_choice'],
+    tools: AnthropicRequest['tools']
   ): IRChatRequest['toolChoice'] {
     if (toolChoice === undefined) {
+      return undefined;
+    }
+    // Not for a tool that is left out
+    const left = tools?.filter(isCustomTool);
+    if (
+      left &&
+      left.length < tools!.length &&
+      (left.length === 0 ||
+        (toolChoice.type === 'tool' && !left.some(({ name }) => name === toolChoice.name)))
+    ) {
       return undefined;
     }
     switch (toolChoice.type) {

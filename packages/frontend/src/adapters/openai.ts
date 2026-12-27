@@ -25,6 +25,8 @@ import {
   urlToSource,
   convertStreamMode,
   requireResolvedContent,
+  collectNativeFields,
+  droppedFieldWarning,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -186,11 +188,31 @@ export interface OpenAIRequest {
       name: string;
       description?: string;
       parameters?: Record<string, unknown>;
+      /** Whether calls follow the schema exactly. Only the OpenAI backend sends it. */
+      strict?: boolean | null;
     };
   }>;
 
   /** Controls which (if any) tool the model must call */
   tool_choice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
+
+  /** Whether the model may call several tools at once. Only the OpenAI backend sends it. */
+  parallel_tool_calls?: boolean;
+
+  /** How long the model thinks, for example `low`. Only the OpenAI backend sends it. */
+  reasoning_effort?: string | null;
+
+  /** How long the answer is, for example `low`. Only the OpenAI backend sends it. */
+  verbosity?: string | null;
+
+  /** Whether OpenAI keeps the answer. Only the OpenAI backend sends it. */
+  store?: boolean | null;
+
+  /** Labels for a stored answer. Only the OpenAI backend sends them. */
+  metadata?: Record<string, string> | null;
+
+  /** How the request is processed, for example `flex`. Only the OpenAI backend sends it. */
+  service_tier?: string | null;
 
   /** Constrains the output format: plain text, any JSON object, or a JSON Schema */
   response_format?:
@@ -424,6 +446,44 @@ export function isOpenAIStreamError(event: unknown): event is OpenAIStreamError 
 // OpenAI Frontend Adapter
 // ============================================================================
 
+/** The fields that go into the IR. */
+const KNOWN_FIELDS: ReadonlySet<string> = new Set([
+  'model',
+  'messages',
+  'temperature',
+  'max_tokens',
+  'max_completion_tokens',
+  'top_p',
+  'top_k',
+  'frequency_penalty',
+  'presence_penalty',
+  'stop',
+  'stream',
+  // The usage is always asked for
+  'stream_options',
+  'user',
+  'seed',
+  'tools',
+  'tool_choice',
+  'response_format',
+]);
+
+/**
+ * Fields that only the OpenAI backend sends. Not those that change the answer in a way that the
+ * IR has no place for, such as `n` and `logprobs`.
+ */
+const NATIVE_FIELDS: ReadonlySet<string> = new Set([
+  'metadata',
+  'parallel_tool_calls',
+  'prompt_cache_key',
+  'prompt_cache_retention',
+  'reasoning_effort',
+  'safety_identifier',
+  'service_tier',
+  'store',
+  'verbosity',
+]);
+
 /**
  * Frontend adapter for OpenAI Chat Completions API.
  */
@@ -480,6 +540,13 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
       // Convert messages
       const messages: IRMessage[] = request.messages.map((msg) => this.convertMessageToIR(msg));
 
+      const { kept, dropped } = collectNativeFields(request, KNOWN_FIELDS, NATIVE_FIELDS);
+      dropped.push(
+        ...(request.tools ?? []).flatMap((tool) =>
+          tool.function?.strict ? [`tools.${tool.function.name}.strict`] : []
+        )
+      );
+
       // Build IR request
       const irRequest: IRChatRequest = {
         messages,
@@ -494,6 +561,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           stopSequences: typeof request.stop === 'string' ? [request.stop] : request.stop,
           seed: request.seed,
           user: request.user,
+          ...(Object.keys(kept).length > 0 && { custom: { openai: kept } }),
         },
         tools: request.tools?.map((tool, index) => {
           if (!tool.function) {
@@ -508,6 +576,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               type: 'object',
               properties: {},
             },
+            ...(tool.function.strict && { metadata: { openai: { strict: true } } }),
           };
         }),
         toolChoice:
@@ -524,6 +593,9 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           provenance: {
             frontend: this.metadata.name,
           },
+          ...(dropped.length > 0 && {
+            warnings: dropped.map((field) => droppedFieldWarning(field, this.metadata.name)),
+          }),
         },
       };
 
