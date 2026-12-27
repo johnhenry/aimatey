@@ -74,7 +74,7 @@ import {
   unreadableFrameFailure,
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
-  streamErrorDetails,
+  caughtErrorChunk,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
@@ -830,15 +830,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       break;
                     }
                     const { type, message } = redactorOf(response).value(event.error);
-                    yield {
-                      type: 'error',
-                      sequence: sequence++,
-                      error: {
-                        code: type,
+                    yield streamFailureChunk(
+                      {
+                        code: ErrorCode.PROVIDER_ERROR,
                         message,
-                        details: streamedErrorDetails(ANTHROPIC_ERROR_STATUS.get(type)),
+                        details: {
+                          type,
+                          ...streamedErrorDetails(ANTHROPIC_ERROR_STATUS.get(type)),
+                        },
                       },
-                    };
+                      sequence++
+                    );
                     return;
                   }
                 }
@@ -875,16 +877,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         reader.releaseLock();
       }
     } catch (error) {
-      // Yield error chunk
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-          details: streamErrorDetails(error),
-        },
-      };
+      yield caughtErrorChunk(error, sequence++, signal);
     } finally {
       link.close();
     }

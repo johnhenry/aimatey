@@ -41,7 +41,7 @@ import {
   type OpenAICompatWireMessage,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  streamErrorDetails,
+  caughtErrorChunk,
   readOpenAICompatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
@@ -636,15 +636,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
 
       yield doneChunk;
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-          details: streamErrorDetails(error),
-        },
-      };
+      yield caughtErrorChunk(error, sequence++, signal);
     } finally {
       link.close();
     }

@@ -374,8 +374,9 @@ describe('cleaning does not change the error', () => {
     });
     const anthropic = new backends.AnthropicBackendAdapter({ apiKey: 'KEYKEY', headers });
     expect(await streamError(anthropic)).toMatchObject({
-      code: 'overloaded_error',
+      code: 'PROVIDER_ERROR',
       message: 'overloaded message',
+      details: { type: 'overloaded_error' },
     });
   });
 

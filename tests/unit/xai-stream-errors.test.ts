@@ -179,7 +179,7 @@ describe('readOpenAICompatSSE (#197)', () => {
       error: {
         code: 'STREAM_INTERRUPTED',
         message: 'xai stream ended before completion (no finish_reason)',
-        details: { partialLength: 12, retryable: true },
+        details: { partialLength: 12, retryable: true, errorCode: 'STREAM_INTERRUPTED' },
       },
     });
     const parse = streamFailureChunk(

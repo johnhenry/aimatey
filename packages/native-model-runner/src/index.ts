@@ -23,6 +23,7 @@ import type {
   PromptTemplate,
 } from '@johnhenry/aimatey-types';
 import { ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
+import { errorToStreamChunk } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Base Class
@@ -281,14 +282,7 @@ export abstract class GenericModelRunnerBackend extends EventEmitter implements 
         yield this.declareHop(chunk);
       }
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: 'EXECUTION_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-        },
-      };
+      yield errorToStreamChunk(error, sequence++, { signal });
     }
   }
 

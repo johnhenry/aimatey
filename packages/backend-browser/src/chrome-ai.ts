@@ -29,6 +29,7 @@ import {
   combineSystemMessages,
   createWarning,
   contentToNote,
+  errorToStreamChunk,
   isMediaContent,
 } from '@johnhenry/aimatey-utils';
 
@@ -336,14 +337,7 @@ export class ChromeAIBackendAdapter implements BackendAdapter {
         reader.releaseLock();
       }
     } catch (error) {
-      yield {
-        type: 'error',
-        sequence: sequence++,
-        error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
-          message: error instanceof Error ? error.message : String(error),
-        },
-      };
+      yield errorToStreamChunk(error, sequence++, { signal });
     } finally {
       session?.destroy();
     }
