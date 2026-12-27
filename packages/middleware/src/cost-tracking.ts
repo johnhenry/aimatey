@@ -33,8 +33,10 @@ export interface ProviderPricing {
   cachedInputCostPer1M?: number;
 
   /**
-   * Optional: Price of input tokens written to the prompt cache of Anthropic. The default is
-   * 1.25 times `inputCostPer1M`, and 2 times for a lifetime of an hour.
+   * Optional: Price of input tokens written to the provider's prompt cache. The default is
+   * what the provider documents: 1.25 times `inputCostPer1M` for Anthropic (2 times for a
+   * lifetime of an hour) and for OpenAI from GPT-5.6 on. For all others, and for models whose
+   * name does not tell, it is `inputCostPer1M`.
    */
   cacheWriteCostPer1M?: number;
 
@@ -488,8 +490,22 @@ export async function recordCost(
   await config.onCost?.(cost);
 }
 
-/** The cost of the input, with the prompt cache of Anthropic (`usage.details`). */
-function inputCostOf({ promptTokens, details }: IRUsage, pricing: ProviderPricing): number {
+/** What input written to the cache costs, as a multiple of other input, where it is documented. */
+function cacheWriteFactors(provider: string, model: string): { short: number; hour: number } {
+  if (/claude/i.test(model) || /anthropic/i.test(provider)) {
+    return { short: 1.25, hour: 2 };
+  }
+  const [, major, minor = 0] = (/\bgpt-(\d+)(?:\.(\d+))?/i.exec(model) ?? []).map(Number);
+  const charged = major !== undefined && (major > 5 || (major === 5 && (minor || 0) >= 6));
+  return charged ? { short: 1.25, hour: 1.25 } : { short: 1, hour: 1 };
+}
+
+/** The cost of the input, with the prompt cache of the provider (`usage.details`). */
+function inputCostOf(
+  { promptTokens, details }: IRUsage,
+  pricing: ProviderPricing,
+  factors: { short: number; hour: number }
+): number {
   const count = (value: unknown): number => (typeof value === 'number' && value > 0 ? value : 0);
   const lifetimes = details?.cache_creation as { ephemeral_1h_input_tokens?: number } | undefined;
   const read = count(details?.cache_read_input_tokens);
@@ -500,8 +516,8 @@ function inputCostOf({ promptTokens, details }: IRUsage, pricing: ProviderPricin
   return (
     (Math.max(0, promptTokens - read - written) * base +
       read * (cachedInputCostPer1M ?? base) +
-      (written - forAnHour) * (cacheWriteCostPer1M ?? base * 1.25) +
-      forAnHour * (cacheWriteCostPer1M ?? base * 2)) /
+      (written - forAnHour) * (cacheWriteCostPer1M ?? base * factors.short) +
+      forAnHour * (cacheWriteCostPer1M ?? base * factors.hour)) /
     1_000_000
   );
 }
@@ -521,7 +537,7 @@ export function calculateCost(
   const pricing = known ?? { inputCostPer1M: 0, outputCostPer1M: 0 };
 
   // Calculate costs
-  const inputCost = inputCostOf(usage, pricing);
+  const inputCost = inputCostOf(usage, pricing, cacheWriteFactors(provider, model));
   const outputCost = (usage.completionTokens / 1_000_000) * pricing.outputCostPer1M;
   const totalCost = inputCost + outputCost;
 

@@ -1445,8 +1445,9 @@ export interface IRUsage {
   readonly totalTokens: number;
 
   /**
-   * Provider-specific usage details. The Anthropic backend has `cache_read_input_tokens` and
-   * `cache_creation_input_tokens` here, both part of `promptTokens`.
+   * Provider-specific usage details. When the provider names them, the backends have the tokens
+   * read from its cache (`cache_read_input_tokens`) and written to it
+   * (`cache_creation_input_tokens`) here, both part of `promptTokens`.
    */
   readonly details?: Record<string, unknown>;
 }
