@@ -75,23 +75,12 @@ describe('maskIdentifiers()', () => {
     expect(maskIdentifiers(text)).toBe(text);
   });
 
-  it('is fast for long texts', () => {
+  it('takes no long time for a text made for it', () => {
+    const parts = ['a', '-', '*', '.', 'a.', 'a@', 'arn:aws', 'arn:', 'fd12:', 'key ', 'key'];
     const start = performance.now();
-    for (const part of [
-      'a',
-      '-',
-      '*',
-      '.',
-      'a.',
-      'a@',
-      'arn:aws',
-      'f:',
-      'key ',
-      '/home/',
-      'sk-',
-      'account ',
-    ]) {
+    for (const part of [...parts, '/home/', 'sk-', 'account ', '1', '10.', 'a***', ' ', "'"]) {
       maskIdentifiers(part.repeat(20_000 / part.length));
+      maskIdentifiers(`sk-${part.repeat(20_000 / part.length)}`);
     }
     expect(performance.now() - start).toBeLessThan(2000);
   });
