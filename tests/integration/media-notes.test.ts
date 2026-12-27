@@ -98,9 +98,12 @@ it.each([
   ['audio/ogg', undefined, 'audio/ogg'],
 ])('audio of the type %s has the name of the provider', async (mediaType, openai, gemini) => {
   const audio: MessageContent = { type: 'audio', source: base64(mediaType) };
-  const asOpenAI = new backends.OpenAIBackendAdapter(config);
+  const asOpenAI = new backends.OpenAIBackendAdapter({
+    ...config,
+    baseURL: 'https://api.openai.com/v1',
+  });
   const { content } = asOpenAI.fromIR(request([audio])).messages[0]!;
-  // OpenAI takes only two formats
+  // OpenAI itself takes only two formats
   expect((content as unknown[])[1]).toEqual(
     openai
       ? { type: 'input_audio', input_audio: { data, format: openai } }
