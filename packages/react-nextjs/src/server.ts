@@ -97,12 +97,20 @@ function toBody<T>(
  * // app/api/chat/route.ts
  * import { createStreamingResponse } from '@johnhenry/aimatey-react-nextjs/server';
  * import { Bridge } from '@johnhenry/aimatey-core';
+ * import { toUserMessage } from '@johnhenry/aimatey-errors';
  *
  * export async function POST(request: Request) {
  *   const { messages } = await request.json();
- *   const bridge = new Bridge({ backend, frontend });
+ *   const bridge = new Bridge(frontend, backend);
  *
- *   const stream = bridge.chatStream({ messages }, { signal: request.signal });
+ *   // Without `describeError`, the client gets the text of the provider's error as it is
+ *   const stream = bridge.chatStream({ messages }, {
+ *     signal: request.signal,
+ *     describeError: (error) => {
+ *       console.error(error);
+ *       return toUserMessage(error);
+ *     },
+ *   });
  *   return createStreamingResponse(stream);
  * }
  * ```
@@ -141,9 +149,17 @@ export function createStreamingResponse(
  * ```typescript
  * // app/api/chat/route.ts
  * import { createSSEResponse } from '@johnhenry/aimatey-react-nextjs/server';
+ * import { toUserMessage } from '@johnhenry/aimatey-errors';
  *
  * export async function POST(request: Request) {
- *   const stream = generateChatStream(request.signal);
+ *   // Without `describeError`, the client gets the text of the provider's error as it is
+ *   const stream = bridge.chatStream(await request.json(), {
+ *     signal: request.signal,
+ *     describeError: (error) => {
+ *       console.error(error);
+ *       return toUserMessage(error);
+ *     },
+ *   });
  *   return createSSEResponse(stream);
  * }
  * ```

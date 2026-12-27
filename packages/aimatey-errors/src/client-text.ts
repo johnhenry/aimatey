@@ -12,8 +12,8 @@ const SLASH = '(?:\\\\?/|%2F)';
 const GAP = '["\'`]?[\\s:=#(\\["\'`]{1,4}';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const PORT = '(?::\\d{1,5})?';
-/** The id of a project of Google. */
-const PROJECT = '(?=[a-z]*[\\d-])[a-z][a-z0-9-]{4,28}[a-z0-9]\\b';
+/** The id of a project of Google, but not words such as `per-minute` or `read-only`. */
+const PROJECT = '(?!(?:per|pre|read|pay)-)(?=[a-z]*[\\d-])[a-z][a-z0-9-]{4,28}[a-z0-9]\\b';
 const PRIVATE_DOMAIN = 'internal|local|localdomain|lan|corp|intranet|home\\.arpa';
 const OCTET = '(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)';
 
@@ -54,7 +54,7 @@ const MASKS: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [
     new RegExp(
-      `(\\bproject(?:[\\s_-]?(?:number|id))?(?:${GAP}|${COLON}))(?:\\d{6,}(?!\\d)|${PROJECT})`,
+      `(\\bproject(?:[\\s_-]?(?:number|id))?(?:${GAP}|${COLON}))(?:\\d{6,}(?!\\d| (?:tokens|requests)\\b)|${PROJECT})`,
       'gi'
     ),
     '$1[project]',
@@ -74,7 +74,7 @@ const MASKS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\w.+-])[\w.+-]{1,64}@(?:[\w-]{1,63}\.){1,8}[a-z]{2,}\b/gi, '[email]'],
   // Keys, and what is left of one that was shortened: `sk-...wxyz`, `****wxyz`
   [
-    /\b(?:sk-[\w-]{10,}|AIza[\w-]{20,}|gh[pousr]_\w{16,}|hf_\w{16,}|gsk_\w{16,}|A[KS]IA[A-Z0-9]{12,})/g,
+    /\b(?:sk-(?=[\w-]{0,200}(?:[0-9A-Z]|[a-z]{16}))[\w-]{10,}|AIza[\w-]{20,}|gh[pousr]_\w{16,}|hf_\w{16,}|gsk_\w{16,}|A[KS]IA[A-Z0-9]{12,})/g,
     '[key]',
   ],
   [new RegExp(`\\b${KEY_PREFIX}[\\w-]{0,64}(?:\\*{2,256}|\\.{3}|…)[\\w*-]{0,256}`, 'g'), '[key]'],
@@ -83,7 +83,8 @@ const MASKS: ReadonlyArray<readonly [RegExp, string]> = [
     '$1[key]',
   ],
   [/(?<![\w*-])[\w-]{0,64}\*{4,256}[\w*-]{0,256}\w|(?<![\w*-])[\w-]{1,64}\*{4,256}/g, '[key]'],
-  [/(\bkey\b[^.\n]{0,30}\bend(?:ing|s) (?:in|with) ["'`]?)[\w-]+/gi, '$1[key]'],
+  // Always the last four characters
+  [/(\bkey\b[^.\n]{0,30}\bend(?:ing|s) (?:in|with) ["'`]?)[\w-]{4}(?![\w-])/gi, '$1[key]'],
   // Addresses in a private network, but not a version
   [
     new RegExp(

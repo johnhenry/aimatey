@@ -27,6 +27,6 @@ For answers with an error status it was so since `aimatey-backend` 0.7.0, for er
 - With `onError` set, `createChatHandler()` gives it an error of `transformChunk` in a stream too, and no longer writes that to the console.
 - An error in a stream has only the codes, the status, the request id and the retry fields as its `details` for the client.
 - `createChatHandler()`: the option `onlyUserMessages` sends only a fixed sentence for the kind of the error, also in a stream. Without it, `userMessage` has that sentence next to `error`.
-- `chatStream()` takes `describeError`, which gives the text for an error in the stream.
+- `chatStream()` takes `describeError`, which gives the text for an error in the stream. If you pass its stream to `createStreamingResponse()` or `createSSEResponse()`, add it: without it, the client still gets the full text of the provider.
 - In an id of a Bedrock model with a `%XX` in it, all other special characters are encoded too, not only `/`.
 - Warnings of the Bedrock backend name an ARN only by its last part.
