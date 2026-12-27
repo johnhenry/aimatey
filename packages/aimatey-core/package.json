@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-core",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Core components for Aimatey - Universal AI Adapter System",
   "type": "module",
   "main": "./dist/cjs/index.js",

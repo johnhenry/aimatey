@@ -16,6 +16,17 @@ import { AnthropicFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { Bridge } from '@johnhenry/aimatey-core';
 
 describe('SDK Wrappers', () => {
+  it.each([
+    [OpenAI, OpenAIClient],
+    [Anthropic, AnthropicClient],
+  ])('gives a client with and without `new`: %o', (Wrapper, Client) => {
+    const backend = new MockBackendAdapter();
+    expect(new Wrapper({ backend })).toBeInstanceOf(Client);
+    expect(new Wrapper(backend)).toBeInstanceOf(Client);
+    expect(Wrapper({ backend })).toBeInstanceOf(Client);
+    expect(Wrapper(backend)).toBeInstanceOf(Client);
+  });
+
   describe('OpenAI SDK Wrapper', () => {
     let bridge: Bridge<OpenAIFrontendAdapter>;
     let client: OpenAIClient;

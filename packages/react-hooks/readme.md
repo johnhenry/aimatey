@@ -130,22 +130,28 @@ const {
 
 ### useStream
 
-Low-level hook for consuming async iterables/streams.
+Low-level hook that shows a text stream while it arrives.
 
 ```tsx
 const {
-  data,              // T[] - Accumulated data
-  isStreaming,       // boolean
-  error,             // Error | undefined
-  start,             // (stream: AsyncIterable<T>) => void
-  stop,              // () => void
-  reset,             // () => void
-} = useStream<ChunkType>({
-  onChunk: (chunk) => {},   // Called for each chunk
-  onComplete: (data) => {}, // Called when done
-  onError: (error) => {},   // Called on error
+  text,                // string - The text so far
+  isStreaming,         // boolean
+  error,               // Error | undefined
+  startStream,         // (response: Response) => Promise<string>
+  startReadableStream, // (stream: ReadableStream<Uint8Array>) => Promise<string>
+  startAsyncIterable,  // (iterable: AsyncIterable<string>) => Promise<string>
+  stop,                // () => void - Cancels the source, keeps the text so far
+  reset,               // () => void
+  setText,             // (text: string) => void
+} = useStream({
+  initialText: '',
+  onChunk: (chunk) => {},       // Called for each chunk
+  onComplete: (fullText) => {}, // Called when done, not after stop()
+  onError: (error) => {},       // Called on error
 });
 ```
+
+It shows one stream at a time: a new one stops the one before. An unmount stops it too.
 
 ### useDecision
 
