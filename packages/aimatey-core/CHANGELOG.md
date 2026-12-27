@@ -1,5 +1,26 @@
 # @johnhenry/aimatey-core
 
+## 0.13.0
+
+### Minor Changes
+
+- 28d1ba4: The numbers of the prompt cache reach clients in the other formats, in answers and at the end of streams (#524): OpenAI's `usage.prompt_tokens_details` has `cached_tokens` and `cache_write_tokens`, Mistral's has `cached_tokens`, and Gemini's `usageMetadata` has `cachedContentTokenCount`. They are there only when the backend gave such numbers, as the Anthropic one does.
+
+  `totalUsage` of `createChat()` and of `runTools()` adds them up in `details`. The new `addUsage()` and `cachedTokens()` in aimatey-utils do this. `chat.totalUsage` is now a new object after each request; one that you kept no longer changes.
+
+- e62fbd1: A bridge notices when a stream fails with an `error` chunk, which is how backends report it (#537).
+  - It emits `stream:error`, with the error, and not `stream:complete`. `getStats()` counts the request as failed, with its code in `errorBreakdown`. Before, it was a success, unless the frontend threw the error. **Your count of failed requests can go up.**
+  - Middleware from `use()` gets the error from `next()`, also when the stream breaks after its first text. Before, it got the part as an answer with `finishReason: 'stop'`, and the caching middleware stored it.
+
+### Patch Changes
+
+- Updated dependencies [1d0e4e1]
+- Updated dependencies [28d1ba4]
+- Updated dependencies [3befd06]
+- Updated dependencies [e62fbd1]
+  - @johnhenry/aimatey-utils@0.12.0
+  - @johnhenry/aimatey-errors@0.5.9
+
 ## 0.12.1
 
 ### Patch Changes

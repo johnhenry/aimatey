@@ -1,5 +1,34 @@
 # @johnhenry/aimatey-cli
 
+## 0.4.0
+
+### Minor Changes
+
+- 79e0a5c: Tools work through `ai-matey proxy` (#525). Requests and answers go through the frontend adapter of the `--format` now.
+  - `tools`, `tool_choice`, `thinking`, `cache_control`, tool calls and their results, images and documents reach the backend. Before, the proxy left them out without a warning, or passed them on in a form that backends do not read.
+  - A stream has the format of the client. Before, every stream had that of OpenAI, also with `--format anthropic`, and calls of tools were missing in it.
+  - With `--format gemini`, the model and the wish for a stream come from the URL. With `--format ollama`, `/api/chat` is streamed unless the request has `stream: false`, as in Ollama.
+  - An error has the format of the client, and the status of the provider with its `Retry-After`. Before, each one was a 500. A provider that cannot be reached is a 502.
+  - Some requests get a 400 now, with a text that says what is wrong. Before, they went to the provider: an empty list of messages, a value of the wrong type such as `temperature: "0.5"` or `stream: "true"`, the old role `function`, tools of the type `custom`, a file by `file_id`, and content that the adapter does not know. Numbers out of the limits still go to the provider, which decides.
+  - An empty system message is left out.
+  - An unknown `--format` is an error at the start, not for each request.
+
+### Patch Changes
+
+- c402d91: `aimatey proxy` answers with a 502 when the connection to the provider breaks before the first chunk of a stream, as it does without a stream.
+- Updated dependencies [1d0e4e1]
+- Updated dependencies [28d1ba4]
+- Updated dependencies [79e0a5c]
+- Updated dependencies [3befd06]
+- Updated dependencies [e62fbd1]
+- Updated dependencies [e62fbd1]
+  - @johnhenry/aimatey-utils@0.12.0
+  - @johnhenry/aimatey-backend@0.16.0
+  - @johnhenry/aimatey-frontend@0.10.0
+  - @johnhenry/aimatey-core@0.13.0
+  - @johnhenry/aimatey-errors@0.5.9
+  - @johnhenry/aimatey-http-core@0.7.5
+
 ## 0.3.3
 
 ### Patch Changes

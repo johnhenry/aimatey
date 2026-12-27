@@ -1,5 +1,48 @@
 # @johnhenry/aimatey-backend
 
+## 0.16.0
+
+### Minor Changes
+
+- e62fbd1: The `code` of an `error` chunk of a stream is always an `ErrorCode` now. For an answer with an error status it is the one that `chat()` throws (#528). It was the name of a JavaScript error. **If you compare `error.code` with one of the old values, change that:**
+
+  | What happened                                            | Before                                                    | Now                                                    |
+  | -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
+  | Status 400                                               | `ValidationError`                                         | `INVALID_REQUEST`                                      |
+  | Status 401                                               | `AuthenticationError`                                     | `INVALID_API_KEY`                                      |
+  | Status 403                                               | `AuthorizationError`                                      | `INSUFFICIENT_PERMISSIONS`                             |
+  | Status 404                                               | `AdapterError`, or `ValidationError` for an unknown model | `PROVIDER_ERROR`, or `UNSUPPORTED_MODEL`               |
+  | Status 429                                               | `RateLimitError`                                          | `RATE_LIMIT_EXCEEDED`                                  |
+  | Status 5xx                                               | `ProviderError`                                           | `PROVIDER_ERROR`                                       |
+  | The connection is refused                                | `TypeError`                                               | `NETWORK_ERROR`                                        |
+  | The connection breaks in the answer                      | `TypeError`                                               | `STREAM_INTERRUPTED`                                   |
+  | A deadline passed (`AbortSignal.timeout()`)              | `TimeoutError`                                            | `PROVIDER_TIMEOUT`                                     |
+  | The caller cancelled                                     | `AbortError`, or the name of the reason                   | `STREAM_CANCELLED`                                     |
+  | Any other error                                          | its name                                                  | `PROVIDER_ERROR`                                       |
+  | An `error` event of Anthropic                            | its type, such as `overloaded_error`                      | the code for its status; the type is in `details.type` |
+  | An error with a status in the stream of another provider | `PROVIDER_ERROR`                                          | the code for that status                               |
+  | A failure of a model runner                              | `EXECUTION_ERROR`                                         | the code of the error                                  |
+
+  `details.errorCode` is the same code, so code that reads it goes on working. It and `details.retryable` are there for every failure of these backends now. A refused or broken connection and a passed deadline are `retryable`, so a retry middleware tries them again if no text has been sent yet.
+
+  New in `aimatey-utils`: `errorToStreamChunk(error, sequence, options)`, for backends of your own.
+
+### Patch Changes
+
+- 1d0e4e1: `OpenAIBackendAdapter` sends audio of the type `audio/mpeg` as `mp3`, and `audio/x-wav` or `audio/wave` as `wav` (#529). It sent `mpeg` and `x-wav`, which the API refuses. The API takes no other formats, so for those the model gets a note, and the client a warning. Another server behind `baseURL` still gets them, as some take more: `audio/ogg` as `ogg`, `audio/x-flac` as `flac`, `audio/mp4` as `m4a`.
+
+  `GeminiBackendAdapter` sends each name of WAV as `audio/wav`. `OpenAIFrontendAdapter` uses the same names in answers.
+
+  New in `aimatey-utils`: `audioFormat(mediaType)`, which returns `'mp3'`, `'wav'` or `undefined`.
+
+- 3befd06: `createErrorFromHttpResponse()` keeps the `Retry-After` of a provider for every status, such as 503 and 529, in `details.retryAfter` (in ms). Before, only a 429 had it. The `error` chunk of a stream has it in the same place.
+- Updated dependencies [1d0e4e1]
+- Updated dependencies [28d1ba4]
+- Updated dependencies [3befd06]
+- Updated dependencies [e62fbd1]
+  - @johnhenry/aimatey-utils@0.12.0
+  - @johnhenry/aimatey-errors@0.5.9
+
 ## 0.15.0
 
 ### Minor Changes

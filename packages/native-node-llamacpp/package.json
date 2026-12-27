@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-native-node-llamacpp",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "node-llamacpp native backend for Aimatey",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -38,11 +38,11 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.16.0",
-    "@johnhenry/aimatey-errors": "^0.5.8",
-    "@johnhenry/aimatey-utils": "^0.11.0"
+    "@johnhenry/aimatey-errors": "^0.5.9",
+    "@johnhenry/aimatey-utils": "^0.12.0"
   },
   "devDependencies": {
-    "@johnhenry/aimatey-testing": "^0.3.6",
+    "@johnhenry/aimatey-testing": "^0.3.7",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },

@@ -1,5 +1,24 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.5.0
+
+### Minor Changes
+
+- 28d1ba4: The numbers of the prompt cache reach clients in the other formats, in answers and at the end of streams (#524): OpenAI's `usage.prompt_tokens_details` has `cached_tokens` and `cache_write_tokens`, Mistral's has `cached_tokens`, and Gemini's `usageMetadata` has `cachedContentTokenCount`. They are there only when the backend gave such numbers, as the Anthropic one does.
+
+  `totalUsage` of `createChat()` and of `runTools()` adds them up in `details`. The new `addUsage()` and `cachedTokens()` in aimatey-utils do this. `chat.totalUsage` is now a new object after each request; one that you kept no longer changes.
+
+### Patch Changes
+
+- Updated dependencies [1d0e4e1]
+- Updated dependencies [28d1ba4]
+- Updated dependencies [79e0a5c]
+- Updated dependencies [3befd06]
+- Updated dependencies [e62fbd1]
+  - @johnhenry/aimatey-utils@0.12.0
+  - @johnhenry/aimatey-frontend@0.10.0
+  - @johnhenry/aimatey-errors@0.5.9
+
 ## 0.4.0
 
 ### Minor Changes

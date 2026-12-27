@@ -1,5 +1,34 @@
 # @johnhenry/aimatey-frontend
 
+## 0.10.0
+
+### Minor Changes
+
+- 28d1ba4: The numbers of the prompt cache reach clients in the other formats, in answers and at the end of streams (#524): OpenAI's `usage.prompt_tokens_details` has `cached_tokens` and `cache_write_tokens`, Mistral's has `cached_tokens`, and Gemini's `usageMetadata` has `cachedContentTokenCount`. They are there only when the backend gave such numbers, as the Anthropic one does.
+
+  `totalUsage` of `createChat()` and of `runTools()` adds them up in `details`. The new `addUsage()` and `cachedTokens()` in aimatey-utils do this. `chat.totalUsage` is now a new object after each request; one that you kept no longer changes.
+
+### Patch Changes
+
+- 1d0e4e1: `OpenAIBackendAdapter` sends audio of the type `audio/mpeg` as `mp3`, and `audio/x-wav` or `audio/wave` as `wav` (#529). It sent `mpeg` and `x-wav`, which the API refuses. The API takes no other formats, so for those the model gets a note, and the client a warning. Another server behind `baseURL` still gets them, as some take more: `audio/ogg` as `ogg`, `audio/x-flac` as `flac`, `audio/mp4` as `m4a`.
+
+  `GeminiBackendAdapter` sends each name of WAV as `audio/wav`. `OpenAIFrontendAdapter` uses the same names in answers.
+
+  New in `aimatey-utils`: `audioFormat(mediaType)`, which returns `'mp3'`, `'wav'` or `undefined`.
+
+- 79e0a5c: Requests that the APIs take, and that the frontends refused or cut:
+  - `OpenAIFrontendAdapter` takes `max_completion_tokens` and the role `developer`, the newer names of `max_tokens` and `system`. Before, the limit was left out, and a request with that role was refused.
+  - `OpenAIFrontendAdapter` takes `refusal` parts as text, and `file` parts with `file_data` as documents. For a file by `file_id`, tools of the type `custom` and other unknown parts, the error now names them. It spoke of a missing `image_url`.
+  - `MistralFrontendAdapter` takes `image_url` blocks, with the URL as a string or in an object, and `document_url` blocks.
+  - `OllamaFrontendAdapter` takes a `num_predict` of 0 or less as no limit. It refused the request.
+
+- Updated dependencies [1d0e4e1]
+- Updated dependencies [28d1ba4]
+- Updated dependencies [3befd06]
+- Updated dependencies [e62fbd1]
+  - @johnhenry/aimatey-utils@0.12.0
+  - @johnhenry/aimatey-errors@0.5.9
+
 ## 0.9.0
 
 ### Minor Changes
