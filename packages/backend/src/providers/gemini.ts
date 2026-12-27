@@ -31,6 +31,7 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  audioFormat,
   contentToNote,
   normalizeSystemMessages,
   requireResolvedContent,
@@ -978,9 +979,11 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         return [{ text: contentToNote(c) }];
 
       case 'audio':
-        // Gemini supports audio via inlineData
+        // Gemini supports audio via inlineData, but knows WAV only as `audio/wav`
         if (c.source.type === 'base64') {
-          return [{ inlineData: { mimeType: c.source.mediaType, data: c.source.data } }];
+          const { mediaType, data } = c.source;
+          const mimeType = audioFormat(mediaType) === 'wav' ? 'audio/wav' : mediaType;
+          return [{ inlineData: { mimeType, data } }];
         }
         return [{ text: contentToNote(c) }];
 

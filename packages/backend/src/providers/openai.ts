@@ -33,10 +33,12 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  audioFormat,
   contentToNote,
   normalizeSystemMessages,
   requireResolvedContent,
   toolResultText,
+  type MediaContent,
 } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -207,6 +209,10 @@ export interface OpenAIModelsResponse {
   object: 'list';
   data: OpenAIModel[];
 }
+
+/** Whether the API takes this audio: only MP3 and WAV, and no URL. */
+const hasAudioFormat = (source: MediaContent['source']): boolean =>
+  source.type === 'base64' && audioFormat(source.mediaType) !== undefined;
 
 /**
  * Whether a model requires `max_completion_tokens` instead of the legacy
@@ -394,7 +400,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: 'base64',
+      audio: hasAudioFormat,
     });
     try {
       // Convert IR to OpenAI format
@@ -433,7 +439,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: 'base64',
+      audio: hasAudioFormat,
     });
     let sequence = 0;
     const link = linkRequest(signal);
@@ -1001,19 +1007,14 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                     };
                   }
 
-                case 'audio':
-                  if (block.source.type === 'base64') {
-                    // OpenAI supports input_audio for base64 audio content
-                    return {
-                      type: 'input_audio' as const,
-                      input_audio: {
-                        data: block.source.data,
-                        format: block.source.mediaType.split('/')[1] || 'mp3',
-                      },
-                    };
-                  }
-                  // It takes no URL of audio
-                  return { type: 'text' as const, text: contentToNote(block) };
+                case 'audio': {
+                  // It takes no URL of audio, and no other formats
+                  const { source } = block;
+                  const format = source.type === 'base64' && audioFormat(source.mediaType);
+                  return source.type === 'base64' && format
+                    ? { type: 'input_audio' as const, input_audio: { data: source.data, format } }
+                    : { type: 'text' as const, text: contentToNote(block) };
+                }
 
                 default:
                   // It has no documents or video in chat
