@@ -135,6 +135,7 @@ export interface OpenAIRequest {
       name: string;
       description?: string;
       parameters?: Record<string, unknown>;
+      strict?: boolean;
     };
   }>;
   tool_choice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
