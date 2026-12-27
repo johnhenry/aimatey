@@ -259,16 +259,21 @@ function sentAs(values: Iterable<string>, refused: RegExp): SentAs {
   const taken = new Set([...all].filter((value) => replace(value) === value));
   const toSent = new Map<string, string>();
   const toOriginal = new Map<string, string>();
+  /** The next number for values that start the same, so that many of them take no long search. */
+  const next = new Map<string, number>();
   for (const value of all) {
     if (taken.has(value)) {
       continue;
     }
     const base = replace(value);
+    const start = base.slice(0, MAX_LENGTH - 8);
     let sent = base;
-    for (let count = 2; taken.has(sent); count++) {
+    let count = next.get(start) ?? 2;
+    for (; taken.has(sent); count++) {
       const end = `_${count}`;
       sent = base.slice(0, MAX_LENGTH - end.length) + end;
     }
+    next.set(start, count);
     taken.add(sent);
     toSent.set(value, sent);
     toOriginal.set(sent, value);
