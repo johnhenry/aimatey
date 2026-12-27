@@ -19,6 +19,7 @@ import type {
 import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { stopSequencesOf } from '../stop-sequences.js';
 import {
   audioFormat,
   cachedTokens,
@@ -491,7 +492,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           topK: request.top_k,
           frequencyPenalty: request.frequency_penalty,
           presencePenalty: request.presence_penalty,
-          stopSequences: typeof request.stop === 'string' ? [request.stop] : request.stop,
+          stopSequences: stopSequencesOf(request.stop, 'stop'),
           seed: request.seed,
           user: request.user,
         },

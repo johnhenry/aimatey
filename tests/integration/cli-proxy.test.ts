@@ -391,6 +391,24 @@ describe('errors', () => {
     }
   });
 
+  it.each([
+    [400, 'INVALID_ARGUMENT'],
+    [404, 'NOT_FOUND'],
+    [422, 'INVALID_ARGUMENT'],
+    [429, 'RESOURCE_EXHAUSTED'],
+    [500, 'INTERNAL'],
+    [503, 'UNAVAILABLE'],
+  ])('Gemini: the body has the status too, %i', async (status, name) => {
+    const { post } = await start('gemini', 'openai', failing(status));
+    for (const method of ['generateContent', 'streamGenerateContent']) {
+      const response = await post(`/v1beta/models/m:${method}`, {
+        contents: [{ parts: [{ text: 'Hi' }] }],
+      });
+      expect(response.status).toBe(status);
+      expect((await response.json()).error).toMatchObject({ code: status, status: name });
+    }
+  });
+
   it.each([false, true])('502 without a provider, stream: %s', async (stream) => {
     const backend = new OpenAIBackendAdapter({ apiKey: 'k', baseURL: 'http://127.0.0.1:1/v1' });
     const handler = createHandler(backend as BackendAdapter, 'anthropic', false);
@@ -476,6 +494,19 @@ describe('errors', () => {
     ],
     ['anthropic', { ...ask, max_tokens: '9' }, { type: 'error' }],
     ['gemini', { contents: [{}] }, { error: { code: 400, status: 'INVALID_ARGUMENT' } }],
+    [
+      'openai',
+      { ...ask, stop: 5 },
+      { error: { message: expect.stringContaining('stop must be') } },
+    ],
+    ['openai', { ...ask, stop: ['a', 5] }, { error: { type: 'invalid_request_error' } }],
+    ['anthropic', { ...ask, stop_sequences: 5 }, { type: 'error' }],
+    [
+      'gemini',
+      { contents: [{ parts: [{ text: 'Hi' }] }], generationConfig: { stopSequences: 5 } },
+      { error: { code: 400, status: 'INVALID_ARGUMENT' } },
+    ],
+    ['ollama', { ...ask, options: { stop: 5 } }, { error: expect.any(String) }],
     ['ollama', [], { error: expect.any(String) }],
     ['mistral', {}, { object: 'error', type: 'invalid_request_error' }],
   ])('400 for a request that is not valid: %s %j', async (format, body, error) => {

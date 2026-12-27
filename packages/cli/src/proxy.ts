@@ -314,6 +314,7 @@ async function errorAnswer(
       code: code === ErrorCode.ADAPTER_CONVERSION_ERROR ? ErrorCode.INVALID_REQUEST : code,
       message: error instanceof Error ? error.message : String(error),
       details: {
+        statusCode: status,
         type:
           status === 429
             ? 'rate_limit_error'
