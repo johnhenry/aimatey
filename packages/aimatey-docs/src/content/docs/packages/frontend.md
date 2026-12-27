@@ -492,15 +492,32 @@ The adapter handles this automatically, but be aware of potential drift.
 
 ### Handling Drift
 
-Frontend adapters track and warn about semantic drift:
+The answer in the IR has a warning for each thing that did not reach the provider. The answer in the format of the client has no place for them, so read them in a middleware:
 
 ```typescript
-const response = await bridge.chat(request);
-
-if (response.warnings) {
-  console.warn('Semantic drift detected:', response.warnings);
-}
+bridge.use(async (context, next) => {
+  const response = await next();
+  for (const { field, message } of response.metadata.warnings ?? []) {
+    console.warn(field, message);
+  }
+  return response;
+});
 ```
+
+In a stream, they are in the `metadata` of the `start` chunk.
+
+### Fields of One Provider
+
+Some fields mean something only to the provider whose format the client speaks. They reach that provider, and any other one gives a warning:
+
+| Client | Backend | Fields |
+|--------|---------|--------|
+| OpenAI | `OpenAIBackendAdapter`, not those that extend it | `metadata`, `parallel_tool_calls`, `prompt_cache_key`, `prompt_cache_retention`, `reasoning_effort`, `safety_identifier`, `service_tier`, `store`, `verbosity`, `strict` of a tool |
+| Anthropic | `AnthropicBackendAdapter` | `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, `strict` of a tool |
+
+The schema in Anthropic's `output_config.format` goes to every provider, as `response_format` of OpenAI does. There is no warning for `metadata.user_id`.
+
+Fields that change the answer in a way that the IR has no place for, such as `n` and `logprobs`, are never sent. Tools that Anthropic defines, such as web search, are left out.
 
 ## See Also
 
