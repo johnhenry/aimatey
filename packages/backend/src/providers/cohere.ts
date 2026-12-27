@@ -286,7 +286,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     }
 
     const cohereRequest: CohereRequest = {
-      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+      model: this.resolveModel(request),
       messages: wireMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -369,6 +369,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -385,6 +386,10 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       },
       raw: response as unknown as Record<string, unknown>,
     };
+  }
+
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 
   /**
@@ -535,6 +540,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: undefined,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -673,7 +680,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('cohere', model, request);
   }
 

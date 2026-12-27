@@ -1084,6 +1084,16 @@ export interface IRProvenance {
   readonly servedModel?: string;
 
   /**
+   * The model that the adapter asked its provider for: the one of the request, after a router
+   * may have changed it, or the default of the adapter. Set by adapters whose provider does not
+   * report the model that answered, so that a client's format, which needs a model, can name one.
+   *
+   * It is **not** a claim about what answered; that is {@link IRProvenance.servedModel}. Read
+   * both with `resolveModelName()`.
+   */
+  readonly requestedModel?: string;
+
+  /**
    * Middleware chain (in order of execution).
    */
   readonly middleware?: readonly string[];

@@ -17,7 +17,7 @@ import type {
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types';
-import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { resolveModelName } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { stopSequencesOf } from '../stop-sequences.js';
 import {
@@ -670,7 +670,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
         // `provenance.backend`, so an HTTP client of an aimatey server was handed
         // `"model": "openai-backend"` in an otherwise OpenAI-shaped payload.
         model:
-          resolveServedModel(response.metadata.provenance) ??
+          resolveModelName(response.metadata.provenance) ??
           response.metadata.provenance?.backend ??
           'unknown',
         choices: [
@@ -759,7 +759,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
             // Extract metadata
             messageId = chunk.metadata.requestId;
             model =
-              resolveServedModel(chunk.metadata.provenance) ??
+              resolveModelName(chunk.metadata.provenance) ??
               chunk.metadata.provenance?.backend ??
               'unknown';
             if (Number.isFinite(chunk.metadata.timestamp)) {

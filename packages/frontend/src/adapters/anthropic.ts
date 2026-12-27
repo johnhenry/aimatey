@@ -17,7 +17,7 @@ import type {
   ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import type { IRUsage, StreamConversionOptions } from '@johnhenry/aimatey-types';
-import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { resolveModelName } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { stopSequencesOf } from '../stop-sequences.js';
 import {
@@ -674,7 +674,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         content,
         // The model that answered, not the adapter that ran it (#113).
         model:
-          resolveServedModel(response.metadata.provenance) ??
+          resolveModelName(response.metadata.provenance) ??
           response.metadata.provenance?.backend ??
           'unknown',
         stop_reason: stopReason,
@@ -768,7 +768,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 // empty content, null stop fields and the usage known so far.
                 content: [],
                 model:
-                  resolveServedModel(chunk.metadata.provenance) ??
+                  resolveModelName(chunk.metadata.provenance) ??
                   chunk.metadata.provenance?.backend ??
                   'unknown',
                 stop_reason: null,

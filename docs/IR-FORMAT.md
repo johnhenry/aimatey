@@ -789,6 +789,8 @@ Tracks which adapters processed the request:
 interface IRProvenance {
   readonly frontend?: string;
   readonly backend?: string;
+  readonly servedModel?: string; // The model that answered, as the provider reported it
+  readonly requestedModel?: string; // The model that was asked for, if the provider reports none
   readonly middleware?: readonly string[];
   readonly router?: string;
   readonly upstream?: IRProvenance;

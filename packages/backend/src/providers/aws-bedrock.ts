@@ -491,7 +491,10 @@ export interface AWSBedrockConfig extends BackendAdapterConfig {
 export interface SigV4SignInput {
   /** HTTP method, e.g. 'POST'. */
   readonly method: string;
-  /** Absolute request path (e.g. '/model/foo/converse'). Not URI-encoded yet. */
+  /**
+   * Absolute request path (e.g. '/model/foo/converse'), as it is sent. It is encoded here once
+   * more, as AWS wants it for all services but S3: `%2F` is signed as `%252F`.
+   */
   readonly path: string;
   /** Canonical (already URI-encoded, sorted, '&'-joined) query string, or ''. */
   readonly canonicalQueryString?: string;
@@ -929,6 +932,29 @@ function withPrefix(answer: IRMessage, request: IRChatRequest, modelId: string):
   return body && converted ? recordPrefix(answer, converted, body) : answer;
 }
 
+/**
+ * The name of a model for a client. An ARN has the number of the AWS account in it, so only the
+ * last part of it is given. It may be encoded for the path already.
+ */
+function nameOf(modelId: string): string {
+  // Not `decodeURIComponent()`, which throws for a lone `%`
+  const plain = modelId.replace(/%3a/gi, ':').replace(/%2f/gi, '/').replace(/%20/g, ' ').trim();
+  if (!/^arn:/i.test(plain)) {
+    return modelId;
+  }
+  return plain.slice((plain.includes('/') ? plain.indexOf('/') : plain.lastIndexOf(':')) + 1);
+}
+
+/**
+ * The path of a call. The model is one segment of it, so the `/` of an ARN is encoded. An id that
+ * is encoded already stays as it is: no id of Bedrock has a `%` in it.
+ */
+function pathOf(modelId: string, operation: string): string {
+  const id = modelId.trim();
+  const segment = /%[0-9a-f]{2}/i.test(id) ? id : sigV4UriEncode(id).replaceAll('%3A', ':');
+  return `/model/${segment}/${operation}`;
+}
+
 /** A request, and what became of its marks for caching. */
 interface Converted {
   body: BedrockRequest;
@@ -1364,6 +1390,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
+          requestedModel: nameOf(this.resolveModelId(originalRequest)),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -1390,14 +1417,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const bedrockRequest = this.fromIR(request);
 
       const startTime = Date.now();
-      const response = await safeFetch(`${this.baseURL}/model/${bedrockRequest.modelId}/converse`, {
+      const path = pathOf(bedrockRequest.modelId, 'converse');
+      const response = await safeFetch(`${this.baseURL}${path}`, {
         baseURL: this.baseURL,
         method: 'POST',
-        headers: await this.getHeaders(
-          'POST',
-          `/model/${bedrockRequest.modelId}/converse`,
-          JSON.stringify(bedrockRequest)
-        ),
+        headers: await this.getHeaders('POST', path, JSON.stringify(bedrockRequest)),
         body: JSON.stringify(bedrockRequest),
         signal,
       });
@@ -1428,21 +1452,19 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
       const includeBoth = streamingConfig.includeBoth || effectiveMode === 'accumulated';
 
-      const response = await safeFetch(
-        `${this.baseURL}/model/${bedrockRequest.modelId}/converse-stream`,
-        {
-          baseURL: this.baseURL,
-          method: 'POST',
-          headers: await this.getHeaders(
-            'POST',
-            `/model/${bedrockRequest.modelId}/converse-stream`,
-            JSON.stringify(bedrockRequest),
-            'application/vnd.amazon.eventstream'
-          ),
-          body: JSON.stringify(bedrockRequest),
-          signal: link.signal,
-        }
-      );
+      const path = pathOf(bedrockRequest.modelId, 'converse-stream');
+      const response = await safeFetch(`${this.baseURL}${path}`, {
+        baseURL: this.baseURL,
+        method: 'POST',
+        headers: await this.getHeaders(
+          'POST',
+          path,
+          JSON.stringify(bedrockRequest),
+          'application/vnd.amazon.eventstream'
+        ),
+        body: JSON.stringify(bedrockRequest),
+        signal: link.signal,
+      });
 
       if (!response.ok) {
         throw await httpError(response, { backend: this.metadata.name });
@@ -1494,6 +1516,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: undefined,
+            requestedModel: nameOf(this.resolveModelId(request)),
           },
         },
       };

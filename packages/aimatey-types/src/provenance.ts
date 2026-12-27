@@ -146,6 +146,24 @@ export function resolveServedModel(provenance: IRProvenance | undefined): string
 }
 
 /**
+ * A name for the `model` that an answer has in a client's format: the model that was reported to
+ * have served it, else the one that was asked for. Where the difference matters, as in tracing,
+ * use {@link resolveServedModel}.
+ *
+ * @param provenance The near hop, or `undefined`.
+ * @returns The name, or `undefined` when no hop has one.
+ */
+export function resolveModelName(provenance: IRProvenance | undefined): string | undefined {
+  const served = resolveServedModel(provenance);
+  for (let hop = provenance; !served && hop !== undefined; hop = hop.upstream) {
+    if (hop.requestedModel) {
+      return hop.requestedModel;
+    }
+  }
+  return served;
+}
+
+/**
  * Widest-last ordering of {@link ProvenanceLocality}; a larger index reaches further.
  */
 const LOCALITY_REACH: readonly ProvenanceLocality[] = ['in-process', 'same-host', 'external'];
