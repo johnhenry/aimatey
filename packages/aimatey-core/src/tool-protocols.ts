@@ -50,7 +50,7 @@ export const nativeToolProtocol: ToolProtocol = {
       kind: 'continue',
       calls,
       results,
-      messages: [response.message, createToolResultMessage(results)],
+      messages: [response.message, createToolResultMessage(results, toolCalls)],
     };
   },
 };
