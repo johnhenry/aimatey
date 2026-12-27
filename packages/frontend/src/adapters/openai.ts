@@ -102,7 +102,9 @@ export interface OpenAIMessage {
  *
  * @see OpenAIMessage
  */
-export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content'> & {
+export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content' | 'role'> & {
+  /** `developer` is the newer name of `system`. */
+  role: OpenAIMessage['role'] | 'developer';
   content?: OpenAIMessageContent | null;
 };
 
@@ -142,6 +144,9 @@ export interface OpenAIRequest {
 
   /** Maximum tokens to generate in the response */
   max_tokens?: number;
+
+  /** The newer name of `max_tokens`, which comes first when both are there */
+  max_completion_tokens?: number;
 
   /** Nucleus sampling parameter 0-1. Alternative to temperature */
   top_p?: number;
@@ -450,7 +455,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
         parameters: {
           model: request.model,
           temperature: request.temperature,
-          maxTokens: request.max_tokens,
+          maxTokens: request.max_completion_tokens ?? request.max_tokens,
           topP: request.top_p,
           topK: request.top_k,
           frequencyPenalty: request.frequency_penalty,
@@ -855,7 +860,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
     }
 
     return {
-      role: message.role,
+      role: message.role === 'developer' ? 'system' : message.role,
       content,
       name: message.name,
     };

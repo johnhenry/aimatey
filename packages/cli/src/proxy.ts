@@ -14,8 +14,25 @@
  */
 
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
-import type { BackendAdapter } from '@johnhenry/aimatey-types';
-import type { IRChatRequest } from '@johnhenry/aimatey-types';
+import { Bridge } from '@johnhenry/aimatey-core';
+import {
+  AnthropicFrontendAdapter,
+  GeminiFrontendAdapter,
+  isOpenAIStreamError,
+  MistralFrontendAdapter,
+  OllamaFrontendAdapter,
+  OpenAIFrontendAdapter,
+} from '@johnhenry/aimatey-frontend';
+import {
+  createStreamFramer,
+  detectStreamFraming,
+  geminiModelFromURL,
+  isGeminiStreamURL,
+  requestWantsStream,
+  streamHeaders,
+  type StreamFraming,
+} from '@johnhenry/aimatey-http-core';
+import type { BackendAdapter, FrontendAdapter, IRStreamChunk } from '@johnhenry/aimatey-types';
 import {
   allowsEveryOrigin,
   createRequestGuard,
@@ -27,16 +44,14 @@ import {
   supportsDecisions,
   type AllowedOrigins,
 } from '@johnhenry/aimatey-utils';
-import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
+import {
+  AdapterError,
+  ERROR_CODE_CATEGORIES,
+  ErrorCode,
+  ValidationError,
+} from '@johnhenry/aimatey-errors';
 import { loadBackend } from './utils/backend-loader.js';
 import { success, error as errorLog, info } from './utils/output-formatter.js';
-import {
-  toOpenAI as responseToOpenAI,
-  toAnthropic as responseToAnthropic,
-  toGemini as responseToGemini,
-  toOllama as responseToOllama,
-  toMistral as responseToMistral,
-} from './converters/response-converters.js';
 import {
   decisionDialectForPath,
   decisionErrorStatus,
@@ -90,7 +105,7 @@ async function readBody(req: IncomingMessage): Promise<any> {
     return JSON.parse(body);
   } catch (error) {
     // The message quotes the body, and it is logged.
-    throw new SyntaxError(escapeControlCharacters((error as Error).message));
+    throw invalidRequest(escapeControlCharacters((error as Error).message));
   }
 }
 
@@ -109,120 +124,105 @@ function disconnectSignal(res: ServerResponse): AbortSignal {
   return controller.signal;
 }
 
-/**
- * Convert provider request to IR.
- */
-export function providerRequestToIR(data: any, format: string): IRChatRequest {
-  switch (format) {
-    case 'openai':
-      return {
-        messages: data.messages || [],
-        parameters: {
-          model: data.model,
-          temperature: data.temperature,
-          maxTokens: data.max_tokens,
-          topP: data.top_p,
-          frequencyPenalty: data.frequency_penalty,
-          presencePenalty: data.presence_penalty,
-          stopSequences: Array.isArray(data.stop) ? data.stop : data.stop ? [data.stop] : undefined,
-          seed: data.seed,
-          user: data.user,
-        },
-        stream: data.stream,
-        metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
-          provenance: { frontend: 'openai' },
-        },
-      };
+// ============================================================================
+// Formats
+// ============================================================================
 
-    case 'anthropic': {
-      // Add system message if present
-      const messages = data.messages || [];
-      if (data.system) {
-        messages.unshift({ role: 'system', content: data.system });
-      }
+/** The formats that clients of the proxy can speak. */
+const FRONTENDS: Readonly<Record<string, new () => FrontendAdapter>> = {
+  openai: OpenAIFrontendAdapter,
+  anthropic: AnthropicFrontendAdapter,
+  gemini: GeminiFrontendAdapter,
+  ollama: OllamaFrontendAdapter,
+  mistral: MistralFrontendAdapter,
+};
 
-      return {
-        messages,
-        parameters: {
-          model: data.model,
-          temperature: data.temperature,
-          maxTokens: data.max_tokens,
-          topP: data.top_p,
-          topK: data.top_k,
-          stopSequences: data.stop_sequences,
-        },
-        stream: data.stream,
-        metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
-          provenance: { frontend: 'anthropic' },
-        },
-      };
-    }
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
-    case 'gemini': {
-      const geminiMessages = (data.contents || []).map((content: any) => ({
-        role: content.role === 'model' ? 'assistant' : content.role,
-        content: content.parts?.map((p: any) => p.text).join('') || '',
-      }));
+function invalidRequest(message: string): ValidationError {
+  return new ValidationError({
+    code: ErrorCode.INVALID_REQUEST,
+    message,
+    validationDetails: [],
+    provenance: {},
+  });
+}
 
-      return {
-        messages: geminiMessages,
-        parameters: {
-          model: data.model,
-          temperature: data.generationConfig?.temperature,
-          maxTokens: data.generationConfig?.maxOutputTokens,
-          topP: data.generationConfig?.topP,
-          topK: data.generationConfig?.topK,
-          stopSequences: data.generationConfig?.stopSequences,
-        },
-        metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
-          provenance: { frontend: 'gemini' },
-        },
-      };
-    }
-
-    case 'ollama':
-      return {
-        messages: data.messages || [],
-        parameters: {
-          model: data.model,
-          temperature: data.options?.temperature,
-          topP: data.options?.top_p,
-          topK: data.options?.top_k,
-        },
-        stream: data.stream,
-        metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
-          provenance: { frontend: 'ollama' },
-        },
-      };
-
-    case 'mistral':
-      return {
-        messages: data.messages || [],
-        parameters: {
-          model: data.model,
-          temperature: data.temperature,
-          maxTokens: data.max_tokens,
-          topP: data.top_p,
-        },
-        stream: data.stream,
-        metadata: {
-          requestId: crypto.randomUUID(),
-          timestamp: Date.now(),
-          provenance: { frontend: 'mistral' },
-        },
-      };
-
-    default:
-      throw new Error(`Unsupported format: ${format}`);
+/** The body as the frontend adapter takes it. */
+function requestOf(body: unknown, format: string, url: string): Record<string, unknown> {
+  if (!isObject(body)) {
+    throw invalidRequest('The request body must be a JSON object');
   }
+  const list = format === 'gemini' ? 'contents' : 'messages';
+  const messages = body[list];
+  if (!Array.isArray(messages) || !messages.every(isObject)) {
+    throw invalidRequest(`The request needs \`${list}\`, a list of objects`);
+  }
+  return {
+    // Gemini has the model in the URL
+    ...(format === 'gemini' && { model: geminiModelFromURL(url) }),
+    // For these APIs, a parameter that is `null` is one that is not there
+    ...Object.fromEntries(Object.entries(body).filter(([, value]) => value !== null)),
+  };
+}
+
+function framingOf(frontend: FrontendAdapter, format: string, url: string): StreamFraming {
+  if (frontend.yieldsFramedEvents) {
+    return 'framed';
+  }
+  return format === 'gemini' && isGeminiStreamURL(url)
+    ? detectStreamFraming(url)
+    : (format as StreamFraming);
+}
+
+/** The status and the body of an error, as the API of the client's format has them. */
+async function errorAnswer(
+  thrown: unknown,
+  frontend: FrontendAdapter
+): Promise<{ status: number; body: unknown; retryAfter?: number }> {
+  // `Bridge` wraps an error that is not an `AdapterError`, or is one of another copy of the package
+  const { code: outer, cause } = thrown as { code?: string; cause?: unknown };
+  const error = outer === ErrorCode.INTERNAL_ERROR && cause ? cause : thrown;
+  const { details, provenance, ...own } = error as Partial<AdapterError> & { retryAfter?: number };
+  // A stream that fails has the original error in `details`
+  const code = String(details?.errorCode ?? own.code ?? ErrorCode.INTERNAL_ERROR);
+  const category = ERROR_CODE_CATEGORIES[code as ErrorCode];
+  const upstream = Number(own.statusCode ?? details?.statusCode);
+  const status =
+    upstream >= 400 && upstream <= 599
+      ? upstream
+      : code === ErrorCode.ADAPTER_CONVERSION_ERROR && provenance?.frontend
+        ? 400
+        : decisionErrorStatus({ code, category });
+
+  const chunk: IRStreamChunk = {
+    type: 'error',
+    sequence: 0,
+    error: {
+      code: code === ErrorCode.ADAPTER_CONVERSION_ERROR ? ErrorCode.INVALID_REQUEST : code,
+      message: error instanceof Error ? error.message : String(error),
+      details: {
+        type:
+          status === 429
+            ? 'rate_limit_error'
+            : status < 500
+              ? 'invalid_request_error'
+              : 'api_error',
+      },
+    },
+  };
+  // The frontends write an error only into streams, but its body is the same.
+  let body: unknown;
+  for await (const event of frontend.fromIRStream!(
+    (async function* () {
+      yield await Promise.resolve(chunk);
+    })()
+  )) {
+    body = typeof event === 'string' ? JSON.parse(event.slice('data: '.length)) : event;
+  }
+  const retryAfter = own.retryAfter ?? details?.retryAfter;
+  return { status, body, ...(typeof retryAfter === 'number' && { retryAfter }) };
 }
 
 // ============================================================================
@@ -248,6 +248,14 @@ export function createHandler(
   });
   const chatEnabled = supportsChat(backend) && supportsChatStream(backend);
   const decisionsEnabled = supportsDecisions(backend);
+  const Frontend = Object.hasOwn(FRONTENDS, format) ? FRONTENDS[format] : undefined;
+  if (!Frontend) {
+    throw new Error(
+      `Unsupported format: ${format}. Supported: ${Object.keys(FRONTENDS).join(', ')}`
+    );
+  }
+  const frontend = new Frontend();
+  const bridge = new Bridge(frontend, backend);
   if (!chatEnabled && !decisionsEnabled) {
     throw new AdapterError({
       code: ErrorCode.UNSUPPORTED_FEATURE,
@@ -347,7 +355,8 @@ export function createHandler(
       return;
     }
 
-    const pathname = (req.url ?? '/').split('?')[0] ?? '/';
+    const url = req.url ?? '/';
+    const pathname = url.split('?')[0] ?? '/';
     const signal = disconnectSignal(res);
     const dialect = decisionDialectForPath(pathname);
     if (dialect) {
@@ -376,102 +385,36 @@ export function createHandler(
         console.log(`[${new Date().toISOString()}] Request:`, JSON.stringify(requestBody, null, 2));
       }
 
-      // Convert to IR
-      const irRequest = providerRequestToIR(requestBody, format);
+      const request = requestOf(requestBody, format, url);
+      // Only these two can ask for a stream without `stream: true`
+      const wantsStream =
+        format === 'gemini' || format === 'ollama'
+          ? requestWantsStream(url, request)
+          : request.stream === true;
 
-      // Check if streaming
-      if (irRequest.stream) {
-        // Handle streaming
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
-        });
-
-        // Execute streaming request (non-null: chatEnabled verified chat support)
-        const stream = backend.executeStream(irRequest, signal);
-
-        for await (const chunk of stream) {
-          if (signal.aborted) {
-            break;
-          }
-          if (chunk.type === 'content') {
-            // Format as SSE
-            const data = {
-              id: chunk.sequence.toString(),
-              object: 'chat.completion.chunk',
-              created: Math.floor(Date.now() / 1000),
-              model: irRequest.parameters?.model || 'unknown',
-              choices: [
-                {
-                  index: 0,
-                  delta: { content: chunk.delta },
-                  finish_reason: null,
-                },
-              ],
-            };
-
-            res.write(`data: ${JSON.stringify(data)}\n\n`);
-          } else if (chunk.type === 'done') {
-            // Send final chunk
-            const data = {
-              id: chunk.sequence.toString(),
-              object: 'chat.completion.chunk',
-              created: Math.floor(Date.now() / 1000),
-              model: irRequest.parameters?.model || 'unknown',
-              choices: [
-                {
-                  index: 0,
-                  delta: {},
-                  finish_reason: chunk.finishReason || 'stop',
-                },
-              ],
-            };
-
-            res.write(`data: ${JSON.stringify(data)}\n\n`);
-            res.write('data: [DONE]\n\n');
-            res.end();
-          } else if (chunk.type === 'error') {
-            res.write(`data: ${JSON.stringify({ error: chunk.error })}\n\n`);
-            res.end();
-          }
+      if (wantsStream) {
+        const framing = framingOf(frontend, format, url);
+        const framer = createStreamFramer(framing);
+        const events = bridge.chatStream(request, { signal, throwBeforeFirstChunk: true });
+        // Before the headers: an error at the start still gets its own status
+        let next = await events.next();
+        res.writeHead(200, streamHeaders(framing));
+        let failed = false;
+        for (; !next.done && !signal.aborted; next = await events.next()) {
+          res.write(framer.frame(next.value));
+          failed = isOpenAIStreamError(next.value);
         }
+        // No `[DONE]` after an error
+        res.end(failed && framing === 'openai' ? '' : framer.end());
       } else {
-        // Handle non-streaming (non-null: chatEnabled verified chat support)
-        const irResponse = await backend.execute(irRequest, signal);
-
-        // Convert response back to provider format
-        let providerResponse: any;
-
-        switch (format) {
-          case 'openai':
-            providerResponse = await responseToOpenAI(irResponse);
-            break;
-          case 'anthropic':
-            providerResponse = await responseToAnthropic(irResponse);
-            break;
-          case 'gemini':
-            providerResponse = await responseToGemini(irResponse);
-            break;
-          case 'ollama':
-            providerResponse = await responseToOllama(irResponse);
-            break;
-          case 'mistral':
-            providerResponse = await responseToMistral(irResponse);
-            break;
-          default:
-            throw new Error(`Unsupported format: ${format}`);
-        }
+        const response = await bridge.chat(request, { signal });
 
         if (verbose) {
-          console.log(
-            `[${new Date().toISOString()}] Response:`,
-            JSON.stringify(providerResponse, null, 2)
-          );
+          console.log(`[${new Date().toISOString()}] Response:`, JSON.stringify(response, null, 2));
         }
 
         // Send response
-        const answer = JSON.stringify(providerResponse);
+        const answer = JSON.stringify(response);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(answer);
       }
@@ -481,22 +424,19 @@ export function createHandler(
       }
       console.error('Request error:', err);
 
-      const answer = JSON.stringify({
-        error: {
-          message: err instanceof Error ? err.message : String(err),
-          type: 'internal_error',
-        },
-      });
-      // Only a stream has sent its headers here. A second `writeHead()` throws, and nobody
-      // would catch it.
+      // A second `writeHead()` throws, and nobody would catch it. Without an end, the client
+      // sees that the answer is not complete.
       if (res.headersSent) {
-        if (!res.writableEnded) {
-          res.end(`data: ${answer}\n\n`);
-        }
+        res.destroy();
         return;
       }
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(answer);
+      const { status, body, retryAfter } = await errorAnswer(err, frontend);
+      res.writeHead(status, {
+        'Content-Type': 'application/json',
+        // In milliseconds here, in seconds there
+        ...(retryAfter !== undefined && { 'Retry-After': String(Math.ceil(retryAfter / 1000)) }),
+      });
+      res.end(JSON.stringify(body));
     }
   };
 }

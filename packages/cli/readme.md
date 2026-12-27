@@ -113,13 +113,28 @@ A backend that can only `decide()` (Jev, Laya, Ollama's decision models)
 is accepted too: it serves the decision routes below and answers chat
 paths with a 404 naming the routes it does serve.
 
-Request bodies are parsed per `--format` into IR (`src/proxy.ts`'s
-`providerRequestToIR()`), executed via the backend's `execute()`/
-`executeStream()`, and converted back out with the same
-`toOpenAI`/`toAnthropic`/`toGemini`/`toOllama`/`toMistral` response
-converters this package already exports as library functions -- the
-proxy is those converters wired into a live server, not a separate code
-path.
+Requests and answers go through the frontend adapter of the `--format`
+(`@johnhenry/aimatey-frontend`), so tools, tool results, images, documents,
+thinking and the other fields that the adapter knows reach the backend, and
+the answer comes back in the format of the client. That goes for streams
+too: named events for `anthropic`, a stream or a list by the URL for
+`gemini`, a JSON object on each line for `ollama`. As in the API of Ollama,
+a request to `/api/chat` is streamed unless it says `stream: false`.
+
+An error has the format of the client as well, with the status that the
+provider answered and its `Retry-After`. A request that is not valid gets a
+400, a provider that cannot be reached a 502.
+
+Fields that an adapter does not know are left out without a warning. For
+`openai` these are among others `n`, `logprobs`, `parallel_tool_calls`,
+`reasoning_effort`, `metadata`, `store` and `strict` of a tool, for
+`anthropic` `metadata`, `service_tier`, `output_config`,
+`disable_parallel_tool_use` and `strict` of a tool. Files in a message of
+the `openai` format, and tools that the provider runs itself, such as web
+search, do not work.
+
+The proxy uses the key of its backend. The headers of the client, with its
+key, do not go to the provider.
 
 #### Decision routes
 
