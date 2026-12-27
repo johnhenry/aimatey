@@ -189,6 +189,25 @@ describe('Apple backend', () => {
       expect(library.closed).toBe(1);
     });
 
+    it('by a deadline is a timeout, which a retry can help', async () => {
+      library.respond = never;
+      library.stream = async function* () {
+        yield 'one';
+        await never();
+      };
+      await expect(backend.execute(request, AbortSignal.timeout(20))).rejects.toMatchObject({
+        code: ErrorCode.PROVIDER_TIMEOUT,
+        isRetryable: true,
+        cause: { name: 'TimeoutError' },
+      });
+      const chunks = await collect(backend.executeStream(request, AbortSignal.timeout(20)));
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'error',
+        error: { code: ErrorCode.PROVIDER_TIMEOUT, details: { retryable: true } },
+      });
+      expect(library).toMatchObject({ opened: 2, closed: 2 });
+    });
+
     it('before the request opens no session', async () => {
       const signal = AbortSignal.abort();
       await expect(backend.execute(request, signal)).rejects.toMatchObject({
