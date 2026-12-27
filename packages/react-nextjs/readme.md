@@ -121,6 +121,7 @@ bridge a text for the errors in the stream, and log them there:
 
 ```typescript
 import { toUserMessage } from '@johnhenry/aimatey-errors';
+import { createSSEResponse } from '@johnhenry/aimatey-react-nextjs/server';
 
 const stream = bridge.chatStream(body, {
   signal: request.signal,
@@ -129,9 +130,13 @@ const stream = bridge.chatStream(body, {
     return toUserMessage(error);
   },
 });
+return createSSEResponse(stream);
 ```
 
-The route answers pages of the app and requests that do not come from a web page. Pages of other origins get a
+`createStreamingResponse()` is for a stream of text or bytes, which it sends as it is, and for a frontend that writes complete
+events, such as Mistral's. It refuses other objects.
+
+The route of `createChatHandler()` answers pages of the app and requests that do not come from a web page. Pages of other origins get a
 403 before the backend runs. To allow some, list them:
 
 ```typescript

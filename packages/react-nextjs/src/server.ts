@@ -32,7 +32,7 @@ export interface StreamingResponseOptions {
  */
 function toBody<T>(
   stream: AsyncIterable<T>,
-  encode: (item: T) => string,
+  encode: (item: T) => string | Uint8Array,
   { end, link }: { end?: string; link?: LinkedSignal } = {}
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -59,7 +59,9 @@ function toBody<T>(
           if (result.done) {
             break;
           }
-          controller.enqueue(encoder.encode(encode(result.value)));
+          const item = encode(result.value);
+          // Not `typeof item === 'string'`: JavaScript can yield `undefined`, which encodes to nothing
+          controller.enqueue(item instanceof Uint8Array ? item : encoder.encode(item));
         }
         if (end) {
           controller.enqueue(encoder.encode(end));
@@ -82,13 +84,36 @@ function toBody<T>(
   });
 }
 
+/** Text and bytes as they are. The type asks for them, but JavaScript and an `any` do not. */
+function textOrBytes(chunk: unknown): string | Uint8Array {
+  if (ArrayBuffer.isView(chunk)) {
+    return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  }
+  if (chunk instanceof ArrayBuffer) {
+    return new Uint8Array(chunk);
+  }
+  if (typeof chunk === 'object') {
+    const error = new TypeError(
+      'createStreamingResponse() sends text and bytes as they are, but the stream has objects. ' +
+        'Use createSSEResponse() for the stream of a Bridge.'
+    );
+    // The status is sent already, and not every runtime shows why a body broke off
+    console.error(error);
+    throw error;
+  }
+  return chunk as string;
+}
+
 /**
- * Create a streaming Response for Next.js App Router.
+ * Create a streaming Response for Next.js App Router. It sends the chunks as they are, so they
+ * have to be text or bytes: your own, or complete events of a `Bridge` whose frontend writes them
+ * (`yieldsFramedEvents`, as `MistralFrontendAdapter`). The other frontends yield objects; use
+ * {@link createSSEResponse} for them.
  *
  * When the client disconnects, the stream is closed. A stream that waits for a
  * provider at that moment only stops at once if it also gets `request.signal`.
  *
- * @param stream - Async iterable of chunks
+ * @param stream - Async iterable of texts or bytes, such as a file stream. At another object, the body breaks off with a `TypeError`
  * @param options - Response options
  * @returns Web Response with streaming body
  *
@@ -98,13 +123,14 @@ function toBody<T>(
  * import { createStreamingResponse } from '@johnhenry/aimatey-react-nextjs/server';
  * import { Bridge } from '@johnhenry/aimatey-core';
  * import { toUserMessage } from '@johnhenry/aimatey-errors';
+ * import { MistralFrontendAdapter } from '@johnhenry/aimatey-frontend';
+ *
+ * const bridge = new Bridge(new MistralFrontendAdapter(), backend);
  *
  * export async function POST(request: Request) {
- *   const { messages } = await request.json();
- *   const bridge = new Bridge(frontend, backend);
  *
  *   // Without `describeError`, the client gets the text of the provider's error as it is
- *   const stream = bridge.chatStream({ messages }, {
+ *   const stream = bridge.chatStream(await request.json(), {
  *     signal: request.signal,
  *     describeError: (error) => {
  *       console.error(error);
@@ -116,12 +142,15 @@ function toBody<T>(
  * ```
  */
 export function createStreamingResponse(
-  stream: AsyncIterable<string> | ReadableStream<Uint8Array>,
+  stream: AsyncIterable<string | Uint8Array | ArrayBuffer> | ReadableStream<Uint8Array>,
   options: StreamingResponseOptions = {}
 ): Response {
   const { headers = {}, status = 200 } = options;
 
-  const body = stream instanceof ReadableStream ? stream : toBody(stream, (chunk) => chunk);
+  const body =
+    stream instanceof ReadableStream
+      ? stream
+      : toBody<string | Uint8Array | ArrayBuffer>(stream, textOrBytes);
 
   return new Response(body, {
     status,
