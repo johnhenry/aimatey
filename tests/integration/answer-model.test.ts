@@ -5,6 +5,7 @@ import {
   AWSBedrockBackendAdapter,
   CohereBackendAdapter,
   ReplicateBackendAdapter,
+  signAwsRequestV4,
 } from '@johnhenry/aimatey-backend';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import {
@@ -139,13 +140,66 @@ describe.each(backends)('%s', (_, create, plain, stream) => {
   });
 });
 
-it('Bedrock: the number of the account in an ARN stays out', async () => {
+const ARN = 'arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc';
+const ENCODED = encodeURIComponent(ARN);
+it.each([
+  ARN,
+  ENCODED,
+  ENCODED.toLowerCase(),
+  ` ${ARN}`,
+  encodeURIComponent(` ${ARN}`),
+  ARN.replace('/', '%2F'),
+  ARN.replace('/', ':'),
+])('Bedrock: the number of the account stays out, for "%s"', async (arn) => {
   const [, create, plain, stream] = backends[0]!;
   serve(plain, stream);
-  const arn = 'arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc';
   expect(new Set(await modelsOf(create({ apiKey: 'k', defaultModel: arn })))).toEqual(
     new Set(['abc'])
   );
+});
+
+it.each([
+  ['us.anthropic.claude-x-v1:0', 'us.anthropic.claude-x-v1:0', 'us.anthropic.claude-x-v1%3A0'],
+  [ARN, ARN.replace('/', '%2F'), ARN.replaceAll(':', '%3A').replace('/', '%252F')],
+  // Encoded by the caller: not a second time in the address
+  [ENCODED, ENCODED, ENCODED.replaceAll('%', '%25')],
+  ['50%', '50%25', '50%2525'],
+])('Bedrock: "%s" is one segment of the path, sent and signed', async (id, sent, signed) => {
+  const [, , plain, stream] = backends[0]!;
+  serve(plain, stream);
+  const keys = { awsAccessKeyId: 'AKIDEXAMPLE', awsSecretAccessKey: 'test' };
+  const backend = new AWSBedrockBackendAdapter({ apiKey: '', region: 'us-east-1', ...keys });
+  const request = {
+    messages,
+    parameters: { model: id },
+    metadata: { requestId: 'r', timestamp: 0 },
+  };
+  await backend.execute(request);
+  for await (const chunk of backend.executeStream(request)) {
+    void chunk;
+  }
+  const calls = vi.mocked(fetch).mock.calls;
+  expect(calls).toHaveLength(2);
+  for (const [index, operation] of ['converse', 'converse-stream'].entries()) {
+    const [address, init] = calls[index]!;
+    const url = new URL(String(address));
+    expect(url.pathname).toBe(`/model/${sent}/${operation}`);
+    const headers = new Headers(init?.headers);
+    const amzDate = headers.get('x-amz-date')!;
+    const own = await signAwsRequestV4({
+      method: 'POST',
+      path: url.pathname,
+      headers: { host: url.host, 'x-amz-date': amzDate },
+      body: String(init?.body),
+      region: 'us-east-1',
+      service: 'bedrock',
+      accessKeyId: keys.awsAccessKeyId,
+      secretAccessKey: keys.awsSecretAccessKey,
+      amzDate,
+    });
+    expect(own.canonicalRequest.split('\n')[1]).toBe(`/model/${signed}/${operation}`);
+    expect(headers.get('authorization')).toBe(own.authorizationHeader);
+  }
 });
 
 it('what a provider reported goes before what was asked for, also of a far hop', () => {
