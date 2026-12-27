@@ -107,13 +107,16 @@ function mapCitations(block: TextContent, change: Change): Pick<TextContent, 'pr
           ...block.providerMetadata,
           anthropic: {
             ...(block.providerMetadata?.anthropic as object),
-            citations: citations.map((citation) =>
-              Object.fromEntries(
-                Object.entries(citation).map(([field, value]) => [
-                  field,
-                  CITED_TEXTS.has(field) && typeof value === 'string' ? change(value) : value,
-                ])
-              )
+            // A client can send anything in the list
+            citations: citations.map((citation: unknown) =>
+              typeof citation === 'object' && citation && !Array.isArray(citation)
+                ? Object.fromEntries(
+                    Object.entries(citation).map(([field, value]) => [
+                      field,
+                      CITED_TEXTS.has(field) && typeof value === 'string' ? change(value) : value,
+                    ])
+                  )
+                : citation
             ),
           },
         },
