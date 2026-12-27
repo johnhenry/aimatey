@@ -9,6 +9,13 @@ const isTimeout = (error: unknown): boolean =>
 export const isExpired = (signal: AbortSignal | undefined): signal is AbortSignal =>
   signal?.aborted === true && isTimeout(signal.reason);
 
+/**
+ * Whether the caller has cancelled the request, for example because its own client has left. That
+ * is nobody's failure. A deadline that the caller set is one: the backend was too slow for it.
+ */
+export const isCancelled = (signal: AbortSignal | undefined): boolean =>
+  signal?.aborted === true && !isExpired(signal);
+
 /** A `PROVIDER_TIMEOUT` for an error that only says that the time is over, else the error itself. */
 export function classifyTimeout(error: unknown, signal: AbortSignal | undefined): unknown {
   return !(error instanceof AdapterError) && (isTimeout(error) || isExpired(signal))
