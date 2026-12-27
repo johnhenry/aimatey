@@ -492,7 +492,7 @@ The adapter handles this automatically, but be aware of potential drift.
 
 ### Handling Drift
 
-The answer in the IR has a warning for each field of the client that the IR has no place for and that did not reach the provider, and for `topK`, `seed`, `frequencyPenalty`, `presencePenalty`, `user` and `custom.thinking` when the backend does not send them. There is no warning when Anthropic's `cache_control` is lost with another provider, as it has no effect on the answer. The answer in the format of the client has no place for them, so read them in a middleware:
+The answer in the IR has a warning for each field of the client that the IR has no place for and that did not reach the provider, and for `topK`, `seed`, `frequencyPenalty`, `presencePenalty`, `user`, `stopSequences` and `custom.thinking` when the backend does not send them. There is no warning when Anthropic's `cache_control` is lost with another provider, as it has no effect on the answer. The answer in the format of the client has no place for them, so read them in a middleware:
 
 ```typescript
 bridge.use(async (context, next) => {
@@ -515,7 +515,7 @@ Some fields mean something only to the provider whose format the client speaks. 
 | OpenAI | `OpenAIBackendAdapter` | `metadata`, `parallel_tool_calls`, `prompt_cache_key`, `prompt_cache_retention`, `reasoning_effort`, `safety_identifier`, `service_tier`, `store`, `verbosity`, `strict` of a tool, `detail` of an image |
 | Anthropic | `AnthropicBackendAdapter` | `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, `strict` of a tool |
 
-The schema in Anthropic's `output_config.format` goes to every provider, as `response_format` of OpenAI does. With another `baseURL` than that of the provider, a backend does not send these fields, as other servers may refuse them and should not get to know the user. For a proxy to the provider, set the option `clientFields: true` of the backend.
+The schema in Anthropic's `output_config.format` goes to every provider, as `response_format` of OpenAI does. OpenAI's [regional hosts](https://developers.openai.com/api/docs/guides/data-residency), such as `eu.api.openai.com`, are the provider's too. With another `baseURL` than those, a backend does not send these fields, as other servers may refuse them and should not get to know the user. For a proxy to the provider, set the option `clientFields: true` of the backend.
 
 Fields that change the answer in a way that the IR has no place for, such as `n` and `logprobs`, are never sent. Tools that Anthropic defines, such as web search, are left out.
 

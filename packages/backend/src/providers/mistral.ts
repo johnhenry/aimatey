@@ -83,6 +83,7 @@ export interface MistralRequest extends OpenAICompatToolFields {
   stream?: boolean;
   safe_mode?: boolean;
   random_seed?: number;
+  stop?: string[];
 }
 
 export interface MistralResponse {
@@ -95,7 +96,7 @@ export interface MistralResponse {
     message: MistralMessage;
     finish_reason: 'stop' | 'length' | 'model_length' | 'tool_calls' | null;
   }>;
-  usage: {
+  usage?: {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
@@ -145,7 +146,6 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         supportsSeed: true,
         supportsFrequencyPenalty: false,
         supportsPresencePenalty: false,
-        maxStopSequences: 0,
       },
       config: { baseURL: this.baseURL },
     };
@@ -166,7 +166,9 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, { parameters: ['seed'] });
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'stopSequences'],
+    });
     try {
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -195,7 +197,9 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, { parameters: ['seed'] });
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'stopSequences'],
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -454,6 +458,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       top_p: request.parameters?.topP,
       stream: request.stream,
       random_seed: request.parameters?.seed,
+      stop: request.parameters?.stopSequences ? [...request.parameters.stopSequences] : undefined,
       ...buildOpenAICompatToolFields(request),
     };
   }
@@ -497,12 +502,14 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     return {
       message,
       finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
-      usage: {
-        promptTokens: response.usage.prompt_tokens,
-        completionTokens: response.usage.completion_tokens,
-        totalTokens: response.usage.total_tokens,
-        ...promptCacheDetails(response.usage),
-      },
+      usage: response.usage
+        ? {
+            promptTokens: response.usage.prompt_tokens,
+            completionTokens: response.usage.completion_tokens,
+            totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
+          }
+        : undefined,
       metadata: {
         ...originalRequest.metadata,
         providerResponseId: response.id,

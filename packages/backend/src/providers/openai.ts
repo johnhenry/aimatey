@@ -260,23 +260,36 @@ export const OPENAI_DECISION_MODEL = 'gpt-6-luna';
 export type OpenAIBackendAdapterConfig = ApiKeyBackendAdapterConfig & {
   /**
    * Serve typed decisions via `POST <baseURL>/decisions` (OpenAI's Decisions
-   * API). Defaults to `true` when `baseURL` is api.openai.com and `false`
-   * otherwise, so OpenAI-compatible servers and the adapters that extend this
-   * one keep reporting `decisions: false`; set it `true` for a proxy that
-   * forwards `/decisions`.
+   * API). Defaults to `true` when `baseURL` is api.openai.com or one of its
+   * regional hosts, and `false` otherwise, so OpenAI-compatible servers and
+   * the adapters that extend this one keep reporting `decisions: false`; set
+   * it `true` for a proxy that forwards `/decisions`.
    */
   readonly decisions?: boolean;
   /**
    * Whether fields that only OpenAI knows, such as `store`, go from an OpenAI client to this
-   * server. Defaults to `true` when `baseURL` is api.openai.com and `false` otherwise, as others
-   * may refuse them, and should not get to know `metadata`; set it `true` for a proxy to OpenAI.
+   * server. Defaults to `true` when `baseURL` is api.openai.com or one of OpenAI's regional hosts,
+   * such as eu.api.openai.com, and `false` otherwise, as others may refuse them, and should not get
+   * to know `metadata`; set it `true` for a proxy to OpenAI.
    */
   readonly clientFields?: boolean;
 };
 
+/**
+ * The hosts of the OpenAI API: the usual one, and those of projects in a region.
+ *
+ * @see https://developers.openai.com/api/docs/guides/data-residency
+ */
+const OPENAI_HOSTS: ReadonlySet<string> = new Set([
+  'api.openai.com',
+  ...['ae', 'au', 'ca', 'eu', 'gb', 'in', 'jp', 'kr', 'sg', 'us'].map(
+    (region) => `${region}.api.openai.com`
+  ),
+]);
+
 function isOpenAIHost(baseURL: string): boolean {
   try {
-    return new URL(baseURL).hostname === 'api.openai.com';
+    return OPENAI_HOSTS.has(new URL(baseURL).hostname);
   } catch {
     return false;
   }
@@ -430,7 +443,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
@@ -457,7 +470,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });

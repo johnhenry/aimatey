@@ -251,3 +251,34 @@ it('a bridge gives the tools to the backend and the calls to the client', async 
   expect(JSON.parse(out[0]!.slice(6))).toMatchObject(callsEvent(call('a', 'Paris')));
   expect(out[1]).toBe('data: [DONE]\n\n');
 });
+
+describe('MistralFrontendAdapter: values that are not valid', () => {
+  const frontend = new MistralFrontendAdapter();
+  const convert = (message: object, fields: object = {}) =>
+    (async () => frontend.toIR({ model: 'm', messages: [message], ...fields } as never))();
+
+  it.each([5, {}, true])('`content` %j', async (content) => {
+    for (const message of [
+      { role: 'user', content },
+      { role: 'tool', tool_call_id: 'c', content },
+    ]) {
+      await expect(convert(message)).rejects.toThrow('`content` must be a string or a list');
+    }
+  });
+
+  it.each([
+    ['END', ['END']],
+    [
+      ['a', 'b'],
+      ['a', 'b'],
+    ],
+    [null, undefined],
+  ])('`stop` %j', async (stop, stopSequences) => {
+    const ir = await convert({ role: 'user', content: 'Hi' }, { stop });
+    expect(ir.parameters?.stopSequences).toEqual(stopSequences);
+  });
+
+  it('`stop` that is a number', async () => {
+    await expect(convert({ role: 'user', content: 'Hi' }, { stop: 5 })).rejects.toThrow('stop');
+  });
+});

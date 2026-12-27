@@ -372,7 +372,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     try {
       const openrouterRequest = this.fromIR(request);
@@ -404,7 +404,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
     const link = linkRequest(signal);

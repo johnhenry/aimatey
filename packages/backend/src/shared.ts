@@ -931,7 +931,7 @@ export type SentMedia = Partial<
 > & {
   /** Takes the blocks of the Anthropic API: files by id, and media in the results of tools. */
   readonly anthropic?: true;
-  /** The parameters of {@link CHECKED_PARAMETERS} that it sends. Default: the penalties. */
+  /** The parameters of {@link CHECKED_PARAMETERS} that it sends. Default: the penalties and `stopSequences`. */
   readonly parameters?: readonly CheckedParameter[];
 };
 
@@ -942,6 +942,7 @@ const CHECKED_PARAMETERS = [
   'frequencyPenalty',
   'presencePenalty',
   'user',
+  'stopSequences',
   'thinking',
 ] as const;
 type CheckedParameter = (typeof CHECKED_PARAMETERS)[number];
@@ -950,7 +951,7 @@ type CheckedParameter = (typeof CHECKED_PARAMETERS)[number];
 function parameterWarnings(
   { parameters }: IRChatRequest,
   backendName: string,
-  sent: readonly CheckedParameter[] = ['frequencyPenalty', 'presencePenalty']
+  sent: readonly CheckedParameter[] = ['frequencyPenalty', 'presencePenalty', 'stopSequences']
 ): IRWarning[] {
   return CHECKED_PARAMETERS.filter((name) => {
     const value = name === 'thinking' ? parameters?.custom?.thinking : parameters?.[name];
@@ -959,6 +960,7 @@ function parameterWarnings(
       value !== undefined &&
       value !== null &&
       !(name.endsWith('Penalty') && value === 0) &&
+      !(Array.isArray(value) && value.length === 0) &&
       (value as { type?: unknown }).type !== 'disabled'
     );
   }).map((name) => ({
