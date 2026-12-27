@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-react-nextjs
 
+## 0.7.0
+
+### Minor Changes
+
+- 25aea68: `createChatHandler()`: if `onError` returns nothing, for example because it only logs, the browser gets the same answer as without it. Until now, the request failed. The type allows that now.
+- b458f74: `createStreamingResponse()` refuses a stream of objects with an error that names `createSSEResponse()`. Until now, the client got `[object Object]`, also with the example in its description, which passed the stream of a `Bridge` with any frontend. Bytes (`Uint8Array`, `Buffer`, `ArrayBuffer`) are sent as they are, and the type allows them. The example and the readme now show which function is for which stream.
+
+### Patch Changes
+
+- Updated dependencies [370329e]
+  - @johnhenry/aimatey-react-core@0.3.0
+
 ## 0.6.0
 
 ### Minor Changes
