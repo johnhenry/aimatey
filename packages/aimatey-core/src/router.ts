@@ -63,6 +63,7 @@ import type {
   IRWarning,
 } from '@johnhenry/aimatey-types';
 import type { TranslationResult } from './model-translation.js';
+import { isCancelled } from './chunk-error.js';
 import type { AIModel } from '@johnhenry/aimatey-types';
 import type { CapabilityRequirements, BackendModel } from './capability-matcher.js';
 import { findBestModel } from './capability-matcher.js';
@@ -1293,7 +1294,7 @@ export class Router implements IRouter {
 
       // Handle fallback. Nobody waits for the answer of an aborted request.
       if (this.config.fallbackStrategy === 'none' || signal?.aborted) {
-        this.stats.failedRequests++;
+        this.countUnanswered(signal);
         throw primaryError;
       }
 
@@ -1309,7 +1310,7 @@ export class Router implements IRouter {
         this.stats.totalFallbacks++;
         return response;
       } catch (fallbackError) {
-        this.stats.failedRequests++;
+        this.countUnanswered(signal);
         throw fallbackError;
       }
     }
@@ -1463,7 +1464,11 @@ export class Router implements IRouter {
         if (attemptedBackends.length > 1) {
           this.stats.totalFallbacks++;
         }
-        this.stats.successfulRequests++;
+        if (aborted) {
+          this.countUnanswered(signal);
+        } else {
+          this.stats.successfulRequests++;
+        }
         return;
       } catch (error) {
         // A revoked stream is cut, not failed: it ends with the abort error and
@@ -1487,7 +1492,7 @@ export class Router implements IRouter {
       }
     }
 
-    this.stats.failedRequests++;
+    this.countUnanswered(signal);
     // A backend's own error chunk is numbered against the stream *it* produced,
     // whose preamble this router may have withheld or replaced by failing over.
     // Renumber it onto the stream the consumer actually received, so the
@@ -2545,15 +2550,9 @@ export class Router implements IRouter {
     }
   }
 
-  /**
-   * Whether the caller has cancelled the request, for example because its own
-   * client has left. That says nothing about the backend. A deadline that the
-   * caller set (`AbortSignal.timeout()`) does: the backend was too slow for it.
-   */
-  private isCancelled(signal: AbortSignal | undefined): boolean {
-    return (
-      signal?.aborted === true && (signal.reason as Error | undefined)?.name !== 'TimeoutError'
-    );
+  /** Count a request without a full answer: as a failure, unless the caller cancelled it. */
+  private countUnanswered(signal: AbortSignal | undefined): void {
+    this.stats[isCancelled(signal) ? 'successfulRequests' : 'failedRequests']++;
   }
 
   /**
@@ -2567,7 +2566,7 @@ export class Router implements IRouter {
     error: unknown,
     signal: AbortSignal | undefined
   ): void {
-    if (!this.isCancelled(signal)) {
+    if (!isCancelled(signal)) {
       this.recordFailure(name, state, error);
     } else if (!state.detached) {
       state.successfulRequests++;
@@ -2665,7 +2664,7 @@ export class Router implements IRouter {
         backend: name,
       });
       for await (const chunk of this.revocable(call, guarded)) {
-        if (!settled && chunk.type === 'error' && !this.isCancelled(signal)) {
+        if (!settled && chunk.type === 'error' && !isCancelled(signal)) {
           settled = true;
           this.recordFailure(name, state, chunk.error);
         } else if (!settled && chunk.type === 'done') {
@@ -2683,7 +2682,7 @@ export class Router implements IRouter {
     } catch (error) {
       // A revoked stream fails with the abort error, whatever the adapter threw.
       const failure = call.revocation ?? error;
-      if (!settled && !this.isCancelled(signal)) {
+      if (!settled && !isCancelled(signal)) {
         settled = true;
         this.recordFailure(name, state, failure);
       }

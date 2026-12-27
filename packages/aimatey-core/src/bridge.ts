@@ -45,7 +45,7 @@ import {
   createMiddlewareContext,
   createStreamingMiddlewareContext,
 } from './middleware-stack.js';
-import { classifyTimeout, errorFromChunk, isExpired } from './chunk-error.js';
+import { classifyTimeout, errorFromChunk, isCancelled, isExpired } from './chunk-error.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -380,10 +380,7 @@ export class Bridge<
       }
     }
 
-    // Track failure
-    this._failedRequests++;
-    const errorCode = lastError instanceof AdapterError ? lastError.code : 'UNKNOWN';
-    this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
+    this.countError(lastError, options?.signal);
 
     // Emit REQUEST_ERROR event
     this.emit({
@@ -470,9 +467,7 @@ export class Bridge<
     let failed = false;
     const reportFailure = (error: unknown): void => {
       failed = true;
-      this._failedRequests++;
-      const errorCode = error instanceof AdapterError ? error.code : 'UNKNOWN';
-      this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
+      this.countError(error, options?.signal);
       this.emit({
         type: BridgeEventType.STREAM_ERROR,
         timestamp: Date.now(),
@@ -542,7 +537,7 @@ export class Bridge<
       );
 
       const signal = options?.signal;
-      const cancelled = () => signal?.aborted === true && !isExpired(signal);
+      const cancelled = () => isCancelled(signal);
       const reportOnce = () => {
         // Cancelled by the caller: not a failure
         if (failure && !failed && !cancelled()) {
@@ -857,6 +852,17 @@ export class Bridge<
   // Statistics & Monitoring
   // ==========================================================================
 
+  /** Count a request that threw: as a failure, unless the caller cancelled it. */
+  private countError(error: unknown, signal?: AbortSignal): void {
+    if (isCancelled(signal)) {
+      this._successfulRequests++;
+      return;
+    }
+    this._failedRequests++;
+    const errorCode = error instanceof AdapterError ? error.code : 'UNKNOWN';
+    this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
+  }
+
   /**
    * Get runtime statistics for this bridge.
    *
@@ -865,6 +871,8 @@ export class Bridge<
    * collapsing onto the router. It counts successes only - a failed request is in
    * `failedRequests` and `errorBreakdown`, not here - and a backend that has served
    * nothing since the last reset has no key at all rather than a zero.
+   *
+   * A request that the caller cancelled counts as successful: nothing failed.
    *
    * Every other field is bridge-wide by definition: `successRate` and the latency
    * percentiles describe the bridge, and `errorBreakdown` is keyed by error code.
@@ -1817,9 +1825,7 @@ export class Bridge<
     type: typeof BridgeEventType.REQUEST_ERROR | typeof BridgeEventType.STREAM_ERROR,
     request: IRChatRequest | undefined
   ): void {
-    this._failedRequests++;
-    const errorCode = error instanceof AdapterError ? error.code : 'UNKNOWN';
-    this._errorCounts[errorCode] = (this._errorCounts[errorCode] ?? 0) + 1;
+    this.countError(error);
 
     // The event types require a request, but a `frontend.toIR()` that threw never
     // produced one. Report a stub carrying only what is known for certain rather than
