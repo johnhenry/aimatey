@@ -144,12 +144,44 @@ A client of the Anthropic format keeps its own history. Its thinking is sent as 
 
 The PII, sanitizing and transform middleware do not look at thinking. It can repeat a text that they removed, also in the encrypted part, which nobody but Claude can read. To be sure, delete `metadata.anthropic` of the messages after such a text.
 
+### Prompt caching
+
+The adapter sends the marks for [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching). A client of the Anthropic format writes `cache_control` as for the API: on a block, a tool, or the whole request. In the IR they are at these places:
+
+| Mark on | In the IR |
+| --- | --- |
+| A block of a message, of the system message, or of a tool's result | `providerMetadata: { anthropic: { cache_control } }` |
+| A tool | `metadata: { anthropic: { cache_control } }` |
+| The whole request | `parameters.custom.cache_control` |
+
+```typescript
+const messages = [
+  {
+    role: 'system',
+    content: [
+      { type: 'text', text: 'Answer from this book.' },
+      {
+        type: 'text',
+        text: book,
+        providerMetadata: { anthropic: { cache_control: { type: 'ephemeral' } } },
+      },
+    ],
+  },
+  { role: 'user', content: 'Who is the narrator?' },
+];
+```
+
+`usage.promptTokens` is all input. `usage.details` has the part that was read from the cache (`cache_read_input_tokens`) and written to it (`cache_creation_input_tokens`). When both are 0, nothing was cached. The cost tracking middleware reads them.
+
+The adapter adds no marks, and does not count them: the API limits their number. When it has to leave out a mark, or to move it, there is a `parameter-unsupported` warning. Other backends ignore the marks, also Bedrock.
+
 ### Features
 
 - ✅ Chat completions
 - ✅ Streaming
 - ✅ Tool use
 - ✅ Vision
+- ✅ Prompt caching
 - ✅ 1M context window (200K on Claude Haiku 4.5 and Opus 4.5)
 - ✅ System prompts
 

@@ -16,11 +16,13 @@ import type {
   MessageContent,
   ToolResultContent,
 } from '@johnhenry/aimatey-types';
-import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
+import type { IRUsage, StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   urlToSource,
+  withAnthropicCacheControl,
+  type AnthropicCacheControl,
   foreignAnthropicBlockToIR,
   convertStreamMode,
   requireResolvedContent,
@@ -79,7 +81,7 @@ import {
  * };
  * ```
  */
-export type AnthropicContentBlock =
+export type AnthropicContentBlock = (
   | { type: 'text'; text: string }
   | {
       type: 'image';
@@ -102,7 +104,11 @@ export type AnthropicContentBlock =
       is_error?: boolean;
     }
   | { type: 'thinking'; thinking: string; signature: string }
-  | { type: 'redacted_thinking'; data: string };
+  | { type: 'redacted_thinking'; data: string }
+) & {
+  /** The prompt is cached up to here. Not for thinking. */
+  cache_control?: AnthropicCacheControl;
+};
 
 /**
  * Anthropic message structure in a conversation.
@@ -154,7 +160,10 @@ export interface AnthropicRequest {
   messages: AnthropicMessage[];
 
   /** System prompt/instructions (separate from messages array) */
-  system?: string;
+  system?: string | Array<{ type: 'text'; text: string; cache_control?: AnthropicCacheControl }>;
+
+  /** Automatic prompt caching. Only the Anthropic backend reads it. */
+  cache_control?: AnthropicCacheControl;
 
   /** Maximum tokens to generate - REQUIRED by Anthropic API */
   max_tokens: number;
@@ -188,6 +197,7 @@ export interface AnthropicRequest {
     name: string;
     description?: string;
     input_schema: Record<string, unknown>;
+    cache_control?: AnthropicCacheControl;
   }>;
 
   /** Controls how Claude uses tools */
@@ -251,8 +261,17 @@ export interface AnthropicResponse {
 
   /** Token usage statistics */
   usage: {
-    /** Number of tokens in the input/prompt */
+    /** Number of tokens in the input/prompt, without those read from the cache or written to it */
     input_tokens: number;
+
+    /** Input tokens read from the prompt cache, when the backend reports them */
+    cache_read_input_tokens?: number;
+
+    /** Input tokens written to the prompt cache, when the backend reports them */
+    cache_creation_input_tokens?: number;
+
+    /** The written ones by lifetime */
+    cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
 
     /** Number of tokens in the output/completion */
     output_tokens: number;
@@ -318,10 +337,26 @@ export type AnthropicStreamEvent =
   | {
       type: 'message_delta';
       delta: { stop_reason: string; stop_sequence?: string | null };
-      usage: { input_tokens?: number; output_tokens: number };
+      usage: Partial<AnthropicResponse['usage']> & { output_tokens: number };
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+/** The input tokens in the way of the API: the cached ones are not in `input_tokens`. */
+function inputUsage(usage: Partial<IRUsage> | undefined): Partial<AnthropicResponse['usage']> {
+  if (usage?.promptTokens === undefined) {
+    return {};
+  }
+  const { cache_read_input_tokens, cache_creation_input_tokens, cache_creation } = (usage.details ??
+    {}) as Partial<AnthropicResponse['usage']>;
+  const cached = (cache_read_input_tokens ?? 0) + (cache_creation_input_tokens ?? 0);
+  return {
+    input_tokens: Math.max(0, usage.promptTokens - cached),
+    ...(cache_read_input_tokens !== undefined && { cache_read_input_tokens }),
+    ...(cache_creation_input_tokens !== undefined && { cache_creation_input_tokens }),
+    ...(cache_creation && { cache_creation }),
+  };
+}
 
 type ToolResultPart = Exclude<ToolResultContent['content'], string>[number];
 
@@ -418,10 +453,13 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       const messages: IRMessage[] = request.messages.map((msg) => this.convertMessageToIR(msg));
 
       // Add system message if present
-      if (request.system) {
+      if (request.system?.length) {
         const systemMessage: IRMessage = {
           role: 'system',
-          content: request.system,
+          content:
+            typeof request.system === 'string'
+              ? request.system
+              : request.system.map((block) => this.convertContentBlockToIR(block)),
         };
         messages.unshift(systemMessage);
       }
@@ -436,12 +474,20 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           topP: request.top_p,
           topK: request.top_k,
           stopSequences: request.stop_sequences,
-          ...(request.thinking && { custom: { thinking: request.thinking } }),
+          ...((request.thinking || request.cache_control) && {
+            custom: {
+              ...(request.thinking && { thinking: request.thinking }),
+              ...(request.cache_control && { cache_control: request.cache_control }),
+            },
+          }),
         },
         tools: request.tools?.map((tool) => ({
           name: tool.name,
           description: tool.description ?? '',
           parameters: tool.input_schema,
+          ...(tool.cache_control && {
+            metadata: { anthropic: { cache_control: tool.cache_control } },
+          }),
         })),
         toolChoice: this.convertToolChoiceToIR(request.tool_choice),
         stream: request.stream ?? false,
@@ -513,7 +559,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           'unknown',
         stop_reason: stopReason,
         usage: {
-          input_tokens: response.usage?.promptTokens ?? 0,
+          input_tokens: 0,
+          ...inputUsage(response.usage),
           output_tokens: response.usage?.completionTokens ?? 0,
         },
       };
@@ -691,9 +738,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 stop_reason: stopReason || 'end_turn',
               },
               usage: {
-                ...(chunk.usage?.promptTokens !== undefined
-                  ? { input_tokens: chunk.usage.promptTokens }
-                  : {}),
+                ...inputUsage(chunk.usage),
                 output_tokens: chunk.usage?.completionTokens ?? 0,
               },
             };
@@ -778,6 +823,10 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic content block to IR content block.
    */
   private convertContentBlockToIR(block: AnthropicContentBlock): MessageContent {
+    return withAnthropicCacheControl(this.convertUnmarkedBlockToIR(block), block);
+  }
+
+  private convertUnmarkedBlockToIR(block: AnthropicContentBlock): MessageContent {
     if (
       (block.type === 'image' || block.type === 'document') &&
       !['url', 'base64'].includes(block.source?.type)

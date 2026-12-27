@@ -136,7 +136,8 @@ const response = await bridge.chat({
 - ✅ Streaming: Messages stream events (`message_start` with the full message skeleton ... `message_stop`); a failed stream ends with an `error` event carrying an Anthropic error type
 - ✅ Tool use
 - ✅ Vision (image inputs)
-- ✅ System messages (as parameter)
+- ✅ System messages (as parameter, a string or a list of texts)
+- ✅ Prompt caching (`cache_control`), with [the Anthropic backend](/packages/backend#prompt-caching)
 - ✅ Temperature, top_p, top_k
 - ✅ Stop sequences
 
