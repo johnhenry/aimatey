@@ -41,13 +41,14 @@ import type {
   StreamDoneChunk,
   StreamErrorChunk,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode, MiddlewareError } from '@johnhenry/aimatey-errors';
+import { AdapterError, MiddlewareError } from '@johnhenry/aimatey-errors';
 import {
   accumulateChunk,
   accumulatorToMessage,
   createStreamAccumulator,
   createWarning,
 } from '@johnhenry/aimatey-utils';
+import { errorFromChunk } from './chunk-error.js';
 
 // ============================================================================
 // Streaming Adapter
@@ -305,22 +306,6 @@ function createResponseDeferred(): Deferred<IRChatResponse> {
   return deferred;
 }
 
-/** The error an IR `error` chunk stands for. */
-function errorFromChunk(chunk: StreamErrorChunk): AdapterError {
-  const { code, message, details } = chunk.error;
-  const known = Object.values(ErrorCode) as string[];
-  const errorCode = [details?.errorCode, code].find(
-    (value): value is ErrorCode => typeof value === 'string' && known.includes(value)
-  );
-  return new AdapterError({
-    code: errorCode ?? ErrorCode.PROVIDER_ERROR,
-    message,
-    isRetryable: details?.retryable === true,
-    details,
-    provenance: {},
-  });
-}
-
 /**
  * Pass chunks straight through while accumulating them, then run the
  * middleware's response phase against the assembled response.
@@ -347,6 +332,8 @@ async function* passThroughStream(
   let delivered = false;
   // An `error` chunk that already rejected `next()` and is still to be sent.
   let undeliveredError: StreamErrorChunk | undefined;
+  // An `error` chunk that came after other chunks, so the answer is not complete.
+  let brokenBy: StreamErrorChunk | undefined;
 
   const reset = (): void => {
     accumulator = createStreamAccumulator();
@@ -446,6 +433,9 @@ async function* passThroughStream(
             }
           }
           capture(chunk);
+          if (chunk.type === 'error') {
+            brokenBy = chunk;
+          }
           yield chunk;
         }
       } catch (error) {
@@ -467,6 +457,11 @@ async function* passThroughStream(
 
     if (undeliveredError) {
       yield undeliveredError;
+    } else if (brokenBy) {
+      // The consumer has the chunk. The middleware must not take the part for an answer.
+      responsePhaseStarted = true;
+      attempts.response.reject(errorFromChunk(brokenBy));
+      await outcome;
     } else {
       // Normal completion: hand the middleware the assembled response and let
       // its response phase finish before the stream ends.
@@ -494,7 +489,11 @@ async function* passThroughStream(
     // response; an error it raises has nowhere to go and is dropped.
     if (!responsePhaseStarted) {
       responsePhaseStarted = true;
-      attempts.response.resolve(assemble());
+      if (brokenBy) {
+        attempts.response.reject(errorFromChunk(brokenBy));
+      } else {
+        attempts.response.resolve(assemble());
+      }
       await outcome;
     }
   }

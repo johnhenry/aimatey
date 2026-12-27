@@ -8,6 +8,7 @@
  */
 
 import {
+  errorToStreamChunk,
   foreignAnthropicBlock,
   type MediaContent,
   isMediaContent,
@@ -34,14 +35,8 @@ import type {
   ListModelsResult,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
-import {
-  AdapterError,
-  ProviderError,
-  RateLimitError,
-  NetworkError,
-  ErrorCode,
-} from '@johnhenry/aimatey-errors';
-import { httpError, redactorOf, safeFetch } from './safe-fetch.js';
+import { ProviderError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { connectionErrorCode, httpError, redactorOf, safeFetch } from './safe-fetch.js';
 
 // ============================================================================
 // Token Estimation
@@ -539,6 +534,13 @@ export function streamedErrorText(error: unknown): string {
   );
 }
 
+const STATUS_CODES: ReadonlyMap<number, ErrorCode> = new Map([
+  [400, ErrorCode.INVALID_REQUEST],
+  [401, ErrorCode.INVALID_API_KEY],
+  [403, ErrorCode.INSUFFICIENT_PERMISSIONS],
+  [429, ErrorCode.RATE_LIMIT_EXCEEDED],
+]);
+
 /**
  * `details` for an error that a provider sent inside a stream: whether it can be
  * retried is the same as for a response with that HTTP status (#377). Empty when
@@ -551,7 +553,8 @@ export function streamedErrorDetails(status: unknown): Record<string, unknown> {
   return {
     statusCode: status,
     retryable: status >= 500 || [408, 425, 429].includes(status),
-    ...(status === 429 && { errorCode: ErrorCode.RATE_LIMIT_EXCEEDED }),
+    // The same codes as for a response with that status
+    errorCode: STATUS_CODES.get(status) ?? ErrorCode.PROVIDER_ERROR,
   };
 }
 
@@ -1574,26 +1577,17 @@ export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = [
 ] as const;
 
 /**
- * Structured `details` for a terminal stream `error` chunk, so a consumer can
- * classify a failed stream the same way it classifies a thrown error: the
- * adapter's error code, whether a retry is worthwhile, the provider's HTTP
- * status and message, and the rate-limit wait (ms) when there was one.
- * Streams report failures as chunks rather than throwing.
+ * The terminal `error` chunk for an error that `executeStream()` caught. A request that got no
+ * answer is a `NETWORK_ERROR`, a connection that broke in the answer `STREAM_INTERRUPTED`.
+ *
+ * @param signal The signal of the caller
  */
-export function streamErrorDetails(error: unknown): Record<string, unknown> | undefined {
-  if (!(error instanceof AdapterError)) {
-    return undefined;
-  }
-  return {
-    errorCode: error.code,
-    retryable: error.isRetryable,
-    ...(error.statusCode !== undefined && { statusCode: error.statusCode }),
-    ...(error.providerMessage !== undefined && { providerMessage: error.providerMessage }),
-    ...(typeof error.details?.requestId === 'string' && { requestId: error.details.requestId }),
-    ...(error instanceof RateLimitError &&
-      error.retryAfter !== undefined && { retryAfter: error.retryAfter }),
-  };
-}
+export const caughtErrorChunk = (
+  error: unknown,
+  sequence: number,
+  signal: AbortSignal | undefined
+): IRStreamChunk =>
+  errorToStreamChunk(error, sequence, { signal, code: connectionErrorCode(error) });
 
 // ============================================================================
 // OpenAI-compatible SSE reading
@@ -2186,19 +2180,21 @@ export function streamInterruptedFailure(
 /**
  * The terminal `error` stream chunk for a failure. Unless the failure says itself
  * whether it is `retryable`, that is true only for `STREAM_INTERRUPTED`, matching
- * `StreamError`.
+ * `StreamError`. A more exact `errorCode` in the details is also the `code`.
  */
 export function streamFailureChunk(
   failure: Pick<OpenAICompatSSEFailure, 'code' | 'message' | 'details'>,
   sequence: number
 ): IRStreamChunk {
+  const code = (failure.details.errorCode as ErrorCode | undefined) ?? failure.code;
+  const retryable = failure.code === ErrorCode.STREAM_INTERRUPTED;
   return {
     type: 'error',
     sequence,
     error: {
-      code: failure.code,
+      code,
       message: failure.message,
-      details: { retryable: failure.code === ErrorCode.STREAM_INTERRUPTED, ...failure.details },
+      details: { retryable, ...failure.details, errorCode: code },
     },
   };
 }
