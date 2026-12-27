@@ -183,7 +183,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
     }));
 
     return {
-      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+      model: this.resolveModel(request),
       messages: anyscaleMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -251,6 +251,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -345,6 +346,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -443,7 +445,12 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('anyscale', model, request);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

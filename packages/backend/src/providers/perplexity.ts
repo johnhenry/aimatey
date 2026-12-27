@@ -204,7 +204,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       model:
         // 'llama-3.1-sonar-*-online' models were retired when Perplexity
         // renamed its lineup to the plain 'sonar' family.
-        request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+        this.resolveModel(request),
       messages: perplexityMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -291,6 +291,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -389,6 +390,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -532,7 +534,12 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('perplexity', model, request);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

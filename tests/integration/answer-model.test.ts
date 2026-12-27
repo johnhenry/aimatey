@@ -1,6 +1,7 @@
 /** The model that a client sees when the API of the provider names none in its answer (#586). */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as providers from '@johnhenry/aimatey-backend';
 import {
   AWSBedrockBackendAdapter,
   CohereBackendAdapter,
@@ -137,6 +138,97 @@ describe.each(backends)('%s', (_, create, plain, stream) => {
       .register('one', create({ apiKey: 'k' }))
       .setModelTranslationMapping({ asked: 'changed' });
     expect(new Set(await modelsOf(router, 'asked'))).toEqual(new Set(['changed']));
+  });
+});
+
+const chunk = (delta: object, finish_reason: string | null = null) => ({
+  id: 'x',
+  object: 'chat.completion.chunk',
+  choices: [{ index: 0, delta, finish_reason }],
+});
+const openai = {
+  plain: {
+    id: 'x',
+    choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
+  },
+  stream: events(chunk({ role: 'assistant', content: 'Hi' }), chunk({}, 'stop')),
+};
+const own: Record<string, typeof openai> = {
+  Anthropic: {
+    plain: {
+      id: 'x',
+      type: 'message',
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Hi' }],
+      stop_reason: 'end_turn',
+      usage,
+    },
+    stream: events(
+      { type: 'message_start', message: { id: 'x', role: 'assistant', content: [] } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+      { type: 'message_stop' }
+    ),
+  },
+  Gemini: {
+    plain: {
+      candidates: [{ content: { role: 'model', parts: [{ text: 'Hi' }] }, finishReason: 'STOP' }],
+    },
+    stream: events({
+      candidates: [{ content: { role: 'model', parts: [{ text: 'Hi' }] }, finishReason: 'STOP' }],
+    }),
+  },
+  Ollama: {
+    plain: { message: { role: 'assistant', content: 'Hi' }, done: true, done_reason: 'stop' },
+    stream: lines(
+      { message: { role: 'assistant', content: 'Hi' }, done: false },
+      { message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop' }
+    ),
+  },
+};
+/** Every other backend for chats (#589). TypeSafe and SystemOne only make decisions. */
+const others = Object.entries(providers).filter(
+  ([name]) =>
+    /BackendAdapter$/.test(name) && !/^(AWSBedrock|Cohere|Replicate|TypeSafe|SystemOne)/.test(name)
+) as unknown as Array<[string, new (config: object) => BackendAdapter]>;
+
+describe.each(others)('%s, when the server names no model', (name, Adapter) => {
+  const { plain, stream } = own[name.replace('BackendAdapter', '')] ?? openai;
+  const create = (more?: object) =>
+    new Adapter({
+      apiKey: 'k',
+      accountId: 'a',
+      resourceName: 'r',
+      deploymentId: 'd',
+      baseURL: 'http://localhost:9',
+      ...more,
+    });
+
+  it('names the one that was asked for, not the adapter', async () => {
+    serve(plain, stream);
+    expect(new Set(await modelsOf(create(), 'asked'))).toEqual(new Set(['asked']));
+  });
+
+  it('names its default, not the one of an earlier answer', async () => {
+    serve(plain, stream);
+    const request = {
+      messages,
+      metadata: {
+        requestId: 'r',
+        timestamp: 0,
+        provenance: { backend: 'x', servedModel: 'old', requestedModel: 'old' },
+      },
+    };
+    const backend = create({ defaultModel: 'mine', deploymentId: 'mine' });
+    const { metadata } = await backend.execute(request);
+    expect(resolveModelName(metadata.provenance)).toBe('mine');
+    expect(resolveServedModel(metadata.provenance)).toBeUndefined();
+    for await (const part of backend.executeStream({ ...request, stream: true })) {
+      if (part.type === 'start') {
+        expect(resolveModelName(part.metadata.provenance)).toBe('mine');
+      }
+    }
   });
 });
 

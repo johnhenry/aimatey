@@ -261,6 +261,9 @@ export class AppleBackend implements BackendAdapter {
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'in-process',
+            // Not those of an earlier answer
+            servedModel: undefined,
+            requestedModel: undefined,
           },
         },
       };
@@ -456,6 +459,9 @@ export class AppleBackend implements BackendAdapter {
           ...originalRequest.metadata.provenance,
           backend: this.metadata.name,
           locality: 'in-process',
+          // Not those of an earlier answer
+          servedModel: undefined,
+          requestedModel: undefined,
         },
       },
     };

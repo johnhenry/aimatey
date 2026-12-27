@@ -245,7 +245,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // on Bedrock Sept 2026; anthropic/claude-haiku-4.5 is the current
       // fast/cheap Claude tier (exact OpenRouter slug not independently
       // verified against their live catalog - confirm before relying on it).
-      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+      model: this.resolveModel(request),
       messages: openrouterMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -344,6 +344,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -462,6 +463,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -620,7 +622,12 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('openrouter', model, request);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

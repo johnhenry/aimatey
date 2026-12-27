@@ -546,6 +546,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -679,7 +680,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * for another provider that extends this one needs a method of its own.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || 'gpt-5.6-luna';
+    const model = this.resolveModel(request);
     return estimateListedCost('openai', model, request);
   }
 
@@ -833,7 +834,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       );
 
       // Build OpenAI request
-      const model = request.parameters?.model || this.config.defaultModel || 'gpt-5.6-luna';
+      const model = this.resolveModel(request);
       const openaiRequest: OpenAIRequest = {
         ...(this.sendsNativeFields && nativeFields(request, 'openai')),
         model,
@@ -935,6 +936,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
             servedModel: response.model,
+            requestedModel: this.resolveModel(originalRequest),
           },
           custom: {
             ...originalRequest.metadata.custom,
@@ -1142,5 +1144,10 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       // Note: OpenAI /models endpoint doesn't include capability info
       // This would need to be enriched from a static mapping if needed
     };
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'gpt-5.6-luna';
   }
 }

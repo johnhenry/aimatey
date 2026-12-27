@@ -316,6 +316,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.getDeploymentId(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -426,6 +427,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.getDeploymentId(request),
           },
         },
       };
