@@ -75,7 +75,56 @@ export function foreignAnthropicBlock(content: MessageContent): ForeignBlock | u
   return block && readable(block) === content.text ? block : undefined;
 }
 
+/** One entry of the `citations` of a text: a quote, and where it is in which source. */
+export interface AnthropicCitation {
+  readonly type: string;
+  readonly cited_text?: string;
+  readonly [field: string]: unknown;
+}
+
+/** The `citations` of a text block of the API, for its {@link TextContent}. */
+export const anthropicCitationsToIR = (
+  citations: readonly AnthropicCitation[] | null | undefined
+): Pick<TextContent, 'providerMetadata'> =>
+  citations?.length ? { providerMetadata: { anthropic: { citations } } } : {};
+
+/** The `citations` that {@link anthropicCitationsToIR} kept, for a text block of the API. */
+export function anthropicCitationsFromIR(content: TextContent): {
+  citations?: readonly AnthropicCitation[];
+} {
+  const { citations } = (content.providerMetadata?.anthropic ?? {}) as { citations?: unknown };
+  return Array.isArray(citations) && citations.length > 0 ? { citations } : {};
+}
+
 type Change = (text: string) => string;
+
+/** Changes the quotes and titles in the citations of a text. */
+function mapCitations(block: TextContent, change: Change): Pick<TextContent, 'providerMetadata'> {
+  const { citations } = anthropicCitationsFromIR(block);
+  return citations
+    ? {
+        providerMetadata: {
+          ...block.providerMetadata,
+          anthropic: {
+            ...(block.providerMetadata?.anthropic as object),
+            // A client can send anything in the list
+            citations: citations.map((citation: unknown) =>
+              typeof citation === 'object' && citation && !Array.isArray(citation)
+                ? Object.fromEntries(
+                    Object.entries(citation).map(([field, value]) => [
+                      field,
+                      CITED_TEXTS.has(field) && typeof value === 'string' ? change(value) : value,
+                    ])
+                  )
+                : citation
+            ),
+          },
+        },
+      }
+    : {};
+}
+
+const CITED_TEXTS = new Set(['cited_text', 'document_title', 'title']);
 
 /** Changes the parts of a kept block that `readable()` shows. */
 function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
@@ -102,7 +151,7 @@ function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
 
 /**
  * Apply `change` to every text of a block that a model reads, for example to redact it: text,
- * the results of tools, the name and context of a document, and the transcript of audio. Not
+ * the results of tools, the name and context of a document, the quotes in citations, and the transcript of audio. Not
  * changed are files, addresses, and the input of tool calls.
  *
  * @param changeResult - For the texts in the result of a tool, which are often data
@@ -124,7 +173,9 @@ export function mapContentText(
         return foreignAnthropicBlockToIR(mapForeignBlock(foreign, change));
       }
       // Clients send blocks without `text` too
-      return typeof block.text === 'string' ? { ...block, text: change(block.text) } : block;
+      return typeof block.text === 'string'
+        ? { ...block, text: change(block.text), ...mapCitations(block, change) }
+        : block;
     }
     case 'tool_result':
       return {

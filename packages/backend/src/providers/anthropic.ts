@@ -28,6 +28,9 @@ import type {
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
+  type AnthropicCitation,
+  anthropicCitationsFromIR,
+  anthropicCitationsToIR,
   foreignAnthropicBlock,
   contentToNote,
   extractSystemMessages,
@@ -171,7 +174,7 @@ export function resolveClaudeSampling(
  * Anthropic message content block.
  */
 export type AnthropicContentBlock = (
-  | { type: 'text'; text: string }
+  | { type: 'text'; text: string; citations?: readonly AnthropicCitation[] | null }
   | {
       type: 'image';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
@@ -352,7 +355,8 @@ export type AnthropicStreamEvent =
         | { type: 'text_delta'; text: string }
         | { type: 'input_json_delta'; partial_json: string }
         | { type: 'thinking_delta'; thinking: string }
-        | { type: 'signature_delta'; signature: string };
+        | { type: 'signature_delta'; signature: string }
+        | { type: 'citations_delta'; citation: AnthropicCitation };
     }
   | { type: 'content_block_stop'; index: number }
   | {
@@ -376,10 +380,11 @@ function addThinking(
     : block;
 }
 
-/** The message of a stream with thinking. Its blocks stay in the order of the API. */
-function messageWithThinking(
+/** The message of a stream with thinking or citations. Its blocks stay in the order of the API. */
+function messageOfBlocks(
   thinking: ReadonlyMap<number, AnthropicThinkingBlock>,
   texts: ReadonlyMap<number, string>,
+  citations: ReadonlyMap<number, readonly AnthropicCitation[]>,
   calls: ReadonlyMap<number, StreamedToolCall>
 ): IRMessage {
   const indexes = [...thinking.keys(), ...texts.keys(), ...calls.keys()].sort((a, b) => a - b);
@@ -399,7 +404,7 @@ function messageWithThinking(
           : [];
       }
       const text = texts.get(index);
-      return text ? [{ type: 'text', text }] : [];
+      return text ? [{ type: 'text', text, ...anthropicCitationsToIR(citations.get(index)) }] : [];
     })
   );
   const [first] = blocks;
@@ -409,7 +414,7 @@ function messageWithThinking(
     content:
       blocks.length === 0
         ? [{ type: 'text', text: '' }]
-        : blocks.length === 1 && first?.type === 'text'
+        : blocks.length === 1 && first?.type === 'text' && !first.providerMetadata
           ? first.text
           : blocks,
     ...(metadata && { metadata }),
@@ -627,7 +632,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // The text and thinking of each content block, to keep their order
       const textByBlockIndex = new Map<number, string>();
       const thinkingByBlockIndex = new Map<number, AnthropicThinkingBlock>();
-      const thinkingChunk = (
+      const citationsByBlockIndex = new Map<number, AnthropicCitation[]>();
+      /** The text block that a client has open. */
+      let openText: number | undefined;
+      /** An event that only an Anthropic client understands. */
+      const eventChunk = (
         event: Extract<AnthropicStreamEvent, { type: `content_block_${string}` }>
       ): IRStreamChunk => ({
         type: 'metadata',
@@ -718,6 +727,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     break;
 
                   case 'content_block_start':
+                    if (event.content_block.type === 'text') {
+                      // A citation belongs to one text, so the client has to tell them apart
+                      if (openText !== undefined) {
+                        yield eventChunk({ type: 'content_block_stop', index: openText });
+                      }
+                      openText = event.index;
+                    }
                     // Tool-use block: record it and announce the tool call
                     if (event.content_block.type === 'tool_use') {
                       const toolCall: StreamedToolCall = {
@@ -728,6 +744,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         ...toolsetToIR(event.content_block),
                       };
                       toolCallsByBlockIndex.set(event.index, toolCall);
+                      openText = undefined;
 
                       yield {
                         type: 'tool_use',
@@ -740,7 +757,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       };
                     } else if (isAnthropicThinking(event.content_block)) {
                       thinkingByBlockIndex.set(event.index, event.content_block);
-                      yield thinkingChunk(event);
+                      openText = undefined;
+                      yield eventChunk(event);
                     }
                     break;
 
@@ -782,11 +800,15 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           index: toolCall.index,
                         };
                       }
+                    } else if (event.delta.type === 'citations_delta') {
+                      const citations = citationsByBlockIndex.get(event.index) ?? [];
+                      citationsByBlockIndex.set(event.index, [...citations, event.delta.citation]);
+                      yield eventChunk(event);
                     } else {
                       const block = thinkingByBlockIndex.get(event.index);
                       if (block) {
                         thinkingByBlockIndex.set(event.index, addThinking(block, event.delta));
-                        yield thinkingChunk(event);
+                        yield eventChunk(event);
                       }
                     }
                     break;
@@ -794,7 +816,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                   case 'content_block_stop':
                     // Content block completed
                     if (thinkingByBlockIndex.has(event.index)) {
-                      yield thinkingChunk(event);
+                      yield eventChunk(event);
                     }
                     break;
 
@@ -853,19 +875,21 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     }
 
                     // Build final message (structured content when tools were streamed)
-                    const message: IRMessage =
-                      thinkingByBlockIndex.size > 0
-                        ? this.withPrefix(
-                            messageWithThinking(
-                              thinkingByBlockIndex,
-                              textByBlockIndex,
-                              toolCallsByBlockIndex
-                            ),
-                            anthropicRequest
+                    const hasThinking = thinkingByBlockIndex.size > 0;
+                    const ofBlocks =
+                      hasThinking || citationsByBlockIndex.size > 0
+                        ? messageOfBlocks(
+                            thinkingByBlockIndex,
+                            textByBlockIndex,
+                            citationsByBlockIndex,
+                            toolCallsByBlockIndex
                           )
-                        : buildStreamDoneMessage(contentBuffer, [
-                            ...toolCallsByBlockIndex.values(),
-                          ]);
+                        : undefined;
+                    const message: IRMessage = ofBlocks
+                      ? hasThinking
+                        ? this.withPrefix(ofBlocks, anthropicRequest)
+                        : ofBlocks
+                      : buildStreamDoneMessage(contentBuffer, [...toolCallsByBlockIndex.values()]);
 
                     doneAt = sequence;
                     yield {
@@ -1285,7 +1309,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       for (const block of blocks) {
         if (block.type === 'text') {
           textContent += block.text;
-          contentBlocks.push({ type: 'text', text: block.text });
+          contentBlocks.push({
+            type: 'text',
+            text: block.text,
+            ...anthropicCitationsToIR(block.citations),
+          });
         } else if (block.type === 'tool_use') {
           contentBlocks.push({
             type: 'tool_use',
@@ -1302,7 +1330,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const message: IRMessage = {
         role: 'assistant',
         content:
-          contentBlocks.length === 1 && firstBlock?.type === 'text'
+          contentBlocks.length === 1 && firstBlock?.type === 'text' && !firstBlock.providerMetadata
             ? textContent
             : metadata && contentBlocks.length === 0
               ? [{ type: 'text', text: '' }] // Only thinking: an empty list is not valid
@@ -1405,6 +1433,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           (foreignAnthropicBlock(block) as AnthropicContentBlock | undefined) ?? {
             type: 'text',
             text: block.text,
+            ...anthropicCitationsFromIR(block),
           }
         );
 

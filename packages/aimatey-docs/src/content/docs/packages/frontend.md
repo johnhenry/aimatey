@@ -138,6 +138,7 @@ const response = await bridge.chat({
 - ✅ Vision (image inputs)
 - ✅ System messages (as parameter, a string or a list of texts)
 - ✅ Prompt caching (`cache_control`), with [the Anthropic and Bedrock backends](/packages/backend#prompt-caching)
+- ✅ Citations, with the Anthropic backend. In a middleware, they are in `providerMetadata.anthropic.citations` of a text block
 - ✅ Temperature, top_p, top_k
 - ✅ Stop sequences
 
