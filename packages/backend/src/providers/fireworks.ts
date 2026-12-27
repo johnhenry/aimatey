@@ -102,8 +102,7 @@ export interface FireworksAIResponse {
     message: FireworksAIMessage;
     finish_reason: 'stop' | 'length' | 'tool_calls' | null;
   }>;
-  usage: {
-    // Always present in Fireworks AI
+  usage?: {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
@@ -269,13 +268,14 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
     return {
       message,
       finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
-      usage: {
-        // Usage always present in Fireworks AI
-        promptTokens: response.usage.prompt_tokens,
-        completionTokens: response.usage.completion_tokens,
-        totalTokens: response.usage.total_tokens,
-        ...promptCacheDetails(response.usage),
-      },
+      usage: response.usage
+        ? {
+            promptTokens: response.usage.prompt_tokens,
+            completionTokens: response.usage.completion_tokens,
+            totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
+          }
+        : undefined,
       metadata: {
         ...originalRequest.metadata,
         providerResponseId: response.id,
@@ -318,7 +318,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['topK', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     try {
       const fireworksRequest = this.fromIR(request);
@@ -350,7 +350,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['topK', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
     const link = linkRequest(signal);

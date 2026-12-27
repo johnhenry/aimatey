@@ -339,7 +339,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     try {
       const azureRequest = this.fromIR(request);
@@ -374,7 +374,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
     const link = linkRequest(signal);

@@ -19,6 +19,7 @@ import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { cachedTokens, parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
+import { stopSequencesOf } from '../stop-sequences.js';
 
 // Mistral API Types (defined locally to avoid cross-package type warnings)
 /** A tool call of the model. */
@@ -108,6 +109,9 @@ export interface MistralRequest {
 
   /** Deterministic sampling seed */
   random_seed?: number;
+
+  /** The answer ends before any of these */
+  stop?: string | string[];
 
   /** Tools that the model can call */
   tools?: MistralTool[];
@@ -219,6 +223,9 @@ function blockToIR(block: MessageContent): MessageContent {
 
 /** A message of a request. One without tools is passed on as it is. */
 function messageToIR(msg: MistralMessage): IRMessage {
+  if (typeof (msg.content ?? '') !== 'string' && !Array.isArray(msg.content)) {
+    throw new TypeError('`content` must be a string or a list of parts');
+  }
   if (msg.role === 'tool' && msg.tool_call_id) {
     return {
       role: 'tool',
@@ -326,8 +333,10 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
   toIR(request: MistralRequest): Promise<IRChatRequest> {
     const { tools, tool_choice: choice } = request;
     let messages: IRMessage[];
+    let stopSequences: string[] | undefined;
     try {
       messages = request.messages.map(messageToIR);
+      stopSequences = stopSequencesOf(request.stop, 'stop');
     } catch (error) {
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
@@ -360,6 +369,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
         maxTokens: request.max_tokens,
         topP: request.top_p,
         seed: request.random_seed,
+        stopSequences,
       },
       metadata: {
         requestId: `mistral-${Date.now()}`,

@@ -217,7 +217,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     try {
       const hfRequest = this.fromIR(request);
@@ -234,7 +234,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
 

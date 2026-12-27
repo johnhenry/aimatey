@@ -153,7 +153,7 @@ export interface BedrockResponse {
     };
   };
   stopReason: BedrockStopReason;
-  usage: {
+  usage?: {
     inputTokens: number;
     outputTokens: number;
     totalTokens: number;
@@ -550,7 +550,7 @@ const imageFormat = (source: MediaContent['source']) =>
 
 const SENT_MEDIA: SentMedia = {
   image: (source) => imageFormat(source) !== undefined,
-  parameters: [],
+  parameters: ['stopSequences'],
 };
 
 // ============================================================================
@@ -769,11 +769,13 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     return {
       message,
       finishReason: BEDROCK_FINISH_REASONS.get(response.stopReason) ?? 'stop',
-      usage: {
-        promptTokens: response.usage.inputTokens,
-        completionTokens: response.usage.outputTokens,
-        totalTokens: response.usage.totalTokens,
-      },
+      usage: response.usage
+        ? {
+            promptTokens: response.usage.inputTokens,
+            completionTokens: response.usage.outputTokens,
+            totalTokens: response.usage.totalTokens,
+          }
+        : undefined,
       metadata: {
         ...originalRequest.metadata,
         providerResponseId: '', // Bedrock doesn't provide a unique ID in Converse API

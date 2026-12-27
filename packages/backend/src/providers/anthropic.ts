@@ -308,7 +308,7 @@ export interface AnthropicResponse {
   model: string;
   stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | (string & {}) | null;
   stop_sequence?: string | null;
-  usage: AnthropicInputUsage & { output_tokens: number };
+  usage?: AnthropicInputUsage & { output_tokens: number };
 }
 
 /**
@@ -322,7 +322,7 @@ export type AnthropicStreamEvent =
         type: 'message';
         role: 'assistant';
         model: string;
-        usage: AnthropicInputUsage & { output_tokens: number };
+        usage?: AnthropicInputUsage & { output_tokens: number };
       };
     }
   | { type: 'content_block_start'; index: number; content_block: AnthropicContentBlock }
@@ -504,7 +504,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['topK', 'thinking'],
+      parameters: ['topK', 'thinking', 'stopSequences'],
       image: true,
       document: true,
       anthropic: true,
@@ -539,7 +539,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['topK', 'thinking'],
+      parameters: ['topK', 'thinking', 'stopSequences'],
       image: true,
       document: true,
       anthropic: true,
@@ -658,7 +658,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Extract message ID and model
                     messageId = event.message.id;
                     model = redactorOf(response).text(event.message.model);
-                    usage = cacheUsageToIR(event.message.usage, 0);
+                    usage = event.message.usage && cacheUsageToIR(event.message.usage, 0);
 
                     // Yield start chunk
                     yield {
@@ -1261,7 +1261,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const irResponse: IRChatResponse = {
         message,
         finishReason,
-        usage: cacheUsageToIR(response.usage, response.usage.output_tokens),
+        usage: response.usage && cacheUsageToIR(response.usage, response.usage.output_tokens),
         metadata: {
           ...originalRequest.metadata,
           providerResponseId: response.id, // Anthropic's msg_xxx ID

@@ -115,6 +115,22 @@ describe('OpenAI format', () => {
   });
 });
 
+it.each([
+  ['eu.api.openai.com', true],
+  ['us.api.openai.com:443', true],
+  ['xx.api.openai.com', false],
+  ['eu.api.openai.com.other.test', false],
+  ['eu-api.openai.com', false],
+  ['other.test/eu.api.openai.com', false],
+  ['eu.api.openai.com@other.test', false],
+])('the host %s is of OpenAI: %s', async (host, own) => {
+  const backend = new OpenAIBackendAdapter({ ...key, baseURL: `https://${host}/v1` });
+  const request = { model: 'm', messages, service_tier: 'flex' };
+  const { body, warned } = await send(new OpenAIFrontendAdapter(), backend, request);
+  expect(body.service_tier).toBe(own ? 'flex' : undefined);
+  expect(warned).toEqual(own ? [] : ['service_tier']);
+});
+
 describe('Anthropic format', () => {
   const frontend = new AnthropicFrontendAdapter();
   const request = {
@@ -218,6 +234,7 @@ describe('each backend has a warning for exactly the parameters that it does not
     frequencyPenalty: 0.93,
     presencePenalty: 0.94,
     user: 'user-95',
+    stopSequences: ['STOP-97'],
     thinking: { type: 'enabled', budget_tokens: 96 },
   };
   const adapters = Object.entries(backends).filter(
