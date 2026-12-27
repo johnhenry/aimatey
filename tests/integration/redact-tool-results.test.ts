@@ -128,6 +128,10 @@ describe('data in results', () => {
     '{ "5551234567" : [ 5551234567, 1.0, 1e3 ],\n  "a@example.com": "C:\\new" }',
     '{"text":"{\\"created\\":1766700000}"}',
     '1766700000',
+    '{"id":1234567890123456,"a@example.com":1}\n{"id":1234567890123457}\n',
+    'event: x\ndata: {"id":1234567890123456}\r\ndata:[1234567890123456]\n\ndata: [DONE]',
+    'Here:\n```json\n{\n  "id": 1234567890123456,\n  "bob@a.com": 1\n}\n```\n```\nend',
+    '{"stdout":"{\\"id\\":1234567890123456}\\n{\\"id\\":1234567890123457}"}',
     '5551234567',
     'created 1766700000, took 0.1234567891 or 123.4567890, id 5551234567, 0.1234567890123456',
     '104857 2048\n1024 4096\n100\n200\n3000',
@@ -152,6 +156,16 @@ describe('data in results', () => {
       '{"text":"{\\"n\\":1766700000,\\"m\\":\\"[REDACTED_EMAIL]\\"}"}',
     ],
     ['{"cut":"a\\nbob@a.com', '{"cut":"a\\n[REDACTED_EMAIL]'],
+    ['{"cut":"Bob \\u003cbob@a.com\\u003e', '{"cut":"Bob \\u003c[REDACTED_EMAIL]\\u003e'],
+    ['{"cut":"bob\\u0040a.com', '{"cut":"[REDACTED_EMAIL]'],
+    [
+      'To bob@a.com:\n{"id":1234567890123456,"m":"Bob \\u003cbob@a.com\\u003e"}\ndata: {"m":"bob\\u0040a.com"}\nbob@a.com',
+      'To [REDACTED_EMAIL]:\n{"id":1234567890123456,"m":"Bob <[REDACTED_EMAIL]>"}\ndata: {"m":"[REDACTED_EMAIL]"}\n[REDACTED_EMAIL]',
+    ],
+    [
+      '```json\n{\n  "id": 1234567890123456,\n  "m": "bob@a.com"\n}\n```',
+      '```json\n{\n  "id": 1234567890123456,\n  "m": "[REDACTED_EMAIL]"\n}\n```',
+    ],
   ])('%s', async (text, expected) => {
     expect(await redactIn(text)).toBe(expected);
     await expect(redactIn(text, { piiAction: 'block' })).rejects.toThrow('PII detected');
@@ -204,6 +218,8 @@ describe('data in results', () => {
       '1'.repeat(2e6),
       '1.1'.repeat(5e5),
       'QUJD'.repeat(1e6),
+      '```\n{\n'.repeat(5e4),
+      '[a\n'.repeat(1e5),
       `"${'\\"'.repeat(1e6)}"`,
     ]) {
       expect(await redactIn(text)).toBe(text);

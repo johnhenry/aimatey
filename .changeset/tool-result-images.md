@@ -21,7 +21,7 @@ Documents of Anthropic clients keep what they came with:
 The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents.
 
 - This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now.
-- When a result is JSON, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
+- When a result is JSON, or has lines or a fenced block of it, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
 - In results, the default patterns are stricter: a phone number needs a separator or a `+`, and the decimals of a number are neither a phone nor a card number. For the text of messages they are the same as before.
 - Not looked at, as before: the input of tool calls, thinking, addresses, and what is inside a file such as a PDF. The other checks, for example for prompt injection, look at the text of messages only.
 
