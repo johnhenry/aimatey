@@ -282,12 +282,12 @@ export class CoreHTTPHandler {
       // Handle streaming or non-streaming request
       if (this.options.streaming && parsedRequest.stream) {
         // Handle streaming request
-        const failure: { error?: Error } = {};
         const stream = activeBridge.chatStream(parsedRequest.body, {
           throwBeforeFirstChunk: true,
           signal: res.signal,
           describeError: (error) => {
-            failure.error = error;
+            // Not after `res.stream()`: some adapters return before the body is sent
+            void this.reportStreamError(error, req);
             return maskIdentifiers(error.message);
           },
         });
@@ -312,26 +312,11 @@ export class CoreHTTPHandler {
         // Frame the stream as the requested API does: OpenAI SSE ending in
         // [DONE], Anthropic named events, Gemini SSE or JSON array, Ollama NDJSON.
         // A frontend that yields framed events has done this itself.
-        try {
-          await res.stream(convertStream(), {
-            framing: activeBridge.frontend?.yieldsFramedEvents
-              ? 'framed'
-              : detectStreamFraming(parsedRequest.url || '', parsedRequest.query),
-          });
-        } catch (error) {
-          // The full error, not the one for the client. Nothing is reported below for a client
-          // that is gone, and many leave at an error.
-          if (!failure.error || res.signal?.aborted) {
-            throw error;
-          }
-          const full = failure.error;
-          delete failure.error;
-          throw full;
-        } finally {
-          if (failure.error) {
-            await this.reportStreamError(failure.error, req);
-          }
-        }
+        await res.stream(convertStream(), {
+          framing: activeBridge.frontend?.yieldsFramedEvents
+            ? 'framed'
+            : detectStreamFraming(parsedRequest.url || '', parsedRequest.query),
+        });
       } else {
         // Handle non-streaming request
         const response = await activeBridge.chat(parsedRequest.body, {
@@ -515,15 +500,15 @@ export class CoreHTTPHandler {
   /** Tell the operator of an error that the client got in a stream, with another text. */
   private async reportStreamError(error: Error, req: GenericRequest): Promise<void> {
     const { logging, log, onError } = this.options;
-    if (logging && log) {
-      log(`Error in the stream: ${req.method} ${req.url}`, error);
-    } else if (!onError) {
-      console.error(`Error in the stream: ${req.method} ${req.url}`, error);
-    }
     try {
+      if (logging && log) {
+        log(`Error in the stream: ${req.method} ${req.url}`, error);
+      } else if (!onError) {
+        console.error(`Error in the stream: ${req.method} ${req.url}`, error);
+      }
       await onError?.(error, req, SENT_RESPONSE);
     } catch (handlerError) {
-      console.error('The onError function failed:', handlerError, 'It was called for:', error);
+      console.error('Reporting an error failed:', handlerError, 'It was called for:', error);
     }
   }
 

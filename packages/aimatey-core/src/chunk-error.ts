@@ -1,5 +1,5 @@
 import type { IRChatStream, StreamErrorChunk } from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { AdapterError, ErrorCode, maskIdentifiers } from '@johnhenry/aimatey-errors';
 import { errorToStreamChunk } from '@johnhenry/aimatey-utils';
 
 const isTimeout = (error: unknown): boolean =>
@@ -58,7 +58,13 @@ export async function* describeErrors(
 ): IRChatStream {
   const known = (details: Record<string, unknown> | undefined) =>
     details &&
-    Object.fromEntries(Object.entries(details).filter(([name]) => PUBLIC_DETAILS.has(name)));
+    Object.fromEntries(
+      Object.entries(details)
+        .filter(([name]) => PUBLIC_DETAILS.has(name))
+        // `code` and `type` are texts of the provider too
+        .map(([name, value]) => [name, typeof value === 'string' ? maskIdentifiers(value) : value])
+    );
+  let described: string | undefined;
   try {
     for await (const chunk of stream) {
       if (chunk.type !== 'error' || isCancelled(signal)) {
@@ -71,7 +77,7 @@ export async function* describeErrors(
         sequence: chunk.sequence,
         error: {
           code,
-          message: describe(errorFromChunk(chunk)),
+          message: (described = describe(errorFromChunk(chunk))),
           ...(details && { details: known(details) }),
         },
       };
@@ -81,7 +87,8 @@ export async function* describeErrors(
       throw thrown;
     }
     const error = thrown instanceof Error ? thrown : new Error(String(thrown));
-    const message = describe(error);
+    // Some backends give an error as a chunk and throw it too
+    const message = described ?? describe(error);
     // Without the cause and the stack, which have the full text
     throw error instanceof AdapterError
       ? new AdapterError({

@@ -48,6 +48,50 @@ describe('maskIdentifiers()', () => {
     ['getaddrinfo ENOTFOUND llm.prod.svc.cluster.local', 'getaddrinfo ENOTFOUND [host]'],
     ['getaddrinfo ENOTFOUND vllm', 'getaddrinfo ENOTFOUND [host]'],
     ['No answer from http://vllm:8000/v1', 'No answer from http://[host]/v1'],
+    [
+      'wss://jane:pw@vllm:80 and http://llm.prod.internal/v1.',
+      'wss://[name]@[host] and http://[host]/v1.',
+    ],
+    ['llm.internal:8080 is down', '[host] is down'],
+    [
+      'Permission denied on resource project my-proj-1.',
+      'Permission denied on resource project [project].',
+    ],
+    [
+      'It has not been used in project my-proj-1 before',
+      'It has not been used in project [project] before',
+    ],
+    ["Consumer 'project:my-proj-1'", "Consumer 'project:[project]'"],
+    [
+      'https://console.example.com/api?project=my-proj-1',
+      'https://console.example.com/api?project=[project]',
+    ],
+    ['Project ID: my-proj-1', 'Project ID: [project]'],
+    ['projects%2Fmy-proj-1', 'projects%2F[project]'],
+    ['the account with ID 123456789012', 'the account with ID [account]'],
+    [
+      'awsAccountId=123456789012, aws_account_id: 123456789012',
+      'awsAccountId=[account], aws_account_id: [account]',
+    ],
+    [
+      '123456789012.dkr.ecr.us-east-1.amazonaws.com/a',
+      '[account].dkr.ecr.us-east-1.amazonaws.com/a',
+    ],
+    [
+      "The client with object id '0f8fad5b-d9cb-469f-a165-70867728950e'",
+      "The client with object id '[id]'",
+    ],
+    ['appid=0f8fad5b-d9cb-469f-a165-70867728950e', 'appid=[id]'],
+    ['tenant ID is 0f8fad5b-d9cb-469f-a165-70867728950e', 'tenant ID is [id]'],
+    ['Wrong key: abcd...wxyz', 'Wrong key: [key]'],
+    ['The key ends with wxyz', 'The key ends with [key]'],
+    ['"arn:aws:iam::123456789012:user\\/jane\\/x"', '"arn:aws:iam::[account]:user\\/[name]"'],
+    ['[/Users/jane/x], file:///home/jane', '[/Users/[name]/x], file:///home/[name]'],
+    ['/mnt/c/Users/jane/x', '/mnt/c/Users/[name]/x'],
+    [
+      'C:\\Users\\jane\\x and C:\\\\Users\\\\jane\\\\x',
+      'C:\\Users\\[name]\\x and C:\\\\Users\\\\[name]\\\\x',
+    ],
     ['Cannot open /Users/jane/models/a.gguf', 'Cannot open /Users/[name]/models/a.gguf'],
   ])('%s', (text, masked) => {
     expect(maskIdentifiers(text)).toBe(masked);
@@ -71,6 +115,14 @@ describe('maskIdentifiers()', () => {
     'Version 1.10.1.2 of the user-agent, org-wide setting, 8.8.8.8',
     'Wait... the answer is **bold**, and key=value',
     'image/png;base64,iVBORw0KGgo= is over 5 MB: 5242880 bytes',
+    'Set max_tokens...then retry with input_audio...data',
+    'Unexpected token ending in position 5',
+    'google.rpc.INTERNAL, error.internal and config.local',
+    'Needs version 10.1.2.3 or later',
+    'See https://platform.example.com/settings/organization/projects/new and the project settings',
+    'The project does not have access to model gpt-4o-mini',
+    'GET https://api.example.com/home/page',
+    'The primary key is required, and key-value pairs are not',
   ])('stays: %s', (text) => {
     expect(maskIdentifiers(text)).toBe(text);
   });
