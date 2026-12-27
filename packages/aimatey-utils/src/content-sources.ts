@@ -231,6 +231,24 @@ export function urlToSource(
   };
 }
 
+/** The names of the two formats of audio that nearly each provider takes. */
+const AUDIO_FORMATS: Readonly<Record<string, 'mp3' | 'wav'>> = {
+  mp3: 'mp3',
+  mpeg: 'mp3',
+  'x-mp3': 'mp3',
+  'x-mpeg': 'mp3',
+  wav: 'wav',
+  wave: 'wav',
+  'x-wav': 'wav',
+  'vnd.wave': 'wav',
+};
+
+/** `mp3` or `wav` for a media type such as `audio/mpeg`, or `undefined` for another format. */
+export function audioFormat(mediaType: string): 'mp3' | 'wav' | undefined {
+  const name = /^\s*audio\/([\w.+-]+)/i.exec(mediaType)?.[1]?.toLowerCase() ?? '';
+  return Object.hasOwn(AUDIO_FORMATS, name) ? AUDIO_FORMATS[name] : undefined;
+}
+
 /** The content that has a media source. */
 export type MediaContent = Extract<MessageContent, { source: unknown }>;
 

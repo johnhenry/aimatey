@@ -20,6 +20,7 @@ import type { StreamConversionOptions, IRUsage } from '@johnhenry/aimatey-types'
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
+  audioFormat,
   cachedTokens,
   urlToSource,
   convertStreamMode,
@@ -1000,7 +1001,10 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
               type: 'input_audio' as const,
               input_audio: {
                 data: block.source.data,
-                format: block.source.mediaType.split('/')[1] || 'mp3',
+                format:
+                  audioFormat(block.source.mediaType) ||
+                  block.source.mediaType.split('/')[1] ||
+                  'mp3',
               },
             };
           } else {
