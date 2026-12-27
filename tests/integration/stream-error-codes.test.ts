@@ -150,15 +150,8 @@ it('an error of our own code is no connection error', () => {
   expect(errorToStreamChunk('text', 0).error.message).toBe('text');
 });
 
-it.each(['no url', 'redirect'])('no retry for a wrong address: %s', async (what) => {
-  const redirecting = createServer((_, res) => {
-    res.writeHead(302, { location: 'http://127.0.0.1:1/' }).end();
-  });
-  await new Promise<void>((ready) => redirecting.listen(0, '127.0.0.1', ready));
-  const { port } = redirecting.address() as AddressInfo;
-  const address = what === 'redirect' ? `http://127.0.0.1:${port}` : what;
-  const error = await errorOf(create(backends.OpenAIBackendAdapter, address));
-  redirecting.close();
+it('no retry for an address that is no URL', async () => {
+  const error = await errorOf(create(backends.OpenAIBackendAdapter, 'no url'));
   expect(error).toMatchObject({ details: { retryable: false } });
 });
 

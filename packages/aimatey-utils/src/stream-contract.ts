@@ -49,10 +49,10 @@ function errorDetails(error: AdapterError): Record<string, unknown> {
   };
 }
 
-/** Whether a new attempt has the same end: an address that is no URL, or a refused redirect. */
+/** Whether the address is no URL, so that a new attempt has the same end. */
 function isLasting(error: unknown): boolean {
   for (let at = error, depth = 0; at instanceof Error && depth < 5; at = at.cause, depth++) {
-    if ((at as { code?: unknown }).code === 'ERR_INVALID_URL' || /\bredirect\b/i.test(at.message)) {
+    if ((at as { code?: unknown }).code === 'ERR_INVALID_URL') {
       return true;
     }
   }

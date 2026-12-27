@@ -32,10 +32,7 @@ import type {
   StreamEvent,
 } from '@johnhenry/aimatey-types';
 import type { Router } from '@johnhenry/aimatey-types';
-import {
-  BridgeEventType,
-  type IRStreamChunk,
-} from '@johnhenry/aimatey-types';
+import { BridgeEventType, type IRStreamChunk } from '@johnhenry/aimatey-types';
 import type {
   Middleware,
   MiddlewareContext,
