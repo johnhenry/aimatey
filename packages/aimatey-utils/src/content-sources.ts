@@ -212,8 +212,10 @@ export function urlToSource(
   if (!head) {
     return { type: 'url', url };
   }
+  // What comes after `#` is no part of the data
+  const end = text.indexOf('#', comma);
   const data = text
-    .slice(comma + 1)
+    .slice(comma + 1, end < 0 ? undefined : end)
     .replace(/%2b/gi, '+')
     .replace(/%2f/gi, '/')
     .replace(/%3d/gi, '=');
@@ -238,7 +240,7 @@ export function isMediaContent(block: { readonly type: string }): block is Media
 
 /** Looks for one character, as a repetition over a string of some MB overflows the stack. */
 const isFile = (text: string): boolean =>
-  /^\s*data:(?:[^,\s]{0,200}|[^,]{0,200};\s*base64\s*),/i.test(text) ||
+  /^\s*data:(?:[^,\s]{0,2000}|[^,]{0,2000};\s*base64\s*),/i.test(text) ||
   (text.length >= 200 && !/[^\w+/=\n\r-]/.test(text));
 
 /**

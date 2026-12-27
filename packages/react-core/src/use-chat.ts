@@ -40,7 +40,9 @@ function withoutEmptyAnswers(messages: Message[], keepToolCalls = false): Messag
   return messages.filter(
     ({ role, content, toolCalls, toolInvocations }) =>
       role !== 'assistant' ||
-      content !== '' ||
+      // A saved history can have null, or a list
+      typeof content !== 'string' ||
+      content.trim() !== '' ||
       (keepToolCalls && Boolean(toolCalls?.length || toolInvocations?.length))
   );
 }

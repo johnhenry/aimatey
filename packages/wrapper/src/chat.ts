@@ -31,6 +31,18 @@ import type {
   ChatEvents,
 } from './types.js';
 
+/** The model asked for tools again after the last of the `maxToolRounds`. */
+export class MaxToolRoundsError extends Error {
+  /** The last answer. Its tools were not executed, and it is not in the history. */
+  readonly response: ChatResponse;
+
+  constructor(maxToolRounds: number, response: ChatResponse) {
+    super(`Max tool rounds (${maxToolRounds}) exceeded`);
+    this.name = 'MaxToolRoundsError';
+    this.response = response;
+  }
+}
+
 // ============================================================================
 // Chat Class
 // ============================================================================
@@ -534,7 +546,7 @@ export class Chat {
    *
    * @param rounds - The rounds before this one
    * @returns Whether there are results to send
-   * @throws When all rounds are used. The tools of the response are not executed then.
+   * @throws {MaxToolRoundsError} When all rounds are used. The tools of the response are not executed then.
    */
   private async runToolRound(response: ChatResponse, rounds: number): Promise<boolean> {
     const { autoExecuteTools, maxToolRounds, onToolCall } = this.config;
@@ -548,7 +560,7 @@ export class Chat {
       if (this._messages.at(-1) === response.message) {
         this._messages.pop();
       }
-      throw new Error(`Max tool rounds (${maxToolRounds}) exceeded`);
+      throw new MaxToolRoundsError(maxToolRounds, response);
     }
 
     await this.executeToolCalls(response.toolCalls);

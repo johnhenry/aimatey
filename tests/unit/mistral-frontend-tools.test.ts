@@ -28,6 +28,16 @@ const call = (id: string, city: string) => ({
 });
 
 describe('request', () => {
+  it('keeps the blocks of an assistant message that also calls a tool', async () => {
+    const text = { type: 'text', text: 'Hm.' };
+    const messages = [{ role: 'assistant', content: [text], tool_calls: [call('a', 'Paris')] }];
+    const request = { model: 'm', messages } as unknown as MistralRequest;
+    expect((await frontend.toIR(request)).messages[0]!.content).toEqual([
+      text,
+      { type: 'tool_use', id: 'a', name: 'weather', input: { city: 'Paris' } },
+    ]);
+  });
+
   it('has the tools', async () => {
     expect((await frontend.toIR(ask)).tools).toEqual([
       { name: 'weather', description: '', parameters },

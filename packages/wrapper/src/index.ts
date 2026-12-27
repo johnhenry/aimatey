@@ -51,7 +51,7 @@ export * from './chrome-ai.js';
 export * from './chrome-ai-legacy.js';
 
 // IR Chat utilities (primary Chat export)
-export { Chat, createChat } from './chat.js';
+export { Chat, createChat, MaxToolRoundsError } from './chat.js';
 export type {
   ChatConfig,
   ChatBackend,

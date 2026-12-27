@@ -173,8 +173,8 @@ export interface MistralResponse {
     /** Generated message */
     message: MistralMessage;
 
-    /** Stop reason: 'stop', 'length', 'model_length', 'tool_calls', or null */
-    finish_reason: 'stop' | 'length' | 'model_length' | 'tool_calls' | null;
+    /** Stop reason: 'stop', 'length', 'model_length', 'tool_calls', 'error', or null */
+    finish_reason: 'stop' | 'length' | 'model_length' | 'tool_calls' | 'error' | null;
   }>;
 
   /** Token usage statistics */
@@ -202,10 +202,13 @@ function messageToIR(msg: MistralMessage): IRMessage {
   if (!msg.tool_calls?.length) {
     return { role: msg.role, content: msg.content };
   }
+  // Mistral also takes a list of blocks, which our type does not have.
+  const content = msg.content as string | MessageContent[];
   return {
     role: msg.role,
     content: [
-      ...(msg.content ? [{ type: 'text' as const, text: msg.content }] : []),
+      ...(typeof content === 'string' && content ? [{ type: 'text' as const, text: content }] : []),
+      ...(Array.isArray(content) ? content : []),
       ...msg.tool_calls.map(({ id, function: call }) => ({
         type: 'tool_use' as const,
         id,
@@ -216,10 +219,15 @@ function messageToIR(msg: MistralMessage): IRMessage {
   };
 }
 
+/** Mistral has `error` for an answer that did not end well. Null is for a stream that goes on. */
 function finishReasonOf(
-  reason: IRChatResponse['finishReason']
+  // A custom backend may leave it out
+  reason: IRChatResponse['finishReason'] | null | undefined
 ): MistralResponse['choices'][number]['finish_reason'] {
-  return reason === 'stop' || reason === 'length' || reason === 'tool_calls' ? reason : null;
+  if (!reason) {
+    return null;
+  }
+  return reason === 'stop' || reason === 'length' || reason === 'tool_calls' ? reason : 'error';
 }
 
 function toolCallsOf(content: string | readonly MessageContent[]): MistralToolCall[] {
@@ -423,7 +431,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
           head = {
             ...head,
             id: requestId,
-            created: Math.floor(timestamp / 1000),
+            created: Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : head.created,
             model: resolveServedModel(provenance) ?? head.model,
           };
         } else if (chunk.type === 'metadata') {
@@ -449,7 +457,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
             .map((call, index) => ({ ...call, index }));
           const hasCalls = toolCalls.length > 0;
           let reason = finishReasonOf(chunk.finishReason);
-          if (hasCalls && reason !== 'length') {
+          if (hasCalls && (reason === 'stop' || reason === null)) {
             reason = 'tool_calls';
           } else if (!hasCalls && reason === 'tool_calls') {
             // All of them were cut short.
