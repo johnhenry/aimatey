@@ -276,14 +276,14 @@ describe('thinking that no longer fits', () => {
     );
   });
 
-  it.each([
-    ['none', 'auto'],
-    ['auto', 'none'],
-  ] as const)('is left out when the choice of tools goes from %s to %s', async (made, then) => {
-    bedrock(content);
+  it.each<['none' | 'auto', 'none' | 'auto', any[]]>([
+    ['none', 'auto', answers[3]![1]],
+    ['auto', 'none', content],
+  ])('is left out when toolChoice goes from %s to %s', async (made, then, answer) => {
+    bedrock(answer);
     const { message } = await backend().execute(request([question], { toolChoice: made }));
     const fetch = bedrock([text('Noon')]);
-    const history = [question, message, next(content)];
+    const history = [question, message, next(answer)];
     const { metadata } = await backend().execute(request(history, { toolChoice: then }));
     expect(JSON.stringify(sent(fetch))).not.toMatch(/reasoning/);
     expect(metadata.warnings).toContainEqual(
