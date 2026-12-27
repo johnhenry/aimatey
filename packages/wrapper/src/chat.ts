@@ -7,7 +7,12 @@
  * @module
  */
 
-import { addUsage, historyCut } from '@johnhenry/aimatey-utils';
+import {
+  addUsage,
+  createToolResultMessage,
+  extractToolCalls,
+  historyCut,
+} from '@johnhenry/aimatey-utils';
 import type {
   IRMessage,
   IRChatRequest,
@@ -563,11 +568,14 @@ export class Chat {
       throw new MaxToolRoundsError(maxToolRounds, response);
     }
 
-    await this.executeToolCalls(response.toolCalls);
+    await this.executeToolCalls(response.toolCalls, extractToolCalls(response.message));
     return true;
   }
 
-  private async executeToolCalls(toolCalls: readonly ToolCall[]): Promise<void> {
+  private async executeToolCalls(
+    toolCalls: readonly ToolCall[],
+    blocks: readonly ToolUseContent[]
+  ): Promise<void> {
     if (!this.config.onToolCall) {
       return;
     }
@@ -578,19 +586,9 @@ export class Chat {
       const isError = typeof result === 'object' ? result.isError : false;
 
       // Add tool result message
-      const toolResultMessage: IRMessage = {
-        role: 'tool',
-        content: [
-          {
-            type: 'tool_result',
-            toolUseId: tool.id,
-            content,
-            isError,
-          },
-        ],
-      };
-
-      this.addMessage(toolResultMessage);
+      this.addMessage(
+        createToolResultMessage({ toolCallId: tool.id, result: content, isError }, blocks)
+      );
     }
   }
 

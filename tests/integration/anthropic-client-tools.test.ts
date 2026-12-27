@@ -18,6 +18,7 @@ import {
   type AnthropicStreamEvent,
 } from '@johnhenry/aimatey-frontend';
 import type { BackendAdapter, IRWarning } from '@johnhenry/aimatey-types';
+import { createChat } from '@johnhenry/aimatey-wrapper';
 
 const key = { apiKey: 'k' };
 const foreign = { ...key, baseURL: 'https://other.test/v1' };
@@ -232,6 +233,47 @@ describe('the Anthropic backend', () => {
         ]);
       }
     }
+  });
+});
+
+describe('a loop of ours names the toolset in its results (#564)', () => {
+  const final = { ...answer, content: [{ type: 'text', text: 'Done' }], stop_reason: 'end_turn' };
+  const results = [
+    { type: 'tool_result', tool_use_id: 't1', content: 'a cat', toolset_name: 'computer' },
+    { type: 'tool_result', tool_use_id: 't2', content: 'failed', is_error: true },
+  ];
+  const serveCalls = () => serve(final).mockResolvedValueOnce(Response.json(answer));
+
+  it('runTools()', async () => {
+    const fetch = serveCalls();
+    const tool = { description: 'd', parameters: { type: 'object' as const, properties: {} } };
+    const bridge = new Bridge(new AnthropicFrontendAdapter(), new AnthropicBackendAdapter(key));
+    const run = await bridge.runTools({
+      prompt: 'Look',
+      tools: {
+        screenshot: { ...tool, execute: () => 'a cat' },
+        bash: {
+          ...tool,
+          execute: () => {
+            throw new Error('failed');
+          },
+        },
+      },
+    });
+    expect(run.text).toBe('Done');
+    expect(sentTo(fetch).messages.at(-1).content).toEqual(results);
+  });
+
+  it('Chat', async () => {
+    const fetch = serveCalls();
+    const chat = createChat({
+      backend: new AnthropicBackendAdapter(key),
+      autoExecuteTools: true,
+      onToolCall: async (name) =>
+        name === 'bash' ? { content: 'failed', isError: true } : 'a cat',
+    });
+    expect((await chat.send('Look')).content).toBe('Done');
+    expect(sentTo(fetch).messages.at(-1).content).toEqual(results);
   });
 });
 
