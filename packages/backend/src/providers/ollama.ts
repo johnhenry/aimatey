@@ -426,6 +426,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
           warnings: this.withToolChoiceWarnings(request),
         },
@@ -703,7 +704,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     const repeatPenalty = request.parameters?.custom?.repeatPenalty;
 
     return {
-      model: request.parameters?.model || this.config.defaultModel || 'llama3.2',
+      model: this.resolveModel(request),
       messages: ollamaMessages,
       ...(request.responseFormat
         ? { format: request.responseFormat.schema as unknown as Record<string, unknown> }
@@ -869,6 +870,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           locality: localityForBaseURL(this.baseURL),
           servedBy: servedByForBaseURL(this.baseURL),
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -980,5 +982,10 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         supportsJSON: false,
       },
     };
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'llama3.2';
   }
 }

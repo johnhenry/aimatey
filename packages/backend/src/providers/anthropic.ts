@@ -680,6 +680,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           backend: this.metadata.name,
                           locality: 'external',
                           servedModel: model,
+                          requestedModel: this.resolveModel(request),
                         },
                         custom: {
                           ...request.metadata.custom,
@@ -934,8 +935,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * left out (see {@link resolveClaudeSampling}).
    */
   private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
-    const model =
-      request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
+    const model = this.resolveModel(request);
     return resolveClaudeSampling(request, model, this.metadata.name).warnings;
   }
 
@@ -1002,8 +1002,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Estimate the cost at the listed price of the model, null when it has none.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model =
-      request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
+    const model = this.resolveModel(request);
     return estimateListedCost('anthropic', model, request);
   }
 
@@ -1147,8 +1146,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const maxTokens = request.parameters?.maxTokens || 4096;
 
       // Leave out the sampling params the model would answer with HTTP 400.
-      const model =
-        request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
+      const model = this.resolveModel(request);
       const sampling = resolveClaudeSampling(request, model, this.metadata.name);
 
       const {
@@ -1311,6 +1309,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: response.model,
+            requestedModel: this.resolveModel(originalRequest),
           },
           custom: {
             ...originalRequest.metadata.custom,
@@ -1529,5 +1528,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
     // Merge with custom headers (custom headers can override)
     return { ...headers, ...this.config.headers };
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
   }
 }

@@ -216,7 +216,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
     }));
 
     return {
-      model: request.parameters?.model || this.config.defaultModel || 'openai/gpt-4o-mini',
+      model: this.resolveModel(request),
       messages: githubMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -284,6 +284,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -395,6 +396,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -491,5 +493,10 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    */
   estimateCost(_request: IRChatRequest): Promise<number | null> {
     return Promise.resolve(null);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'openai/gpt-4o-mini';
   }
 }

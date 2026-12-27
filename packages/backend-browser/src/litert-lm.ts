@@ -354,6 +354,9 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
               ...request.metadata.provenance,
               backend: this.metadata.name,
               locality: 'in-process',
+              // Not those of an earlier answer
+              servedModel: undefined,
+              requestedModel: undefined,
             },
           },
         };
@@ -376,6 +379,9 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
           ...request.metadata.provenance,
           backend: this.metadata.name,
           locality: 'in-process',
+          // Not those of an earlier answer
+          servedModel: undefined,
+          requestedModel: undefined,
         },
       },
     };
@@ -410,6 +416,9 @@ export class LiteRtLmBackendAdapter implements BackendAdapter {
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'in-process',
+            // Not those of an earlier answer
+            servedModel: undefined,
+            requestedModel: undefined,
           },
         },
       };

@@ -1085,8 +1085,8 @@ export interface IRProvenance {
 
   /**
    * The model that the adapter asked its provider for: the one of the request, after a router
-   * may have changed it, or the default of the adapter. Set by adapters whose provider does not
-   * report the model that answered, so that a client's format, which needs a model, can name one.
+   * may have changed it, or the default of the adapter. A client's format needs a model, and
+   * names this one when the provider does not report the model that answered.
    *
    * It is **not** a claim about what answered; that is {@link IRProvenance.servedModel}. Read
    * both with `resolveModelName()`.

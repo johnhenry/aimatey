@@ -191,7 +191,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
     ) as DashScopeMessage[];
 
     const chatRequest: DashScopeRequest = {
-      model: request.parameters?.model || this.config.defaultModel || 'qwen3.7-flash',
+      model: this.resolveModel(request),
       messages: dashScopeMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -259,6 +259,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -365,6 +366,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -471,5 +473,10 @@ export class DashScopeBackendAdapter implements BackendAdapter<
    */
   estimateCost(_request: IRChatRequest): Promise<number | null> {
     return Promise.resolve(null);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'qwen3.7-flash';
   }
 }

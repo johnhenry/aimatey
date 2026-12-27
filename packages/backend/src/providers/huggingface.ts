@@ -269,6 +269,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -406,7 +407,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         // Meta's Llama repos require accepting a gated license on HF, which breaks a default
         // that's supposed to "just work". Qwen3.5-9B is ungated (Apache 2.0) and matches the
         // ~8B-class lite tier other aggregator adapters default to.
-        model: request.parameters?.model || this.config.defaultModel || 'Qwen/Qwen3.5-9B',
+        model: this.resolveModel(request),
         messages: hfMessages,
         temperature: request.parameters?.temperature,
         max_tokens: request.parameters?.maxTokens,
@@ -480,6 +481,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -557,6 +559,11 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     }
 
     return Math.ceil(totalChars / 4);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || 'Qwen/Qwen3.5-9B';
   }
 }
 

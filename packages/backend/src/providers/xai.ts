@@ -187,7 +187,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
     ) as XAIMessage[];
 
     const chatRequest: XAIRequest = {
-      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+      model: this.resolveModel(request),
       messages: xaiMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -256,6 +256,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -348,6 +349,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -450,7 +452,12 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('xai', model, request);
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

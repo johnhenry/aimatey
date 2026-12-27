@@ -246,6 +246,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
+            requestedModel: this.resolveModel(request),
           },
         },
       };
@@ -340,7 +341,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
+    const model = this.resolveModel(request);
     return estimateListedCost('mistral', model, request);
   }
 
@@ -451,7 +452,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       }));
 
     return {
-      model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
+      model: this.resolveModel(request),
       messages: mistralMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -518,6 +519,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
+          requestedModel: this.resolveModel(originalRequest),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -531,5 +533,10 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       },
       raw: response as unknown as Record<string, unknown>,
     };
+  }
+
+  /** The model that a chat request goes to. */
+  private resolveModel(request: IRChatRequest): string {
+    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }
