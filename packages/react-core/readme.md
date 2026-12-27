@@ -148,8 +148,9 @@ With `streamProtocol: 'data'` the hooks read the events of every frontend of
 answer once more, in the other of the two, does not show it twice. A message with the role `user`, the question sent back, is not shown. A `\r` alone is not a line
 break here, only `\n` and `\r\n` are.
 
-An event with an error (`{ "error": "..." }` or `{ "error": { "message": "..." } }`), or a body that
-stops in the middle of an event, ends the answer: `onError` is called and `error` is set, not
+An event with an error (`{ "error": "..." }` or `{ "error": { "message": "..." } }`), a body that
+stops in the middle of an event, or one in the format of OpenAI, Mistral, Anthropic, Ollama or our generic
+frontend that stops before the end that this format always has, ends the answer: `onError` is called and `error` is set, not
 `onFinish` (`useObject` calls its `onFinish` with the error, as for other errors). The text up to
 there stays, unless `useChat` has `keepLastMessageOnError: false`.
 
