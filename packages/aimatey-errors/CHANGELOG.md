@@ -1,5 +1,11 @@
 # @johnhenry/aimatey-errors
 
+## 0.5.9
+
+### Patch Changes
+
+- 3befd06: `createErrorFromHttpResponse()` keeps the `Retry-After` of a provider for every status, such as 503 and 529, in `details.retryAfter` (in ms). Before, only a 429 had it. The `error` chunk of a stream has it in the same place.
+
 ## 0.5.8
 
 ### Patch Changes
