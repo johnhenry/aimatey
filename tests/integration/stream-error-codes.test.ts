@@ -264,13 +264,13 @@ describe('a bridge whose stream fails', () => {
     expect(events).toEqual(['stream:start', 'stream:error']);
   });
 
-  it('a timeout of the backend itself, before the first chunk', async () => {
-    const { bridge, errors } = setup(new OpenAIFrontendAdapter());
-    bridge.useStreaming(() => Promise.reject(new DOMException('Too slow', 'TimeoutError')));
-    await expect(async () => {
-      for await (const _ of bridge.chatStream(body as never));
-    }).rejects.toMatchObject({ code: 'PROVIDER_TIMEOUT' });
-    expect(errors).toHaveLength(1);
+  it('a timeout of the backend itself', async () => {
+    async function* slow() {
+      yield await Promise.reject(new DOMException('Too slow', 'TimeoutError'));
+    }
+    const { bridge, errors } = setup(new OpenAIFrontendAdapter(), slow);
+    for await (const _ of bridge.chatStream(body as never));
+    expect(errors).toMatchObject([{ code: 'PROVIDER_TIMEOUT', message: 'Too slow' }]);
   });
 
   it.each(ends)('a cancel is none: %s', async (end) => {

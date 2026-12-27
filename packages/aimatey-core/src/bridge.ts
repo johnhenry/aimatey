@@ -1769,17 +1769,16 @@ export class Bridge<
     signal: AbortSignal | undefined
   ): IRChatStream {
     let sequence = 0;
+    let ended = false;
     try {
       for await (const chunk of stream) {
-        const last = chunk.type === 'done' || chunk.type === 'error';
-        if (!last && isExpired(signal)) {
+        // No return after the last chunk: middleware may have work to do then
+        ended ||= chunk.type === 'done' || chunk.type === 'error';
+        if (!ended && isExpired(signal)) {
           break;
         }
         onChunk(chunk);
         yield chunk;
-        if (last) {
-          return;
-        }
         sequence = chunk.sequence + 1;
       }
     } catch (thrown) {
@@ -1787,7 +1786,7 @@ export class Bridge<
       onThrow(error);
       throw error;
     }
-    if (isExpired(signal)) {
+    if (!ended && isExpired(signal)) {
       const chunk = errorToStreamChunk(signal.reason, sequence, { signal });
       onChunk(chunk);
       yield chunk;
