@@ -137,7 +137,7 @@ const response = await bridge.chat({
 - ✅ Tool use
 - ✅ Vision (image inputs)
 - ✅ System messages (as parameter, a string or a list of texts)
-- ✅ Prompt caching (`cache_control`), with [the Anthropic backend](/packages/backend#prompt-caching)
+- ✅ Prompt caching (`cache_control`), with [the Anthropic and Bedrock backends](/packages/backend#prompt-caching)
 - ✅ Temperature, top_p, top_k
 - ✅ Stop sequences
 
@@ -492,7 +492,7 @@ The adapter handles this automatically, but be aware of potential drift.
 
 ### Handling Drift
 
-The answer in the IR has a warning for each field of the client that the IR has no place for and that did not reach the provider, and for `topK`, `seed`, `frequencyPenalty`, `presencePenalty`, `user`, `stopSequences` and `custom.thinking` when the backend does not send them. There is no warning when Anthropic's `cache_control` is lost with another provider, as it has no effect on the answer. The answer in the format of the client has no place for them, so read them in a middleware:
+The answer in the IR has a warning for each field of the client that the IR has no place for and that did not reach the provider, and for `topK`, `seed`, `frequencyPenalty`, `presencePenalty`, `user`, `stopSequences` and `custom.thinking` when the backend does not send them. There is no warning when Anthropic's `cache_control` is lost with another provider than Bedrock, as it has no effect on the answer. The answer in the format of the client has no place for them, so read them in a middleware:
 
 ```typescript
 bridge.use(async (context, next) => {

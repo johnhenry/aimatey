@@ -1,5 +1,5 @@
 /**
- * Prompt caching of the Anthropic API: whether all marks of a request were sent, and the usage.
+ * Prompt caching with the marks of the Anthropic API: whether all of them were sent, and the usage.
  *
  * @see https://platform.claude.com/docs/en/build-with-claude/prompt-caching
  * @module
@@ -40,26 +40,24 @@ export const countRequestMarks = (request: IRChatRequest): number =>
   sum(keptAnthropicTools(request), ({ tool }) => countBlockMarks(tool)) +
   (request.parameters?.custom?.cache_control ? 1 : 0);
 
-const countBodyMarks = ({ messages, tools, system, cache_control }: Body): number =>
+/** How many marks the request to the API has. */
+export const countBodyMarks = ({ messages, tools, system, cache_control }: Body): number =>
   sum(messages, ({ content }) => sum(content, countBlockMarks)) +
   sum(tools, countBlockMarks) +
   sum(system, countBlockMarks) +
   (cache_control ? 1 : 0);
 
-/** Warnings for the marks of `request` that `body` does not have, or has at another place. */
+/** Warnings for the marks that are not sent, and those that are at another place. */
 export function cacheMarkWarnings(
-  request: IRChatRequest,
-  body: Body,
+  lost: number,
   moved: number,
-  source: string
+  source: string,
+  why = 'as their blocks were left out'
 ): IRWarning[] {
-  const lost = countRequestMarks(request) - countBodyMarks(body);
   const warn = (message: string): IRWarning =>
     createWarning('parameter-unsupported', message, { field: 'cache_control', source });
   return [
-    ...(lost > 0
-      ? [warn(`${lost} cache_control mark(s) were not sent, as their blocks were left out`)]
-      : []),
+    ...(lost > 0 ? [warn(`${lost} cache_control mark(s) were not sent, ${why}`)] : []),
     ...(moved > 0
       ? [
           warn(
