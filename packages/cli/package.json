@@ -44,7 +44,8 @@
     "@johnhenry/aimatey-errors": "^0.5.8",
     "@johnhenry/aimatey-utils": "^0.11.0",
     "@johnhenry/aimatey-backend": "^0.15.0",
-    "@johnhenry/aimatey-frontend": "^0.9.0"
+    "@johnhenry/aimatey-frontend": "^0.9.0",
+    "@johnhenry/aimatey-http-core": "^0.7.4"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

@@ -17,7 +17,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
-import { cachedTokens, parseToolArguments } from '@johnhenry/aimatey-utils';
+import { cachedTokens, parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
 
 // Mistral API Types (defined locally to avoid cross-package type warnings)
 /** A tool call of the model. */
@@ -194,6 +194,26 @@ export interface MistralResponse {
 }
 
 /** A message of a request. One without tools is passed on as it is. */
+/** Mistral's blocks for files, which our type does not have. Others stay as they are. */
+function blockToIR(block: MessageContent): MessageContent {
+  const { type, ...fields } = block as unknown as Record<string, unknown>;
+  if (type === 'image_url') {
+    // Mistral takes the URL with and without an object around it
+    const image = fields.image_url as { url: string } | string | undefined;
+    const url = typeof image === 'string' ? image : image?.url;
+    return { type: 'image', source: urlToSource(url as string, 'image_url') };
+  }
+  if (type === 'document_url') {
+    const { document_url: url, document_name: filename } = fields;
+    return {
+      type: 'document',
+      source: urlToSource(url as string, 'document_url'),
+      ...(typeof filename === 'string' && { filename }),
+    };
+  }
+  return block;
+}
+
 function messageToIR(msg: MistralMessage): IRMessage {
   if (msg.role === 'tool' && msg.tool_call_id) {
     return {
@@ -202,11 +222,12 @@ function messageToIR(msg: MistralMessage): IRMessage {
       ...(msg.name && { name: msg.name }),
     };
   }
-  if (!msg.tool_calls?.length) {
-    return { role: msg.role, content: msg.content };
-  }
   // Mistral also takes a list of blocks, which our type does not have.
-  const content = msg.content as string | MessageContent[];
+  const list = msg.content as string | MessageContent[];
+  const content = Array.isArray(list) ? list.map(blockToIR) : list;
+  if (!msg.tool_calls?.length) {
+    return { role: msg.role, content };
+  }
   return {
     role: msg.role,
     content: [

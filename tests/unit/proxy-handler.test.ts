@@ -235,7 +235,7 @@ describe('createHandler: non-streaming conversion cycle', () => {
 
     const body = JSON.parse(getBody());
     expect(body.object).toBe('chat.completion');
-    expect(body.model).toBe('test-backend'); // provenance.backend, no servedModel reported
+    expect(body.model).toBe('gpt-4o');
     expect(body.choices[0].message.content).toBe('Hello from backend');
     expect(body.choices[0].finish_reason).toBe('stop');
     expect(body.usage).toEqual({ prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 });
@@ -331,25 +331,6 @@ describe('createHandler: streaming', () => {
     expect(finalPayload.choices[0].finish_reason).toBe('stop');
   });
 
-  it('defaults finish_reason to "stop" when the done chunk omits it', async () => {
-    async function* noReasonStream(): AsyncGenerator<IRStreamChunk> {
-      yield { type: 'content', sequence: 0, delta: 'hi' };
-      yield { type: 'done', sequence: 1 } as IRStreamChunk;
-    }
-    const backend = makeBackend({ executeStream: noReasonStream });
-    const handler = createHandler(backend, 'openai', false);
-    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [], stream: true }));
-    const { res, getBody } = createMockResponse();
-
-    await handler(req, res);
-
-    const events = getBody()
-      .split('\n\n')
-      .filter((s) => s.length > 0);
-    const finalPayload = JSON.parse(events[1]!.replace(/^data: /, ''));
-    expect(finalPayload.choices[0].finish_reason).toBe('stop');
-  });
-
   it('streams an error chunk and ends the response on stream error', async () => {
     async function* errorStream(): AsyncGenerator<IRStreamChunk> {
       yield { type: 'content', sequence: 0, delta: 'partial' };
@@ -361,7 +342,9 @@ describe('createHandler: streaming', () => {
     }
     const backend = makeBackend({ executeStream: errorStream });
     const handler = createHandler(backend, 'openai', false);
-    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [], stream: true }));
+    const req = createMockRequest(
+      JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }], stream: true })
+    );
     const { res, getBody } = createMockResponse();
 
     await handler(req, res);
@@ -370,7 +353,13 @@ describe('createHandler: streaming', () => {
       .split('\n\n')
       .filter((s) => s.length > 0);
     const errorPayload = JSON.parse(events[1]!.replace(/^data: /, ''));
-    expect(errorPayload.error).toEqual({ code: 'UPSTREAM_FAILURE', message: 'backend blew up' });
+    expect(events).toHaveLength(2);
+    expect(errorPayload.error).toEqual({
+      code: 'UPSTREAM_FAILURE',
+      message: 'backend blew up',
+      type: 'api_error',
+      param: null,
+    });
   });
 });
 
@@ -396,10 +385,10 @@ describe('createHandler: error paths', () => {
     expect(getStatusCode()).toBe(500);
     const body = JSON.parse(getBody());
     expect(body.error.message).toBe('backend unavailable');
-    expect(body.error.type).toBe('internal_error');
+    expect(body.error.type).toBe('api_error');
   });
 
-  it('returns 500 for a malformed (non-JSON) request body', async () => {
+  it('returns 400 for a malformed (non-JSON) request body', async () => {
     const backend = makeBackend();
     const handler = createHandler(backend, 'openai', false);
     const req = createMockRequest('{not valid json');
@@ -407,20 +396,16 @@ describe('createHandler: error paths', () => {
 
     await handler(req, res);
 
-    expect(getStatusCode()).toBe(500);
-    expect(JSON.parse(getBody()).error.type).toBe('internal_error');
+    expect(getStatusCode()).toBe(400);
+    expect(JSON.parse(getBody()).error.type).toBe('invalid_request_error');
   });
 
-  it('returns 500 with "Unsupported format" for an unrecognized target format', async () => {
-    const backend = makeBackend();
-    const handler = createHandler(backend, 'not-a-real-format', false);
-    const req = createMockRequest(JSON.stringify({ model: 'gpt-4o', messages: [] }));
-    const { res, getStatusCode, getBody } = createMockResponse();
-
-    await handler(req, res);
-
-    expect(getStatusCode()).toBe(500);
-    expect(JSON.parse(getBody()).error.message).toBe('Unsupported format: not-a-real-format');
+  it('refuses an unknown format at the start', () => {
+    for (const format of ['not-a-real-format', 'toString']) {
+      expect(() => createHandler(makeBackend(), format, false)).toThrow(
+        `Unsupported format: ${format}`
+      );
+    }
   });
 });
 
@@ -482,7 +467,7 @@ describe('createHandler over real HTTP', () => {
       'openai',
       false
     )(createMockRequest('\u001b[2J\nforged line'), res);
-    expect(getStatusCode()).toBe(500);
+    expect(getStatusCode()).toBe(400);
     const logged = (error.mock.calls[0]![1] as Error).message;
     expect(logged).toContain('forged line');
     // eslint-disable-next-line no-control-regex

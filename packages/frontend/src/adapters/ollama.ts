@@ -248,7 +248,8 @@ function ollamaParameters(
     temperature: o.temperature,
     topP: o.top_p,
     topK: o.top_k,
-    maxTokens: o.num_predict,
+    // Ollama has -1 for no limit
+    maxTokens: Number(o.num_predict) <= 0 ? undefined : o.num_predict,
     stopSequences: typeof o.stop === 'string' ? [o.stop] : o.stop,
     seed: o.seed,
     frequencyPenalty: o.frequency_penalty,
