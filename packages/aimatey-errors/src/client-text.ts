@@ -13,7 +13,9 @@ const GAP = '["\'`]?[\\s:=#(\\["\'`]{1,4}';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const PORT = '(?::\\d{1,5})?';
 /** The id of a project of Google, but not words such as `per-minute` or `read-only`. */
-const PROJECT = '(?!(?:per|pre|read|pay)-)(?=[a-z]*[\\d-])[a-z][a-z0-9-]{4,28}[a-z0-9]\\b';
+const PROJECT =
+  '(?!(?:per-[a-z]+|pre-paid|read-only|pay-as-you-go)(?![\\w-]))' +
+  '(?=[a-z]*[\\d-])[a-z][a-z0-9-]{4,28}[a-z0-9]\\b';
 const PRIVATE_DOMAIN = 'internal|local|localdomain|lan|corp|intranet|home\\.arpa';
 const OCTET = '(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)';
 

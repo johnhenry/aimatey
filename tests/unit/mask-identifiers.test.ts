@@ -67,6 +67,8 @@ describe('maskIdentifiers()', () => {
       'https://console.example.com/api?project=[project]',
     ],
     ['Project ID: my-proj-1', 'Project ID: [project]'],
+    ['project pre-prod-1, projects/pre-prod', 'project [project], projects/[project]'],
+    ['project read-api-7', 'project [project]'],
     ['projects%2Fmy-proj-1', 'projects%2F[project]'],
     ['the account with ID 123456789012', 'the account with ID [account]'],
     [
