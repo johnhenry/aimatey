@@ -913,14 +913,23 @@ export function buildToolsUnsupportedWarning(backendName: string): IRWarning {
   };
 }
 
-/** The media that a backend sends to its provider; `base64` when it cannot send a URL. */
-export type SentMedia = Partial<Record<MediaContent['type'], true | 'base64'>> & {
+/**
+ * The media that a backend sends to its provider; `base64` when it cannot send a URL, or a
+ * function when it depends on the format.
+ */
+export type SentMedia = Partial<
+  Record<MediaContent['type'], true | 'base64' | ((source: MediaContent['source']) => boolean)>
+> & {
   /** Takes the blocks of the Anthropic API: files by id, and media in the results of tools. */
   readonly anthropic?: true;
 };
 
-const isSent = ({ type, source }: MediaContent, sent: SentMedia): boolean =>
-  sent[type] === true || (sent[type] === 'base64' && source.type === 'base64');
+const isSent = ({ type, source }: MediaContent, sent: SentMedia): boolean => {
+  const takes = sent[type];
+  return typeof takes === 'function'
+    ? takes(source)
+    : takes === true || (takes === 'base64' && source.type === 'base64');
+};
 
 /** Put a note in the place of the media that a backend does not send. */
 export function mediaToNotes(messages: readonly IRMessage[], sent: SentMedia = {}): IRMessage[] {

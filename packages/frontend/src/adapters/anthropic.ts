@@ -20,6 +20,7 @@ import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
+  urlToSource,
   foreignAnthropicBlockToIR,
   convertStreamMode,
   requireResolvedContent,
@@ -794,10 +795,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         if (block.source.type === 'url') {
           return {
             type: 'image',
-            source: {
-              type: 'url',
-              url: block.source.url,
-            },
+            source: urlToSource(block.source.url, 'source.url'),
           };
         } else {
           return {
@@ -818,7 +816,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           type: 'document',
           source:
             source.type === 'url'
-              ? { type: 'url', url: source.url }
+              ? urlToSource(source.url, 'source.url')
               : { type: 'base64', mediaType: source.media_type, data: source.data },
           ...(title && { filename: title }),
           ...((context || citations) && {

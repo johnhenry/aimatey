@@ -26,6 +26,7 @@ import type {
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
   contentToNote,
+  type MediaContent,
   normalizeSystemMessages,
   parseToolArguments,
   toolResultText,
@@ -33,6 +34,7 @@ import {
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
   withMediaWarning,
+  type SentMedia,
   buildOpenAICompatResponseMessage,
   buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
@@ -531,6 +533,22 @@ export async function signAwsRequestV4(input: SigV4SignInput): Promise<SigV4Sign
   };
 }
 
+/** The formats of images that Converse takes. */
+const IMAGE_FORMATS = new Map<string | undefined, 'png' | 'jpeg' | 'gif' | 'webp'>([
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpeg'],
+  ['image/jpg', 'jpeg'],
+  ['image/gif', 'gif'],
+  ['image/webp', 'webp'],
+]);
+
+const imageFormat = (source: MediaContent['source']) =>
+  source.type === 'base64'
+    ? IMAGE_FORMATS.get(source.mediaType?.split(';')[0]!.trim().toLowerCase())
+    : undefined;
+
+const SENT_MEDIA: SentMedia = { image: (source) => imageFormat(source) !== undefined };
+
 // ============================================================================
 // AWS Bedrock Backend Adapter
 // ============================================================================
@@ -614,13 +632,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           : msg.content.map((block) => {
               if (block.type === 'text') {
                 return { text: block.text };
-              } else if (block.type === 'image' && block.source.type === 'base64') {
-                return {
-                  image: {
-                    format: 'png' as const, // Simplified: should detect format
-                    source: { bytes: block.source.data },
-                  },
-                };
+              }
+              if (block.type === 'image' && block.source.type === 'base64') {
+                const format = imageFormat(block.source);
+                return format
+                  ? { image: { format, source: { bytes: block.source.data } } }
+                  : { text: contentToNote(block) };
               }
               if (block.type === 'tool_use') {
                 return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
@@ -785,7 +802,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
+    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -828,7 +845,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
+    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

@@ -25,6 +25,9 @@ export interface ConversationHistoryConfig {
    * - 0: No history (stateless)
    * - -1: Unlimited history
    * - N > 0: Keep last N user/assistant pairs
+   *
+   * A turn is never cut in two. One that is longer than the limit is sent whole, so an agent
+   * loop without a new message of the user grows; limit its rounds too.
    * @default -1 (unlimited)
    */
   maxHistorySize?: number;

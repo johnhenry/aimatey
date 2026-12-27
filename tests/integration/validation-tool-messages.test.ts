@@ -42,3 +42,23 @@ it.each([createValidationMiddleware, createProductionValidationMiddleware])(
     }
   }
 );
+
+it('allowedRoles can allow the results of tools', async () => {
+  const roles = ['system', 'user', 'assistant'] as const;
+  const middleware = createValidationMiddleware({ allowedRoles: [...roles, 'tool'] });
+  expect(await run(middleware, conversation)).toBe(true);
+  await expect(
+    run(createValidationMiddleware({ allowedRoles: [...roles] }), conversation)
+  ).rejects.toThrow('Invalid message role: tool');
+});
+
+it('moderation gets no empty text', async () => {
+  const seen: string[] = [];
+  const moderationCallback = (text: string) => {
+    seen.push(text);
+    return { flagged: false, categories: [] };
+  };
+  const middleware = createValidationMiddleware({ moderationCallback });
+  await run(middleware, [...conversation, { role: 'user', content: 'Hi' }]);
+  expect(seen).toEqual(['Hi']);
+});

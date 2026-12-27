@@ -38,7 +38,7 @@ export interface ChatConfig {
   /**
    * Maximum number of messages to keep in history.
    * Older turns are dropped when limit is exceeded; the last turn stays whole, with all its
-   * tool calls, even when it is longer.
+   * tool calls, even when it is longer. `maxToolRounds` limits that.
    * @default 100
    */
   readonly historyLimit?: number;

@@ -87,8 +87,30 @@ function fingerprints<B extends Block>(body: Body<B>): Array<string | undefined>
   });
 }
 
-const recordOf = (message: IRMessage): unknown =>
-  (message.metadata?.anthropic as { prefix?: unknown } | undefined)?.prefix;
+/** For each message, a mark of the last thinking block before it; none is `null`. */
+function thinkingBefore<B extends Block>({ messages }: Body<B>): Array<string | null> {
+  let mark: string | null = null;
+  return messages.map((message) => {
+    const before = mark;
+    const last = blocksOf(message).findLast(isAnthropicThinking);
+    if (last) {
+      const print = new Fingerprint();
+      print.add(last);
+      mark = print.toString();
+    }
+    return before;
+  });
+}
+
+interface PrefixRecord {
+  /** The fingerprint of all before the thinking. */
+  readonly prefix?: string;
+  /** The thinking before it, which the API wants to be there, or all before to be left out. */
+  readonly previous?: string | null;
+}
+
+const recordOf = (message: IRMessage): PrefixRecord =>
+  (message.metadata?.anthropic as PrefixRecord | undefined) ?? {};
 
 /** Add the fingerprint to an answer. `converted` is how it will be in the next request. */
 export function recordPrefix<B extends Block>(
@@ -99,12 +121,16 @@ export function recordPrefix<B extends Block>(
   if (!blocksOf(converted).some(isAnthropicThinking)) {
     return answer;
   }
-  const prefix = fingerprints({ ...body, messages: [...body.messages, converted] }).at(-1);
+  const whole = { ...body, messages: [...body.messages, converted] };
+  const record: PrefixRecord = {
+    prefix: fingerprints(whole).at(-1),
+    previous: thinkingBefore(whole).at(-1),
+  };
   return {
     ...answer,
     metadata: {
       ...answer.metadata,
-      anthropic: { ...(answer.metadata?.anthropic as object), prefix },
+      anthropic: { ...(answer.metadata?.anthropic as object), ...record },
     },
   };
 }
@@ -127,28 +153,37 @@ export function withoutStaleThinking<B extends Block>(
     message.role === 'assistant'
       ? [
           {
-            record: recordOf(message),
+            ...recordOf(message),
             systemFollows: history.slice(i + 1).some(({ role }) => role === 'system'),
           },
         ]
       : []
   );
-  if (!answers.some(({ record, systemFollows }) => record !== undefined || systemFollows)) {
+  if (!answers.some(({ prefix, systemFollows }) => prefix !== undefined || systemFollows)) {
     return body.messages;
   }
 
   let next = 0;
   const now = fingerprints(body);
-  const stale = body.messages.map(({ role }, i) => {
-    const answer = role === 'assistant' ? answers[next++] : undefined;
+  const answerOf = body.messages.map(({ role }) =>
+    role === 'assistant' ? answers[next++] : undefined
+  );
+  const stale = answerOf.map((answer, i) => {
     return (
       now[i] !== undefined &&
       answer !== undefined &&
-      (answer.record === undefined ? answer.systemFollows : answer.record !== now[i])
+      (answer.prefix === undefined ? answer.systemFollows : answer.prefix !== now[i])
     );
   });
   // Each block is bound to the thinking block before it too, so none in between may be missing.
-  const last = stale.lastIndexOf(true);
+  // Where one is, for example as the caller did not keep the metadata of an answer, all before
+  // the gap goes.
+  const before = thinkingBefore(body);
+  const afterGap = answerOf.map(
+    (answer, i) =>
+      now[i] !== undefined && answer?.previous !== undefined && answer.previous !== before[i]
+  );
+  const last = Math.max(stale.lastIndexOf(true), afterGap.lastIndexOf(true) - 1);
   return body.messages.flatMap((message, i) => {
     if (i > last || now[i] === undefined) {
       return [message];

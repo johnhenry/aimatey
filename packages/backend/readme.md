@@ -171,7 +171,7 @@ The answers of Claude can have thinking, which the API wants back in the next re
 
 On newer models, thinking is [bound to what came before it](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks): the system prompt, the tools and all earlier messages. The API can answer 400 when any of it changed. So the adapter records what each answer was made with, and leaves out thinking that no longer fits, with a `content-redacted` warning. Claude goes on without that reasoning, which can cost quality and output tokens, and the prompt cache starts anew. To avoid it:
 
-- Keep the system prompt and the tools the same in a conversation. A `systemPrompt` function with the time in it changes them each time.
+- Keep the system prompt and the tools the same in a conversation. A `systemPrompt` function with the time in it changes them each time, so thinking is never sent back.
 - Limit a history rarely and in large steps. When `historyLimit` of `createChat()` or `maxHistorySize` of the history middleware is reached, each new turn cuts again.
 
 A client of the Anthropic format keeps its own history. Its thinking is sent as it is, and it gets the error of the API when it changed something. The one exception is a system message after the start: the adapter moves it to `system`, so the thinking before it is left out.
