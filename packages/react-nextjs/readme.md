@@ -61,6 +61,44 @@ const bridge = new Bridge(
 export const POST = createChatHandler({ bridge });
 ```
 
+Of what the browser sends, only `messages` (role and text), `model`, `temperature`, `maxTokens` and `stream` count. To
+limit them, change them in `transformRequest`:
+
+```typescript
+export const POST = createChatHandler({
+  bridge,
+  transformRequest: (body) => ({
+    ...body,
+    model: 'the-model',
+    maxTokens: Math.min(Number(body.maxTokens) || 1000, 1000),
+  }),
+});
+```
+
+#### Your own request: `toRequest`
+
+For other fields, such as `tools`, make the whole request yourself, in the format of the frontend. The frontends
+for Gemini, Ollama's generate API and Chrome AI, and `GenericFrontendAdapter`, need this, as their requests look
+different. `toRequest` can be async, and gets the request of the server too:
+
+```typescript
+// A bridge with GenericFrontendAdapter
+export const POST = createChatHandler({
+  bridge,
+  toRequest: async ({ messages }, request) => {
+    const user = await getUser(request); // Your own function: reads the session
+    return {
+      messages: messages.map(({ role, content }) => ({ role, content })),
+      parameters: { model: 'the-model', maxTokens: 1000 },
+      metadata: { requestId: crypto.randomUUID(), timestamp: Date.now(), principal: user.id },
+    };
+  },
+});
+```
+
+Pick the fields one by one, as here: `...body` passes everything that the browser sends, `metadata` and `tools`
+included. `transformRequest` and `toRequest` do not work together.
+
 The route answers pages of the app and requests that do not come from a web page. Pages of other origins get a
 403 before the backend runs. To allow some, list them:
 

@@ -190,8 +190,36 @@ export interface CreateChatHandlerOptions {
   bridge: Bridge | (() => Bridge | Promise<Bridge>);
   /** Request validation */
   validate?: (body: unknown) => boolean;
-  /** Transform request before processing */
+  /**
+   * Changes the body of the client. Of the result, only `messages` (role and text), `model`,
+   * `temperature`, `maxTokens` and `stream` count. For other fields, use `toRequest`.
+   */
   transformRequest?: (body: ChatRequestBody) => ChatRequestBody;
+  /**
+   * Makes the whole request, in the format of the frontend of the bridge. It is needed for
+   * frontends whose requests have no list of `messages` with a role and a text, such as those
+   * for Gemini and `GenericFrontendAdapter`, and for fields such as `tools`. Not together with
+   * `transformRequest`.
+   *
+   * The result is used as it is, so pick the fields one by one: `...body` passes everything
+   * that the browser sends, `metadata` and `tools` included. Take the user from the session,
+   * with the headers of `request`, and not from `body`. The body of `request` is already read.
+   *
+   * The answer is a stream unless `stream` is `false` in the result, or in `body` if the
+   * result does not have it.
+   *
+   * @example
+   * ```typescript
+   * toRequest: ({ messages }) => ({
+   *   model: 'the-model',
+   *   contents: messages.map(({ role, content }) => ({
+   *     role: role === 'assistant' ? 'model' : 'user',
+   *     parts: [{ text: content }],
+   *   })),
+   * })
+   * ```
+   */
+  toRequest?: (body: ChatRequestBody, request: Request) => object | Promise<object>;
   /**
    * Changes the text of the answer, whatever the frontend of the bridge is. It gets the text
    * of each chunk, or the whole text for a request with `stream: false`, and returns the new
@@ -240,6 +268,41 @@ export interface ChatRequestBody {
   [key: string]: unknown;
 }
 
+/** The frontends that cannot read a list of `messages` with a role and a text. */
+const OTHER_REQUESTS: readonly unknown[] = [
+  'gemini-frontend',
+  'ollama-generate-frontend',
+  'chrome-ai-frontend',
+];
+
+/** A mistake in the options of a route: the client does not get the text. */
+class ChatHandlerOptionsError extends Error {}
+
+function checkFrontend(bridge: Bridge): void {
+  // A bridge for a test can be without one
+  const { name, provider } = (bridge as Partial<Bridge>).frontend?.metadata ?? {};
+  // The name of a GenericFrontendAdapter is an option of it
+  if (OTHER_REQUESTS.includes(name) || provider === 'Generic') {
+    throw new ChatHandlerOptionsError(
+      `createChatHandler() cannot make a request for '${name}' by itself: set the option \`toRequest\``
+    );
+  }
+}
+
+/** The fields that a client may set, under the names that the frontends read. */
+function requestOf(bridge: Bridge, body: ChatRequestBody): object {
+  const { model, temperature, maxTokens } = body;
+  const isOllama = (bridge as Partial<Bridge>).frontend?.metadata?.name === 'ollama-frontend';
+  return {
+    messages: body.messages.map(({ role, content }) => ({ role, content })),
+    model,
+    temperature,
+    maxTokens,
+    max_tokens: maxTokens,
+    ...(isOllama ? { options: { temperature, num_predict: maxTokens } } : {}),
+  };
+}
+
 /**
  * Create a chat API route handler for Next.js.
  *
@@ -267,11 +330,20 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
     bridge: bridgeOrFactory,
     validate,
     transformRequest,
+    toRequest,
     transformChunk,
     onError,
     allowedOrigins,
     allowedHosts,
   } = options;
+  if (transformRequest && toRequest) {
+    throw new ChatHandlerOptionsError(
+      'createChatHandler() takes `transformRequest` or `toRequest`, not both'
+    );
+  }
+  if (!toRequest && typeof bridgeOrFactory !== 'function') {
+    checkFrontend(bridgeOrFactory);
+  }
   const guard = createRequestGuard({
     allowedOrigins,
     allowedHosts,
@@ -315,26 +387,26 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       const bridge =
         typeof bridgeOrFactory === 'function' ? await bridgeOrFactory() : bridgeOrFactory;
 
-      // Transform request if provided
-      const processedBody = transformRequest ? transformRequest(body) : body;
+      let chatRequest: object;
+      let { stream: wantsStream } = body;
+      if (toRequest) {
+        chatRequest = await toRequest(body, request);
+        if (!chatRequest || typeof chatRequest !== 'object') {
+          throw new ChatHandlerOptionsError(
+            '`toRequest` of createChatHandler() returned no request'
+          );
+        }
+        wantsStream = (chatRequest as { stream?: boolean }).stream ?? wantsStream;
+      } else {
+        checkFrontend(bridge);
+        const processedBody = transformRequest ? transformRequest(body) : body;
+        chatRequest = requestOf(bridge, processedBody);
+        wantsStream = processedBody.stream;
+      }
 
-      // Check if streaming is requested
-      const shouldStream = processedBody.stream !== false;
-
-      if (shouldStream) {
+      if (wantsStream !== false) {
         // Streaming response
-        const stream = bridge.chatStream(
-          {
-            messages: processedBody.messages.map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
-            model: processedBody.model,
-            temperature: processedBody.temperature,
-            maxTokens: processedBody.maxTokens,
-          },
-          { signal, transformText: transformChunk }
-        );
+        const stream = bridge.chatStream(chatRequest, { signal, transformText: transformChunk });
 
         const response = sseResponse(
           stream,
@@ -345,18 +417,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return response;
       } else {
         // Non-streaming response
-        const response = await bridge.chat(
-          {
-            messages: processedBody.messages.map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
-            model: processedBody.model,
-            temperature: processedBody.temperature,
-            maxTokens: processedBody.maxTokens,
-          },
-          { signal, transformText: transformChunk }
-        );
+        const response = await bridge.chat(chatRequest, { signal, transformText: transformChunk });
 
         return new Response(JSON.stringify(response), {
           status: 200,
@@ -369,7 +430,10 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return new Response(null, { status: 499 });
       }
 
-      let message = error instanceof Error ? error.message : 'Internal server error';
+      let message =
+        error instanceof Error && !(error instanceof ChatHandlerOptionsError)
+          ? error.message
+          : 'Internal server error';
       if (onError) {
         try {
           return await onError(error instanceof Error ? error : new Error(String(error)));
@@ -418,15 +482,7 @@ export function createChatAction(options: { bridge: Bridge | (() => Bridge | Pro
   return async function chatAction(body: ChatRequestBody) {
     const bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
 
-    const response = await bridge.chat({
-      messages: body.messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-      model: body.model,
-      temperature: body.temperature,
-      maxTokens: body.maxTokens,
-    });
+    const response = await bridge.chat(requestOf(bridge, body));
 
     return response;
   };
