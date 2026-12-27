@@ -1,5 +1,13 @@
 # @johnhenry/aimatey-native-laya
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [00f4964]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.4.3
 
 ### Patch Changes
