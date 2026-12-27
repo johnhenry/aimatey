@@ -1063,19 +1063,22 @@ export function withMediaWarning(
   };
 }
 
+/** Whether there is a call or a result of a tool, which `toolBlocksToText()` would change. */
+export const hasToolBlocks = (messages: readonly IRMessage[]): boolean =>
+  messages.some(
+    ({ content }) =>
+      typeof content !== 'string' &&
+      content.some(({ type }) => type === 'tool_use' || type === 'tool_result')
+  );
+
 /**
  * The warnings of a backend without tools: for the `tools` that it leaves out, and for the
  * calls and results that `toolBlocksToText()` turned into text.
  */
 export function buildToolWarnings(request: IRChatRequest, backendName: string): IRWarning[] {
-  const inMessages = request.messages.some(
-    ({ content }) =>
-      typeof content !== 'string' &&
-      content.some(({ type }) => type === 'tool_use' || type === 'tool_result')
-  );
   return [
     ...(request.tools?.length ? [buildToolsUnsupportedWarning(backendName)] : []),
-    ...(inMessages
+    ...(hasToolBlocks(request.messages)
       ? [
           {
             category: 'tool-unsupported' as const,

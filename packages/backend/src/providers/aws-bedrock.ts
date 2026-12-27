@@ -21,6 +21,7 @@ import type {
   IRUsage,
   IRWarning,
   FinishReason,
+  MessageContent,
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -39,6 +40,7 @@ import {
   buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
   invalidToolArgumentsFailure,
+  hasToolBlocks,
   toolBlocksToText,
   ToolCallAssembler,
   extractStructuredOutputJSON,
@@ -225,18 +227,88 @@ function streamError(
   };
 }
 
+const offersTools = ({ tools, toolChoice }: Pick<IRChatRequest, 'tools' | 'toolChoice'>) =>
+  Boolean(tools?.length) && toolChoice !== 'none';
+
+/** What AWS takes in place of a name or an id that it refuses. */
+interface SentAs {
+  sent(value: string): string;
+  /** The value of the request for the one that AWS gives back. */
+  original(sent: string): string;
+}
+
+/** AWS takes 1 to 64 characters of each. */
+const MAX_LENGTH = 64;
+const REFUSED_IN_NAME = /[^a-zA-Z0-9_-]/gu;
+const REFUSED_IN_ID = /[^a-zA-Z0-9_.:-]/gu;
+
+/**
+ * Values that AWS takes stay as they are. In any other `_` replaces what is refused, and what is
+ * too long is cut, with a number at the end where two would become the same. As the order of a
+ * conversation stays, so do the replacements in its next turns.
+ */
+function sentAs(values: Iterable<string>, refused: RegExp): SentAs {
+  const all = new Set(values);
+  const replace = (value: string) => value.replace(refused, '_').slice(0, MAX_LENGTH) || '_';
+  const taken = new Set([...all].filter((value) => replace(value) === value));
+  const toSent = new Map<string, string>();
+  const toOriginal = new Map<string, string>();
+  for (const value of all) {
+    if (taken.has(value)) {
+      continue;
+    }
+    const base = replace(value);
+    let sent = base;
+    for (let count = 2; taken.has(sent); count++) {
+      const end = `_${count}`;
+      sent = base.slice(0, MAX_LENGTH - end.length) + end;
+    }
+    taken.add(sent);
+    toSent.set(value, sent);
+    toOriginal.set(sent, value);
+  }
+  return {
+    sent: (value) => toSent.get(value) ?? value,
+    original: (sent) => toOriginal.get(sent) ?? sent,
+  };
+}
+
+const blocksOf = ({ messages }: IRChatRequest): MessageContent[] =>
+  messages.flatMap(({ content }) => (typeof content === 'string' ? [] : content));
+
+const toolNames = (request: IRChatRequest): SentAs =>
+  sentAs(
+    [
+      ...(request.tools ?? []).map(({ name }) => name),
+      ...(typeof request.toolChoice === 'object' ? [request.toolChoice.name] : []),
+      ...blocksOf(request).flatMap((block) => (block.type === 'tool_use' ? [block.name] : [])),
+    ],
+    REFUSED_IN_NAME
+  );
+
+const toolUseIds = (request: IRChatRequest): SentAs =>
+  sentAs(
+    blocksOf(request).flatMap((block) =>
+      block.type === 'tool_use' ? [block.id] : block.type === 'tool_result' ? [block.toolUseId] : []
+    ),
+    REFUSED_IN_ID
+  );
+
 /**
  * The tools of a request. There is no choice `none`, so that leaves them out.
  * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolConfiguration.html
  */
-function toolConfig({ tools, toolChoice }: IRChatRequest): BedrockToolConfig | undefined {
-  if (!tools?.length || toolChoice === 'none') {
+function toolConfig(
+  { tools, toolChoice }: IRChatRequest,
+  names: SentAs
+): BedrockToolConfig | undefined {
+  if (!offersTools({ tools, toolChoice })) {
     return undefined;
   }
   return {
-    tools: tools.map(({ name, description, parameters }) => ({
+    tools: tools!.map(({ name, description, parameters }) => ({
       toolSpec: {
-        name,
+        name: names.sent(name),
         // An empty one is refused.
         ...(description && { description }),
         inputSchema: { json: parameters as unknown as Record<string, unknown> },
@@ -245,7 +317,7 @@ function toolConfig({ tools, toolChoice }: IRChatRequest): BedrockToolConfig | u
     ...(toolChoice && {
       toolChoice:
         typeof toolChoice === 'object'
-          ? { tool: { name: toolChoice.name } }
+          ? { tool: { name: names.sent(toolChoice.name) } }
           : toolChoice === 'required'
             ? { any: {} }
             : { auto: {} },
@@ -617,7 +689,9 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Convert IR to Bedrock format.
    */
   public fromIR(request: IRChatRequest): BedrockRequest {
-    const tools = toolConfig(request);
+    const names = toolNames(request);
+    const ids = toolUseIds(request);
+    const tools = toolConfig(request, names);
     const { messages, systemParameter } = normalizeSystemMessages(
       buildStructuredOutputFallbackMessages(
         // Bedrock refuses the calls and results of a conversation without `toolConfig`.
@@ -644,13 +718,19 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   : { text: contentToNote(block) };
               }
               if (block.type === 'tool_use') {
-                return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
+                return {
+                  toolUse: {
+                    toolUseId: ids.sent(block.id),
+                    name: names.sent(block.name),
+                    input: block.input,
+                  },
+                };
               }
               if (block.type === 'tool_result') {
                 const text = toolResultText(block.content);
                 return {
                   toolResult: {
-                    toolUseId: block.toolUseId,
+                    toolUseId: ids.sent(block.toolUseId),
                     // A blank text is refused.
                     content: text ? [{ text }] : [],
                     ...(block.isError && { status: 'error' as const }),
@@ -733,10 +813,31 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     );
   }
 
-  /** The request's warnings, plus one when sampling params were left out. */
-  private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
-    return resolveClaudeSampling(request, this.resolveModelId(request), this.metadata.name)
-      .warnings;
+  /**
+   * The request's warnings, plus one when sampling params were left out, and one when calls of
+   * tools were written as text.
+   */
+  private warningsOf(request: IRChatRequest): readonly IRWarning[] | undefined {
+    const { warnings } = resolveClaudeSampling(
+      request,
+      this.resolveModelId(request),
+      this.metadata.name
+    );
+    if (offersTools(request) || !hasToolBlocks(request.messages)) {
+      return warnings;
+    }
+    return [
+      ...(warnings ?? []),
+      {
+        category: 'tool-unsupported',
+        severity: 'warning',
+        message:
+          'The request offers no tools, and Bedrock refuses tool calls and results without them; ' +
+          'those in the messages were sent as text.',
+        field: 'messages',
+        source: this.metadata.name,
+      },
+    ];
   }
 
   /**
@@ -748,6 +849,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     latencyMs: number
   ): IRChatResponse {
     const { content } = response.output.message;
+    const names = toolNames(originalRequest);
     const rawContent = content.map((block) => ('text' in block ? block.text : '')).join('');
 
     const message: IRMessage = buildOpenAICompatResponseMessage(
@@ -758,7 +860,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           ? [
               {
                 id: block.toolUse.toolUseId,
-                function: { name: block.toolUse.name, arguments: block.toolUse.input },
+                function: {
+                  name: names.original(block.toolUse.name),
+                  arguments: block.toolUse.input,
+                },
               },
             ]
           : []
@@ -795,10 +900,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         },
         warnings: originalRequest.responseFormat
           ? [
-              ...(this.withSamplingWarnings(originalRequest) ?? []),
+              ...(this.warningsOf(originalRequest) ?? []),
               buildResponseFormatFallbackWarning(this.metadata.name),
             ]
-          : this.withSamplingWarnings(originalRequest),
+          : this.warningsOf(originalRequest),
       },
       raw: response as unknown as Record<string, unknown>,
     };
@@ -879,6 +984,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         });
       }
       let contentBuffer = '';
+      const names = toolNames(request);
       const toolAssembler = new ToolCallAssembler();
       /** The id of the call in each content block. */
       const callIds = new Map<number, string>();
@@ -888,7 +994,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         sequence: sequence++,
         metadata: {
           ...request.metadata,
-          warnings: this.withSamplingWarnings(request),
+          warnings: this.warningsOf(request),
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,
@@ -979,7 +1085,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 finished = undefined;
                 callIds.set(contentBlockStart.contentBlockIndex, call.toolUseId);
                 yield* toolAssembler.ingest(
-                  [{ id: call.toolUseId, function: { name: call.name } }],
+                  [{ id: call.toolUseId, function: { name: names.original(call.name) } }],
                   () => sequence++
                 );
               }
