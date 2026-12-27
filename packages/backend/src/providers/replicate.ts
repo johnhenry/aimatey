@@ -70,6 +70,20 @@ export interface ReplicateRequest {
 // Replicate Backend Adapter
 // ============================================================================
 
+export interface ReplicateConfig extends ApiKeyBackendAdapterConfig {
+  /**
+   * How long to wait for a prediction, in milliseconds. After that the request fails and
+   * the prediction is canceled.
+   *
+   * Replicate starts a model that is not warm first, which can take minutes. The time
+   * counts from when the prediction was created. `Infinity` waits until the `signal` of
+   * the request is aborted.
+   *
+   * @default 60000
+   */
+  readonly maxWaitMs?: number;
+}
+
 /** The states in which a prediction does not change any more. */
 const ENDED = new Set<ReplicatePrediction['status']>([
   'succeeded',
@@ -113,13 +127,18 @@ export class ReplicateBackendAdapter implements BackendAdapter<
   ReplicatePrediction
 > {
   readonly metadata: AdapterMetadata;
-  private readonly config: ApiKeyBackendAdapterConfig;
+  private readonly config: ReplicateConfig;
   private readonly baseURL: string;
-  private readonly maxPollAttempts: number = 60; // Max 60 attempts (60 seconds)
+  private readonly maxWaitMs: number;
   private readonly pollInterval: number = 1000; // Poll every 1 second
 
-  constructor(config: ApiKeyBackendAdapterConfig) {
+  /** @throws {RangeError} If `maxWaitMs` is not a positive number. */
+  constructor(config: ReplicateConfig) {
     this.config = config;
+    this.maxWaitMs = config.maxWaitMs ?? 60_000;
+    if (typeof this.maxWaitMs !== 'number' || !(this.maxWaitMs > 0)) {
+      throw new RangeError('ReplicateBackendAdapter: `maxWaitMs` must be a positive number');
+    }
     this.baseURL = config.baseURL || 'https://api.replicate.com/v1';
     this.metadata = {
       name: 'replicate-backend',
@@ -353,7 +372,13 @@ export class ReplicateBackendAdapter implements BackendAdapter<
         type: 'error',
         sequence: sequence++,
         error: {
-          code: error instanceof Error ? error.name : 'UNKNOWN_ERROR',
+          // A warm-up has its own code, so that a router can tell it from a fault.
+          code:
+            error instanceof ProviderError && error.code === ErrorCode.MODEL_LOADING
+              ? error.code
+              : error instanceof Error
+                ? error.name
+                : 'UNKNOWN_ERROR',
           message: error instanceof Error ? error.message : String(error),
           details: streamErrorDetails(error),
         },
@@ -366,8 +391,12 @@ export class ReplicateBackendAdapter implements BackendAdapter<
   /**
    * Create a prediction and wait until it has ended.
    *
-   * When waiting stops earlier (an abort, a failed poll, or too many of them), the
+   * When waiting stops earlier (an abort, a failed poll, or `maxWaitMs`), the
    * prediction is canceled: Replicate would go on with it, and charge for it.
+   *
+   * One that had not left `starting` by then fails as `MODEL_LOADING`: Replicate was still
+   * bringing up the model. A router goes to another backend, and its breaker does not
+   * count that as a failure of this one.
    *
    * @throws when it failed. One that was canceled is returned.
    */
@@ -397,17 +426,23 @@ export class ReplicateBackendAdapter implements BackendAdapter<
     });
     const url = `${this.baseURL}/predictions/${encodeURIComponent(prediction.id)}`;
 
+    const deadline = performance.now() + this.maxWaitMs;
+
     try {
-      for (let attempts = 0; !ENDED.has(prediction.status); attempts++) {
-        if (attempts >= this.maxPollAttempts) {
+      while (!ENDED.has(prediction.status)) {
+        const left = deadline - performance.now();
+        if (left <= 0) {
+          const loading = prediction.status === 'starting';
           throw new ProviderError({
-            code: ErrorCode.PROVIDER_ERROR,
-            message: 'Replicate prediction timed out',
+            code: loading ? ErrorCode.MODEL_LOADING : ErrorCode.PROVIDER_ERROR,
+            message: loading
+              ? 'Replicate prediction timed out: the model was still starting (see `maxWaitMs`)'
+              : 'Replicate prediction timed out (see `maxWaitMs`)',
             isRetryable: true,
             provenance: { backend: this.metadata.name },
           });
         }
-        await pause(this.pollInterval, signal);
+        await pause(Math.min(this.pollInterval, Math.ceil(left)), signal);
         prediction = await send(prediction.urls?.get ?? url, { method: 'GET' });
       }
     } catch (error) {
