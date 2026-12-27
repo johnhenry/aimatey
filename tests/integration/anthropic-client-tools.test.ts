@@ -126,6 +126,50 @@ describe('the Anthropic backend', () => {
     expect(body.tool_choice).toEqual(tool_choice);
   });
 
+  it.each([
+    ['web_search', [bash]],
+    ['web_search', [bash, custom('a')]],
+    ['screenshot', [computer]],
+  ])('no choice of a tool that is not sent: %s', async (name, rest) => {
+    const search = { type: 'web_search_20250305', name: 'web_search' };
+    const { body } = await send(
+      { tools: [search, ...rest], tool_choice: { type: 'tool', name } },
+      new AnthropicBackendAdapter(key)
+    );
+    expect(body.tools).toEqual(rest);
+    expect(body).not.toHaveProperty('tool_choice');
+  });
+
+  // The example of the docs
+  it('middleware can remove them', async () => {
+    const fetch = serve();
+    const bridge = new Bridge(new AnthropicFrontendAdapter(), new AnthropicBackendAdapter(key));
+    bridge.use((context, next) => {
+      const { parameters } = context.request;
+      const { tools: _, ...anthropic } = (parameters?.custom?.anthropic ?? {}) as {
+        tools?: unknown;
+      };
+      context.request = {
+        ...context.request,
+        tools: undefined,
+        toolChoice: undefined,
+        parameters: { ...parameters, custom: { ...parameters?.custom, anthropic } },
+      };
+      return next();
+    });
+    for (const tool_choice of [{ type: 'any' }, { type: 'tool', name: 'bash' }] as const) {
+      await bridge.chat({
+        ...request,
+        tools: [bash, custom('a'), computer],
+        tool_choice,
+        inference_geo: 'eu',
+      });
+      expect(sentTo(fetch)).toMatchObject({ inference_geo: 'eu' });
+      expect(sentTo(fetch)).not.toHaveProperty('tools');
+      expect(sentTo(fetch)).not.toHaveProperty('tool_choice');
+    }
+  });
+
   it('gives the calls to the client, and takes the results', async () => {
     const backend = new AnthropicBackendAdapter(key);
     const { response } = await send({ tools: [computer, bash] }, backend);

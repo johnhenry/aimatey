@@ -56,6 +56,7 @@ import {
   getModelCache,
   isStrictTool,
   keptAnthropicTools,
+  type KeptAnthropicTool,
   toolsetFromIR,
   toolsetToIR,
   withKeptAnthropicTools,
@@ -449,6 +450,19 @@ interface AnthropicModelsResponse {
   last_id?: string | null;
 }
 
+/**
+ * The client's choice, if a tool that it is for is still there: the API refuses one for a tool
+ * that is not sent, and one by name for a toolset.
+ */
+function choiceOfKept(
+  choice: AnthropicRequest['tool_choice'],
+  kept: readonly KeptAnthropicTool[]
+): AnthropicRequest['tool_choice'] {
+  const fits =
+    choice?.type === 'tool' ? kept.some(({ tool }) => tool.name === choice.name) : kept.length > 0;
+  return fits ? choice : undefined;
+}
+
 // ============================================================================
 // Anthropic Backend Adapter
 // ============================================================================
@@ -795,7 +809,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         completionTokens,
                         totalTokens: usage.promptTokens + completionTokens,
                       };
-                    } else if (typeof event.usage?.input_tokens === 'number') {
+                    } else if (
+                      typeof event.usage?.input_tokens === 'number' &&
+                      typeof event.usage.output_tokens === 'number'
+                    ) {
                       // Some compatible servers count only at the end
                       const { input_tokens, output_tokens } = event.usage;
                       usage = cacheUsageToIR({ ...event.usage, input_tokens }, output_tokens);
@@ -1152,12 +1169,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         disable_parallel_tool_use: oneTool,
         output_config: outputConfig,
         tools: _,
-        tool_choice: keptToolChoice,
+        tool_choice: keptChoice,
         ...fields
       } = this.sendsNativeFields ? nativeFields(request, 'anthropic') : {};
+      const keptTools = this.sendsNativeFields ? keptAnthropicTools(request) : [];
       const toolChoice =
         this.convertToolChoice(request.toolChoice) ??
-        (keptToolChoice as AnthropicRequest['tool_choice']);
+        choiceOfKept(keptChoice as AnthropicRequest['tool_choice'], keptTools);
 
       // Build Anthropic request
       const anthropicRequest: AnthropicRequest = {
@@ -1190,7 +1208,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             cache_control: anthropicCacheControl(tool),
             ...(this.sendsNativeFields && isStrictTool(tool, 'anthropic') && { strict: true }),
           })),
-          this.sendsNativeFields ? keptAnthropicTools(request) : []
+          keptTools
         ),
         tool_choice:
           oneTool && toolChoice && toolChoice.type !== 'none'

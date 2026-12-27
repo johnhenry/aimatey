@@ -70,6 +70,7 @@ it.each(adapters)('%s', async (name, Adapter) => {
 
 it.each([
   [undefined, undefined],
+  [{ input_tokens: 3 }, undefined],
   [
     { input_tokens: 3, output_tokens: 2 },
     { promptTokens: 3, completionTokens: 2, totalTokens: 5 },

@@ -536,6 +536,22 @@ const response = await bridge.chat({
 - Some versions need a beta header. Set it in the `headers` option of the backend: a backend does not take `anthropic-beta` from a client.
 - Tools that Anthropic runs, such as web search and code execution, are left out with a warning.
 
+Middleware finds these tools in `request.parameters.custom.anthropic.tools`, a list of `{ index, tool }` with the place of each in the client's list. They are not in `request.tools`, so middleware that allows only some tools, or none, has to look at both. This one removes all tools:
+
+```typescript
+bridge.use((context, next) => {
+  const { parameters } = context.request;
+  const { tools: _, ...anthropic } = (parameters?.custom?.anthropic ?? {}) as { tools?: unknown };
+  context.request = {
+    ...context.request,
+    tools: undefined,
+    toolChoice: undefined,
+    parameters: { ...parameters, custom: { ...parameters?.custom, anthropic } },
+  };
+  return next();
+});
+```
+
 ## See Also
 
 - [Backend Adapters](/packages/backend) - Available backend providers
