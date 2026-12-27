@@ -1,4 +1,4 @@
-import type { StreamErrorChunk } from '@johnhenry/aimatey-types';
+import type { IRChatStream, StreamErrorChunk } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { errorToStreamChunk } from '@johnhenry/aimatey-utils';
 
@@ -37,4 +37,60 @@ export function errorFromChunk(chunk: StreamErrorChunk): AdapterError {
     details,
     provenance: {},
   });
+}
+
+/** What a client may know of an error besides its text. The rest can have the provider's answer. */
+const PUBLIC_DETAILS: ReadonlySet<string> = new Set([
+  'errorCode',
+  'code',
+  'type',
+  'statusCode',
+  'retryable',
+  'retryAfter',
+  'requestId',
+]);
+
+/** `stream`, with the text for its errors from `describe`. See `RequestOptions.describeError`. */
+export async function* describeErrors(
+  stream: IRChatStream,
+  describe: (error: Error) => string,
+  signal: AbortSignal | undefined
+): IRChatStream {
+  const known = (details: Record<string, unknown> | undefined) =>
+    details &&
+    Object.fromEntries(Object.entries(details).filter(([name]) => PUBLIC_DETAILS.has(name)));
+  try {
+    for await (const chunk of stream) {
+      if (chunk.type !== 'error' || isCancelled(signal)) {
+        yield chunk;
+        continue;
+      }
+      const { code, details } = chunk.error;
+      yield {
+        type: 'error',
+        sequence: chunk.sequence,
+        error: {
+          code,
+          message: describe(errorFromChunk(chunk)),
+          ...(details && { details: known(details) }),
+        },
+      };
+    }
+  } catch (thrown) {
+    if (isCancelled(signal)) {
+      throw thrown;
+    }
+    const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+    const message = describe(error);
+    // Without the cause and the stack, which have the full text
+    throw error instanceof AdapterError
+      ? new AdapterError({
+          code: error.code,
+          message,
+          isRetryable: error.isRetryable,
+          details: known(error.details),
+          provenance: error.provenance,
+        })
+      : Object.assign(new Error(message), { name: error.name });
+  }
 }

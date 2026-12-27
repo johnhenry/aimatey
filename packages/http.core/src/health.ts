@@ -7,6 +7,7 @@
  */
 
 import type { GenericRequest, GenericResponse } from './types.js';
+import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import type { Bridge, Router } from '@johnhenry/aimatey-core';
 
 /**
@@ -162,7 +163,7 @@ export class HealthCheck {
           checks.backends = {
             status: 'unhealthy',
             message: 'Unable to check backends',
-            details: { error: (error as Error).message },
+            details: { error: maskIdentifiers((error as Error).message) },
           };
         }
       }
@@ -174,7 +175,7 @@ export class HealthCheck {
         } catch (error) {
           checks[name] = {
             status: 'unhealthy',
-            message: `Check failed: ${(error as Error).message}`,
+            message: `Check failed: ${maskIdentifiers((error as Error).message)}`,
           };
         }
       }

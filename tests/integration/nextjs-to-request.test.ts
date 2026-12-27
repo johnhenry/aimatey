@@ -209,15 +209,17 @@ describe('mistakes in the options', () => {
     const stream = await (await post({ bridge, transformChunk, onError }, { messages })).text();
     expect(stream).toContain('Internal server error');
     expect(stream).not.toContain('10.0.0.1');
-    expect(onError).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledOnce();
-    expect(String(log.mock.calls[0]![1])).toContain('10.0.0.1');
+    // It is told of the error, and its answer is not used
+    expect(stream).not.toContain('401');
+    expect(onError).toHaveBeenCalledOnce();
+    expect(onError.mock.calls[0]![0].message).toContain('10.0.0.1');
+    expect(log).not.toHaveBeenCalled();
 
     const body = { messages, stream: false };
     const response = await post({ bridge, transformChunk }, body);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Internal server error' });
-    expect(String(log.mock.calls[1]![1])).toContain('10.0.0.1');
+    expect(String(log.mock.calls[0]![1])).toContain('10.0.0.1');
     expect((await post({ bridge, transformChunk, onError }, body)).status).toBe(401);
     expect(onError.mock.calls[0]![0].message).toContain('10.0.0.1');
   });

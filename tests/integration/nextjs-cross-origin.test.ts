@@ -4,6 +4,7 @@
 
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { toUserMessage } from '@johnhenry/aimatey-errors';
 import { createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 
 const APP = 'https://app.example.com';
@@ -92,7 +93,10 @@ it('answers with the text of the error without onError', async () => {
       body: '{"messages":[{"role":"user","content":"Hi"}],"stream":false}',
     })
   );
-  expect(await response.json()).toEqual({ error: 'backend' });
+  expect(await response.json()).toEqual({
+    error: 'backend',
+    userMessage: toUserMessage(new Error('backend')),
+  });
 });
 
 it('does not log control characters of a body that is not JSON', async () => {

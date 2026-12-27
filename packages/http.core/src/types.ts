@@ -320,7 +320,9 @@ export interface CoreHandlerOptions {
   validateAuth?: GenericAuthValidator;
 
   /**
-   * Error handler
+   * Error handler: makes the answer. It gets the error with its full text. It is also called for
+   * an error in a stream that has begun. `res.headersSent` is `true` then, and `res` sends
+   * nothing: the client gets the error in the stream.
    */
   onError?: GenericErrorHandler;
 

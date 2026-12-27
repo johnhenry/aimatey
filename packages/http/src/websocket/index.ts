@@ -15,6 +15,7 @@
  * @module
  */
 
+import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import type { Bridge } from '@johnhenry/aimatey-core';
 import {
   createRequestGuard,
@@ -86,7 +87,11 @@ export interface WebSocketHandlerOptions {
    */
   allowedHosts?: readonly string[];
 
-  /** Error observability hook. Refused connections are logged with `console.warn` without it. */
+  /**
+   * Error observability hook. It gets the full error of a chat, whose text for the client is
+   * masked. Without it, these are logged with `console.error`, and refused connections with
+   * `console.warn`.
+   */
   onError?: (error: Error) => void;
 }
 
@@ -270,8 +275,25 @@ export function createWebSocketHandler(
       running++;
       sendMessage({ type: 'start', id });
 
+      let reported = false;
+      /** The text for the client. The full one goes to the operator. */
+      const describe = (error: unknown): string => {
+        if (!reported) {
+          reported = true;
+          if (onError) {
+            report(error);
+          } else {
+            console.error('WebSocket chat error:', error);
+          }
+        }
+        return maskIdentifiers(textOf(error));
+      };
+
       try {
-        const stream = bridge.chatStream(request, { signal: controller.signal });
+        const stream = bridge.chatStream(request, {
+          signal: controller.signal,
+          describeError: describe,
+        });
         for await (const chunk of stream) {
           if (controller.signal.aborted) {
             break;
@@ -286,7 +308,7 @@ export function createWebSocketHandler(
           sendMessage({
             type: 'error',
             id,
-            error: { message: textOf(error) },
+            error: { message: describe(error) },
           });
         }
       } finally {

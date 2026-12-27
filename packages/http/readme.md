@@ -122,6 +122,16 @@ with or without streaming, and `onError` is not called for it. To finish an
 answer that nobody is waiting for, call the bridge yourself, outside of the
 handler.
 
+### What a client sees of an error
+
+For a 5xx it is the text of the status. For a 4xx and for an error in a stream it is the message of the error,
+which can be the one of the provider, with accounts, users, projects, addresses in a private network and rests of
+keys masked. The log or `onError` gets the full error, also for one in a stream that has begun.
+
+Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence that
+is in the body of every error. To send nothing else, make the answer in `onError`. An error in a stream
+has only the message.
+
 ## API Reference
 
 See the TypeScript definitions for detailed API documentation.

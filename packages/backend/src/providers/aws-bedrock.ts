@@ -1241,13 +1241,13 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         marks - sent,
         moved,
         name,
-        `as ${body.modelId} does not take them there, or their blocks were left out`
+        `as ${nameOf(body.modelId)} does not take them there, or their blocks were left out`
       ),
       ...(shortened > 0
         ? [
             createWarning(
               'parameter-normalized',
-              `${shortened} part(s) of the prompt are cached for 5 minutes and not for an hour, which ${body.modelId} does not have`,
+              `${shortened} part(s) of the prompt are cached for 5 minutes and not for an hour, which ${nameOf(body.modelId)} does not have`,
               { field: 'cache_control', source: name }
             ),
           ]

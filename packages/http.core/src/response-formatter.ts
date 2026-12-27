@@ -7,7 +7,7 @@
  */
 
 import { STATUS_CODES, type ServerResponse } from 'node:http';
-import { toUserMessage } from '@johnhenry/aimatey-errors';
+import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 
 /**
  * Fragments of an error message that describe the *server*, not the request.
@@ -37,7 +37,8 @@ const INTERNAL_DETAIL_PATTERNS: ReadonlyArray<RegExp> = [
  * detail is exactly what an attacker wants, so it is replaced wholesale with
  * the canonical status text. 4xx means the *client* failed, so the message is
  * kept -- it is the only way they can correct the request -- but scrubbed of
- * paths and stack frames first.
+ * paths and stack frames first, and of what names the operator
+ * ({@link maskIdentifiers}), as it can be the text of the provider.
  */
 export function sanitizeErrorMessage(error: Error, statusCode: number): string {
   if (statusCode >= 500) {
@@ -50,7 +51,9 @@ export function sanitizeErrorMessage(error: Error, statusCode: number): string {
     message = message.replace(pattern, ' ');
   }
 
-  message = message.replace(/\s{2,}/g, ' ').trim();
+  message = maskIdentifiers(message)
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
   return message || (STATUS_CODES[statusCode] ?? 'Request failed');
 }
