@@ -24,10 +24,20 @@ import {
   openaiEmbedRequestToIR,
 } from '@johnhenry/aimatey-utils';
 import { corsHeaders, normalizeCORSOptions, preflightHeaders } from './cors.js';
+import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 import { detectProviderFormat, sanitizeErrorMessage } from './response-formatter.js';
 import { detectStreamFraming, geminiModelFromURL, requestWantsStream } from './stream-framing.js';
 import { getHTTPStatusCode } from './status-mapping.js';
-import { toUserMessage } from '@johnhenry/aimatey-errors';
+
+/** For `onError` when the answer is sent already: it is told of the error, and can send nothing. */
+const SENT_RESPONSE: GenericResponse = {
+  status: () => {},
+  header: () => {},
+  send: () => {},
+  stream: () => Promise.resolve(),
+  isWritable: () => false,
+  headersSent: true,
+};
 
 const pathOf = (url: string | undefined): string => (url || '').split('?')[0] ?? '';
 
@@ -275,6 +285,11 @@ export class CoreHTTPHandler {
         const stream = activeBridge.chatStream(parsedRequest.body, {
           throwBeforeFirstChunk: true,
           signal: res.signal,
+          describeError: (error) => {
+            // Not after `res.stream()`: some adapters return before the body is sent
+            void this.reportStreamError(error, req);
+            return maskIdentifiers(error.message);
+          },
         });
 
         // Wait for the first chunk before committing to a streamed 200: a
@@ -482,6 +497,21 @@ export class CoreHTTPHandler {
     return false;
   }
 
+  /** Tell the operator of an error that the client got in a stream, with another text. */
+  private async reportStreamError(error: Error, req: GenericRequest): Promise<void> {
+    const { logging, log, onError } = this.options;
+    try {
+      if (logging && log) {
+        log(`Error in the stream: ${req.method} ${req.url}`, error);
+      } else if (!onError) {
+        console.error(`Error in the stream: ${req.method} ${req.url}`, error);
+      }
+      await onError?.(error, req, SENT_RESPONSE);
+    } catch (handlerError) {
+      console.error('Reporting an error failed:', handlerError, 'It was called for:', error);
+    }
+  }
+
   private async handleError(
     error: Error,
     req: GenericRequest,
@@ -524,6 +554,15 @@ export class CoreHTTPHandler {
     // own, and the two disagreed about identical input -- a timeout was 408
     // here and 504 there, among others (#105).
     const statusCode = getHTTPStatusCode(error);
+
+    // The client gets another text, so the full one has to be somewhere
+    if (
+      described === error &&
+      !(this.options.logging && this.options.log) &&
+      sanitizeErrorMessage(error, statusCode) !== error.message
+    ) {
+      console.error(`Error: ${req.method} ${req.url}`, error);
+    }
 
     res.status(statusCode);
     res.send(this.formatErrorResponse(described, statusCode, format));

@@ -154,6 +154,17 @@ export interface RequestOptions {
   readonly transformText?: (text: string) => string;
 
   /**
+   * Streams only: gives the text for an error that goes to the client in the stream. It
+   * gets the error with its full text, so this is also the place to log it. Of its `details`,
+   * the client gets only the codes, the status, the request id and what is said about a retry.
+   *
+   * Without it, the client gets the text of the error, which can be the one of the provider.
+   * `maskIdentifiers()` and `toUserMessage()` of `@johnhenry/aimatey-errors` give a text for
+   * clients. An error that is thrown, as with `throwBeforeFirstChunk`, does not pass through it.
+   */
+  readonly describeError?: (error: Error) => string;
+
+  /**
    * Additional metadata to attach to request.
    */
   readonly metadata?: Record<string, unknown>;

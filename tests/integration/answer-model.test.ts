@@ -165,6 +165,7 @@ it.each([
   [ENCODED, ENCODED, ENCODED.replaceAll('%', '%25')],
   // Encoded in part
   [ENCODED.replace('%2F', '/'), ENCODED, ENCODED.replaceAll('%', '%25')],
+  [String.raw`a%20\..\b?c#d`, 'a%20%5C..%5Cb%3Fc%23d', 'a%2520%255C..%255Cb%253Fc%2523d'],
   ['50%', '50%25', '50%2525'],
 ])('Bedrock: "%s" is one segment of the path, sent and signed', async (id, sent, signed) => {
   const [, , plain, stream] = backends[0]!;

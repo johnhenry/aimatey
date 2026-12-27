@@ -946,14 +946,16 @@ function nameOf(modelId: string): string {
 }
 
 /**
- * The path of a call. The model is one segment of it, so the `/` of an ARN is encoded. An id that
- * is encoded already is not encoded again: no id of Bedrock has a `%` in it.
+ * The path of a call. The model is one segment of it, so the `/` of an ARN is encoded. What is
+ * encoded in the id already is not encoded again: no id of Bedrock has a `%` in it.
  */
 function pathOf(modelId: string, operation: string): string {
-  const id = modelId.trim();
-  const segment = /%[0-9a-f]{2}/i.test(id)
-    ? id.replaceAll('/', '%2F')
-    : sigV4UriEncode(id).replaceAll('%3A', ':');
+  // Every second part is an encoded character
+  const segment = modelId
+    .trim()
+    .split(/(%[0-9a-f]{2})/i)
+    .map((part, i) => (i % 2 ? part : sigV4UriEncode(part).replaceAll('%3A', ':')))
+    .join('');
   return `/model/${segment}/${operation}`;
 }
 
@@ -1241,13 +1243,13 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         marks - sent,
         moved,
         name,
-        `as ${body.modelId} does not take them there, or their blocks were left out`
+        `as ${nameOf(body.modelId)} does not take them there, or their blocks were left out`
       ),
       ...(shortened > 0
         ? [
             createWarning(
               'parameter-normalized',
-              `${shortened} part(s) of the prompt are cached for 5 minutes and not for an hour, which ${body.modelId} does not have`,
+              `${shortened} part(s) of the prompt are cached for 5 minutes and not for an hour, which ${nameOf(body.modelId)} does not have`,
               { field: 'cache_control', source: name }
             ),
           ]

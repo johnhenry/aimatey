@@ -7,6 +7,7 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 import {
   createRequestGuard,
   escapeControlCharacters,
@@ -96,12 +97,20 @@ function toBody<T>(
  * // app/api/chat/route.ts
  * import { createStreamingResponse } from '@johnhenry/aimatey-react-nextjs/server';
  * import { Bridge } from '@johnhenry/aimatey-core';
+ * import { toUserMessage } from '@johnhenry/aimatey-errors';
  *
  * export async function POST(request: Request) {
  *   const { messages } = await request.json();
- *   const bridge = new Bridge({ backend, frontend });
+ *   const bridge = new Bridge(frontend, backend);
  *
- *   const stream = bridge.chatStream({ messages }, { signal: request.signal });
+ *   // Without `describeError`, the client gets the text of the provider's error as it is
+ *   const stream = bridge.chatStream({ messages }, {
+ *     signal: request.signal,
+ *     describeError: (error) => {
+ *       console.error(error);
+ *       return toUserMessage(error);
+ *     },
+ *   });
  *   return createStreamingResponse(stream);
  * }
  * ```
@@ -140,9 +149,17 @@ export function createStreamingResponse(
  * ```typescript
  * // app/api/chat/route.ts
  * import { createSSEResponse } from '@johnhenry/aimatey-react-nextjs/server';
+ * import { toUserMessage } from '@johnhenry/aimatey-errors';
  *
  * export async function POST(request: Request) {
- *   const stream = generateChatStream(request.signal);
+ *   // Without `describeError`, the client gets the text of the provider's error as it is
+ *   const stream = bridge.chatStream(await request.json(), {
+ *     signal: request.signal,
+ *     describeError: (error) => {
+ *       console.error(error);
+ *       return toUserMessage(error);
+ *     },
+ *   });
  *   return createSSEResponse(stream);
  * }
  * ```
@@ -232,13 +249,23 @@ export interface CreateChatHandlerOptions {
    */
   transformChunk?: (text: string) => string;
   /**
-   * Makes the answer to an error. Without it, the browser gets a 500 with the message of the
-   * error, or a 400 for a request without messages. For an error thrown by `toRequest`, `transformRequest`, `validate`, `transformChunk`
-   * or the function that gives the bridge, it is a general text, and the error itself is only
-   * logged. It is not called for a stream that has begun: the browser gets the general text in
-   * the stream.
+   * Makes the answer to an error. Without it, the browser gets a 500 with `error`, the message of
+   * the error, and `userMessage`, a fixed sentence for its code, or a 400 for a request without
+   * messages. In the message, accounts, users, projects, addresses in a private network and rests
+   * of keys are masked. The log or this function gets the full error. For an error thrown by
+   * `toRequest`, `transformRequest`, `validate`, `transformChunk` or the function that gives the
+   * bridge, `error` is a general text.
+   *
+   * It is also called for an error in a stream that has begun. Its answer is not used then: the
+   * browser gets the error in the stream.
    */
   onError?: (error: Error) => Response | Promise<Response>;
+  /**
+   * Send only the fixed sentence of `userMessage` for an error, also in a stream. Use it when
+   * people that you do not know use the app: masking goes by patterns, which never find
+   * everything. @default false
+   */
+  onlyUserMessages?: boolean;
   /**
    * Origins whose pages may use the route, besides those of the app itself. Requests from
    * other pages are answered with 403. The handler does not send CORS headers: for a page
@@ -361,6 +388,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
     toRequest,
     transformChunk,
     onError,
+    onlyUserMessages = false,
     allowedOrigins,
     allowedHosts,
   } = options;
@@ -379,6 +407,21 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       `set the option \`allowedOrigins: [${origin}]\` of createChatHandler()`,
     hostSetting: (host) => `set the option \`allowedHosts: [${host}]\` of createChatHandler()`,
   });
+
+  const textFor = (error: Error): string =>
+    onlyUserMessages ? toUserMessage(error) : maskIdentifiers(error.message);
+
+  /** Tell the operator of an error in a stream that has begun. */
+  const reportStreamError = (error: Error): void => {
+    if (!onError) {
+      console.error('Chat handler error:', error);
+      return;
+    }
+    // In an async function, so that an error thrown at once is caught too
+    void (async () => onError(error))().catch((handlerError: unknown) => {
+      console.error('The onError function failed:', handlerError, 'It was called for:', error);
+    });
+  };
 
   return async function handler(request: Request): Promise<Response> {
     const { refused: error } = guard(request);
@@ -450,17 +493,18 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
             return transformChunk(text);
           } catch (error) {
             transformFailure = { error };
-            // A stream has begun, so there is no other answer that `onError` could make.
-            if (!wantsText) {
-              console.error('Chat handler error:', error);
-            }
             throw new Error('Internal server error');
           }
         });
 
       if (!wantsText) {
         // Streaming response
-        const stream = bridge.chatStream(chatRequest, { signal, transformText });
+        const describeError = (caught: Error): string => {
+          const error = transformFailure ? transformFailure.error : caught;
+          reportStreamError(error instanceof Error ? error : new Error(String(error)));
+          return transformFailure && !onlyUserMessages ? 'Internal server error' : textFor(caught);
+        };
+        const stream = bridge.chatStream(chatRequest, { signal, transformText, describeError });
 
         const response = sseResponse(
           stream,
@@ -485,6 +529,8 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return new Response(null, { status: 499 });
       }
 
+      // `userMessage` is only for a text that is not a fixed one of this handler
+      let userMessage: string | undefined;
       let message =
         error instanceof Error &&
         !(error instanceof ChatHandlerOptionsError) &&
@@ -492,18 +538,23 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         !transformFailure
           ? error.message
           : 'Internal server error';
+      if (message !== 'Internal server error' && !(error instanceof NoMessagesError)) {
+        message = textFor(error as Error);
+        userMessage = toUserMessage(error);
+      }
       if (onError) {
         try {
           return await onError(error instanceof Error ? error : new Error(String(error)));
         } catch (handlerError) {
           // The client still gets the answer below, but `onError` can be there to hide the text.
           message = 'Internal server error';
+          userMessage = undefined;
           console.error('The onError function failed:', handlerError);
         }
       }
 
       console.error('Chat handler error:', error);
-      return new Response(JSON.stringify({ error: message }), {
+      return new Response(JSON.stringify({ error: message, userMessage }), {
         status: error instanceof NoMessagesError ? 400 : 500,
         headers: { 'Content-Type': 'application/json' },
       });

@@ -8,7 +8,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ErrorHandler } from './types.js';
-import { sendError, detectProviderFormat } from './response-formatter.js';
+import { sendError, detectProviderFormat, sanitizeErrorMessage } from './response-formatter.js';
 import { getHTTPStatusCode } from './status-mapping.js';
 import { AdapterError, NetworkError, ProviderError } from '@johnhenry/aimatey-errors';
 
@@ -26,8 +26,9 @@ export const defaultErrorHandler: ErrorHandler = (
   // Map error to HTTP status code
   const statusCode = getHTTPStatusCode(error);
 
-  // Log error (in production, this should go to a proper logger)
-  if (statusCode >= 500) {
+  // Log error (in production, this should go to a proper logger), also when the client gets
+  // another text
+  if (statusCode >= 500 || sanitizeErrorMessage(error, statusCode) !== error.message) {
     console.error('HTTP Server Error:', error);
   }
 

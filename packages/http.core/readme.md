@@ -59,7 +59,7 @@ handler.dispose(): void
 | `cors` | `CORSOptions \| boolean` | Which pages of other origins may use the handler, for example `{ origin: ['https://app.example.com'] }`. Default: none, they get a 403. `true` allows every website, without credentials. |
 | `allowedHosts` | `string[]` | Host names of a server that is only for your computer or network; `[]` for localhost. Other names get a 403, which stops DNS rebinding. Default: not checked. |
 | `validateAuth` | `GenericAuthValidator` | Authentication callback. |
-| `onError` | `GenericErrorHandler` | Custom error handling. |
+| `onError` | `GenericErrorHandler` | Custom error handling. It gets the full error, also for one in a stream that has begun: `res.headersSent` is `true` then, and what it sends is ignored. One that counts requests or errors counts those too. |
 | `answerFailedOnError` | `boolean` | When `onError` throws: log the error and send the built-in answer, with a general text. Default `false`: `handle()` rejects with that error. It also rejects, with either setting, when the headers are already sent. Always catch the promise of `handle()`; in Node.js an unhandled rejection ends the process. |
 | `headers` | `Record<string, string>` | Extra response headers. |
 | `timeout` | `number` | Request timeout in milliseconds. |
@@ -69,6 +69,16 @@ handler.dispose(): void
 | `health` | `{ enabled: boolean; path?: string }` | Health-check endpoint. |
 | `metrics` | see `src/types.ts` | Metrics endpoint. |
 | `embeddings` | see `src/types.ts` | Embeddings endpoint. |
+
+### What a client sees of an error
+
+For a 5xx, `message` is only the text of the status. For a 4xx and for an error in a stream it is the text
+of the error, which can be the one of the provider. Accounts, users, projects, addresses in a private
+network and rests of keys are masked in it. The log or `onError` gets the full error.
+
+Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence
+that is in the body of every error. To send nothing else, make the answer in `onError`.
+An error in a stream has only the masked message: this handler cannot send the fixed sentence there.
 
 ### Stream framing
 

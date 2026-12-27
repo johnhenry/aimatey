@@ -56,6 +56,7 @@ import {
   AdapterError,
   ERROR_CODE_CATEGORIES,
   ErrorCode,
+  maskIdentifiers,
   parseRetryAfter,
   ValidationError,
 } from '@johnhenry/aimatey-errors';
@@ -312,7 +313,7 @@ async function errorAnswer(
     sequence: 0,
     error: {
       code: code === ErrorCode.ADAPTER_CONVERSION_ERROR ? ErrorCode.INVALID_REQUEST : code,
-      message: error instanceof Error ? error.message : String(error),
+      message: maskIdentifiers(error instanceof Error ? error.message : String(error)),
       details: {
         statusCode: status,
         type:
@@ -424,10 +425,12 @@ export function createHandler(
         return; // Nobody waits for the answer.
       }
       const status = decisionErrorStatus(err);
-      if (status >= 500) {
+      const full = err instanceof Error ? err.message : String(err);
+      const message = maskIdentifiers(full);
+      if (status >= 500 || message !== full) {
         console.error('Decision request error:', err);
       }
-      sendError(status, err instanceof Error ? err.message : String(err));
+      sendError(status, message);
     }
   }
 
@@ -507,7 +510,14 @@ export function createHandler(
       if (wantsStream) {
         const framing = framingOf(frontend, format, url);
         const framer = createStreamFramer(framing);
-        const events = bridge.chatStream(request, { signal, throwBeforeFirstChunk: true });
+        const events = bridge.chatStream(request, {
+          signal,
+          throwBeforeFirstChunk: true,
+          describeError: (error) => {
+            console.error('Stream error:', error);
+            return maskIdentifiers(error.message);
+          },
+        });
         // Before the headers: an error at the start still gets its own status
         let next = await events.next();
         res.writeHead(200, streamHeaders(framing));

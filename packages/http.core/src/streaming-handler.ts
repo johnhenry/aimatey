@@ -9,11 +9,13 @@
 import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Bridge } from '@johnhenry/aimatey-core';
+import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import { sendSSEHeaders, sendSSEError } from './response-formatter.js';
 import { createStreamFramer } from './stream-framing.js';
 
 /**
- * Handle streaming request
+ * Handle streaming request. The client gets the text of an error with masked identifiers, and
+ * `console.error` the full error.
  */
 export async function handleStreamingRequest(
   bridge: Bridge,
@@ -24,12 +26,21 @@ export async function handleStreamingRequest(
 ): Promise<void> {
   const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
 
+  let reported = false;
+
   // Send SSE headers
   sendSSEHeaders(res, headers);
 
   try {
     // Get streaming response from bridge
-    const stream = bridge.chatStream(request, { signal: createDisconnectSignal(res) });
+    const stream = bridge.chatStream(request, {
+      signal: createDisconnectSignal(res),
+      describeError: (error) => {
+        reported = true;
+        console.error('Streaming error:', error);
+        return maskIdentifiers(error.message);
+      },
+    });
 
     // Stream chunks to client
     for await (const chunk of stream) {
@@ -48,6 +59,9 @@ export async function handleStreamingRequest(
     }
     res.end();
   } catch (error) {
+    if (!reported) {
+      console.error('Streaming error:', error);
+    }
     // Send error in stream
     sendSSEError(res, error instanceof Error ? error : new Error(String(error)), format);
   }

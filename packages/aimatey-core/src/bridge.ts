@@ -45,7 +45,13 @@ import {
   createMiddlewareContext,
   createStreamingMiddlewareContext,
 } from './middleware-stack.js';
-import { classifyTimeout, errorFromChunk, isCancelled, isExpired } from './chunk-error.js';
+import {
+  classifyTimeout,
+  describeErrors,
+  errorFromChunk,
+  isCancelled,
+  isExpired,
+} from './chunk-error.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -530,10 +536,13 @@ export class Bridge<
         },
         options?.signal
       );
+      const textStream = options?.transformText
+        ? transformStreamText(finalStream, options.transformText)
+        : finalStream;
       const frontendStream = this.requireChatFrontend().fromIRStream(
-        options?.transformText
-          ? transformStreamText(finalStream, options.transformText)
-          : finalStream
+        options?.describeError
+          ? describeErrors(textStream, options.describeError, options.signal)
+          : textStream
       );
 
       const signal = options?.signal;
@@ -1089,9 +1098,12 @@ export class Bridge<
     );
 
     const stream = this.enrichStream(this.guardStream(irStream, options?.signal));
-    for await (const chunk of options?.transformText
+    const textStream = options?.transformText
       ? transformStreamText(stream, options.transformText)
-      : stream) {
+      : stream;
+    for await (const chunk of options?.describeError
+      ? describeErrors(textStream, options.describeError, options.signal)
+      : textStream) {
       if (options?.signal?.aborted) {
         break;
       }

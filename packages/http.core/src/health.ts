@@ -7,6 +7,7 @@
  */
 
 import type { GenericRequest, GenericResponse } from './types.js';
+import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import type { Bridge, Router } from '@johnhenry/aimatey-core';
 
 /**
@@ -105,6 +106,16 @@ export interface HealthCheckConfig {
   metadata?: Record<string, unknown>;
 }
 
+/** The text of an error for the answer. What is masked in it goes to the log. */
+function textFor(error: unknown): string {
+  const full = error instanceof Error ? error.message : String(error);
+  const text = maskIdentifiers(full);
+  if (text !== full) {
+    console.error('Health check failed:', error);
+  }
+  return text;
+}
+
 /**
  * Health check handler
  */
@@ -162,7 +173,7 @@ export class HealthCheck {
           checks.backends = {
             status: 'unhealthy',
             message: 'Unable to check backends',
-            details: { error: (error as Error).message },
+            details: { error: textFor(error) },
           };
         }
       }
@@ -174,7 +185,7 @@ export class HealthCheck {
         } catch (error) {
           checks[name] = {
             status: 'unhealthy',
-            message: `Check failed: ${(error as Error).message}`,
+            message: `Check failed: ${textFor(error)}`,
           };
         }
       }

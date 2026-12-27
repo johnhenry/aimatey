@@ -102,6 +102,34 @@ included. `transformRequest` and `toRequest` do not work together.
 When one of your functions throws, for example because the session is unknown, the browser gets a 500 with a general
 text. The error itself goes to the log, or to `onError(error)`, which can return another answer, such as a 401.
 
+### Errors of the provider
+
+The browser gets the message of the provider, as it often says what to change, with accounts, users, projects,
+addresses in a private network and rests of keys masked. The log or `onError(error)` gets the full error, also for
+one in a stream that has begun.
+
+The masks go by patterns, which never find everything. **If people that you do not know use the app, set
+`onlyUserMessages`:** they then get only a fixed sentence for the kind of the error, also in a stream.
+
+```typescript
+export const POST = createChatHandler({ bridge, onlyUserMessages: true });
+```
+
+Without it, that sentence is in `userMessage` of an answer that is not a stream. In a route of your own, give the
+bridge a text for the errors in the stream, and log them there:
+
+```typescript
+import { toUserMessage } from '@johnhenry/aimatey-errors';
+
+const stream = bridge.chatStream(body, {
+  signal: request.signal,
+  describeError: (error) => {
+    console.error(error);
+    return toUserMessage(error);
+  },
+});
+```
+
 The route answers pages of the app and requests that do not come from a web page. Pages of other origins get a
 403 before the backend runs. To allow some, list them:
 
