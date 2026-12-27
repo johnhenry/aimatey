@@ -1,5 +1,18 @@
 # @johnhenry/aimatey-testing
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [b5a066b]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+
 ## 0.3.4
 
 ### Patch Changes

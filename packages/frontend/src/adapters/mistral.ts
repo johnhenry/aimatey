@@ -12,6 +12,7 @@ import type {
   IRChatResponse,
   IRStreamChunk,
   IRMessage,
+  IRUsage,
   MessageContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
@@ -215,6 +216,12 @@ function messageToIR(msg: MistralMessage): IRMessage {
   };
 }
 
+function finishReasonOf(
+  reason: IRChatResponse['finishReason']
+): MistralResponse['choices'][number]['finish_reason'] {
+  return reason === 'stop' || reason === 'length' || reason === 'tool_calls' ? reason : null;
+}
+
 function toolCallsOf(content: string | readonly MessageContent[]): MistralToolCall[] {
   return typeof content === 'string'
     ? []
@@ -347,14 +354,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
                 : content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
             ...(calls.length > 0 && { tool_calls: calls }),
           },
-          finish_reason:
-            response.finishReason === 'stop'
-              ? 'stop'
-              : response.finishReason === 'length'
-                ? 'length'
-                : response.finishReason === 'tool_calls'
-                  ? 'tool_calls'
-                  : null,
+          finish_reason: finishReasonOf(response.finishReason),
         },
       ],
       usage: response.usage
@@ -372,11 +372,12 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
    *
    * This async generator method transforms a stream of IR chunks into
    * Mistral-formatted SSE responses. It yields Server-Sent Event strings
-   * with the "data: " prefix containing JSON with delta content, and
-   * emits "data: [DONE]" when the stream completes. A stream that fails ends with
+   * with the "data: " prefix containing a `chat.completion.chunk` as JSON. The
+   * last one has the `finish_reason`, and the `usage` if the backend gave it.
+   * Then comes "data: [DONE]". A stream that fails ends with
    * an error object in Mistral's format (`{"object":"error","message":...}`) instead.
    *
-   * Tool calls come whole, in one event at the end, because Mistral does not send them in
+   * Tool calls come whole, in that last event, because Mistral does not send them in
    * parts either. One whose arguments were cut short is left out.
    *
    * @param stream - Universal IR chat stream
@@ -396,10 +397,39 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
     _options?: StreamConversionOptions
   ): AsyncGenerator<string> {
     const calls = new Map<string, { name: string; args: string; index: number }>();
+    let head = {
+      id: `mistral-${Date.now()}`,
+      object: 'chat.completion.chunk',
+      created: Math.floor(Date.now() / 1000),
+      model: 'mistral-small',
+    };
+    let usage: Partial<IRUsage> = {};
+    /** Only the first delta has the role. */
+    let role: { role?: 'assistant' } = { role: 'assistant' };
+    const event = (
+      delta: object,
+      finish_reason: ReturnType<typeof finishReasonOf> = null,
+      more: object = {}
+    ): string => {
+      const choice = { index: 0, delta: { ...role, ...delta }, finish_reason };
+      role = {};
+      return `data: ${JSON.stringify({ ...head, choices: [choice], ...more })}\n\n`;
+    };
+
     try {
       for await (const chunk of stream) {
-        if (chunk.type === 'content') {
-          yield `data: ${JSON.stringify({ choices: [{ delta: { content: chunk.delta } }] })}\n\n`;
+        if (chunk.type === 'start') {
+          const { requestId, timestamp, provenance } = chunk.metadata;
+          head = {
+            ...head,
+            id: requestId,
+            created: Math.floor(timestamp / 1000),
+            model: resolveServedModel(provenance) ?? head.model,
+          };
+        } else if (chunk.type === 'metadata') {
+          usage = { ...usage, ...chunk.usage };
+        } else if (chunk.type === 'content') {
+          yield event({ content: chunk.delta });
         } else if (chunk.type === 'tool_use') {
           const call = calls.get(chunk.id) ?? {
             name: chunk.name,
@@ -417,11 +447,26 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
                 : []
             )
             .map((call, index) => ({ ...call, index }));
-          if (toolCalls.length > 0) {
-            const delta = { content: '', tool_calls: toolCalls };
-            const finish_reason = chunk.finishReason === 'length' ? 'length' : 'tool_calls';
-            yield `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+          const hasCalls = toolCalls.length > 0;
+          let reason = finishReasonOf(chunk.finishReason);
+          if (hasCalls && reason !== 'length') {
+            reason = 'tool_calls';
+          } else if (!hasCalls && reason === 'tool_calls') {
+            // All of them were cut short.
+            reason = 'length';
           }
+
+          const { promptTokens, completionTokens, totalTokens } = { ...usage, ...chunk.usage };
+          yield event({ content: '', ...(hasCalls && { tool_calls: toolCalls }) }, reason, {
+            ...(promptTokens !== undefined &&
+              completionTokens !== undefined && {
+                usage: {
+                  prompt_tokens: promptTokens,
+                  completion_tokens: completionTokens,
+                  total_tokens: totalTokens ?? promptTokens + completionTokens,
+                },
+              }),
+          });
           yield `data: [DONE]\n\n`;
         } else if (chunk.type === 'error') {
           const { message, code, details } = chunk.error;

@@ -1,5 +1,28 @@
 # @johnhenry/aimatey-cli
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [b2e2621]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [2c66929]
+- Updated dependencies [831ec3a]
+- Updated dependencies [b5a066b]
+- Updated dependencies [a5d7242]
+- Updated dependencies [7cbad5b]
+- Updated dependencies [5f3dd3e]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-backend@0.14.0
+  - @johnhenry/aimatey-frontend@0.8.0
+  - @johnhenry/aimatey-core@0.12.0
+  - @johnhenry/aimatey-errors@0.5.7
+
 ## 0.3.1
 
 ### Patch Changes

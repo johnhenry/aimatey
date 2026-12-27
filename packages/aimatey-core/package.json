@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-core",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "Core components for Aimatey - Universal AI Adapter System",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -37,9 +37,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@johnhenry/aimatey-types": "^0.14.0",
-    "@johnhenry/aimatey-errors": "^0.5.6",
-    "@johnhenry/aimatey-utils": "^0.9.1"
+    "@johnhenry/aimatey-types": "^0.15.0",
+    "@johnhenry/aimatey-errors": "^0.5.7",
+    "@johnhenry/aimatey-utils": "^0.10.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

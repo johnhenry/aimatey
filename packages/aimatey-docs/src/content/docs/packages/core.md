@@ -391,8 +391,19 @@ console.log('Answered by:', result.successfulBackends);
 
 ### Monitoring
 
-`Router` has no event emitter - there is no `router.on(...)`. Observe it by
-polling instead:
+`Router` has no event emitter - there is no `router.on(...)`. The bridge in front of it
+reports the backends of each request:
+
+```typescript
+bridge.on('backend:selected', (event) => {
+  if ('backend' in event) console.log(event.requestId, 'tries', event.backend);
+});
+bridge.on('backend:failover', (event) => {
+  if ('backend' in event) console.log(event.previousBackend, 'failed:', event.reason);
+});
+```
+
+For the state of the backends, ask the router:
 
 ```typescript
 // Health, on demand or after a failure

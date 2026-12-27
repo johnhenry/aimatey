@@ -63,7 +63,7 @@ signature.
 
 ## Methods
 
-### `execute(request, signal?)`
+### `execute(request, signal?, options?)`
 
 Execute an IR request with automatic backend selection and fallback. This is the
 `BackendAdapter` entry point - normally you call `bridge.chat()` and the bridge
@@ -73,12 +73,15 @@ calls this for you.
 
 - `request: IRChatRequest` - Request in Intermediate Representation form
 - `signal?: AbortSignal` - Cancellation signal
+- `options?: BackendCallOptions` - `onBackendEvent(event)` is called for each backend that is
+  tried, with the same events that the bridge emits as
+  [`backend:selected` and `backend:failover`](/api/bridge)
 
 **Returns:** `Promise<IRChatResponse>`
 
 ---
 
-### `executeStream(request, signal?)`
+### `executeStream(request, signal?, options?)`
 
 Execute a streaming IR request. It is an async generator method, so the stream is
 returned synchronously - there is nothing to `await` before iterating.
@@ -87,12 +90,14 @@ returned synchronously - there is nothing to `await` before iterating.
 
 - `request: IRChatRequest`
 - `signal?: AbortSignal`
+- `options?: BackendCallOptions` - as for `execute()`
 
 **Returns:** `IRChatStream` (`AsyncGenerator<IRStreamChunk>`)
 
-:::caution[Streaming does not fall back]
-If the selected backend fails mid-stream, `executeStream()` yields a single
-`error` chunk and ends. The fallback chain applies to `execute()` only.
+:::note[A stream falls back until its first output]
+If a backend fails before it has sent any text or tool call, the next one takes over.
+After that a failure cannot be hidden: the stream ends with an `error` chunk. Backends
+are tried one after the other, also with `fallbackStrategy: 'parallel'`.
 :::
 
 ---

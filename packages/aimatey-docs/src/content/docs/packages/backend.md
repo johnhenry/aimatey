@@ -354,6 +354,22 @@ const backend = new MistralBackendAdapter({
 
 **Models:** `mistral-large-latest`, `mistral-medium-latest`, `mistral-small-latest`
 
+### Replicate
+
+```typescript
+import { ReplicateBackendAdapter } from '@johnhenry/aimatey-backend/replicate';
+
+const backend = new ReplicateBackendAdapter({
+  apiKey: process.env.REPLICATE_API_TOKEN,
+  maxWaitMs: 5 * 60_000, // Default: 60_000
+});
+```
+
+The adapter creates a prediction and polls it until it has ended. After `maxWaitMs` the
+request fails and the prediction is canceled. A model that is not warm is started first,
+which can take minutes. If it is still starting when the time is up, the error is
+`MODEL_LOADING`.
+
 ### Perplexity
 
 ```typescript

@@ -1,5 +1,77 @@
 # @johnhenry/aimatey-backend
 
+## 0.14.0
+
+### Minor Changes
+
+- 607e327: Clients of the Anthropic format keep the thinking of Claude (#495). `thinking` and `redacted_thinking` blocks of an answer reach the client, streamed too, and go back to the API unchanged and in their places, which a tool loop needs. Before, they were dropped from answers, and sent as JSON text from a history. The `thinking` setting of a request is now sent on as well; it was dropped before.
+
+  In the IR the blocks are opaque, in `metadata.anthropic` of the message, so `createChat()` and other code that keeps the whole message keeps them too. In a stream they are `metadata` chunks with the new field `providerMetadata`. Other adapters ignore both. Without the Anthropic frontend, set `parameters.custom.thinking` to configure thinking.
+
+  `@johnhenry/aimatey-utils` has the helpers `isAnthropicThinking()`, `takeAnthropicThinking()` and `restoreAnthropicThinking()`.
+
+  Newer models refuse thinking when the system prompt, the tools or a message before it changed. `AnthropicBackendAdapter` records what each answer was made with, and leaves out thinking that no longer fits, for example after `historyLimit` cut the history. A `content-redacted` warning says so.
+
+  `Router` can still fall back after a long thinking, and `createCachingMiddleware()` has the `thinking` setting in its key.
+
+- b2e2621: Tools work with `AWSBedrockBackendAdapter` (#491). `tools` and `toolChoice` are sent as `toolConfig`, calls and results as `toolUse` and `toolResult`, and the calls of the model come back as `tool_use`, streamed too, with the finish reason `tool_calls`. `capabilities.tools` is `true`. Before, the tools were dropped without a warning, the calls of the model too, and the calls and results of a conversation went out as the JSON of our own format.
+
+  A request without tools, or with `toolChoice: 'none'`, has no `toolConfig`. The calls and results in its messages are then written as text. Some models of Bedrock have no tools, or only without streaming, and most of the Claude models refuse the choices `required` and a named tool: AWS answers with an error then.
+
+  The catalog says that the Claude models of `aws-bedrock` have tools.
+
+- 5ef173c: `Bridge` accepts messages with documents, audio and video (#501). Its check of a request knew only text, images, tool calls and results, and refused the other content types of the IR with "Invalid content block type".
+
+  A backend whose provider does not take such content writes a note such as `[Document: a.pdf (application/pdf)]` in its place, and adds a `content-type-unsupported` warning to `metadata.warnings` of the response, or of the `start` chunk of a stream. Before, most backends wrote the whole block as JSON into the prompt, with the base64 of the file, and Replicate left it out silently. This also goes for images with Ollama, which got them as JSON, and with Mistral, AI21, Hugging Face and Replicate, which left them out. Bedrock takes no image by URL, and got one without data; it gets the note too.
+
+  `@johnhenry/aimatey-utils` has the helpers `contentToNote()`, `isMediaContent()` and `stringifyWithoutFiles()`.
+
+- 7cbad5b: Tools work with `AzureOpenAIBackendAdapter` and `CloudflareBackendAdapter` (#490). `tools` and `toolChoice` are sent, the calls of the model come back as `tool_use`, streamed too, and `capabilities.tools` is `true`. Before, the tools were dropped with a warning, and the calls and results of a conversation went out as the JSON of our own format in a text, with the role `tool` and no `tool_call_id`.
+
+  The backends whose provider has no tools (Perplexity, Replicate, and the retired Anyscale and GitHub Models) write the calls and results as text that a model can read, for example `[Called time: {"zone":"UTC"}]` and `[Result of time: noon]`. They have a warning of the category `tool-unsupported` for that and for dropped `tools`, also at the start of a stream.
+
+  The catalog no longer has `unsupportedTools` for `azure-openai` and `cloudflare`.
+
+- 5f3dd3e: `ReplicateBackendAdapter` has a setting for how long to wait for a prediction, `maxWaitMs` (new type `ReplicateConfig`). The default is 60 seconds, as before. A model that is not warm can need longer to start, and then a request could never succeed: it was canceled after a minute each time.
+
+  When the time is up and Replicate is still starting the model, the error is now `MODEL_LOADING` instead of `PROVIDER_ERROR`, as the Ollama backend does. It can still be retried, and the circuit breaker of a router no longer counts it as a failure.
+
+  The time that the polls themselves take now counts too, so a slow connection does not make the wait longer than the setting.
+
+- ac3a33f: Images and documents in the result of a tool reach the Anthropic API (#496). Before, the Anthropic frontend made a text without `text` of each. Other backends, whose results are text only, write a note in their place, such as `[Image: https://example.test/a.png]`, and add a `content-type-unsupported` warning.
+
+  `content` of `ToolResultContent` in the IR, and of `tool_result` in `AnthropicContentBlock`, can now have those parts. Code that reads `text` of every part has to check the `type` first; the new `toolResultText()` in `@johnhenry/aimatey-utils` gives the text of a result.
+
+  A `tool_result` without `content`, which the API allows, no longer throws.
+
+  Documents of Anthropic clients keep what they came with:
+  - A document with a `text`, `content` or `file` source became one with a broken base64 source. These, an image by file id and a `search_result` now reach the Anthropic API unchanged. Other providers get the text in them, or a note for a file id.
+  - `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`.
+  - The name of a document is `title`, as in the API, which has no `filename`. The frontend still reads `filename` from a request, but answers and requests to the API have `title`.
+
+  The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents.
+  - This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now.
+  - When a result is JSON, or has lines or a fenced block of it, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
+  - In results, the default patterns are stricter: a phone number needs a separator or a `+`, and the decimals of a number are neither a phone nor a card number. For the text of messages they are the same as before.
+  - Not looked at, as before: the input of tool calls, thinking, addresses, and what is inside a file such as a PDF. The other checks, for example for prompt injection, look at the text of messages only.
+
+  `piiAction: 'redact'` also works with `sanitizeMessages: false`, and in `createSecurityMiddleware()` with `sanitizeContent: false` (#514). It did nothing then, without a sign of it.
+
+### Patch Changes
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [b2e2621]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [b5a066b]
+- Updated dependencies [7cbad5b]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-models@0.5.1
+  - @johnhenry/aimatey-errors@0.5.7
+
 ## 0.13.3
 
 ### Patch Changes

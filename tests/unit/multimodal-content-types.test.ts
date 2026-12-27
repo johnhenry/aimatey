@@ -333,14 +333,7 @@ describe('Frontend Adapter Multimodal Serialization', () => {
         metadata: { requestId: 'test', timestamp: Date.now() },
       };
       const result = await adapter.fromIR(irResponse);
-      const content = result.choices[0].message.content;
-      if (Array.isArray(content)) {
-        expect(content[0].type).toBe('text');
-        if (content[0].type === 'text') {
-          expect(content[0].text).toContain('Audio');
-          expect(content[0].text).toContain('https://example.com/sound.mp3');
-        }
-      }
+      expect(result.choices[0].message.content).toBe('[Audio: https://example.com/sound.mp3]');
     });
 
     it('should convert IR DocumentContent to text fallback', async () => {
@@ -359,14 +352,7 @@ describe('Frontend Adapter Multimodal Serialization', () => {
         metadata: { requestId: 'test', timestamp: Date.now() },
       };
       const result = await adapter.fromIR(irResponse);
-      const content = result.choices[0].message.content;
-      if (Array.isArray(content)) {
-        expect(content[0].type).toBe('text');
-        if (content[0].type === 'text') {
-          expect(content[0].text).toContain('Document');
-          expect(content[0].text).toContain('report.pdf');
-        }
-      }
+      expect(result.choices[0].message.content).toBe('[Document: report.pdf]');
     });
 
     it('should convert IR VideoContent to text fallback', async () => {
@@ -384,14 +370,7 @@ describe('Frontend Adapter Multimodal Serialization', () => {
         metadata: { requestId: 'test', timestamp: Date.now() },
       };
       const result = await adapter.fromIR(irResponse);
-      const content = result.choices[0].message.content;
-      if (Array.isArray(content)) {
-        expect(content[0].type).toBe('text');
-        if (content[0].type === 'text') {
-          expect(content[0].text).toContain('Video');
-          expect(content[0].text).toContain('https://example.com/clip.mp4');
-        }
-      }
+      expect(result.choices[0].message.content).toBe('[Video: https://example.com/clip.mp4]');
     });
   });
 
