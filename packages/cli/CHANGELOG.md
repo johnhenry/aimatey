@@ -1,5 +1,24 @@
 # @johnhenry/aimatey-cli
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [f92cd00]
+- Updated dependencies [f3c2b23]
+- Updated dependencies [e8eb21f]
+- Updated dependencies [7fc1886]
+- Updated dependencies [e6c380d]
+- Updated dependencies [b784e7e]
+- Updated dependencies [a9a8586]
+- Updated dependencies [3e151fc]
+- Updated dependencies [fdcc8f8]
+  - @johnhenry/aimatey-backend@0.18.0
+  - @johnhenry/aimatey-frontend@0.11.0
+  - @johnhenry/aimatey-utils@0.13.0
+  - @johnhenry/aimatey-core@0.14.1
+  - @johnhenry/aimatey-http-core@0.7.7
+
 ## 0.4.1
 
 ### Patch Changes

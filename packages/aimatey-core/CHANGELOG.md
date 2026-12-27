@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-core
 
+## 0.14.1
+
+### Patch Changes
+
+- e6c380d: A `bridge.chat()` that the caller cancels no longer counts as a failure in `getStats()` of the bridge and of the router (#565). It counts as successful, as a cancelled stream does. The circuit breaker already left cancelled requests out. The promise still rejects, and the bridge still sends `REQUEST_ERROR`. A deadline, `AbortSignal.timeout()`, counts as a failure as before, now also in the totals of the router for a stream.
+- 3e151fc: `runTools()`, and `Chat` with `autoExecuteTools`, name the toolset of a call in its result, as Anthropic asks for with its computer and browser tools (#564). For a loop of your own, `createToolResultMessage(results, extractToolCalls(response))` does the same.
+- Updated dependencies [f92cd00]
+- Updated dependencies [b784e7e]
+- Updated dependencies [3e151fc]
+  - @johnhenry/aimatey-utils@0.13.0
+
 ## 0.14.0
 
 ### Minor Changes

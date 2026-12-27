@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.5.1
+
+### Patch Changes
+
+- 3e151fc: `runTools()`, and `Chat` with `autoExecuteTools`, name the toolset of a call in its result, as Anthropic asks for with its computer and browser tools (#564). For a loop of your own, `createToolResultMessage(results, extractToolCalls(response))` does the same.
+- Updated dependencies [f92cd00]
+- Updated dependencies [b784e7e]
+- Updated dependencies [3e151fc]
+- Updated dependencies [fdcc8f8]
+  - @johnhenry/aimatey-frontend@0.11.0
+  - @johnhenry/aimatey-utils@0.13.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # @johnhenry/aimatey-testing
 
+## 0.4.0
+
+### Minor Changes
+
+- 3dec4c9: The package loads without Vitest: `import` and `require()` of `@johnhenry/aimatey-testing` work in `node:test`, Jest and plain scripts (#539). The `assert…` helpers now throw errors of their own with a message, and no longer count as assertions for `expect.hasAssertions()`.
+
+  `assertValidChatResponse()` and `assertResponseHasToolUse()` accept the finish reason `tool_calls`, which is the one that the adapters give. They accepted only `tool_use`.
+
+### Patch Changes
+
+- Updated dependencies [f92cd00]
+- Updated dependencies [b784e7e]
+- Updated dependencies [3e151fc]
+  - @johnhenry/aimatey-utils@0.13.0
+
 ## 0.3.7
 
 ### Patch Changes

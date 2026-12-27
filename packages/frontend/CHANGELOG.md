@@ -1,5 +1,33 @@
 # @johnhenry/aimatey-frontend
 
+## 0.11.0
+
+### Minor Changes
+
+- f92cd00: Tools that Anthropic defines and the client runs go from an Anthropic client to the Anthropic backend (#554): bash, the text editor, memory, and computer and browser use, in any dated version and with all their settings. Calls and results keep their `toolset_name`, in streams too. As with other fields of Anthropic, they are sent only to Anthropic's own address, or with `clientFields: true`; other backends leave them out with a warning. Tools that Anthropic runs, such as web search, are still left out.
+
+  The Anthropic backend also takes the usage of a stream that has it only at its end, as some compatible servers do.
+
+- b784e7e: Fields of OpenAI and Anthropic clients that aimatey has no place for are no longer dropped in silence (#532).
+  - Each such field that does not reach the provider has a warning in `metadata.warnings` of the answer, for example for `n` and `logprobs`.
+  - From an OpenAI client to the OpenAI backend: `metadata`, `parallel_tool_calls`, `prompt_cache_key`, `prompt_cache_retention`, `reasoning_effort`, `safety_identifier`, `service_tier`, `store`, `verbosity`, `strict` of a tool, and `detail` of an image.
+  - From an Anthropic client to the Anthropic backend: `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, and `strict` of a tool. The schema in `output_config.format` goes to every provider.
+  - Both backends send them only to the provider's own address. With another `baseURL`, set the new option `clientFields: true` for a proxy to that provider.
+  - Each backend has a warning for `topK`, `seed`, `frequencyPenalty`, `presencePenalty`, `user` and `custom.thinking` when it does not send them. There is none for a lost `cache_control`, which has no effect on the answer.
+  - Tools that Anthropic defines, such as web search, are left out with a warning. Before, they were sent without their type, which is an error.
+  - The caching middleware tells requests apart by those of these fields that change the answer, and by the schema for the answer.
+
+### Patch Changes
+
+- fdcc8f8: - OpenAI's regional hosts, such as `eu.api.openai.com`, count as OpenAI: with them as `baseURL`, `clientFields` and `decisions` of the OpenAI backend are on by default, and audio is checked for the formats that OpenAI takes.
+  - A plain answer without `usage` no longer fails with the Mistral, Fireworks, AWS Bedrock and Anthropic backends, nor a stream of the Anthropic one. Its `usage` is `undefined`, so it is now optional in the types of these answers.
+  - The Mistral backend sends `stopSequences`, as `stop`. Replicate cannot, and has a warning.
+  - The Mistral frontend passes `stop` on, and refuses a `content` that is neither text nor a list.
+- Updated dependencies [f92cd00]
+- Updated dependencies [b784e7e]
+- Updated dependencies [3e151fc]
+  - @johnhenry/aimatey-utils@0.13.0
+
 ## 0.10.1
 
 ### Patch Changes
