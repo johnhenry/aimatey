@@ -23,6 +23,7 @@ import type {
   FinishReason,
   MessageContent,
   StreamDoneChunk,
+  ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
@@ -34,6 +35,7 @@ import {
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  inlineImageType,
   withMediaWarning,
   type SentMedia,
   buildOpenAICompatResponseMessage,
@@ -71,16 +73,20 @@ import { resolveClaudeSampling } from './anthropic.js';
 
 export type BedrockMessageContent =
   | { text: string }
-  | { image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } } }
+  | BedrockImageContent
   | BedrockToolUseContent
   | {
       toolResult: {
         toolUseId: string;
-        content: Array<{ text: string }>;
+        content: Array<{ text: string } | BedrockImageContent>;
         /** Only sent for errors: not every model takes it. */
         status?: 'error';
       };
     };
+
+export interface BedrockImageContent {
+  image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } };
+}
 
 export interface BedrockToolUseContent {
   toolUse: { toolUseId: string; name: string; input: Record<string, unknown> };
@@ -615,15 +621,41 @@ const IMAGE_FORMATS = new Map<string | undefined, 'png' | 'jpeg' | 'gif' | 'webp
   ['image/webp', 'webp'],
 ]);
 
-const imageFormat = (source: MediaContent['source']) =>
-  source.type === 'base64'
-    ? IMAGE_FORMATS.get(source.mediaType?.split(';')[0]!.trim().toLowerCase())
+const imageFormat = (source: MediaContent['source']) => IMAGE_FORMATS.get(inlineImageType(source));
+
+function toImage(block: MessageContent): BedrockImageContent | undefined {
+  const format = block.type === 'image' && imageFormat(block.source);
+  return format && block.type === 'image' && block.source.type === 'base64'
+    ? { image: { format, source: { bytes: block.source.data } } }
     : undefined;
+}
 
 const SENT_MEDIA: SentMedia = {
   image: (source) => imageFormat(source) !== undefined,
   parameters: ['stopSequences'],
 };
+
+/**
+ * The models that take an image in the result of a tool.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolResultContentBlock.html
+ */
+const IMAGE_IN_RESULT = /anthropic\.claude-(?!v2|instant)|amazon\.nova-(?!micro)/;
+
+type BedrockToolResult = Extract<BedrockMessageContent, { toolResult: unknown }>['toolResult'];
+
+/** The result of a tool for `model`. A blank text is refused. */
+function toolResultContent(
+  content: ToolResultContent['content'],
+  model: string
+): BedrockToolResult['content'] {
+  if (typeof content !== 'string' && IMAGE_IN_RESULT.test(model) && content.some(toImage)) {
+    return content
+      .map((block) => toImage(block) ?? { text: contentToNote(block) })
+      .filter((block) => !('text' in block) || block.text.trim());
+  }
+  const text = toolResultText(content);
+  return text ? [{ text }] : [];
+}
 
 // ============================================================================
 // AWS Bedrock Backend Adapter
@@ -689,6 +721,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Convert IR to Bedrock format.
    */
   public fromIR(request: IRChatRequest): BedrockRequest {
+    const modelId = this.resolveModelId(request);
     const names = toolNames(request);
     const ids = toolUseIds(request);
     const tools = toolConfig(request, names);
@@ -711,12 +744,6 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
               if (block.type === 'text') {
                 return { text: block.text };
               }
-              if (block.type === 'image' && block.source.type === 'base64') {
-                const format = imageFormat(block.source);
-                return format
-                  ? { image: { format, source: { bytes: block.source.data } } }
-                  : { text: contentToNote(block) };
-              }
               if (block.type === 'tool_use') {
                 return {
                   toolUse: {
@@ -727,17 +754,15 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 };
               }
               if (block.type === 'tool_result') {
-                const text = toolResultText(block.content);
                 return {
                   toolResult: {
                     toolUseId: ids.sent(block.toolUseId),
-                    // A blank text is refused.
-                    content: text ? [{ text }] : [],
+                    content: toolResultContent(block.content, modelId),
                     ...(block.isError && { status: 'error' as const }),
                   },
                 };
               }
-              return { text: contentToNote(block) };
+              return toImage(block) ?? { text: contentToNote(block) };
             });
 
       // A blank text beside a call is refused too.
@@ -770,7 +795,6 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       }
     }
 
-    const modelId = this.resolveModelId(request);
     const sampling = resolveClaudeSampling(request, modelId, this.metadata.name);
 
     const bedrockRequest: BedrockRequest = {
@@ -811,6 +835,15 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       this.config.defaultModel ||
       'global.anthropic.claude-haiku-4-5-20251001-v1:0'
     );
+  }
+
+  private withMediaWarning(request: IRChatRequest): IRChatRequest {
+    // Without tools the results are written as text
+    const inResult = offersTools(request) && IMAGE_IN_RESULT.test(this.resolveModelId(request));
+    return withMediaWarning(request, this.metadata.name, {
+      ...SENT_MEDIA,
+      ...(inResult && { imageInResult: (source) => imageFormat(source) !== undefined }),
+    });
   }
 
   /**
@@ -913,7 +946,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
+    request = this.withMediaWarning(request);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -946,7 +979,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
+    request = this.withMediaWarning(request);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

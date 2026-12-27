@@ -94,6 +94,58 @@ it.each([
   expect(body).not.toContain('SkZJRg');
 });
 
+it.each([
+  ['anthropic.claude-sonnet-5', true],
+  ['eu.anthropic.claude-haiku-4-5-20251001-v1:0', true],
+  ['amazon.nova-pro-v1:0', true],
+  ['amazon.nova-micro-v1:0', false],
+  ['meta.llama4-maverick-17b-instruct-v1:0', false],
+])('Bedrock sends them to %s: %s', async (model, sends) => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      output: { message: { role: 'assistant', content: [{ text: 'A cat' }] } },
+      stopReason: 'end_turn',
+    })
+  );
+  const ask = async (content: unknown, overrides = {}) => {
+    const ir = await new AnthropicFrontendAdapter().toIR({
+      ...request(content),
+      model,
+      ...overrides,
+    });
+    const { metadata } = await new AWSBedrockBackendAdapter({}).execute(ir);
+    const { messages } = JSON.parse(String(fetch.mock.lastCall![1]!.body));
+    return { sent: messages[2].content[0].toolResult?.content, warnings: metadata.warnings ?? [] };
+  };
+  const jpeg = { image: { format: 'jpeg', source: { bytes: 'SkZJRg==' } } };
+
+  const mixed = await ask(parts);
+  expect(mixed.sent).toEqual(
+    sends
+      ? [
+          { text: 'Before ' },
+          jpeg,
+          { text: '[Image: https://example.test/a.png]' },
+          { text: '[Document: https://example.test/a.pdf]' },
+          { text: ' after' },
+        ]
+      : [{ text: expect.stringContaining('[Image: attachment (image/jpeg)]') }]
+  );
+  // For the link and the document
+  expect(mixed.warnings).toMatchObject([{ category: 'content-type-unsupported' }]);
+
+  const alone = await ask([{ type: 'text', text: '' }, image(base64)]);
+  expect(alone.sent).toEqual(sends ? [jpeg] : [{ text: '[Image: attachment (image/jpeg)]' }]);
+  expect(alone.warnings).toHaveLength(sends ? 0 : 1);
+
+  // Without tools the results are text, and there is a warning for each of the two
+  const noTools = await ask([image(base64)], { tools: undefined });
+  expect(noTools.warnings.map(({ category }) => category)).toEqual([
+    'content-type-unsupported',
+    'tool-unsupported',
+  ]);
+});
+
 it('finds a blob reference in a result', () => {
   const source = { type: 'ref' as const, ref: 'blob-1', mediaType: 'image/png' };
   const messages = [
