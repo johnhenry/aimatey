@@ -233,8 +233,10 @@ export interface CreateChatHandlerOptions {
   transformChunk?: (text: string) => string;
   /**
    * Makes the answer to an error. Without it, the browser gets a 500 with the message of the
-   * error. For an error thrown by `toRequest`, `transformRequest`, `validate` or the function
-   * that gives the bridge, it is a general text, and the error itself is only logged.
+   * error, or a 400 for a request without messages. For an error thrown by `toRequest`, `transformRequest`, `validate`, `transformChunk`
+   * or the function that gives the bridge, it is a general text, and the error itself is only
+   * logged. It is not called for a stream that has begun: the browser gets the general text in
+   * the stream.
    */
   onError?: (error: Error) => Response | Promise<Response>;
   /**
@@ -282,6 +284,25 @@ const OTHER_REQUESTS: readonly unknown[] = [
 /** A mistake in the options of a route: the client does not get the text. */
 class ChatHandlerOptionsError extends Error {}
 
+/** A request without messages: a 400, before a stream begins. */
+class NoMessagesError extends Error {
+  override readonly name = 'NoMessagesError';
+  constructor() {
+    super('The request has no messages');
+  }
+}
+
+/** Whether `request`, in the format of the frontend, has no messages. */
+async function isWithoutMessages(bridge: Bridge, request: object): Promise<boolean> {
+  try {
+    const ir = await (bridge as Partial<Bridge>).frontend?.toIR?.(request);
+    return ir?.messages.length === 0;
+  } catch {
+    // The bridge says what is wrong with it
+    return false;
+  }
+}
+
 function checkFrontend(bridge: Bridge): void {
   // A bridge for a test can be without one
   const { name, provider } = (bridge as Partial<Bridge>).frontend?.metadata ?? {};
@@ -295,10 +316,13 @@ function checkFrontend(bridge: Bridge): void {
 
 /** The fields that a client may set, under the names that the frontends read. */
 function requestOf(bridge: Bridge, body: ChatRequestBody): object {
-  const { model, temperature, maxTokens } = body;
+  const { messages, model, temperature, maxTokens } = body;
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new NoMessagesError();
+  }
   const isOllama = (bridge as Partial<Bridge>).frontend?.metadata?.name === 'ollama-frontend';
   return {
-    messages: body.messages.map(({ role, content }) => ({ role, content })),
+    messages: messages.map(({ role, content }) => ({ role, content })),
     model,
     temperature,
     maxTokens,
@@ -371,6 +395,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
     let streaming = false;
     // An error of a function from the options, say of a database, is not for the browser.
     let inOption = false;
+    let transformFailure: { readonly error: unknown } | undefined;
 
     try {
       // Parse request body
@@ -404,6 +429,10 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           );
         }
         wantsStream = (chatRequest as { stream?: boolean }).stream ?? wantsStream;
+        inOption = false;
+        if (await isWithoutMessages(bridge, chatRequest)) {
+          throw new NoMessagesError();
+        }
       } else {
         checkFrontend(bridge);
         const processedBody = transformRequest ? transformRequest(body) : body;
@@ -413,9 +442,25 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       }
       inOption = false;
 
-      if (wantsStream !== false) {
+      const wantsText = wantsStream === false;
+      const transformText =
+        transformChunk &&
+        ((text: string) => {
+          try {
+            return transformChunk(text);
+          } catch (error) {
+            transformFailure = { error };
+            // A stream has begun, so there is no other answer that `onError` could make.
+            if (!wantsText) {
+              console.error('Chat handler error:', error);
+            }
+            throw new Error('Internal server error');
+          }
+        });
+
+      if (!wantsText) {
         // Streaming response
-        const stream = bridge.chatStream(chatRequest, { signal, transformText: transformChunk });
+        const stream = bridge.chatStream(chatRequest, { signal, transformText });
 
         const response = sseResponse(
           stream,
@@ -426,21 +471,25 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return response;
       } else {
         // Non-streaming response
-        const response = await bridge.chat(chatRequest, { signal, transformText: transformChunk });
+        const response = await bridge.chat(chatRequest, { signal, transformText });
 
         return new Response(JSON.stringify(response), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
       }
-    } catch (error) {
+    } catch (caught) {
+      const error = transformFailure ? transformFailure.error : caught;
       // Nobody reads the response any more, and the error is only the abort.
       if (request.signal.aborted) {
         return new Response(null, { status: 499 });
       }
 
       let message =
-        error instanceof Error && !(error instanceof ChatHandlerOptionsError) && !inOption
+        error instanceof Error &&
+        !(error instanceof ChatHandlerOptionsError) &&
+        !inOption &&
+        !transformFailure
           ? error.message
           : 'Internal server error';
       if (onError) {
@@ -455,7 +504,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
 
       console.error('Chat handler error:', error);
       return new Response(JSON.stringify({ error: message }), {
-        status: 500,
+        status: error instanceof NoMessagesError ? 400 : 500,
         headers: { 'Content-Type': 'application/json' },
       });
     } finally {

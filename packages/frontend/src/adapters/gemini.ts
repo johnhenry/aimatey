@@ -29,9 +29,10 @@ import type {
   ToolResultContent,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
-import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
+import type { StreamConversionOptions, StreamErrorChunk } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { stopSequencesOf } from '../stop-sequences.js';
 import {
   cachedTokens,
   urlToSource,
@@ -372,6 +373,37 @@ function googleStatusOf(code: string): { code: number; status: string } {
   }
 }
 
+/** Google's names of HTTP statuses. */
+const GOOGLE_STATUSES: Readonly<Record<number, string>> = {
+  400: 'INVALID_ARGUMENT',
+  401: 'UNAUTHENTICATED',
+  403: 'PERMISSION_DENIED',
+  404: 'NOT_FOUND',
+  409: 'ABORTED',
+  429: 'RESOURCE_EXHAUSTED',
+  499: 'CANCELLED',
+  500: 'INTERNAL',
+  501: 'UNIMPLEMENTED',
+  502: 'UNAVAILABLE',
+  503: 'UNAVAILABLE',
+  504: 'DEADLINE_EXCEEDED',
+};
+
+/** The status that the provider answered with, else the one for the code of the error. */
+function googleErrorOf({ code, details }: StreamErrorChunk['error']): {
+  code: number;
+  status: string;
+} {
+  const known = googleStatusOf(code);
+  const answered = details?.statusCode;
+  return typeof answered === 'number' && answered >= 400 && answered <= 599
+    ? {
+        code: answered,
+        status: GOOGLE_STATUSES[answered] ?? GOOGLE_STATUSES[answered < 500 ? 400 : 500]!,
+      }
+    : known;
+}
+
 function toGeminiUsage(usage: Partial<IRUsage> | undefined): GeminiUsageMetadata | undefined {
   if (!usage) {
     return undefined;
@@ -649,7 +681,10 @@ export class GeminiFrontendAdapter implements FrontendAdapter<
         topP: field(g, 'topP', 'top_p'),
         topK: field(g, 'topK', 'top_k'),
         maxTokens: field(g, 'maxOutputTokens', 'max_output_tokens'),
-        stopSequences: field(g, 'stopSequences', 'stop_sequences'),
+        stopSequences: stopSequencesOf(
+          field(g, 'stopSequences', 'stop_sequences'),
+          'generationConfig.stopSequences'
+        ),
         seed: g.seed,
         presencePenalty: field(g, 'presencePenalty', 'presence_penalty'),
         frequencyPenalty: field(g, 'frequencyPenalty', 'frequency_penalty'),
@@ -822,7 +857,7 @@ export class GeminiFrontendAdapter implements FrontendAdapter<
           }
 
           case 'error': {
-            const { code, status } = googleStatusOf(chunk.error.code);
+            const { code, status } = googleErrorOf(chunk.error);
             yield { error: { code, message: chunk.error.message, status } };
             return;
           }

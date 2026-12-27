@@ -24,6 +24,7 @@ import type {
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { stopSequencesOf } from '../stop-sequences.js';
 import { createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -250,7 +251,7 @@ function ollamaParameters(
     topK: o.top_k,
     // Ollama has -1 for no limit
     maxTokens: Number(o.num_predict) <= 0 ? undefined : o.num_predict,
-    stopSequences: typeof o.stop === 'string' ? [o.stop] : o.stop,
+    stopSequences: stopSequencesOf(o.stop, 'options.stop'),
     seed: o.seed,
     frequencyPenalty: o.frequency_penalty,
     presencePenalty: o.presence_penalty,

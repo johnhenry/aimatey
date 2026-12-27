@@ -19,6 +19,7 @@ import type {
 import type { IRUsage, StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { stopSequencesOf } from '../stop-sequences.js';
 import {
   urlToSource,
   withAnthropicCacheControl,
@@ -558,7 +559,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           maxTokens: request.max_tokens,
           topP: request.top_p,
           topK: request.top_k,
-          stopSequences: request.stop_sequences,
+          stopSequences: stopSequencesOf(request.stop_sequences, 'stop_sequences'),
           ...(Object.keys(custom).length > 0 && { custom }),
         },
         tools: (tools?.length || !request.tools?.length ? tools : undefined)?.map((tool) => ({
