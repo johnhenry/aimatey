@@ -32,11 +32,7 @@ import type {
   StreamEvent,
 } from '@johnhenry/aimatey-types';
 import type { Router } from '@johnhenry/aimatey-types';
-import {
-  BridgeEventType,
-  type IRStreamChunk,
-  type StreamErrorChunk,
-} from '@johnhenry/aimatey-types';
+import { BridgeEventType, type IRStreamChunk } from '@johnhenry/aimatey-types';
 import type {
   Middleware,
   MiddlewareContext,
@@ -49,7 +45,7 @@ import {
   createMiddlewareContext,
   createStreamingMiddlewareContext,
 } from './middleware-stack.js';
-import { errorFromChunk } from './chunk-error.js';
+import { classifyTimeout, errorFromChunk, isExpired } from './chunk-error.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -57,6 +53,7 @@ import {
   validateDecisionResponse,
   assertNoUnresolvedBlobRefs,
   withTerminationGuard,
+  errorToStreamChunk,
   monitorStreamContract,
   createGenerateObject,
   createStreamObject,
@@ -522,17 +519,21 @@ export class Bridge<
       const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
-      // A backend reports a failure as a chunk, which most frontends pass on as a value.
-      let errorChunk: StreamErrorChunk | undefined;
+      // Most frontends turn a failure into a value, whether it came as a chunk or was thrown.
+      let failure: { readonly error: unknown } | undefined;
       const finalStream = this.watchStream(
         this.enrichStream(this.guardStream(primedStream, options?.signal)),
         (chunk) => {
           if (chunk.type === 'start') {
             servedBy = chunk.metadata?.provenance?.backend;
           } else if (chunk.type === 'error') {
-            errorChunk = chunk;
+            failure = { error: errorFromChunk(chunk) };
           }
-        }
+        },
+        (error) => {
+          failure ??= { error };
+        },
+        options?.signal
       );
       const frontendStream = this.requireChatFrontend().fromIRStream(
         options?.transformText
@@ -540,25 +541,30 @@ export class Bridge<
           : finalStream
       );
 
+      const signal = options?.signal;
+      const cancelled = () => signal?.aborted === true && !isExpired(signal);
+      const reportOnce = () => {
+        // Cancelled by the caller: not a failure
+        if (failure && !failed && !cancelled()) {
+          reportFailure(failure.error);
+        }
+      };
+
       // Step 8: Yield chunks to caller
       let chunkSequence = 0;
       for await (const chunk of frontendStream) {
         // Check AbortSignal before yielding each chunk
-        if (options?.signal?.aborted) {
+        // At a deadline, `watchStream()` ends the stream with an error, which has to go out
+        if (cancelled()) {
           break;
         }
         chunkSequence++;
         // Before the chunk goes out: many consumers stop at an error.
-        if (errorChunk && !failed) {
-          reportFailure(errorFromChunk(errorChunk));
-        }
+        reportOnce();
         yield chunk as InferFrontendStreamChunk<TFrontend>;
       }
 
-      // Cancelled by the caller: not a failure
-      if (errorChunk && !failed && !options?.signal?.aborted) {
-        reportFailure(errorFromChunk(errorChunk));
-      }
+      reportOnce();
       if (failed) {
         return;
       }
@@ -578,7 +584,8 @@ export class Bridge<
         chunkSequence,
         durationMs,
       });
-    } catch (error) {
+    } catch (thrown) {
+      const error = classifyTimeout(thrown, options?.signal);
       if (!failed) {
         reportFailure(error);
       }
@@ -1750,12 +1757,37 @@ export class Bridge<
     }
   }
 
-  /** Pass `stream` through, and show each chunk to `onChunk` first. */
+  /**
+   * Pass `stream` through, and show each chunk, or the error that it throws, first. When the
+   * deadline of `signal` passes before the last chunk, an `error` chunk ends the stream, also
+   * for a backend that says nothing of it.
+   */
   private async *watchStream(
     stream: IRChatStream,
-    onChunk: (chunk: IRStreamChunk) => void
+    onChunk: (chunk: IRStreamChunk) => void,
+    onThrow: (error: unknown) => void,
+    signal: AbortSignal | undefined
   ): IRChatStream {
-    for await (const chunk of stream) {
+    let sequence = 0;
+    let ended = false;
+    try {
+      for await (const chunk of stream) {
+        // No return after the last chunk: middleware may have work to do then
+        ended ||= chunk.type === 'done' || chunk.type === 'error';
+        if (!ended && isExpired(signal)) {
+          break;
+        }
+        onChunk(chunk);
+        yield chunk;
+        sequence = chunk.sequence + 1;
+      }
+    } catch (thrown) {
+      const error = classifyTimeout(thrown, signal);
+      onThrow(error);
+      throw error;
+    }
+    if (!ended && isExpired(signal)) {
+      const chunk = errorToStreamChunk(signal.reason, sequence, { signal });
       onChunk(chunk);
       yield chunk;
     }

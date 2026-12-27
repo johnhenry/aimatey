@@ -49,6 +49,16 @@ function errorDetails(error: AdapterError): Record<string, unknown> {
   };
 }
 
+/** Whether the address is no URL, so that a new attempt has the same end. */
+function isLasting(error: unknown): boolean {
+  for (let at = error, depth = 0; at instanceof Error && depth < 5; at = at.cause, depth++) {
+    if ((at as { code?: unknown }).code === 'ERR_INVALID_URL') {
+      return true;
+    }
+  }
+  return false;
+}
+
 export interface ErrorToStreamChunkOptions {
   /** The signal of the caller, to know a cancelled request from a failed one. */
   readonly signal?: AbortSignal;
@@ -64,7 +74,7 @@ export interface ErrorToStreamChunkOptions {
  * - An `AdapterError` keeps its code.
  * - A deadline that passed (`AbortSignal.timeout()`) is a `PROVIDER_TIMEOUT`.
  * - A request that the caller cancelled is `STREAM_CANCELLED`, which is not retryable.
- * - Every other error gets `options.code`.
+ * - Every other error gets `options.code`. It is retryable, except for a wrong address.
  */
 export function errorToStreamChunk(
   error: unknown,
@@ -87,7 +97,7 @@ export function errorToStreamChunk(
     : signal?.aborted || names.includes('AbortError')
       ? ErrorCode.STREAM_CANCELLED
       : code;
-  const retryable = errorCode !== ErrorCode.STREAM_CANCELLED;
+  const retryable = errorCode !== ErrorCode.STREAM_CANCELLED && !isLasting(error);
   return {
     type: 'error',
     sequence,

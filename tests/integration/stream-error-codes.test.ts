@@ -12,6 +12,8 @@ import { AdapterError, NetworkError, ProviderError, StreamError } from '@johnhen
 import {
   AnthropicFrontendAdapter,
   ChromeAIFrontendAdapter,
+  MistralFrontendAdapter,
+  OllamaFrontendAdapter,
   OpenAIFrontendAdapter,
 } from '@johnhenry/aimatey-frontend';
 import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
@@ -128,6 +130,7 @@ describe.each(adapters)('%s', (_, Adapter) => {
     ['a connection that breaks', '/cut', 'NETWORK_ERROR', NetworkError, true],
     ['a deadline', '/hang', 'PROVIDER_TIMEOUT', ProviderError, true],
     ['a cancelled request', '/hang', 'STREAM_CANCELLED', StreamError, false],
+    ['an address that is no URL', 'no url', 'NETWORK_ERROR', AdapterError, false],
   ])('chat(), %s', async (_what, path, code, Class, isRetryable) => {
     const backend = create(Adapter, path.startsWith('/') ? url + path : path);
     const controller = new AbortController();
@@ -163,21 +166,27 @@ it('an error of our own code is no connection error', () => {
   expect(errorToStreamChunk('text', 0).error.message).toBe('text');
 });
 
+it('no retry for an address that is no URL', async () => {
+  const error = await errorOf(create(backends.OpenAIBackendAdapter, 'no url'));
+  expect(error).toMatchObject({ details: { retryable: false } });
+});
+
 describe('a bridge whose stream fails', () => {
   const failure = {
     type: 'error',
     sequence: 2,
     error: { code: 'STREAM_INTERRUPTED', message: 'cut', details: { retryable: true } },
   } as const;
-  function setup(frontend: unknown, chunks: readonly unknown[] = [failure]) {
+  type Rest = readonly unknown[] | ((signal: AbortSignal) => AsyncIterable<unknown>);
+  function setup(frontend: unknown, rest: Rest = [failure]) {
     let calls = 0;
     const backend = {
       metadata: { name: 'fake', version: '1', provider: 'Fake', capabilities: { streaming: true } },
-      async *executeStream() {
+      async *executeStream(_: unknown, signal: AbortSignal) {
         calls++;
         yield { type: 'start', sequence: 0, metadata: request.metadata };
         yield { type: 'content', sequence: 1, delta: 'Half', role: 'assistant' };
-        yield* chunks;
+        yield* typeof rest === 'function' ? rest(signal) : rest;
       },
     } as unknown as BackendAdapter;
     const bridge = new Bridge(frontend as FrontendAdapter, backend);
@@ -207,6 +216,99 @@ describe('a bridge whose stream fails', () => {
         errorBreakdown: { STREAM_INTERRUPTED: 1 },
       });
     }
+  });
+
+  it.each([true, false])(
+    'the same when the backend throws, read to the error: %s',
+    async (stops) => {
+      async function* thrown() {
+        yield await Promise.reject(new Error('cut'));
+      }
+      for (const frontend of [
+        new OpenAIFrontendAdapter(),
+        new AnthropicFrontendAdapter(),
+        new MistralFrontendAdapter(),
+        new OllamaFrontendAdapter(),
+      ]) {
+        const { bridge, events, errors } = setup(frontend, thrown);
+        for await (const chunk of bridge.chatStream(body as never)) {
+          if (stops && JSON.stringify(chunk).includes('cut')) break;
+        }
+        expect(events).toEqual(['stream:start', 'stream:error']);
+        expect(String(errors[0])).toContain('cut');
+        expect(bridge.getStats()).toMatchObject({ successfulRequests: 0, failedRequests: 1 });
+      }
+    }
+  );
+
+  /** A backend that waits for the signal, and then does one of these. */
+  const ends = ['chunk', 'throw', 'nothing', 'more text'] as const;
+  const waiting = (end: (typeof ends)[number]) =>
+    async function* (signal: AbortSignal) {
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+      if (end === 'throw') throw signal.reason;
+      if (end === 'chunk') yield errorToStreamChunk(signal.reason, 2, { signal });
+      if (end === 'more text') yield { type: 'content', sequence: 2, delta: 'late' };
+    };
+
+  it.each(ends)('a deadline is a failure, and the client gets it: %s', async (end) => {
+    const { bridge, events, errors } = setup(new OpenAIFrontendAdapter(), waiting(end));
+    const seen: unknown[] = [];
+    const signal = AbortSignal.timeout(20);
+    for await (const chunk of bridge.chatStream(body as never, { signal })) seen.push(chunk);
+    expect(events).toEqual(['stream:start', 'stream:error']);
+    expect(errors).toMatchObject([{ code: 'PROVIDER_TIMEOUT', isRetryable: true }]);
+    expect(bridge.getStats()).toMatchObject({
+      successfulRequests: 0,
+      failedRequests: 1,
+      errorBreakdown: { PROVIDER_TIMEOUT: 1 },
+    });
+    expect(seen.at(-1)).toHaveProperty('error');
+    expect(JSON.stringify(seen)).not.toContain('late');
+  });
+
+  it('a deadline that passes while the client reads', async () => {
+    const more = [2, 3, 4].map((sequence) => ({ type: 'content', sequence, delta: 'x' }));
+    const { bridge, events } = setup(new AnthropicFrontendAdapter(), more);
+    const seen: unknown[] = [];
+    const signal = AbortSignal.timeout(20);
+    for await (const chunk of bridge.chatStream(body as never, { signal })) {
+      seen.push(chunk);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    expect(seen.at(-1)).toMatchObject({ type: 'error' });
+    expect(events).toEqual(['stream:start', 'stream:error']);
+  });
+
+  it('a timeout of the backend itself', async () => {
+    async function* slow() {
+      yield await Promise.reject(new DOMException('Too slow', 'TimeoutError'));
+    }
+    const { bridge, errors } = setup(new OpenAIFrontendAdapter(), slow);
+    for await (const _ of bridge.chatStream(body as never));
+    expect(errors).toMatchObject([{ code: 'PROVIDER_TIMEOUT', message: 'Too slow' }]);
+  });
+
+  it.each(ends)('a cancel is none: %s', async (end) => {
+    const { bridge, events } = setup(new OpenAIFrontendAdapter(), waiting(end));
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 20);
+    const { signal } = controller;
+    for await (const _ of bridge.chatStream(body as never, { signal }));
+    expect(events).not.toContain('stream:error');
+    expect(bridge.getStats().failedRequests).toBe(0);
+  });
+
+  it('a deadline that passes after the end is no failure', async () => {
+    const done = { type: 'done', sequence: 2, finishReason: 'stop' };
+    const { bridge, events } = setup(new OpenAIFrontendAdapter(), [done]);
+    const signal = AbortSignal.timeout(20);
+    for await (const chunk of bridge.chatStream(body as never, { signal })) {
+      if (JSON.stringify(chunk).includes('"finish_reason":"stop"')) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+    }
+    expect(events).toEqual(['stream:start', 'stream:complete']);
   });
 
   it('counts it once when the frontend throws it', async () => {

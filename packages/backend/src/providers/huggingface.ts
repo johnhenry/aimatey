@@ -22,12 +22,7 @@ import type {
   IRStreamChunk,
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
-import {
-  AdapterConversionError,
-  NetworkError,
-  StreamError,
-  ErrorCode,
-} from '@johnhenry/aimatey-errors';
+import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -49,9 +44,10 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
   requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { peekModel } from '../stream-model.js';
-import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
+import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
@@ -298,6 +294,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
             promptTokens: chunk.usage.prompt_tokens,
             completionTokens: chunk.usage.completion_tokens,
             totalTokens: chunk.usage.total_tokens,
+            ...promptCacheDetails(chunk.usage),
           };
         }
         const choice = chunk.choices?.[0];
@@ -469,6 +466,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         promptTokens,
         completionTokens,
         totalTokens: response.usage?.total_tokens ?? promptTokens + completionTokens,
+        ...promptCacheDetails(response.usage),
       },
       metadata: {
         ...originalRequest.metadata,
@@ -503,32 +501,18 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    * POST to `<baseURL>/chat/completions`; throws a mapped error on a non-2xx status.
    */
   private async post(request: HuggingFaceRequest, signal?: AbortSignal): Promise<Response> {
-    try {
-      const response = await safeFetch(`${this.baseURL}/chat/completions`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-        signal,
-      });
+    const response = await safeFetch(`${this.baseURL}/chat/completions`, {
+      baseURL: this.baseURL,
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+      signal,
+    });
 
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-      return response;
-    } catch (error) {
-      if (isFetchFailure(error)) {
-        throw new NetworkError({
-          code: ErrorCode.NETWORK_ERROR,
-          message: `Network request failed: ${error.message}`,
-          provenance: {
-            backend: this.metadata.name,
-          },
-          cause: error,
-        });
-      }
-      throw error;
+    if (!response.ok) {
+      throw await httpError(response, { backend: this.metadata.name });
     }
+    return response;
   }
 
   private async makeRequest(

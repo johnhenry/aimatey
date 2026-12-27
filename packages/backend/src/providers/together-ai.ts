@@ -40,6 +40,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
   requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
@@ -284,6 +285,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {

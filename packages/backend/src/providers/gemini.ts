@@ -55,6 +55,7 @@ import {
   streamInterruptedFailure,
   unreadableFrameFailure,
   requestError,
+  cacheDetails,
 } from '../shared.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
@@ -121,6 +122,8 @@ export interface GeminiResponse {
     promptTokenCount: number;
     candidatesTokenCount: number;
     totalTokenCount: number;
+    /** The part of `promptTokenCount` that came from the cache */
+    cachedContentTokenCount?: number;
   };
   /**
    * The model version that generated the response ("Output only" in the Gemini API
@@ -609,6 +612,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
                         promptTokens: chunk.usageMetadata.promptTokenCount,
                         completionTokens: chunk.usageMetadata.candidatesTokenCount,
                         totalTokens: chunk.usageMetadata.totalTokenCount,
+                        ...cacheDetails(chunk.usageMetadata.cachedContentTokenCount),
                       }
                     : undefined,
                   message,
@@ -925,6 +929,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             promptTokens: response.usageMetadata.promptTokenCount,
             completionTokens: response.usageMetadata.candidatesTokenCount,
             totalTokens: response.usageMetadata.totalTokenCount,
+            ...cacheDetails(response.usageMetadata.cachedContentTokenCount),
           }
         : undefined,
       metadata: {
