@@ -1,5 +1,69 @@
 # @johnhenry/aimatey-frontend
 
+## 0.8.0
+
+### Minor Changes
+
+- 607e327: Clients of the Anthropic format keep the thinking of Claude (#495). `thinking` and `redacted_thinking` blocks of an answer reach the client, streamed too, and go back to the API unchanged and in their places, which a tool loop needs. Before, they were dropped from answers, and sent as JSON text from a history. The `thinking` setting of a request is now sent on as well; it was dropped before.
+
+  In the IR the blocks are opaque, in `metadata.anthropic` of the message, so `createChat()` and other code that keeps the whole message keeps them too. In a stream they are `metadata` chunks with the new field `providerMetadata`. Other adapters ignore both. Without the Anthropic frontend, set `parameters.custom.thinking` to configure thinking.
+
+  `@johnhenry/aimatey-utils` has the helpers `isAnthropicThinking()`, `takeAnthropicThinking()` and `restoreAnthropicThinking()`.
+
+  Newer models refuse thinking when the system prompt, the tools or a message before it changed. `AnthropicBackendAdapter` records what each answer was made with, and leaves out thinking that no longer fits, for example after `historyLimit` cut the history. A `content-redacted` warning says so.
+
+  `Router` can still fall back after a long thinking, and `createCachingMiddleware()` has the `thinking` setting in its key.
+
+- 2c66929: `MistralFrontendAdapter` now has tools. It said that it supports them, but dropped them everywhere: `tools` and `tool_choice` of a request, the `tool_calls` and `tool_call_id` of its messages, and the calls of an answer and of a stream.
+  - In a stream, the calls come whole in one event before `[DONE]`, with `finish_reason`. A call whose arguments were cut short is left out.
+  - An answer whose content is a list of blocks now has its text. Before, `content` was empty.
+  - `role` of `MistralMessage` can now be `tool`, and `finish_reason` of `MistralResponse` can be `tool_calls`.
+
+- 831ec3a: The stream events of `MistralFrontendAdapter` have all fields of a chunk of Mistral's API: `id`, `object`, `created`, `model`, and `index` and `finish_reason` in `choices` (#465). The first one also has `role: 'assistant'`.
+
+  A stream now ends with an event that has an empty text, the `finish_reason`, and the `usage` if the backend gave it, before `data: [DONE]`. Before, only an answer with tool calls had such an event.
+
+- a5d7242: The answers of `OpenAIFrontendAdapter`, and so those of the OpenAI wrapper and of an HTTP server that speaks OpenAI's format, have their text as a string in `message.content`, as OpenAI's API does (#483). An answer without a text, for example one that only calls tools, has `null`. Before, a message with blocks had a list: `[{ "type": "text", "text": "Hm." }]`, or `[]` for a tool call.
+
+  Code that read the list has to read the string now. In TypeScript, `OpenAIMessage.content` can be `null`. Only an answer with images or audio still has a list, since OpenAI's format has no other place for them.
+
+- ac3a33f: Images and documents in the result of a tool reach the Anthropic API (#496). Before, the Anthropic frontend made a text without `text` of each. Other backends, whose results are text only, write a note in their place, such as `[Image: https://example.test/a.png]`, and add a `content-type-unsupported` warning.
+
+  `content` of `ToolResultContent` in the IR, and of `tool_result` in `AnthropicContentBlock`, can now have those parts. Code that reads `text` of every part has to check the `type` first; the new `toolResultText()` in `@johnhenry/aimatey-utils` gives the text of a result.
+
+  A `tool_result` without `content`, which the API allows, no longer throws.
+
+  Documents of Anthropic clients keep what they came with:
+  - A document with a `text`, `content` or `file` source became one with a broken base64 source. These, an image by file id and a `search_result` now reach the Anthropic API unchanged. Other providers get the text in them, or a note for a file id.
+  - `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`.
+  - The name of a document is `title`, as in the API, which has no `filename`. The frontend still reads `filename` from a request, but answers and requests to the API have `title`.
+
+  The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents.
+  - This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now.
+  - When a result is JSON, or has lines or a fenced block of it, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
+  - In results, the default patterns are stricter: a phone number needs a separator or a `+`, and the decimals of a number are neither a phone nor a card number. For the text of messages they are the same as before.
+  - Not looked at, as before: the input of tool calls, thinking, addresses, and what is inside a file such as a PDF. The other checks, for example for prompt injection, look at the text of messages only.
+
+  `piiAction: 'redact'` also works with `sanitizeMessages: false`, and in `createSecurityMiddleware()` with `sanitizeContent: false` (#514). It did nothing then, without a sign of it.
+
+### Patch Changes
+
+- 5ef173c: `Bridge` accepts messages with documents, audio and video (#501). Its check of a request knew only text, images, tool calls and results, and refused the other content types of the IR with "Invalid content block type".
+
+  A backend whose provider does not take such content writes a note such as `[Document: a.pdf (application/pdf)]` in its place, and adds a `content-type-unsupported` warning to `metadata.warnings` of the response, or of the `start` chunk of a stream. Before, most backends wrote the whole block as JSON into the prompt, with the base64 of the file, and Replicate left it out silently. This also goes for images with Ollama, which got them as JSON, and with Mistral, AI21, Hugging Face and Replicate, which left them out. Bedrock takes no image by URL, and got one without data; it gets the note too.
+
+  `@johnhenry/aimatey-utils` has the helpers `contentToNote()`, `isMediaContent()` and `stringifyWithoutFiles()`.
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [b5a066b]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-errors@0.5.7
+
 ## 0.7.4
 
 ### Patch Changes

@@ -1,5 +1,57 @@
 # @johnhenry/aimatey-types
 
+## 0.15.0
+
+### Minor Changes
+
+- 607e327: Clients of the Anthropic format keep the thinking of Claude (#495). `thinking` and `redacted_thinking` blocks of an answer reach the client, streamed too, and go back to the API unchanged and in their places, which a tool loop needs. Before, they were dropped from answers, and sent as JSON text from a history. The `thinking` setting of a request is now sent on as well; it was dropped before.
+
+  In the IR the blocks are opaque, in `metadata.anthropic` of the message, so `createChat()` and other code that keeps the whole message keeps them too. In a stream they are `metadata` chunks with the new field `providerMetadata`. Other adapters ignore both. Without the Anthropic frontend, set `parameters.custom.thinking` to configure thinking.
+
+  `@johnhenry/aimatey-utils` has the helpers `isAnthropicThinking()`, `takeAnthropicThinking()` and `restoreAnthropicThinking()`.
+
+  Newer models refuse thinking when the system prompt, the tools or a message before it changed. `AnthropicBackendAdapter` records what each answer was made with, and leaves out thinking that no longer fits, for example after `historyLimit` cut the history. A `content-redacted` warning says so.
+
+  `Router` can still fall back after a long thinking, and `createCachingMiddleware()` has the `thinking` setting in its key.
+
+- 85247d7: A bridge now emits `backend:selected` and `backend:failover`, which were declared but never came. They need a `Router` as the backend of the bridge, and come for `chat()` and `chatStream()` with every routing and fallback strategy.
+  - `backend:selected` comes once for each attempt, just before it: `{ backend, requestId, timestamp }`.
+  - `backend:failover` comes before that when the backend takes over from one that failed, and also has `previousBackend` and `reason`, an `ErrorCode`.
+  - They have names and codes only: no request, no error object and no text of an error.
+  - A listener for `'*'` now receives these two as well.
+  - Without a bridge, pass `{ onBackendEvent }` as the third argument of `router.execute()` or `router.executeStream()` (new type `BackendCallOptions`). Your own backend can ignore this argument. It gets one only when somebody listens.
+
+  `BackendEvent.reason` is now of the type `ErrorCode` instead of `string`.
+
+- b5a066b: `transformChunk` of `createChatHandler()` for Next.js gets the text of the answer with every frontend, before the frontend converts it (#457).
+  - **OpenAI, Anthropic, Gemini, Ollama and Generic frontends:** it was never called, without an error. If your route sets it, it starts to work now.
+  - **Mistral frontend:** it got the whole event (`data: {...}` and a blank line) and had to return one. Now it gets only the text. A function that takes the event apart has to be changed: `(event) => event.replace(...)` on the text still works, one that parses the JSON does not.
+  - **Chrome AI frontend, and your own frontend that yields the text as a string or in `content`:** it still gets the text. If your frontend adds something to the text, the function no longer sees that part.
+  - **`stream: false` in the body:** the answer went out unchanged. Now the function gets its whole text.
+
+  A simple `text.replace(...)` is no safe filter for a stream: a word that comes in two chunks passes. Tool calls and their arguments are not changed, and middleware that caches or logs gets the text from before the change. The function must return a string; anything else, also a promise, now fails the request.
+
+  For every other use there is the option `transformText` of `chat()`, `chatStream()`, `executeIR()` and `executeIRStream()` of a bridge, which this uses, and `transformStreamText()` and `transformResponseText()` in `aimatey-utils`. With the option, the answer has no `raw`, which has the old text in it.
+
+- ac3a33f: Images and documents in the result of a tool reach the Anthropic API (#496). Before, the Anthropic frontend made a text without `text` of each. Other backends, whose results are text only, write a note in their place, such as `[Image: https://example.test/a.png]`, and add a `content-type-unsupported` warning.
+
+  `content` of `ToolResultContent` in the IR, and of `tool_result` in `AnthropicContentBlock`, can now have those parts. Code that reads `text` of every part has to check the `type` first; the new `toolResultText()` in `@johnhenry/aimatey-utils` gives the text of a result.
+
+  A `tool_result` without `content`, which the API allows, no longer throws.
+
+  Documents of Anthropic clients keep what they came with:
+  - A document with a `text`, `content` or `file` source became one with a broken base64 source. These, an image by file id and a `search_result` now reach the Anthropic API unchanged. Other providers get the text in them, or a note for a file id.
+  - `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`.
+  - The name of a document is `title`, as in the API, which has no `filename`. The frontend still reads `filename` from a request, but answers and requests to the API have `title`.
+
+  The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents.
+  - This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now.
+  - When a result is JSON, or has lines or a fenced block of it, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
+  - In results, the default patterns are stricter: a phone number needs a separator or a `+`, and the decimals of a number are neither a phone nor a card number. For the text of messages they are the same as before.
+  - Not looked at, as before: the input of tool calls, thinking, addresses, and what is inside a file such as a PDF. The other checks, for example for prompt injection, look at the text of messages only.
+
+  `piiAction: 'redact'` also works with `sanitizeMessages: false`, and in `createSecurityMiddleware()` with `sanitizeContent: false` (#514). It did nothing then, without a sign of it.
+
 ## 0.14.1
 
 ### Patch Changes
