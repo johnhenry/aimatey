@@ -18,4 +18,11 @@ Documents of Anthropic clients keep what they came with:
 - `context` and `citations` are kept, in the new `providerMetadata` of `DocumentContent`.
 - The name of a document is `title`, as in the API, which has no `filename`. The frontend still reads `filename` from a request, but answers and requests to the API have `title`.
 
-The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents. This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now. As before, it does not look at the input of tool calls, at thinking, or inside files such as PDFs. The other checks, for example for prompt injection, look at the text of messages only, as before.
+The PII handling of `createValidationMiddleware()` and `createSecurityMiddleware()` now looks at the results of tools too, which reached the provider unchanged before, and at the name, the context and the text of documents.
+
+- This goes for every `piiAction`: with `'block'`, a request with PII in the result of a tool is refused now.
+- When a result is JSON, only its values that are strings are looked at. Keys, numbers and all other characters stay as they are.
+- In results, the default patterns are stricter: a phone number needs a separator or a `+`, and the decimals of a number are neither a phone nor a card number. For the text of messages they are the same as before.
+- Not looked at, as before: the input of tool calls, thinking, addresses, and what is inside a file such as a PDF. The other checks, for example for prompt injection, look at the text of messages only.
+
+`piiAction: 'redact'` also works with `sanitizeMessages: false`, and in `createSecurityMiddleware()` with `sanitizeContent: false` (#514). It did nothing then, without a sign of it.
