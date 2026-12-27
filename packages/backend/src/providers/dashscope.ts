@@ -34,6 +34,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
@@ -353,6 +354,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -362,6 +364,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
@@ -370,7 +373,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }

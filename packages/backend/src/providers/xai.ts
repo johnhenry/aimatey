@@ -42,6 +42,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
@@ -336,6 +337,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -345,6 +347,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
@@ -353,7 +356,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }

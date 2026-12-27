@@ -57,6 +57,7 @@ import {
   requestError,
   cacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
@@ -433,6 +434,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         });
       }
 
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -442,11 +444,12 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
 
-      const reader = response.body.getReader();
+      const reader = answer.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       // Sequence number of the `done` chunk, once it was sent.
