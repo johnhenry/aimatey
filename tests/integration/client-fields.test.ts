@@ -16,6 +16,7 @@ const openAIAnswer = {
   id: 'c',
   model: 'm',
   choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
+  usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
 };
 const anthropicAnswer = {
   id: 'm',
