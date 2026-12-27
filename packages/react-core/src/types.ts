@@ -75,7 +75,8 @@ export interface DirectModeOptions {
   autoExecuteTools?: boolean;
 
   /**
-   * Maximum tool execution rounds. With 0, tools are not executed.
+   * Maximum tool execution rounds: the tools of an answer are executed, and their results
+   * are sent. With 0, tools are not executed.
    * @default 10
    */
   maxToolRounds?: number;
