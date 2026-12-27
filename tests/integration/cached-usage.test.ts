@@ -114,7 +114,7 @@ it('the total of createChat()', async () => {
   api();
   await chat.send('a');
   const before = chat.totalUsage;
-  await chat.stream('b');
+  await chat.stream('b', { onChunk: () => {} });
   api({});
   await chat.send('c');
   expect(before).toMatchObject({ promptTokens: 160, details: cache });
