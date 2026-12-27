@@ -73,9 +73,8 @@ A general-purpose mock backend (not fixture-driven) lives in a different package
 
 ## Record/replay backend
 
-> **Import from the subpaths in plain scripts and browsers.** The root entry of
-> `@johnhenry/aimatey-testing` also re-exports the Vitest helpers, so it needs `vitest` installed.
-> Everything below is also available without Vitest, in ESM and CJS:
+> **Import from the subpaths in browsers.** The root entry of `@johnhenry/aimatey-testing` needs
+> Node, as it also has the helpers that read and write files. Everything below is also in
 > `@johnhenry/aimatey-testing/replay` (backend, memory store, hashing; browser-safe) and
 > `@johnhenry/aimatey-testing/replay/file-store` (`createFileReplayStore`, Node only).
 
