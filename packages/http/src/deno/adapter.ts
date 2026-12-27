@@ -11,6 +11,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import { createStreamFramer } from '@johnhenry/aimatey-http-core';
 import { linkSignals, type LinkedSignal } from '@johnhenry/aimatey-utils';
 
@@ -104,6 +106,7 @@ export class DenoRequestAdapter implements GenericRequest {
  */
 export class DenoResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headers: Headers = new Headers();
   private _sent: boolean = false;
   private _response: Response | null = null;
@@ -119,6 +122,7 @@ export class DenoResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     if (!this._sent) {
       this._statusCode = code;
     }
@@ -227,6 +231,10 @@ export class DenoResponseAdapter implements GenericResponse {
     });
 
     return Promise.resolve();
+  }
+
+  watch(): () => ResponseUse {
+    return watchResponse(this.touch, () => this._sent);
   }
 
   isWritable(): boolean {

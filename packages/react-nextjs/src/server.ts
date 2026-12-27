@@ -256,10 +256,12 @@ export interface CreateChatHandlerOptions {
    * `toRequest`, `transformRequest`, `validate`, `transformChunk` or the function that gives the
    * bridge, `error` is a general text.
    *
+   * If it returns nothing, for example because it only logs, the browser gets that answer too.
+   *
    * It is also called for an error in a stream that has begun. Its answer is not used then: the
    * browser gets the error in the stream.
    */
-  onError?: (error: Error) => Response | Promise<Response>;
+  onError?: (error: Error) => Response | void | Promise<Response | void>;
   /**
    * Send only the fixed sentence of `userMessage` for an error, also in a stream. Use it when
    * people that you do not know use the app: masking goes by patterns, which never find
@@ -544,16 +546,23 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       }
       if (onError) {
         try {
-          return await onError(error instanceof Error ? error : new Error(String(error)));
+          const answer: unknown = await onError(
+            error instanceof Error ? error : new Error(String(error))
+          );
+          // Not `instanceof`: a polyfill can have a class of its own
+          if (answer && typeof answer === 'object' && 'status' in answer && 'headers' in answer) {
+            return answer as Response;
+          }
         } catch (handlerError) {
           // The client still gets the answer below, but `onError` can be there to hide the text.
           message = 'Internal server error';
           userMessage = undefined;
           console.error('The onError function failed:', handlerError);
+          console.error('Chat handler error:', error);
         }
+      } else {
+        console.error('Chat handler error:', error);
       }
-
-      console.error('Chat handler error:', error);
       return new Response(JSON.stringify({ error: message, userMessage }), {
         status: error instanceof NoMessagesError ? 400 : 500,
         headers: { 'Content-Type': 'application/json' },

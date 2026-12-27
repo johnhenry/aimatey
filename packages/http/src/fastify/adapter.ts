@@ -12,6 +12,8 @@ import type {
   GenericResponse,
   GenericStreamOptions,
 } from '@johnhenry/aimatey-http-core';
+import type { ResponseUse } from '@johnhenry/aimatey-http-core';
+import { watchResponse, type Touch } from '../watch-response.js';
 import {
   sendSSEHeaders,
   createStreamFramer,
@@ -91,6 +93,7 @@ export class FastifyRequestAdapter implements GenericRequest {
  */
 export class FastifyResponseAdapter implements GenericResponse {
   private _statusCode: number = 200;
+  private readonly touch: Touch = {};
   private _headersSent: boolean = false;
 
   readonly signal: AbortSignal | undefined;
@@ -100,6 +103,7 @@ export class FastifyResponseAdapter implements GenericResponse {
   }
 
   status(code: number): void {
+    this.touch.status = code;
     this._statusCode = code;
     if (!this._headersSent) {
       this.reply.code(code);
@@ -196,6 +200,15 @@ export class FastifyResponseAdapter implements GenericResponse {
     return !this.reply.sent && !this._headersSent && this.isWritable();
   }
 
+  watch(): () => ResponseUse {
+    return watchResponse(
+      this.touch,
+      () => this._headersSent || this.reply.sent || this.reply.raw.headersSent,
+      this.reply.raw,
+      () => this.reply.getHeader?.('content-type')
+    );
+  }
+
   /**
    * Whether the socket can still accept a write.
    *
@@ -212,9 +225,11 @@ export class FastifyResponseAdapter implements GenericResponse {
   }
 
   /**
-   * Get the underlying Fastify reply object
+   * Get the underlying Fastify reply object. Who takes it in `onError` answers with it: the
+   * handler sends nothing then
    */
   get raw(): FastifyReply {
+    this.touch.raw = true;
     return this.reply;
   }
 }

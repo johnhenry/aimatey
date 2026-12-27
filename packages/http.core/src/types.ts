@@ -198,6 +198,13 @@ export interface GenericResponse {
   readonly headersSent?: boolean;
 
   /**
+   * Called before `onError`. The function that it returns is called after it, and tells what
+   * `onError` did. If it touched nothing, the handler sends the built-in answer. Without this
+   * method, an `onError` that sends nothing leaves the request without an answer.
+   */
+  watch?(): () => ResponseUse;
+
+  /**
    * Aborted when the client disconnects before the response is complete. The
    * handler passes it to the provider request, which then stops at once.
    * Without it, a disconnect is noticed only when the next chunk is written.
@@ -223,6 +230,14 @@ export interface ParsedGenericRequest extends GenericRequest {
 // ============================================================================
 // Generic Handler Types (Framework-agnostic)
 // ============================================================================
+
+/** What `onError` did with a response, see {@link GenericResponse.watch}. */
+export interface ResponseUse {
+  /** An answer was sent or begun, or the response of the server was used. */
+  readonly touched: boolean;
+  /** The status that was set without an answer. */
+  readonly status?: number;
+}
 
 /**
  * Auth validator for generic requests
@@ -323,6 +338,10 @@ export interface CoreHandlerOptions {
    * Error handler: makes the answer. It gets the error with its full text. It is also called for
    * an error in a stream that has begun. `res.headersSent` is `true` then, and `res` sends
    * nothing: the client gets the error in the stream.
+   *
+   * If it sends nothing, for example because it only logs, the client gets the built-in answer. If
+   * it only sets a status (400 or higher), that answer has it, with a general text. If it answers
+   * later, return a promise that waits for that. If it uses `res.raw`, it has to answer itself.
    */
   onError?: GenericErrorHandler;
 

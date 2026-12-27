@@ -159,8 +159,14 @@ const STREAMS: Record<string, Way> = {
             return res.writable && !res.destroyed;
           },
           set: (name: string, value: string) => void res.setHeader(name, value),
+          status: 404,
+          body: undefined as unknown,
         };
         await http.KoaMiddleware(bridge, { onError })(ctx as unknown as Context, async () => {});
+        // Koa sends the body when the middleware has returned
+        if (ctx.body !== undefined) {
+          res.writeHead(ctx.status).end(JSON.stringify(ctx.body));
+        }
       }),
   },
   HonoMiddleware: {
@@ -278,6 +284,36 @@ describe.each(Object.entries(STREAMS))('%s', (_name, { stream, onlyLogs }) => {
     expect(await stream(onError)).toContain(MASKED);
     await vi.waitFor(() => expect(count(onError.mock.calls)).toBe(1));
     expect(count(log.mock.calls)).toBe(0);
+  });
+});
+
+describe('`onError` for an error before the answer', () => {
+  const plain = JSON.stringify({ ...JSON.parse(body), stream: false });
+  const streaming = post.body;
+  beforeEach(() => void (post.body = plain));
+  afterEach(() => void (post.body = streaming));
+  const ways = Object.entries(STREAMS).filter(
+    ([name, { onlyLogs }]) => !onlyLogs && !/WebSocket/.test(name)
+  );
+
+  it.each(ways)('%s: the usual answer when it only logs', async (_name, { stream }) => {
+    const usual = await stream();
+    expect(JSON.parse(usual)).toHaveProperty('error');
+    log.mockClear();
+    const calls: unknown[] = [];
+    expect(await stream((error) => calls.push(error))).toBe(usual);
+    expect(calls).toEqual([expect.any(Error)]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(ways)('%s: the answer that it gives, also after a pause', async (_name, { stream }) => {
+    const text = await stream(async (_error, _req, res) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      res?.status(418);
+      res?.send({ mine: true });
+      return Response.json({ mine: true }, { status: 418 });
+    });
+    expect(JSON.parse(text)).toEqual({ mine: true });
   });
 });
 
