@@ -202,7 +202,7 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     { message: { role: 'user', content: 'hi' }, done: false },
     { type: 'content', role: 'user', delta: 'hi' },
   ])('does not show a message with the role `user`, %j', async (event) => {
-    respond([`data: ${JSON.stringify(event)}\n\n${delta(TEXT)}\n\n`]);
+    respond([`data: ${JSON.stringify(event)}\n\n${delta(TEXT)}\n\n${DONE}\n\n`]);
     expect(await run()).toEqual(complete);
   });
 
@@ -235,6 +235,50 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     const parts = args.length > 1 ? args : args[0];
     const event = JSON.stringify({ candidates: [{ content: { parts } }] });
     respond([`data: ${event}\n\n${delta(TEXT)}\n\n`]);
+    expect(await run()).toEqual(complete);
+  });
+
+  // Formats that always have an end, without it and with it
+  const openai = (delta: object, finish_reason: string | null = null) => ({
+    object: 'chat.completion.chunk',
+    choices: [{ index: 0, delta, finish_reason }],
+  });
+  const claude = [
+    { type: 'message_start', message: { role: 'assistant', content: [], stop_reason: null } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: TEXT } },
+    { type: 'content_block_stop', index: 0 },
+  ];
+  const generic = [
+    { type: 'start', sequence: 0, metadata: {} },
+    { type: 'content', sequence: 1, delta: TEXT },
+  ];
+  it.each([
+    ['Anthropic', claude, { type: 'message_delta', delta: { stop_reason: 'end_turn' } }],
+    ['Anthropic', claude, { type: 'message_stop' }],
+    ['OpenAI', [openai({ content: TEXT })], openai({}, 'stop')],
+    ['Ollama chat', [{ message: { content: TEXT }, done: false }], { done: true }],
+    ['Ollama generate', [{ response: TEXT, done: false }], { response: '', done: true }],
+    ['Generic', generic, { type: 'done', sequence: 2, finishReason: 'stop' }],
+  ])('%s without its end is cut off, %#', async (_name, events, end) => {
+    const lines = (list: object[]) => list.map((event) => `data: ${JSON.stringify(event)}\n\n`);
+    const cut = { text: TEXT, finished: [], errors: ['The answer was cut off'] };
+    respond(lines(events));
+    expect(await run()).toEqual(cut);
+    respond(lines([...events, end]));
+    expect(await run()).toEqual(complete);
+    respond([...lines(events), `${DONE}\n\n`]);
+    expect(await run()).toEqual(complete);
+    // What comes after the end, such as the usage, does not open it again
+    respond(lines([...events, end, { ...events[0]!, choices: [] }]));
+    expect((await run()).errors).toEqual([]);
+  });
+
+  it.each([
+    [{ choices: [{ delta: { content: TEXT }, finish_reason: null }] }],
+    [{ type: 'start' }, { content: TEXT, text: TEXT }],
+    [{ content: TEXT, text: TEXT, done: false }],
+  ])('needs no end after events that a server writes by hand, %#', async (...events) => {
+    respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
     expect(await run()).toEqual(complete);
   });
 
@@ -308,6 +352,11 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
     for (let at = 1; at < whole.length; at++) {
       const body = whole.subarray(0, at);
       const last = body.toString('latin1').split('\n').at(-1)!.trim();
+      // These formats always have an end
+      const text = body.toString('latin1');
+      const lacksEnd =
+        /"message_start"|"chat\.completion\.chunk"|"done":false|"type":"start"/.test(text) &&
+        !/"message_stop"|_reason":"|"done":true|"type":"done"|\[DONE\]/.test(text);
       // Between two lines, or after a whole line that only lacks its line break, nothing
       // shows that more was to come, unless an event was named and has no data.
       const isWhole =
@@ -315,7 +364,7 @@ describe.each(frontends)('the events of %s', (frontend, create, framing) => {
         ((last.startsWith('data:') || last.startsWith('{')) && [10, 13].includes(whole[at]!));
       respond([body]);
       const { errors } = await hooks[name]!();
-      if (errors[0] !== (isWhole ? undefined : 'The answer was cut off')) {
+      if (errors[0] !== (isWhole && !lacksEnd ? undefined : 'The answer was cut off')) {
         wrong.push(body.toString().slice(-40));
       }
     }

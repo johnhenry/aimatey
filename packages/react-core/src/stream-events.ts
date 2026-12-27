@@ -20,6 +20,41 @@ function errorOf(event: StreamEvent): string | undefined {
   return typeof message === 'string' && message ? message : 'The answer failed';
 }
 
+/**
+ * The formats that always have an end: an event that only this format has, and one that ends the
+ * answer. A server that writes `{ content }` or `choices` by hand need not send any end.
+ */
+const FORMATS: ReadonlyArray<{
+  shows: (event: StreamEvent) => boolean;
+  ends: (event: StreamEvent) => boolean;
+}> = [
+  {
+    // Anthropic
+    shows: (event) => event.type === 'message_start',
+    ends: (event) =>
+      event.type === 'message_stop' ||
+      (event.type === 'message_delta' && Boolean(event.delta?.stop_reason)),
+  },
+  {
+    // OpenAI, Mistral. `[DONE]` is an end too.
+    shows: (event) => event.object === 'chat.completion.chunk',
+    ends: (event) =>
+      Array.isArray(event.choices) &&
+      event.choices.some((choice?: StreamEvent | null) => choice?.finish_reason),
+  },
+  {
+    // Ollama
+    shows: (event) =>
+      event.done === false && (Boolean(event.message) || typeof event.response === 'string'),
+    ends: (event) => event.done === true,
+  },
+  {
+    // Generic. Others have a `start` too, but no `sequence`.
+    shows: (event) => event.type === 'start' && typeof event.sequence === 'number',
+    ends: (event) => event.type === 'done',
+  },
+];
+
 /** How long a server may take to close the connection after `[DONE]`. */
 const CLOSE_MS = 1000;
 
@@ -49,7 +84,8 @@ async function drain(lines: AsyncIterator<string>, request: AbortController): Pr
  * @param request Aborted when the connection is still open a second after `[DONE]`
  * @throws {Error} At an event that says that the answer failed, and at the end of a body
  *   that stops in the middle of an event: its last line has no line break and is neither a
- *   whole event nor a comment, an id or a retry time, or it names an event that never came
+ *   whole event nor a comment, an id or a retry time, or it names an event that never came.
+ *   Also at the end of a body without the end that its format always has, see {@link FORMATS}
  */
 export async function* readEvents(
   body: ReadableStream<Uint8Array>,
@@ -59,6 +95,9 @@ export async function* readEvents(
   const onUnfinished = (): void => void (unfinished = true);
   /** Whether an event is missing after what was read. */
   let cut = false;
+  /** The format that the stream has shown. */
+  let format: (typeof FORMATS)[number] | undefined;
+  let finished = false;
   const lines = readLines(body, { onUnfinished });
   let ended = false;
   try {
@@ -101,10 +140,12 @@ export async function* readEvents(
         if (message !== undefined) {
           throw new Error(message);
         }
+        format ??= FORMATS.find(({ shows }) => shows(event));
+        finished ||= format?.ends(event) ?? false;
         yield event;
       }
     }
-    if (cut) {
+    if (cut || (format && !finished)) {
       throw new Error('The answer was cut off');
     }
   } finally {
