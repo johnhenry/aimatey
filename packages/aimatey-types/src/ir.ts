@@ -136,6 +136,8 @@ export interface ImageContent {
         readonly data: string;
       }
     | BlobRefSource;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -181,6 +183,8 @@ export interface AudioContent {
     | BlobRefSource;
   /** Optional transcript for accessibility and fallback. */
   readonly transcript?: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -274,6 +278,8 @@ export interface VideoContent {
     | BlobRefSource;
   /** Optional poster/thumbnail URL for preview. */
   readonly poster?: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -305,6 +311,8 @@ export interface ToolResultContent {
    */
   readonly content: string | Array<TextContent | ImageContent | DocumentContent>;
   readonly isError?: boolean;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -1422,7 +1430,7 @@ export type FinishReason =
  */
 export interface IRUsage {
   /**
-   * Tokens in the prompt.
+   * Tokens in the prompt, also those that the provider read from its cache or wrote to it.
    */
   readonly promptTokens: number;
 
@@ -1437,7 +1445,8 @@ export interface IRUsage {
   readonly totalTokens: number;
 
   /**
-   * Provider-specific usage details.
+   * Provider-specific usage details. The Anthropic backend has `cache_read_input_tokens` and
+   * `cache_creation_input_tokens` here, both part of `promptTokens`.
    */
   readonly details?: Record<string, unknown>;
 }

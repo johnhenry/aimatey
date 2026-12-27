@@ -125,6 +125,10 @@ export interface ConversationHistoryManager {
   trim(sessionKey?: string): void;
 }
 
+/** A list of blocks of a client is another object in each request. */
+const sameContent = (a: IRMessage['content'], b: IRMessage['content']): boolean =>
+  a === b || (typeof a !== 'string' && JSON.stringify(a) === JSON.stringify(b));
+
 // ============================================================================
 // Middleware Factory
 // ============================================================================
@@ -284,7 +288,7 @@ export function createConversationHistoryMiddleware(config: ConversationHistoryC
 
         // For system messages, only keep if not already in history
         const existingSystemMessage = currentHistory.find(
-          (h) => h.role === 'system' && h.content === msg.content
+          (h) => h.role === 'system' && sameContent(h.content, msg.content)
         );
         return !existingSystemMessage;
       });

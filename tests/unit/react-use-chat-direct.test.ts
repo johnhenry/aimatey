@@ -138,7 +138,11 @@ describe.each([
 
   it('keeps no tool call without a result in the history when the rounds are used', async () => {
     const { chat, onToolCall } = create(true, 1);
-    await expect(ask(chat, 'What time is it?')).rejects.toThrow('Max tool rounds (1) exceeded');
+    await expect(ask(chat, 'What time is it?')).rejects.toMatchObject({
+      name: 'MaxToolRoundsError',
+      message: 'Max tool rounds (1) exceeded',
+      response: { toolCalls: [{ name: 'time' }] },
+    });
     expect(onToolCall).toHaveBeenCalledOnce();
     expect(chat.messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'tool']);
   });

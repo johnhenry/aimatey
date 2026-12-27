@@ -64,6 +64,7 @@ it('urlToSource()', () => {
 it.each([
   ['data:image/jpg;base64,SkZJ', 'image/jpeg', 'SkZJ'],
   [' data:image/png; base64,SkZJ\n', 'image/png', 'SkZJ'],
+  ['data:image/png;base64,SkZJ#page', 'image/png', 'SkZJ'],
   ['data:image/png;base64,Sk%2BJ%2fg%3D%3D', 'image/png', 'Sk+J/g=='],
 ])('urlToSource(%j)', (other, mediaType, data) => {
   expect(urlToSource(other)).toEqual({ type: 'base64', mediaType, data });
@@ -71,7 +72,11 @@ it.each([
 
 it('a note never has the data of a URL with spaces', () => {
   const data = 'SkZJ'.repeat(99);
-  for (const other of [` data:image/png;base64,${data}`, `data:image/png; base64,${data}`]) {
+  for (const other of [
+    ` data:image/png;base64,${data}`,
+    `data:image/png; base64,${data}`,
+    `data:image/png;name=${'x'.repeat(400)};base64,${data}`,
+  ]) {
     expect(contentToNote({ type: 'image', source: { type: 'url', url: other } })).toBe(
       '[Image: attachment]'
     );

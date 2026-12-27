@@ -62,14 +62,29 @@ class Fingerprint {
   }
 }
 
+/**
+ * A block or a tool without `cache_control`, which does not matter for the API. A field of that
+ * name inside the input of a tool or its schema is data of the caller, and stays.
+ */
+function withoutMarks(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withoutMarks);
+  }
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+  const { cache_control: _, ...rest } = value as { cache_control?: unknown; content?: unknown };
+  return Array.isArray(rest.content) ? { ...rest, content: withoutMarks(rest.content) } : rest;
+}
+
 const blocksOf = <B extends Block>({ content }: Message<B>): Array<B | Block> =>
   typeof content === 'string' ? [{ type: 'text', text: content } as Block] : content;
 
 /** For each message, the fingerprint of all that comes before its last thinking block. */
 function fingerprints<B extends Block>(body: Body<B>): Array<string | undefined> {
   const print = new Fingerprint();
-  print.add(body.system);
-  print.add(body.tools);
+  print.add(withoutMarks(body.system));
+  print.add(withoutMarks(body.tools));
   return body.messages.map((message) => {
     const blocks = blocksOf(message);
     const last = blocks.findLastIndex(isAnthropicThinking);
@@ -80,7 +95,7 @@ function fingerprints<B extends Block>(body: Body<B>): Array<string | undefined>
       }
       if (!isAnthropicThinking(block)) {
         print.add(message.role);
-        print.add(block);
+        print.add(withoutMarks(block));
       }
     });
     return result;

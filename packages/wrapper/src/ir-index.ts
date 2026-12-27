@@ -36,7 +36,7 @@
  */
 
 // Core chat client
-export { Chat, createChat } from './chat.js';
+export { Chat, createChat, MaxToolRoundsError } from './chat.js';
 
 // Stream utilities
 export {
