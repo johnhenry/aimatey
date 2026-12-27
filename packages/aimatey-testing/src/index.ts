@@ -87,7 +87,7 @@ export {
 } from './property-testing.js';
 
 // Decision calibration, name-invariance and dataset-capture helpers
-// (also available Vitest-free from '@johnhenry/aimatey-testing/decisions')
+// (also available from '@johnhenry/aimatey-testing/decisions')
 export * from './decisions/index.js';
 
 // Record/replay backend (browser-safe core also available from

@@ -99,7 +99,7 @@ Two things to notice:
 - `royal_messenger` is a **fact** (what is true). `is_royal_messenger` is a **claim** (what someone may believe). They are stored separately, and nothing copies one into the other except an interaction's declared effects.
 - `TURN_METADATA` declares the keys `takeTurn` writes on each event (the context digest, the model that answered, and so on). `labels` are for building menus and prompts; they are never stored.
 
-The two replay imports use subpaths on purpose. The root of `@johnhenry/aimatey-testing` also exports Vitest helpers and needs `vitest` installed.
+The two replay imports use subpaths. `@johnhenry/aimatey-testing/replay` also runs in a browser; the root of the package needs Node.
 
 ## Step 2: Declare the catalog
 

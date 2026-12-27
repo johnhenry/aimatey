@@ -2,7 +2,6 @@
  * Test helper utilities - assertions and test builders
  */
 
-import { expect } from 'vitest';
 import type {
   IRChatRequest,
   IRChatResponse,
@@ -11,69 +10,90 @@ import type {
   MessageContent,
 } from '@johnhenry/aimatey-types';
 
+/** Without a test framework, so that the package loads in any of them, and in a script. */
+function check(holds: boolean, message: string): asserts holds {
+  if (!holds) {
+    throw new Error(message);
+  }
+}
+
+/** The IR has `tool_calls`. Mocks with `tool_use` passed before, so they still do. */
+const TOOL_FINISH_REASONS = ['tool_calls', 'tool_use'];
+
+const isPresent = (value: unknown): boolean => value !== undefined && value !== null;
+
+function checkPresent(value: object, fields: readonly string[], of: string): void {
+  for (const field of fields) {
+    check(isPresent((value as Record<string, unknown>)[field]), `${of} has no \`${field}\``);
+  }
+}
+
+function checkOneOf(value: string, allowed: readonly string[], of: string): void {
+  check(allowed.includes(value), `${of} is '${value}', not one of ${allowed.join(', ')}`);
+}
+
 /**
  * Assert that a response has the correct structure
  */
 export function assertValidChatResponse(response: IRChatResponse): void {
-  expect(response).toBeDefined();
-  expect(response.message).toBeDefined();
-  expect(response.message.role).toBe('assistant');
-  expect(response.message.content).toBeDefined();
-  expect(Array.isArray(response.message.content)).toBe(true);
-  expect(response.message.content.length).toBeGreaterThan(0);
-  expect(response.usage).toBeDefined();
-  if (response.usage) {
-    expect(response.usage.promptTokens).toBeGreaterThanOrEqual(0);
-    expect(response.usage.completionTokens).toBeGreaterThanOrEqual(0);
-    expect(response.usage.totalTokens).toBeGreaterThanOrEqual(0);
+  check(isPresent(response), 'There is no response');
+  checkPresent(response, ['message', 'finishReason', 'metadata'], 'The response');
+  const { message, usage, finishReason, metadata } = response;
+  checkOneOf(message.role, ['assistant'], 'The role of the response');
+  check(
+    Array.isArray(message.content) && message.content.length > 0,
+    'The content of the response is not a list with blocks'
+  );
+  check(isPresent(usage), 'The response has no `usage`');
+  for (const field of ['promptTokens', 'completionTokens', 'totalTokens'] as const) {
+    check(usage![field] >= 0, `\`usage.${field}\` is ${usage![field]}, not a count`);
   }
-  expect(response.finishReason).toBeDefined();
-  expect(['stop', 'length', 'tool_use', 'content_filter']).toContain(response.finishReason);
-  expect(response.metadata).toBeDefined();
-  expect(response.metadata.requestId).toBeDefined();
-  expect(response.metadata.timestamp).toBeDefined();
+  checkOneOf(
+    finishReason,
+    ['stop', 'length', ...TOOL_FINISH_REASONS, 'content_filter'],
+    'The finish reason'
+  );
+  checkPresent(metadata, ['requestId', 'timestamp'], 'The metadata of the response');
 }
 
 /**
  * Assert that a stream chunk has the correct structure
  */
 export function assertValidStreamChunk(chunk: IRStreamChunk): void {
-  expect(chunk).toBeDefined();
-  expect(chunk.type).toBeDefined();
-  expect(['start', 'content', 'tool_use', 'error', 'metadata', 'done']).toContain(chunk.type);
+  check(isPresent(chunk), 'There is no chunk');
+  checkOneOf(
+    chunk.type,
+    ['start', 'content', 'tool_use', 'error', 'metadata', 'done'],
+    'The type of the chunk'
+  );
 }
 
 /**
  * Assert that a request has the correct structure
  */
 export function assertValidChatRequest(request: IRChatRequest): void {
-  expect(request).toBeDefined();
-  expect(request.messages).toBeDefined();
-  expect(Array.isArray(request.messages)).toBe(true);
-  expect(request.messages.length).toBeGreaterThan(0);
-
-  // Validate each message
+  check(isPresent(request), 'There is no request');
+  check(
+    Array.isArray(request.messages) && request.messages.length > 0,
+    'The request has no messages'
+  );
   for (const message of request.messages) {
     assertValidMessage(message);
   }
-
-  expect(request.parameters).toBeDefined();
-  expect(request.metadata).toBeDefined();
-  expect(request.metadata.requestId).toBeDefined();
-  expect(request.metadata.timestamp).toBeDefined();
+  checkPresent(request, ['parameters', 'metadata'], 'The request');
+  checkPresent(request.metadata, ['requestId', 'timestamp'], 'The metadata of the request');
 }
 
 /**
  * Assert that a message has the correct structure
  */
 export function assertValidMessage(message: IRMessage): void {
-  expect(message).toBeDefined();
-  expect(message.role).toBeDefined();
-  expect(['user', 'assistant', 'system', 'tool']).toContain(message.role);
-  expect(message.content).toBeDefined();
+  check(isPresent(message), 'There is no message');
+  checkOneOf(message.role, ['user', 'assistant', 'system', 'tool'], 'The role of the message');
+  checkPresent(message, ['content'], 'The message');
 
   if (Array.isArray(message.content)) {
-    expect(message.content.length).toBeGreaterThan(0);
+    check(message.content.length > 0, 'The content of the message is an empty list');
     for (const content of message.content) {
       assertValidMessageContent(content);
     }
@@ -84,29 +104,26 @@ export function assertValidMessage(message: IRMessage): void {
  * Assert that message content has the correct structure
  */
 export function assertValidMessageContent(content: MessageContent): void {
-  expect(content).toBeDefined();
-  expect(content.type).toBeDefined();
+  check(isPresent(content), 'There is no content');
+  checkPresent(content, ['type'], 'The content');
+  const of = `The \`${content.type}\` block`;
 
   switch (content.type) {
     case 'text':
-      expect(content.text).toBeDefined();
-      expect(typeof content.text).toBe('string');
+      check(typeof content.text === 'string', `${of} has no \`text\``);
       break;
 
     case 'image':
-      expect(content.source).toBeDefined();
-      expect(content.source.type).toBeDefined();
+      checkPresent(content, ['source'], of);
+      checkPresent(content.source, ['type'], 'The source of the image');
       break;
 
     case 'tool_use':
-      expect(content.id).toBeDefined();
-      expect(content.name).toBeDefined();
-      expect(content.input).toBeDefined();
+      checkPresent(content, ['id', 'name', 'input'], of);
       break;
 
     case 'tool_result':
-      expect(content.toolUseId).toBeDefined();
-      expect(content.content).toBeDefined();
+      checkPresent(content, ['toolUseId', 'content'], of);
       break;
   }
 }
@@ -115,32 +132,20 @@ export function assertValidMessageContent(content: MessageContent): void {
  * Assert that response contains text
  */
 export function assertResponseHasText(response: IRChatResponse): void {
-  if (!Array.isArray(response.message.content)) {
-    throw new Error('Response content must be an array');
-  }
-  const textContent = response.message.content.find((c: MessageContent) => c.type === 'text');
-  expect(textContent).toBeDefined();
-  if (textContent?.type === 'text') {
-    expect(textContent.text).toBeDefined();
-    expect(textContent.text.length).toBeGreaterThan(0);
-  }
+  check(Array.isArray(response.message.content), 'Response content must be an array');
+  const text = response.message.content.find((c: MessageContent) => c.type === 'text');
+  check(text?.type === 'text' && text.text.length > 0, 'The response has no text');
 }
 
 /**
  * Assert that response contains tool use
  */
 export function assertResponseHasToolUse(response: IRChatResponse): void {
-  if (!Array.isArray(response.message.content)) {
-    throw new Error('Response content must be an array');
-  }
-  const toolUse = response.message.content.find((c: MessageContent) => c.type === 'tool_use');
-  expect(toolUse).toBeDefined();
-  if (toolUse?.type === 'tool_use') {
-    expect(toolUse.id).toBeDefined();
-    expect(toolUse.name).toBeDefined();
-    expect(toolUse.input).toBeDefined();
-  }
-  expect(response.finishReason).toBe('tool_use');
+  check(Array.isArray(response.message.content), 'Response content must be an array');
+  const call = response.message.content.find((c: MessageContent) => c.type === 'tool_use');
+  check(isPresent(call), 'The response has no call of a tool');
+  assertValidMessageContent(call!);
+  checkOneOf(response.finishReason, TOOL_FINISH_REASONS, 'The finish reason');
 }
 
 /**
@@ -156,19 +161,9 @@ export async function assertValidStreamSequence(
     chunks.push(chunk);
   }
 
-  expect(chunks.length).toBeGreaterThan(0);
-
-  // First chunk should be 'start'
-  const firstChunk = chunks[0];
-  if (firstChunk) {
-    expect(firstChunk.type).toBe('start');
-  }
-
-  // Last chunk should be 'done'
-  const lastChunk = chunks[chunks.length - 1];
-  if (lastChunk) {
-    expect(lastChunk.type).toBe('done');
-  }
+  check(chunks.length > 0, 'The stream has no chunks');
+  checkOneOf(chunks[0]!.type, ['start'], 'The first chunk');
+  checkOneOf(chunks.at(-1)!.type, ['done'], 'The last chunk');
 
   return chunks;
 }
@@ -322,19 +317,13 @@ export function estimateTokens(text: string): number {
  */
 export function assertReasonableUsage(response: IRChatResponse): void {
   const { usage } = response;
-
-  if (!usage) {
-    throw new Error('Response must have usage statistics');
-  }
-
-  // Tokens should be positive
-  expect(usage.promptTokens).toBeGreaterThan(0);
-  expect(usage.completionTokens).toBeGreaterThan(0);
-  expect(usage.totalTokens).toBeGreaterThan(0);
-
-  // Total should equal sum
-  expect(usage.totalTokens).toBe(usage.promptTokens + usage.completionTokens);
-
-  // Token counts should be reasonable (not absurdly high)
-  expect(usage.totalTokens).toBeLessThan(1000000);
+  check(isPresent(usage), 'Response must have usage statistics');
+  const { promptTokens, completionTokens, totalTokens } = usage!;
+  check(promptTokens > 0, `\`usage.promptTokens\` is ${promptTokens}`);
+  check(completionTokens > 0, `\`usage.completionTokens\` is ${completionTokens}`);
+  check(
+    totalTokens === promptTokens + completionTokens,
+    `\`usage.totalTokens\` is ${totalTokens}, not ${promptTokens} + ${completionTokens}`
+  );
+  check(totalTokens < 1000000, `\`usage.totalTokens\` is ${totalTokens}, a million or more`);
 }

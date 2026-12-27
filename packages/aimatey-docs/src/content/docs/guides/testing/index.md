@@ -209,7 +209,7 @@ RECORD=1 npx vitest run   # calls the backend, writes cassettes/gate.json
 npx vitest run            # replays; no key, no network
 ```
 
-Import from the subpaths, as above. The root of `@johnhenry/aimatey-testing` re-exports the same names, but it also exports the Vitest assertion helpers, so it needs `vitest` installed and does not load in a plain script or a browser. `@johnhenry/aimatey-testing/replay` is browser-safe; `@johnhenry/aimatey-testing/replay/file-store` is Node only.
+The root of `@johnhenry/aimatey-testing` exports the same names, but it needs Node, as it also has helpers that read and write files. Import from the subpaths, as above, in code that also runs in a browser: `@johnhenry/aimatey-testing/replay` is browser-safe; `@johnhenry/aimatey-testing/replay/file-store` is Node only.
 
 ### Modes
 
