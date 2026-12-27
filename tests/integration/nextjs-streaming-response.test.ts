@@ -69,6 +69,17 @@ it('createStreamingResponse() sends each kind of bytes as they are', async () =>
   expect(await createStreamingResponse(kinds()).text()).toBe('xéyxéyxéyé');
 });
 
+it('createStreamingResponse() sends nothing for a chunk without text', async () => {
+  async function* texts(): AsyncGenerator<string> {
+    const deltas = [{ role: 'assistant' }, { content: 'a' }, {}, { content: 'b' }];
+    for (const delta of [...deltas, undefined]) {
+      yield (delta as { content?: string } | undefined)?.content as string;
+    }
+    yield 1 as never;
+  }
+  expect(await createStreamingResponse(texts()).text()).toBe('ab1');
+});
+
 it('createSSEResponse() makes events of the objects', async () => {
   const text = await createSSEResponse(chat(new OpenAIFrontendAdapter())).text();
   expect(text).toContain('"content":"Hello"');

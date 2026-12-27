@@ -60,7 +60,8 @@ function toBody<T>(
             break;
           }
           const item = encode(result.value);
-          controller.enqueue(typeof item === 'string' ? encoder.encode(item) : item);
+          // Not `typeof item === 'string'`: JavaScript can yield `undefined`, which encodes to nothing
+          controller.enqueue(item instanceof Uint8Array ? item : encoder.encode(item));
         }
         if (end) {
           controller.enqueue(encoder.encode(end));
