@@ -2125,6 +2125,34 @@ export type OpenAICompatChatSSEEvent = OpenAICompatSSEEvent & {
 };
 
 /**
+ * `details` of {@link IRUsage}, with the part of the prompt that was read from the cache, and
+ * that was written to it. Nothing when the provider named neither.
+ */
+export function cacheDetails(read: unknown, written?: unknown): Pick<IRUsage, 'details'> {
+  const details = {
+    ...(typeof read === 'number' && { cache_read_input_tokens: Math.max(0, read) }),
+    ...(typeof written === 'number' && { cache_creation_input_tokens: Math.max(0, written) }),
+  };
+  return Object.keys(details).length > 0 ? { details } : {};
+}
+
+/** {@link cacheDetails} of a `usage` in OpenAI's format, whose `prompt_tokens` has both parts. */
+export function promptCacheDetails(usage: object | null | undefined): Pick<IRUsage, 'details'> {
+  const { prompt_tokens_details: parts } = (usage ?? {}) as {
+    prompt_tokens_details?: {
+      cached_tokens?: unknown;
+      cache_write_tokens?: unknown;
+      /** The name in DashScope */
+      cache_creation_input_tokens?: unknown;
+    } | null;
+  };
+  return cacheDetails(
+    parts?.cached_tokens,
+    parts?.cache_write_tokens ?? parts?.cache_creation_input_tokens
+  );
+}
+
+/**
  * Token usage of an OpenAI-style chunk, or undefined when it has none. A count
  * that is left out is worked out from the other two, or else 0.
  */
@@ -2142,7 +2170,12 @@ function readOpenAICompatUsage(value: unknown): IRUsage | undefined {
     total === undefined ? 0 : Math.max(0, total - (known ?? 0));
   const promptTokens = prompt ?? rest(completion);
   const completionTokens = completion ?? rest(prompt);
-  return { promptTokens, completionTokens, totalTokens: total ?? promptTokens + completionTokens };
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: total ?? promptTokens + completionTokens,
+    ...promptCacheDetails(usage),
+  };
 }
 
 /**

@@ -32,6 +32,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
   requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -246,6 +247,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
             promptTokens: response.usage.prompt_tokens,
             completionTokens: response.usage.completion_tokens,
             totalTokens: response.usage.total_tokens,
+            ...promptCacheDetails(response.usage),
           }
         : undefined,
       metadata: {

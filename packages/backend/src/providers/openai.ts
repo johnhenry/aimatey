@@ -11,6 +11,7 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   AdapterMetadata,
+  IRUsage,
 } from '@johnhenry/aimatey-types';
 import type {
   IRChatRequest,
@@ -63,6 +64,7 @@ import {
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
   requestError,
+  promptCacheDetails,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
@@ -478,9 +480,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       let contentBuffer = '';
 
       let finishReasonReceived: FinishReason | undefined;
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
 
       const toolAssembler = new ToolCallAssembler();
       let doneYielded = false;
@@ -544,6 +544,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
               promptTokens: chunk.usage.prompt_tokens,
               completionTokens: chunk.usage.completion_tokens,
               totalTokens: chunk.usage.total_tokens,
+              ...promptCacheDetails(chunk.usage),
             };
           }
 
@@ -885,6 +886,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
               promptTokens: response.usage.prompt_tokens,
               completionTokens: response.usage.completion_tokens,
               totalTokens: response.usage.total_tokens,
+              ...promptCacheDetails(response.usage),
             }
           : undefined,
         metadata: {
