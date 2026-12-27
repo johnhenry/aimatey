@@ -143,8 +143,8 @@ it.each(adapters)('%s: a router counts a deadline before the first event', async
     // Without a backend that is left, the router throws
     await read(router, AbortSignal.timeout(10)).catch(() => {});
   }
-  expect(fetch).toHaveBeenCalledTimes(2);
   expect(router.getBackendStats('slow')).toMatchObject({
+    totalRequests: 2,
     successfulRequests: 0,
     failedRequests: 2,
   });
