@@ -35,8 +35,10 @@ import {
   type AnthropicThinkingBlock,
   contentToNote,
   createWarning,
+  droppedFieldWarning,
   isAnthropicThinking,
   type MediaContent,
+  nativeFields,
   normalizeSystemMessages,
   parseToolArguments,
   restoreAnthropicThinking,
@@ -163,10 +165,11 @@ export interface BedrockRequest {
   system?: Array<BedrockSystemContent | BedrockCachePoint>;
   inferenceConfig?: BedrockInferenceConfig;
   toolConfig?: BedrockToolConfig;
-  /** What only this model knows: automatic caching and thinking of Claude. */
+  /** What only this model knows: automatic caching, thinking and effort of Claude. */
   additionalModelRequestFields?: {
     cache_control?: AnthropicCacheControl;
     thinking?: Record<string, unknown>;
+    output_config?: { effort: string };
   };
   // Note: Bedrock Converse API doesn't support streaming in all regions/models
 }
@@ -769,6 +772,32 @@ function usageToIR(usage: BedrockUsage): IRUsage {
 const isClaude = (model: string): boolean =>
   /anthropic\.claude|application-inference-profile/.test(model);
 
+/** The `output_config` that an Anthropic client sent, without its schema. Only `effort` goes on. */
+function outputConfigOf(request: IRChatRequest): { effort?: string; others: string[] } {
+  const { effort, ...others } = (nativeFields(request, 'anthropic').output_config ?? {}) as {
+    effort?: unknown;
+  };
+  return { ...(typeof effort === 'string' && { effort }), others: Object.keys(others) };
+}
+
+/** The request without the warning of the frontend for `output_config`, if its effort is sent. */
+function acceptEffort(request: IRChatRequest): IRChatRequest {
+  const { effort, others } = outputConfigOf(request);
+  const { warnings } = request.metadata;
+  if (effort === undefined || !warnings) {
+    return request;
+  }
+  const left = warnings.flatMap((warning) =>
+    warning.field === 'output_config' && warning.source === 'anthropic-frontend'
+      ? others.map((field) => droppedFieldWarning(`output_config.${field}`, warning.source!))
+      : [warning]
+  );
+  return {
+    ...request,
+    metadata: { ...request.metadata, warnings: left.length > 0 ? left : undefined },
+  };
+}
+
 /** The reasoning of Claude as a block of its own API, which is how the IR carries it. */
 function toThinking({
   reasoningContent,
@@ -1101,9 +1130,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       | AnthropicCacheControl
       | undefined;
     const thinking = request.parameters?.custom?.thinking as Record<string, unknown> | undefined;
+    const { effort } = outputConfigOf(request);
     const modelFields: BedrockRequest['additionalModelRequestFields'] = {
       ...(automatic && caching?.automatic && { cache_control: automatic }),
       ...(thinking && isClaude(modelId) && { thinking }),
+      ...(effort !== undefined && isClaude(modelId) && { output_config: { effort } }),
     };
     const systemMessages = allMessages.filter(({ role }) => role === 'system');
     const isMarked = ({ content }: IRMessage) =>
@@ -1200,11 +1231,15 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     // Without tools the results are written as text
     const modelId = this.resolveModelId(request);
     const inResult = offersTools(request) && IMAGE_IN_RESULT.test(modelId);
-    return withMediaWarning(request, this.metadata.name, {
-      ...SENT_MEDIA,
-      ...(isClaude(modelId) && { parameters: ['stopSequences', 'thinking'] }),
-      ...(inResult && { imageInResult: (source) => imageFormat(source) !== undefined }),
-    });
+    return withMediaWarning(
+      isClaude(modelId) ? acceptEffort(request) : request,
+      this.metadata.name,
+      {
+        ...SENT_MEDIA,
+        ...(isClaude(modelId) && { parameters: ['stopSequences', 'thinking'] }),
+        ...(inResult && { imageInResult: (source) => imageFormat(source) !== undefined }),
+      }
+    );
   }
 
   /**

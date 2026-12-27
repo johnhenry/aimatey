@@ -198,6 +198,65 @@ describe('the setting of thinking', () => {
   });
 });
 
+describe('the effort of an Anthropic client', () => {
+  const PROFILE = 'arn:aws:bedrock:us-east-1:1:application-inference-profile/x';
+  const schema = { type: 'object' as const, properties: { a: { type: 'string' as const } } };
+  /** What is sent, plain and streamed, and the warnings. */
+  async function send(model: string, output_config: object, more: object = {}) {
+    const fetch = bedrock([text('{"a":"b"}')]);
+    let warnings: any[] | undefined;
+    const bridge = new Bridge(new AnthropicFrontendAdapter(), backend()).use(async (_, next) => {
+      const response = await next();
+      // Not those of the stream: the middleware adds one of its own there
+      warnings ??= [...(response.metadata.warnings ?? [])];
+      return response;
+    });
+    const body = { model, max_tokens: 9, messages: [question], output_config, ...more } as any;
+    await bridge.chat(body);
+    const plain = sent(fetch);
+    for await (const event of bridge.chatStream({ ...body, stream: true })) {
+      void event;
+    }
+    expect(sent(fetch)).toEqual(plain);
+    return { body: plain, warnings: warnings! };
+  }
+
+  it.each([CLAUDE, PROFILE])('goes to %s, beside thinking', async (model) => {
+    const thinking = { type: 'adaptive' };
+    const { body, warnings } = await send(model, { effort: 'low' }, { thinking });
+    expect(body.additionalModelRequestFields).toEqual({
+      thinking,
+      output_config: { effort: 'low' },
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it('goes without a schema, which is an instruction', async () => {
+    const format = { type: 'json_schema', schema };
+    const { body, warnings } = await send(CLAUDE, { effort: 'low', format });
+    expect(body.additionalModelRequestFields).toEqual({ output_config: { effort: 'low' } });
+    expect(warnings.map(({ field }) => field)).not.toContain('output_config');
+    expect(await send(CLAUDE, { format }).then((one) => one.body)).not.toHaveProperty(
+      'additionalModelRequestFields'
+    );
+  });
+
+  it('goes without other fields, with a warning for them', async () => {
+    const { body, warnings } = await send(CLAUDE, { effort: 'low', task_budget: { total: 1 } });
+    expect(body.additionalModelRequestFields).toEqual({ output_config: { effort: 'low' } });
+    expect(warnings).toMatchObject([{ field: 'output_config.task_budget' }]);
+    const without = await send(CLAUDE, { task_budget: { total: 1 } });
+    expect(without.body).not.toHaveProperty('additionalModelRequestFields');
+    expect(without.warnings).toMatchObject([{ field: 'output_config' }]);
+  });
+
+  it('does not go to another model, with a warning', async () => {
+    const { body, warnings } = await send('amazon.nova-pro-v1:0', { effort: 'low' });
+    expect(JSON.stringify(body)).not.toMatch(/effort/);
+    expect(warnings).toMatchObject([{ field: 'output_config' }]);
+  });
+});
+
 describe.each(answers)('thinking %s', (_, content) => {
   it('goes back with the message of the IR, streamed too', async () => {
     const fetch = bedrock(content);

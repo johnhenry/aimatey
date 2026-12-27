@@ -144,7 +144,7 @@ A client of the Anthropic format keeps its own history. Its thinking is sent as 
 
 The PII, sanitizing and transform middleware do not look at thinking. It can repeat a text that they removed, also in the encrypted part, which nobody but Claude can read. To be sure, delete `metadata.anthropic` of the messages after such a text.
 
-The Bedrock backend does the same for Claude, and a conversation can go on with the other of the two. It sends `parameters.custom.thinking` to Claude, and to an application inference profile, whose ARN does not name its model: such a profile of another model can refuse it. The reasoning of other models on Bedrock is not kept.
+The Bedrock backend does the same for Claude, and a conversation can go on with the other of the two. It sends `parameters.custom.thinking`, and `output_config.effort` of an Anthropic client, to Claude, and to an application inference profile, whose ARN does not name its model: such a profile of another model can refuse them. The reasoning of other models on Bedrock is not kept.
 
 ### Prompt caching
 
