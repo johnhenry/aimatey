@@ -845,7 +845,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           file?: { file_data?: unknown; filename?: unknown };
         };
         if (other.type === 'refusal') {
-          return { type: 'text', text: String(other.refusal ?? '') };
+          return { type: 'text', text: typeof other.refusal === 'string' ? other.refusal : '' };
         }
         if (other.type === 'file') {
           return this.convertFileToIR(other.file);
