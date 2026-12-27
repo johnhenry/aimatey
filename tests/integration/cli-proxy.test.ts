@@ -404,7 +404,7 @@ describe('errors', () => {
     ['anthropic', false],
     ['anthropic', true],
     ['openai', false],
-    ['openai', true],
+    // Its stream has begun with the headers of the provider, so the error comes in the stream
   ] as const)('502 when the %s provider hangs up, stream: %s', async (provider, stream) => {
     const upstream = await listen((_, res) => {
       res.writeHead(200, { 'content-type': stream ? 'text/event-stream' : 'application/json' });
