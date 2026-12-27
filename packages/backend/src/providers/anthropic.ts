@@ -657,7 +657,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                   case 'message_start':
                     // Extract message ID and model
                     messageId = event.message.id;
-                    model = event.message.model;
+                    model = redactorOf(response).text(event.message.model);
                     usage = cacheUsageToIR(event.message.usage, 0);
 
                     // Yield start chunk
@@ -672,6 +672,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           ...request.metadata.provenance,
                           backend: this.metadata.name,
                           locality: 'external',
+                          servedModel: model,
                         },
                         custom: {
                           ...request.metadata.custom,

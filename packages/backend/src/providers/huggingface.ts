@@ -46,6 +46,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
@@ -237,20 +238,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     });
     let sequence = 0;
 
-    yield {
-      type: 'start',
-      sequence: sequence++,
-      metadata: {
-        ...request.metadata,
-        provenance: {
-          ...request.metadata.provenance,
-          backend: this.metadata.name,
-          locality: 'external',
-        },
-      },
-    };
-
-    // After `start`: a consumer that stops there does not reach the `finally`.
     const link = linkRequest(signal);
     try {
       const hfRequest = this.fromIR(request);
@@ -271,6 +258,21 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         });
       }
 
+      const answer = await peekModel(response.body, signal);
+      yield {
+        type: 'start',
+        sequence: sequence++,
+        metadata: {
+          ...request.metadata,
+          provenance: {
+            ...request.metadata.provenance,
+            backend: this.metadata.name,
+            locality: 'external',
+            servedModel: answer.model,
+          },
+        },
+      };
+
       let contentBuffer = '';
       let finishReason: string | null = null;
       let usage: NonNullable<IRChatResponse['usage']> | undefined;
@@ -280,7 +282,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let interrupted: StreamDoneChunk['interrupted'];
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           interrupted = event.interrupted;
           continue;

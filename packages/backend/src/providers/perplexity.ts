@@ -39,6 +39,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -374,6 +375,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
       let citations: string[] | undefined;
 
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -386,6 +388,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
@@ -394,7 +397,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       // by the shared reader, so a failed or cut-off stream ends in an `error`
       // chunk instead of looking complete (#197).
       let doneYielded = false;
-      for await (const event of readOpenAICompatChatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatChatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           continue;
         }

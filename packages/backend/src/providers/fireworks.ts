@@ -35,6 +35,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
   IRChatRequest,
@@ -384,6 +385,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       const toolAssembler = new ToolCallAssembler();
       let usage: IRUsage | undefined;
 
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
@@ -393,6 +395,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: answer.model,
           },
         },
       };
@@ -402,7 +405,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       // chunk instead of looking complete (#197).
       let finishReason: FinishReason | undefined;
       let interrupted: StreamDoneChunk['interrupted'];
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatSSE(answer.body, this.metadata.name)) {
         if (event.type === 'done') {
           interrupted = event.interrupted;
           continue;
