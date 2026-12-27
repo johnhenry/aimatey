@@ -118,6 +118,13 @@ describe('tool helpers', () => {
     ]);
   });
 
+  it('makes a message for each result as the callback of map()', () => {
+    const results = ['a', 'b'].map((id) => ({ toolCallId: id, result: id }));
+    expect(results.map(createToolResultMessage)).toEqual(
+      results.map((result) => createToolResultMessage(result))
+    );
+  });
+
   it('builds tool result messages with stringified payloads', () => {
     const message = createToolResultMessage([
       { toolCallId: 't1', result: { temp: 65 } },
@@ -334,8 +341,6 @@ describe('bridge.runTools', () => {
 
   it('requires a prompt or messages', async () => {
     const backend = scriptedBackend([]);
-    await expect(
-      makeBridge(backend).runTools({ tools: {} })
-    ).rejects.toThrow(/requires either/);
+    await expect(makeBridge(backend).runTools({ tools: {} })).rejects.toThrow(/requires either/);
   });
 });

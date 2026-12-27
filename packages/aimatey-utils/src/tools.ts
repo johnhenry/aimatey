@@ -61,12 +61,14 @@ export interface ToolCallResult {
  * Non-string results are JSON-stringified.
  *
  * @param calls - The calls that the results are for (`extractToolCalls()`). A result then names
- * the toolset of its call, which Anthropic asks for.
+ * the toolset of its call, which Anthropic asks for. A number is ignored, so that
+ * `results.map(createToolResultMessage)` works.
  */
 export function createToolResultMessage(
   results: ToolCallResult | readonly ToolCallResult[],
-  calls: readonly ToolUseContent[] = []
+  calls: readonly ToolUseContent[] | number = []
 ): IRMessage {
+  const known = typeof calls === 'number' ? [] : calls;
   const list = Array.isArray(results) ? results : [results as ToolCallResult];
   return {
     role: 'tool',
@@ -76,7 +78,7 @@ export function createToolResultMessage(
       content:
         typeof result.result === 'string' ? result.result : JSON.stringify(result.result ?? null),
       isError: result.isError,
-      ...toolsetToIR(toolsetFromIR(calls.find(({ id }) => id === result.toolCallId) ?? {})),
+      ...toolsetToIR(toolsetFromIR(known.find(({ id }) => id === result.toolCallId) ?? {})),
     })),
   };
 }
