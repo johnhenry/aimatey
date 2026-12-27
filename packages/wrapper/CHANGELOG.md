@@ -1,5 +1,33 @@
 # @johnhenry/aimatey-wrapper
 
+## 0.4.0
+
+### Minor Changes
+
+- 00f4964: Prompt caching of the Anthropic API works through this package (#497). `cache_control` on messages, `system`, tools and the whole request reaches the API, and `system` can be a list of texts. Before, the marks were dropped without a warning.
+
+  **`usage.promptTokens` goes up for requests that use the cache.** It is all input now, also what Claude read from the cache or wrote to it. Before, it was only the `input_tokens` of the API, which leave out both. `usage.details` has `cache_read_input_tokens` and `cache_creation_input_tokens`. `AnthropicFrontendAdapter` gives a client the numbers as the API counts them.
+
+  `createCostTrackingMiddleware()` reads these details: input from the cache has its own price (`cachedInputCostPer1M`, or that of the model registry), and so has input written to it (`cacheWriteCostPer1M`, by default 1.25 times the price of input, or 2 times for a lifetime of an hour).
+
+  The backend adds a `parameter-unsupported` warning when it has to leave out a mark, or to move it.
+
+- 91e49ed: When the model calls tools again after the last of the `maxToolRounds`, `createChat()` throws a `MaxToolRoundsError`, which has that answer in `response`. The message is still `Max tool rounds (N) exceeded`.
+
+  `useChat` also leaves assistant messages that have only spaces out of its requests, as it does with empty ones.
+
+### Patch Changes
+
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [4c55ff9]
+- Updated dependencies [91e49ed]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-frontend@0.9.0
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.3.0
 
 ### Minor Changes

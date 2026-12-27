@@ -1,5 +1,17 @@
 # @johnhenry/aimatey-patterns
 
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [00f4964]
+- Updated dependencies [a7cf2f8]
+- Updated dependencies [91e49ed]
+  - @johnhenry/aimatey-types@0.16.0
+  - @johnhenry/aimatey-utils@0.11.0
+  - @johnhenry/aimatey-core@0.12.1
+  - @johnhenry/aimatey-errors@0.5.8
+
 ## 0.3.6
 
 ### Patch Changes

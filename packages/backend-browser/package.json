@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-backend-browser",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "Browser-compatible backend adapters for Aimatey - Chrome AI, Function, Mock",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -67,12 +67,12 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@johnhenry/aimatey-types": "^0.15.0",
-    "@johnhenry/aimatey-errors": "^0.5.7",
-    "@johnhenry/aimatey-utils": "^0.10.0"
+    "@johnhenry/aimatey-types": "^0.16.0",
+    "@johnhenry/aimatey-errors": "^0.5.8",
+    "@johnhenry/aimatey-utils": "^0.11.0"
   },
   "devDependencies": {
-    "@johnhenry/aimatey-testing": "^0.3.5",
+    "@johnhenry/aimatey-testing": "^0.3.6",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
