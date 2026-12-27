@@ -328,6 +328,25 @@ describe('the answer', () => {
   });
 });
 
+it('many long ids that start the same stay different, in little time', () => {
+  const ids = Array.from({ length: 20_000 }, (_, i) => `${'x'.repeat(64)}${i}`);
+  const start = performance.now();
+  const { messages } = backend().fromIR({
+    messages: [
+      {
+        role: 'assistant',
+        content: ids.map((id) => ({ type: 'tool_use', id, name: 'time', input: {} })),
+      },
+    ],
+    tools,
+    metadata: { requestId: 'r', timestamp: 0 },
+  });
+  expect(performance.now() - start).toBeLessThan(5000);
+  const sentIds = messages[0]!.content.map((block: any) => block.toolUse.toolUseId);
+  expect(new Set(sentIds).size).toBe(ids.length);
+  expect(Math.max(...sentIds.map((id: string) => id.length))).toBe(64);
+});
+
 describe.each([
   ['a backend', () => backend()],
   ['the Router', () => new Router({ fallbackStrategy: 'none' }).register('bedrock', backend())],
