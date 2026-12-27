@@ -33,6 +33,7 @@ import {
   readOpenAICompatChatSSE,
   streamFailureChunk,
   streamInterruptedFailure,
+  requestError,
   promptCacheDetails,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
@@ -43,7 +44,7 @@ import type {
   IRMessage,
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
@@ -337,17 +338,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       const data = (await response.json()) as GitHubModelsResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `GitHub Models request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'GitHub Models', this.metadata.name, signal);
     }
   }
 

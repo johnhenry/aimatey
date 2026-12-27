@@ -26,14 +26,7 @@ import type {
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
-import {
-  AdapterConversionError,
-  NetworkError,
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   foreignAnthropicBlock,
   contentToNote,
@@ -75,9 +68,10 @@ import {
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   caughtErrorChunk,
+  requestError,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
-import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
+import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 
 /**
@@ -504,21 +498,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         },
       };
     } catch (error) {
-      // Re-throw adapter errors
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      // Wrap unknown errors
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Anthropic request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: {
-          backend: this.metadata.name,
-        },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Anthropic', this.metadata.name, signal);
     }
   }
 
@@ -1424,34 +1404,20 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     request: AnthropicRequest,
     signal?: AbortSignal
   ): Promise<AnthropicResponse> {
-    try {
-      const response = await safeFetch(`${this.baseURL}/messages`, {
-        baseURL: this.baseURL,
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(request),
-        signal,
-      });
+    const response = await safeFetch(`${this.baseURL}/messages`, {
+      baseURL: this.baseURL,
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+      signal,
+    });
 
-      if (!response.ok) {
-        throw await httpError(response, { backend: this.metadata.name });
-      }
-
-      const data = (await response.json()) as AnthropicResponse;
-      return data;
-    } catch (error) {
-      if (isFetchFailure(error)) {
-        throw new NetworkError({
-          code: ErrorCode.NETWORK_ERROR,
-          message: `Network request failed: ${error.message}`,
-          provenance: {
-            backend: this.metadata.name,
-          },
-          cause: error,
-        });
-      }
-      throw error;
+    if (!response.ok) {
+      throw await httpError(response, { backend: this.metadata.name });
     }
+
+    const data = (await response.json()) as AnthropicResponse;
+    return data;
   }
 
   /**

@@ -19,7 +19,7 @@ import type {
   IRMessage,
   FinishReason,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -31,6 +31,7 @@ import {
   buildToolWarnings,
   toolBlocksToText,
   caughtErrorChunk,
+  requestError,
 } from '../shared.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -302,17 +303,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
       return this.toIR(prediction, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Replicate request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Replicate', this.metadata.name, signal);
     }
   }
 

@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
 import { Bridge } from '@johnhenry/aimatey-core';
-import { AdapterError } from '@johnhenry/aimatey-errors';
+import { AdapterError, NetworkError, ProviderError, StreamError } from '@johnhenry/aimatey-errors';
 import {
   AnthropicFrontendAdapter,
   ChromeAIFrontendAdapter,
@@ -123,6 +123,22 @@ describe.each(adapters)('%s', (_, Adapter) => {
       code,
       details: { errorCode: code, retryable },
     });
+  });
+
+  it.each([
+    ['a refused connection', 'http://127.0.0.1:1', 'NETWORK_ERROR', NetworkError, true],
+    ['a connection that breaks', '/cut', 'NETWORK_ERROR', NetworkError, true],
+    ['a deadline', '/hang', 'PROVIDER_TIMEOUT', ProviderError, true],
+    ['a cancelled request', '/hang', 'STREAM_CANCELLED', StreamError, false],
+    ['an address that is no URL', 'no url', 'NETWORK_ERROR', AdapterError, false],
+  ])('chat(), %s', async (_what, path, code, Class, isRetryable) => {
+    const backend = create(Adapter, path.startsWith('/') ? url + path : path);
+    const controller = new AbortController();
+    if (code === 'STREAM_CANCELLED') setTimeout(() => controller.abort(new Error('Bye')), 30);
+    const signal = code === 'PROVIDER_TIMEOUT' ? AbortSignal.timeout(30) : controller.signal;
+    const error = await backend.execute(request, signal).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(Class);
+    expect(error).toMatchObject({ code, isRetryable });
   });
 });
 
