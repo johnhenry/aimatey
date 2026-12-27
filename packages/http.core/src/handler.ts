@@ -533,14 +533,17 @@ export class CoreHTTPHandler {
     if (this.options.onError) {
       try {
         await this.options.onError(error, req, res);
-        return;
+        // One that only logs has sent nothing. Not every response object can tell.
+        if (res.answered !== false || res.signal?.aborted) {
+          return;
+        }
       } catch (handlerError) {
         if (!this.options.answerFailedOnError || res.headersSent) {
           throw handlerError;
         }
         // The client still gets an answer: the built-in one, unless `onError` has sent one.
         console.error('The onError function failed:', handlerError, 'It was called for:', error);
-        if (!res.isWritable()) {
+        if (res.answered || !res.isWritable()) {
           return;
         }
         // `onError` can be there to hide the text of the error, so send only the one of the status.
@@ -557,7 +560,7 @@ export class CoreHTTPHandler {
 
     // The client gets another text, so the full one has to be somewhere
     if (
-      described === error &&
+      !this.options.onError &&
       !(this.options.logging && this.options.log) &&
       sanitizeErrorMessage(error, statusCode) !== error.message
     ) {

@@ -59,7 +59,7 @@ handler.dispose(): void
 | `cors` | `CORSOptions \| boolean` | Which pages of other origins may use the handler, for example `{ origin: ['https://app.example.com'] }`. Default: none, they get a 403. `true` allows every website, without credentials. |
 | `allowedHosts` | `string[]` | Host names of a server that is only for your computer or network; `[]` for localhost. Other names get a 403, which stops DNS rebinding. Default: not checked. |
 | `validateAuth` | `GenericAuthValidator` | Authentication callback. |
-| `onError` | `GenericErrorHandler` | Custom error handling. It gets the full error, also for one in a stream that has begun: `res.headersSent` is `true` then, and what it sends is ignored. One that counts requests or errors counts those too. |
+| `onError` | `GenericErrorHandler` | Custom error handling. If it sends nothing, the client gets the built-in answer; if it answers later, return a promise that waits for it. It gets the full error, also for one in a stream that has begun: `res.headersSent` is `true` then, and what it sends is ignored. One that counts requests or errors counts those too. |
 | `answerFailedOnError` | `boolean` | When `onError` throws: log the error and send the built-in answer, with a general text. Default `false`: `handle()` rejects with that error. It also rejects, with either setting, when the headers are already sent. Always catch the promise of `handle()`; in Node.js an unhandled rejection ends the process. |
 | `headers` | `Record<string, string>` | Extra response headers. |
 | `timeout` | `number` | Request timeout in milliseconds. |

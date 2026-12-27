@@ -222,6 +222,10 @@ export class NodeResponseAdapter implements GenericResponse {
     return this.isWritable() && !this.res.headersSent;
   }
 
+  get answered(): boolean {
+    return this._headersSent || this.res.headersSent;
+  }
+
   /**
    * Whether the socket can still accept a write.
    *

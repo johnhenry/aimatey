@@ -129,7 +129,8 @@ which can be the one of the provider, with accounts, users, projects, addresses 
 keys masked. The log or `onError` gets the full error, also for one in a stream that has begun.
 
 Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence that
-is in the body of every error. To send nothing else, make the answer in `onError`. An error in a stream
+is in the body of every error. To send nothing else, make the answer in `onError`; if it
+sends nothing, the client gets the built-in answer. An error in a stream
 has only the masked message: these handlers cannot send the fixed sentence there. For that, answer the stream in a route
 of your own, with `describeError` of `bridge.chatStream()` and `toUserMessage()` of `@johnhenry/aimatey-errors`.
 

@@ -254,6 +254,11 @@ export class HonoResponseAdapter implements GenericResponse {
     return headers;
   }
 
+  get answered(): boolean {
+    // A response that is set on the context itself counts too
+    return this._sent || this.c.finalized === true;
+  }
+
   isWritable(): boolean {
     return !this._sent;
   }

@@ -192,6 +192,11 @@ export class KoaResponseAdapter implements GenericResponse {
     return !this.ctx.response.headerSent && this.isWritable();
   }
 
+  get answered(): boolean {
+    // A body that is set on the context itself counts too
+    return this._headersSent || this.ctx.response.headerSent || this.ctx.body !== undefined;
+  }
+
   /**
    * Whether the socket can still accept a write.
    *

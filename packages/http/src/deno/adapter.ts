@@ -229,6 +229,10 @@ export class DenoResponseAdapter implements GenericResponse {
     return Promise.resolve();
   }
 
+  get answered(): boolean {
+    return this._sent;
+  }
+
   isWritable(): boolean {
     return !this._sent;
   }

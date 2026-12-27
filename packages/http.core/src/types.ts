@@ -198,6 +198,13 @@ export interface GenericResponse {
   readonly headersSent?: boolean;
 
   /**
+   * Whether an answer was given or has begun, with this object or without it. If it is `false`
+   * after `onError`, the handler sends the built-in answer. Without this field, an `onError` that
+   * sends nothing leaves the request without an answer.
+   */
+  readonly answered?: boolean;
+
+  /**
    * Aborted when the client disconnects before the response is complete. The
    * handler passes it to the provider request, which then stops at once.
    * Without it, a disconnect is noticed only when the next chunk is written.
@@ -323,6 +330,9 @@ export interface CoreHandlerOptions {
    * Error handler: makes the answer. It gets the error with its full text. It is also called for
    * an error in a stream that has begun. `res.headersSent` is `true` then, and `res` sends
    * nothing: the client gets the error in the stream.
+   *
+   * If it sends nothing, for example because it only logs, the client gets the built-in answer.
+   * If it answers later, return a promise that waits for that.
    */
   onError?: GenericErrorHandler;
 

@@ -101,6 +101,7 @@ included. `transformRequest` and `toRequest` do not work together.
 
 When one of your functions throws, for example because the session is unknown, the browser gets a 500 with a general
 text. The error itself goes to the log, or to `onError(error)`, which can return another answer, such as a 401.
+If it returns nothing, the browser gets the usual one.
 
 ### Errors of the provider
 

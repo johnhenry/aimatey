@@ -196,6 +196,10 @@ export class FastifyResponseAdapter implements GenericResponse {
     return !this.reply.sent && !this._headersSent && this.isWritable();
   }
 
+  get answered(): boolean {
+    return this._headersSent || this.reply.sent || this.reply.raw.headersSent;
+  }
+
   /**
    * Whether the socket can still accept a write.
    *

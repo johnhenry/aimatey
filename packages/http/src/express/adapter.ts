@@ -185,6 +185,10 @@ export class ExpressResponseAdapter implements GenericResponse {
     }
   }
 
+  get answered(): boolean {
+    return this._headersSent || this.res.headersSent;
+  }
+
   isWritable(): boolean {
     return !this.res.headersSent && this.res.writable;
   }
