@@ -22,7 +22,7 @@ import type {
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
-import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { resolveModelName } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { stopSequencesOf } from '../stop-sequences.js';
 import { createWarning, parseToolArguments } from '@johnhenry/aimatey-utils';
@@ -427,7 +427,7 @@ export class OllamaFrontendAdapter implements FrontendAdapter<
     return Promise.resolve({
       // Was `metadata.custom?.model`, which nothing writes onto an `IRChatResponse` -- a dead
       // read that always took the constant fallback, the same defect class as #112.
-      model: resolveServedModel(response.metadata.provenance) ?? 'unknown',
+      model: resolveModelName(response.metadata.provenance) ?? 'unknown',
       created_at: new Date().toISOString(),
       message: {
         role: 'assistant',
@@ -462,7 +462,7 @@ export class OllamaFrontendAdapter implements FrontendAdapter<
       for await (const chunk of stream) {
         switch (chunk.type) {
           case 'start':
-            model = resolveServedModel(chunk.metadata.provenance) ?? model;
+            model = resolveModelName(chunk.metadata.provenance) ?? model;
             break;
 
           case 'content':
@@ -753,7 +753,7 @@ export class OllamaGenerateFrontendAdapter implements FrontendAdapter<
   fromIR(response: IRChatResponse): Promise<OllamaGenerateResponse> {
     const content = response.message.content;
     return Promise.resolve({
-      model: resolveServedModel(response.metadata.provenance) ?? 'unknown',
+      model: resolveModelName(response.metadata.provenance) ?? 'unknown',
       created_at: new Date().toISOString(),
       response:
         typeof content === 'string'
@@ -782,7 +782,7 @@ export class OllamaGenerateFrontendAdapter implements FrontendAdapter<
       for await (const chunk of stream) {
         switch (chunk.type) {
           case 'start':
-            model = resolveServedModel(chunk.metadata.provenance) ?? model;
+            model = resolveModelName(chunk.metadata.provenance) ?? model;
             break;
           case 'content':
             if (chunk.delta) {

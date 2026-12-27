@@ -900,6 +900,9 @@ function withPrefix(answer: IRMessage, request: IRChatRequest, modelId: string):
   return body && converted ? recordPrefix(answer, converted, body) : answer;
 }
 
+/** The name of a model for a client. An ARN has the number of the AWS account in it. */
+const nameOf = (modelId: string): string => modelId.replace(/^arn:[^/]*\//, '');
+
 /** A request, and what became of its marks for caching. */
 interface Converted {
   body: BedrockRequest;
@@ -1329,6 +1332,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
+          requestedModel: nameOf(this.resolveModelId(originalRequest)),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -1459,6 +1463,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
             ...request.metadata.provenance,
             backend: this.metadata.name,
             locality: 'external',
+            servedModel: undefined,
+            requestedModel: nameOf(this.resolveModelId(request)),
           },
         },
       };

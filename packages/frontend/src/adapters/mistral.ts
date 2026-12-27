@@ -16,7 +16,7 @@ import type {
   MessageContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
-import { resolveServedModel } from '@johnhenry/aimatey-types';
+import { resolveModelName } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { cachedTokens, parseToolArguments, urlToSource } from '@johnhenry/aimatey-utils';
 import { stopSequencesOf } from '../stop-sequences.js';
@@ -407,7 +407,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
       created: Math.floor(Date.now() / 1000),
       // Was `metadata.custom?.model`, which nothing writes onto an `IRChatResponse` -- a dead
       // read that always took the constant fallback, the same defect class as #112.
-      model: resolveServedModel(response.metadata.provenance) ?? 'mistral-small',
+      model: resolveModelName(response.metadata.provenance) ?? 'mistral-small',
       choices: [
         {
           index: 0,
@@ -490,7 +490,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
             ...head,
             id: requestId,
             created: Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : head.created,
-            model: resolveServedModel(provenance) ?? head.model,
+            model: resolveModelName(provenance) ?? head.model,
           };
         } else if (chunk.type === 'metadata') {
           usage = { ...usage, ...chunk.usage };
