@@ -41,11 +41,15 @@ class Fingerprint {
   private a = 0x811c9dc5;
   private b = 0x9e3779b9;
 
-  /** Add a JSON value. As for the API, the order of keys does not matter. */
+  /** Add a JSON value. As for the API, the order of keys and `cache_control` do not matter. */
   add(value: unknown): void {
     const json = JSON.stringify(value ?? null, (_, v: unknown) =>
       v && typeof v === 'object' && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
+        ? Object.fromEntries(
+            Object.entries(v)
+              .filter(([key]) => key !== 'cache_control')
+              .sort(([x], [y]) => (x < y ? -1 : 1))
+          )
         : v
     );
     for (let i = 0; i <= json.length; i++) {

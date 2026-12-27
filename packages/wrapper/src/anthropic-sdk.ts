@@ -56,7 +56,9 @@ export interface AnthropicMessageParams {
   model: string;
   messages: AnthropicSDKMessage[];
   max_tokens: number;
-  system?: string;
+  system?: AnthropicRequest['system'];
+  /** Automatic prompt caching. */
+  cache_control?: AnthropicRequest['cache_control'];
   temperature?: number;
   top_p?: number;
   top_k?: number;
@@ -71,7 +73,10 @@ export interface AnthropicMessageParams {
  * Anthropic SDK usage information.
  */
 export interface AnthropicSDKUsage {
+  /** Without the cached ones. */
   input_tokens: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
   output_tokens: number;
 }
 
@@ -181,6 +186,7 @@ export class Messages {
       })),
       max_tokens: params.max_tokens,
       system: params.system,
+      cache_control: params.cache_control,
       temperature: params.temperature,
       top_p: params.top_p,
       top_k: params.top_k,
@@ -221,6 +227,7 @@ export class Messages {
       })),
       max_tokens: params.max_tokens,
       system: params.system,
+      cache_control: params.cache_control,
       temperature: params.temperature,
       top_p: params.top_p,
       top_k: params.top_k,

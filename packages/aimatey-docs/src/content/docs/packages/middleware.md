@@ -453,7 +453,8 @@ interface CostTrackingConfig {
 interface ProviderPricing {
   inputCostPer1M: number;   // USD per 1M input tokens
   outputCostPer1M: number;  // USD per 1M output tokens
-  cachedInputCostPer1M?: number;
+  cachedInputCostPer1M?: number; // Input read from the prompt cache (default: as other input)
+  cacheWriteCostPer1M?: number;  // Input written to it (default: 1.25x input, 2x for an hour)
   imageInputCostPer1M?: number;
 }
 ```

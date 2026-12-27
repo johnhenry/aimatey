@@ -27,9 +27,16 @@ export interface ProviderPricing {
   outputCostPer1M: number;
 
   /**
-   * Optional: Different pricing for cached tokens
+   * Optional: Price of input tokens read from the provider's prompt cache. Without it, they
+   * cost as much as other input.
    */
   cachedInputCostPer1M?: number;
+
+  /**
+   * Optional: Price of input tokens written to the prompt cache of Anthropic. The default is
+   * 1.25 times `inputCostPer1M`, and 2 times for a lifetime of an hour.
+   */
+  cacheWriteCostPer1M?: number;
 
   /**
    * Optional: Different pricing based on request type
@@ -418,6 +425,9 @@ export function resolvePricing(
       pricing = {
         inputCostPer1M: registryPricing.inputPer1M,
         outputCostPer1M: registryPricing.outputPer1M,
+        ...(registryPricing.cachedInputPer1M !== undefined && {
+          cachedInputCostPer1M: registryPricing.cachedInputPer1M,
+        }),
       };
     }
   }
@@ -478,6 +488,24 @@ export async function recordCost(
   await config.onCost?.(cost);
 }
 
+/** The cost of the input, with the prompt cache of Anthropic (`usage.details`). */
+function inputCostOf({ promptTokens, details }: IRUsage, pricing: ProviderPricing): number {
+  const count = (value: unknown): number => (typeof value === 'number' && value > 0 ? value : 0);
+  const lifetimes = details?.cache_creation as { ephemeral_1h_input_tokens?: number } | undefined;
+  const read = count(details?.cache_read_input_tokens);
+  const written = count(details?.cache_creation_input_tokens);
+  const forAnHour = Math.min(written, count(lifetimes?.ephemeral_1h_input_tokens));
+
+  const { inputCostPer1M: base, cachedInputCostPer1M, cacheWriteCostPer1M } = pricing;
+  return (
+    (Math.max(0, promptTokens - read - written) * base +
+      read * (cachedInputCostPer1M ?? base) +
+      (written - forAnHour) * (cacheWriteCostPer1M ?? base * 1.25) +
+      forAnHour * (cacheWriteCostPer1M ?? base * 2)) /
+    1_000_000
+  );
+}
+
 /**
  * Calculate cost for a request/response. When no price is found, the cost is 0 and
  * `metadata.costSource` is `'none'`, otherwise it is `'pricing'`.
@@ -493,7 +521,7 @@ export function calculateCost(
   const pricing = known ?? { inputCostPer1M: 0, outputCostPer1M: 0 };
 
   // Calculate costs
-  const inputCost = (usage.promptTokens / 1_000_000) * pricing.inputCostPer1M;
+  const inputCost = inputCostOf(usage, pricing);
   const outputCost = (usage.completionTokens / 1_000_000) * pricing.outputCostPer1M;
   const totalCost = inputCost + outputCost;
 

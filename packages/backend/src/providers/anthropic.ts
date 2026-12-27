@@ -18,6 +18,7 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  IRUsage,
   IRWarning,
   FinishReason,
   MessageContent,
@@ -36,7 +37,10 @@ import {
 import {
   foreignAnthropicBlock,
   contentToNote,
-  normalizeSystemMessages,
+  extractSystemMessages,
+  combineSystemMessages,
+  anthropicCacheControl,
+  type AnthropicCacheControl,
   createWarning,
   isAnthropicThinking,
   parseToolArguments,
@@ -45,6 +49,12 @@ import {
   takeAnthropicThinking,
   type AnthropicThinkingBlock,
 } from '@johnhenry/aimatey-utils';
+import {
+  cacheMarkWarnings,
+  cacheUsageToIR,
+  countRequestMarks,
+  type AnthropicInputUsage,
+} from '../anthropic-cache.js';
 import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-prefix.js';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
@@ -153,7 +163,7 @@ export function resolveClaudeSampling(
 /**
  * Anthropic message content block.
  */
-export type AnthropicContentBlock =
+export type AnthropicContentBlock = (
   | { type: 'text'; text: string }
   | {
       type: 'image';
@@ -174,7 +184,11 @@ export type AnthropicContentBlock =
       is_error?: boolean;
     }
   | { type: 'thinking'; thinking: string; signature: string }
-  | { type: 'redacted_thinking'; data: string };
+  | { type: 'redacted_thinking'; data: string }
+) & {
+  /** The prompt is cached up to here. Not for thinking. */
+  cache_control?: AnthropicCacheControl;
+};
 
 /**
  * Anthropic message.
@@ -190,7 +204,12 @@ export interface AnthropicMessage {
  *
  * @see https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
  */
-function joinToolResults(messages: AnthropicMessage[]): AnthropicMessage[] {
+function joinToolResults(messages: AnthropicMessage[]): {
+  messages: AnthropicMessage[];
+  /** The blocks with `cache_control` that are at another place now. */
+  moved: Set<AnthropicContentBlock>;
+} {
+  const moved = new Set<AnthropicContentBlock>();
   const isResult = (block: AnthropicContentBlock): boolean => block.type === 'tool_result';
   const joined: AnthropicMessage[] = [];
   /** The last message, when it has results. */
@@ -207,10 +226,37 @@ function joinToolResults(messages: AnthropicMessage[]): AnthropicMessage[] {
       joined.pop();
     }
     const blocks = [...(open ?? []), ...content];
-    open = [...blocks.filter(isResult), ...blocks.filter((block) => !isResult(block))];
+    const ordered = [...blocks.filter(isResult), ...blocks.filter((block) => !isResult(block))];
+    ordered.forEach((block, i) => {
+      if (block.cache_control && block !== blocks[i]) {
+        moved.add(block);
+      }
+    });
+    open = ordered;
     joined.push({ role, content: open });
   }
-  return joined;
+  return { messages: joined, moved };
+}
+
+/**
+ * The `system` parameter: a string, or a list of texts when a system message has one, as each
+ * can have its own `cache_control`.
+ */
+function convertSystem(messages: readonly IRMessage[]): AnthropicRequest['system'] {
+  if (messages.every(({ content }) => typeof content === 'string')) {
+    return combineSystemMessages(messages) || undefined;
+  }
+  const blocks = messages
+    .flatMap(({ content }): readonly MessageContent[] =>
+      typeof content === 'string' ? [{ type: 'text', text: content }] : content
+    )
+    // The API refuses an empty text
+    .filter((block): block is TextContent => block.type === 'text' && Boolean(block.text))
+    .map((block) => {
+      const cache_control = anthropicCacheControl(block);
+      return { type: 'text' as const, text: block.text, ...(cache_control && { cache_control }) };
+    });
+  return blocks.length > 0 ? blocks : undefined;
 }
 
 /**
@@ -219,7 +265,9 @@ function joinToolResults(messages: AnthropicMessage[]): AnthropicMessage[] {
 export interface AnthropicRequest {
   model: string;
   messages: AnthropicMessage[];
-  system?: string;
+  system?: string | Array<{ type: 'text'; text: string; cache_control?: AnthropicCacheControl }>;
+  /** Automatic caching, from `parameters.custom.cache_control`. */
+  cache_control?: AnthropicCacheControl;
   max_tokens: number;
   temperature?: number;
   top_p?: number;
@@ -235,6 +283,7 @@ export interface AnthropicRequest {
     name: string;
     description?: string;
     input_schema: Record<string, unknown>;
+    cache_control?: AnthropicCacheControl;
   }>;
   tool_choice?:
     | { type: 'auto' }
@@ -257,10 +306,7 @@ export interface AnthropicResponse {
   model: string;
   stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | (string & {}) | null;
   stop_sequence?: string | null;
-  usage: {
-    input_tokens: number;
-    output_tokens: number;
-  };
+  usage: AnthropicInputUsage & { output_tokens: number };
 }
 
 /**
@@ -274,7 +320,7 @@ export type AnthropicStreamEvent =
         type: 'message';
         role: 'assistant';
         model: string;
-        usage: { input_tokens: number; output_tokens: number };
+        usage: AnthropicInputUsage & { output_tokens: number };
       };
     }
   | { type: 'content_block_start'; index: number; content_block: AnthropicContentBlock }
@@ -413,7 +459,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         structuredOutput: 'native',
         maxContextTokens: 200000,
         systemMessageStrategy: 'separate-parameter',
-        supportsMultipleSystemMessages: false, // Anthropic merges multiple system messages
+        supportsMultipleSystemMessages: true, // All go into the `system` parameter
         supportsTemperature: true,
         supportsTopP: true,
         supportsTopK: true,
@@ -524,9 +570,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       let messageId = '';
       let model = '';
       let stopReason: string | null = null;
-      let usage:
-        | { promptTokens: number; completionTokens: number; totalTokens: number }
-        | undefined;
+      let usage: IRUsage | undefined;
 
       // Tool calls accumulated by Anthropic content-block index
       const toolCallsByBlockIndex = new Map<number, StreamedToolCall>();
@@ -599,11 +643,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Extract message ID and model
                     messageId = event.message.id;
                     model = event.message.model;
-                    usage = {
-                      promptTokens: event.message.usage.input_tokens,
-                      completionTokens: 0,
-                      totalTokens: event.message.usage.input_tokens,
-                    };
+                    usage = cacheUsageToIR(event.message.usage, 0);
 
                     // Yield start chunk
                     yield {
@@ -712,8 +752,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       stopReason = event.delta.stop_reason;
                     }
                     if (usage && typeof event.usage?.output_tokens === 'number') {
-                      usage.completionTokens = event.usage.output_tokens;
-                      usage.totalTokens = usage.promptTokens + event.usage.output_tokens;
+                      const completionTokens = event.usage.output_tokens;
+                      usage = {
+                        ...usage,
+                        completionTokens,
+                        totalTokens: usage.promptTokens + completionTokens,
+                      };
                     }
                     break;
 
@@ -860,8 +904,18 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     request: IRChatRequest,
     body: AnthropicRequest
   ): readonly IRWarning[] | undefined {
-    const warnings = this.withSamplingWarnings(request);
     const { messages } = request;
+    const moved =
+      countRequestMarks(request) > 0
+        ? joinToolResults(
+            messages.flatMap((m) =>
+              m.role === 'system' ? [] : [this.convertMessageToAnthropic(m)]
+            )
+          ).moved.size
+        : 0;
+    const sampling = this.withSamplingWarnings(request);
+    const cache = cacheMarkWarnings(request, body, moved, this.metadata.name);
+    const warnings = cache.length > 0 ? [...(sampling ?? []), ...cache] : sampling;
     const before = countThinking(
       messages.flatMap((m) => (m.role === 'assistant' ? [this.convertMessageToAnthropic(m)] : []))
     );
@@ -1044,15 +1098,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   public fromIR(request: IRChatRequest): AnthropicRequest {
     try {
-      // Normalize system messages (Anthropic uses separate-parameter strategy)
-      const { systemParameter, messages } = normalizeSystemMessages(
-        request.messages,
-        this.metadata.capabilities.systemMessageStrategy,
-        this.metadata.capabilities.supportsMultipleSystemMessages
-      );
+      // The API has a parameter for the system prompt
+      const { systemMessages, otherMessages: messages } = extractSystemMessages(request.messages);
 
       // Convert messages
-      const anthropicMessages = joinToolResults(
+      const { messages: anthropicMessages } = joinToolResults(
         messages.map((msg) => this.convertMessageToAnthropic(msg))
       );
 
@@ -1068,7 +1118,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const anthropicRequest: AnthropicRequest = {
         model,
         messages: anthropicMessages,
-        system: systemParameter || undefined,
+        system: convertSystem(systemMessages),
+        cache_control: request.parameters?.custom
+          ?.cache_control as AnthropicRequest['cache_control'],
         max_tokens: maxTokens,
         temperature: sampling.temperature,
         top_p: sampling.topP,
@@ -1088,6 +1140,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           name: tool.name,
           description: tool.description,
           input_schema: tool.parameters as unknown as Record<string, unknown>,
+          cache_control: anthropicCacheControl(tool),
         })),
         tool_choice: this.convertToolChoice(request.toolChoice),
         output_config: request.responseFormat
@@ -1186,11 +1239,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const irResponse: IRChatResponse = {
         message,
         finishReason,
-        usage: {
-          promptTokens: response.usage.input_tokens,
-          completionTokens: response.usage.output_tokens,
-          totalTokens: response.usage.input_tokens + response.usage.output_tokens,
-        },
+        usage: cacheUsageToIR(response.usage, response.usage.output_tokens),
         metadata: {
           ...originalRequest.metadata,
           providerResponseId: response.id, // Anthropic's msg_xxx ID
@@ -1262,7 +1311,15 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   }
 
   /** Convert an IR content block, or a part of the result of a tool. */
-  private convertBlockToAnthropic(rawBlock: MessageContent): AnthropicContentBlock {
+  private convertBlockToAnthropic(block: MessageContent): AnthropicContentBlock {
+    const cache_control = anthropicCacheControl(block);
+    return {
+      ...this.convertUnmarkedBlock(block),
+      ...(cache_control && { cache_control }),
+    };
+  }
+
+  private convertUnmarkedBlock(rawBlock: MessageContent): AnthropicContentBlock {
     const block = requireResolvedContent(rawBlock, 'anthropic-backend');
     switch (block.type) {
       case 'text':
