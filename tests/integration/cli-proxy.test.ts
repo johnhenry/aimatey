@@ -454,6 +454,18 @@ describe('errors', () => {
     expect(response.headers.get('retry-after')).toBe(retryAfter);
   });
 
+  it('a backend that throws a text', async () => {
+    const backend = new OpenAIBackendAdapter({ apiKey: 'k' });
+    vi.spyOn(backend, 'execute').mockRejectedValue('Out of paper');
+    const handler = createHandler(backend as BackendAdapter, 'openai', false);
+    const url = await listen((req, res) => void handler(req, res));
+    const response = await fetch(url, { method: 'POST', body: JSON.stringify(ask) });
+    expect(response.status).toBe(500);
+    const { error } = await response.json();
+    expect(error.message).toContain('Out of paper');
+    expect(JSON.stringify(error)).not.toMatch(/middleware/i);
+  });
+
   it.each([
     ['openai', '{not json', { error: { type: 'invalid_request_error' } }],
     ['openai', {}, { error: { type: 'invalid_request_error' } }],
@@ -538,6 +550,24 @@ describe('is not stricter than the provider', () => {
       type: 'image_url',
       image_url: { url: png },
     });
+  });
+
+  it.each([
+    [[null], 'must be an object'],
+    [[{ type: 'image_url' }], 'image_url'],
+    [[{ type: 'document_url', document_url: 5 }], 'document_url'],
+  ])('Mistral: 400 for the content %j', async (content, text) => {
+    const { sent, post } = await start('mistral', 'openai');
+    const response = await post('/', { model: 'm', messages: [{ role: 'user', content }] });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(text);
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([{ content: null }, {}])('Mistral: the provider judges %j', async (fields) => {
+    const { sent, post } = await start('mistral', 'openai');
+    await post('/', { model: 'm', messages: [...messages, { role: 'assistant', ...fields }] });
+    expect(sent[0]!.body.messages[1]).toEqual({ role: 'assistant', content: '' });
   });
 
   it('Ollama: `num_predict: -1` is no limit', async () => {
