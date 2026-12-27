@@ -21,7 +21,12 @@
  */
 
 import type { Middleware } from '@johnhenry/aimatey-types';
-import type { IRChatRequest, IRMessage, MessageContent } from '@johnhenry/aimatey-types';
+import type {
+  IRChatRequest,
+  IRMessage,
+  MessageContent,
+  MessageRole,
+} from '@johnhenry/aimatey-types';
 import { ValidationError, ErrorCode } from '@johnhenry/aimatey-errors';
 import type { ErrorProvenance } from '@johnhenry/aimatey-types';
 import {
@@ -162,10 +167,10 @@ export interface ValidationConfig {
   maxSystemLength?: number;
 
   /**
-   * Allowed message roles
-   * @default ['user', 'assistant', 'system']
+   * Allowed message roles. With tools, the list needs `'tool'` for their results.
+   * @default undefined (every role)
    */
-  allowedRoles?: Array<'user' | 'assistant' | 'system'>;
+  allowedRoles?: MessageRole[];
 
   /**
    * Block requests with empty messages: without any text, tool call, tool result or file
@@ -236,7 +241,7 @@ export interface ValidationConfig {
   piiDetector?: (text: string) => PIIDetectionResult | Promise<PIIDetectionResult>;
 
   /**
-   * Content moderation callback
+   * Content moderation callback. It gets the text of each message that has one.
    * Return true to block, false to allow
    */
   moderationCallback?: (content: string) => ModerationResult | Promise<ModerationResult>;
@@ -910,10 +915,7 @@ export async function validateRequest(
     }
 
     // Check allowed roles
-    if (
-      config.allowedRoles &&
-      !config.allowedRoles.includes(message.role as 'user' | 'assistant' | 'system')
-    ) {
+    if (config.allowedRoles && !config.allowedRoles.includes(message.role)) {
       errors.push(
         createValidationError(
           `Invalid message role: ${message.role}`,
@@ -998,7 +1000,7 @@ export async function validateRequest(
     }
 
     // Content moderation
-    if (config.moderationCallback) {
+    if (config.moderationCallback && text.trim()) {
       const modResult = await config.moderationCallback(text);
 
       if (modResult.flagged) {

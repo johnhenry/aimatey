@@ -543,7 +543,7 @@ interface ValidationConfig {
 
   /** Allow-lists */
   allowedModels?: string[];
-  allowedRoles?: Array<'user' | 'assistant' | 'system'>;
+  allowedRoles?: Array<'user' | 'assistant' | 'system' | 'tool'>;
 
   /** Accepted temperature range, e.g. [0, 2] */
   temperatureRange?: [number, number];
@@ -578,7 +578,7 @@ const validation = createValidationMiddleware({
   maxMessages: 50,
   maxMessageLength: 10_000,
   allowedModels: ['gpt-6-astra', 'gpt-5.6-sol'],
-  allowedRoles: ['system', 'user', 'assistant'],
+  allowedRoles: ['system', 'user', 'assistant', 'tool'],
   temperatureRange: [0, 2],
   detectPII: true,
   piiAction: 'redact',
