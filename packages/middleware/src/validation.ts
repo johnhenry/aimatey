@@ -163,7 +163,7 @@ export interface ValidationConfig {
   allowedRoles?: Array<'user' | 'assistant' | 'system'>;
 
   /**
-   * Block requests with empty messages
+   * Block requests with empty messages: without any text, tool call, tool result or file
    * @default true
    */
   blockEmptyMessages?: boolean;
@@ -797,6 +797,11 @@ function extractText(content: string | readonly MessageContent[]): string {
     .join('\n');
 }
 
+/** A call, a result or a file is something, also without a text beside it. */
+const isEmptyMessage = (content: string | readonly MessageContent[]): boolean =>
+  extractText(content).trim().length === 0 &&
+  (typeof content === 'string' || content.every(({ type }) => type === 'text'));
+
 /**
  * Validate request
  */
@@ -860,7 +865,7 @@ export async function validateRequest(
     const text = extractText(message.content);
 
     // Check empty messages
-    if (config.blockEmptyMessages !== false && text.trim().length === 0) {
+    if (config.blockEmptyMessages !== false && isEmptyMessage(message.content)) {
       errors.push(
         createValidationError(`Empty message at index ${i}`, `messages[${i}].content`, text)
       );
