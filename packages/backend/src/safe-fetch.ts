@@ -386,7 +386,10 @@ export function safeURL(url: string): URL {
     return new URL(url);
   } catch (error) {
     const { code } = error as { code?: string };
-    throw Object.assign(new TypeError(NOT_HTTP), code !== undefined && { code });
+    const failure = Object.assign(new TypeError(NOT_HTTP), code !== undefined && { code });
+    // As when `fetch` gets this address
+    connectionErrors.set(failure, ErrorCode.NETWORK_ERROR);
+    throw failure;
   }
 }
 

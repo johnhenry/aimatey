@@ -46,6 +46,7 @@ import {
   cacheMarkWarnings,
   cacheUsageToIR,
   countBlockMarks,
+  countBodyMarks,
   countRequestMarks,
   type AnthropicInputUsage,
 } from '../anthropic-cache.js';
@@ -256,7 +257,7 @@ function joinToolResults(messages: AnthropicMessage[]): {
  * The `system` parameter: a string, or a list of texts when a system message has one, as each
  * can have its own `cache_control`.
  */
-function convertSystem(messages: readonly IRMessage[]): AnthropicRequest['system'] {
+export function convertSystem(messages: readonly IRMessage[]): AnthropicRequest['system'] {
   if (messages.every(({ content }) => typeof content === 'string')) {
     return combineSystemMessages(messages) || undefined;
   }
@@ -965,7 +966,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           ).moved
         : 0;
     const sampling = this.withSamplingWarnings(request);
-    const cache = cacheMarkWarnings(request, body, moved, this.metadata.name);
+    const cache = cacheMarkWarnings(
+      countRequestMarks(request) - countBodyMarks(body),
+      moved,
+      this.metadata.name
+    );
     const warnings = cache.length > 0 ? [...(sampling ?? []), ...cache] : sampling;
     const before = countThinking(
       messages.flatMap((m) => (m.role === 'assistant' ? [this.convertMessageToAnthropic(m)] : []))

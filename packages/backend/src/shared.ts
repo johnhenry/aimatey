@@ -943,9 +943,15 @@ export type SentMedia = Partial<
 > & {
   /** Takes the blocks of the Anthropic API: files by id, and media in the results of tools. */
   readonly anthropic?: true;
+  /** Whether it sends this image in the result of a tool, where the others send only text. */
+  readonly imageInResult?: (source: MediaContent['source']) => boolean;
   /** The parameters of {@link CHECKED_PARAMETERS} that it sends. Default: the penalties and `stopSequences`. */
   readonly parameters?: readonly CheckedParameter[];
 };
+
+/** The type of the image, such as `image/png`, when its data is in the block. */
+export const inlineImageType = (source: MediaContent['source']): string | undefined =>
+  source.type === 'base64' ? source.mediaType?.split(';')[0]!.trim().toLowerCase() : undefined;
 
 /** Parameters that some backends do not send. `cache_control` is not here: it is only about cost. */
 const CHECKED_PARAMETERS = [
@@ -1016,10 +1022,12 @@ function notedTypes(block: MessageContent, sent: SentMedia): string[] {
     return [];
   }
   if (block.type === 'tool_result' && typeof block.content !== 'string') {
-    // Results are only text with other providers
-    return block.content.flatMap((part) =>
-      isMediaContent(part) ? [`${part.type} in a tool result`] : notedTypes(part, sent)
-    );
+    return block.content.flatMap((part) => {
+      if (part.type === 'image' && sent.imageInResult?.(part.source)) {
+        return [];
+      }
+      return isMediaContent(part) ? [`${part.type} in a tool result`] : notedTypes(part, sent);
+    });
   }
   const foreign = foreignAnthropicBlock(block);
   return (foreign?.source as { type?: string } | undefined)?.type === 'file'
@@ -1063,19 +1071,22 @@ export function withMediaWarning(
   };
 }
 
+/** Whether there is a call or a result of a tool, which `toolBlocksToText()` would change. */
+export const hasToolBlocks = (messages: readonly IRMessage[]): boolean =>
+  messages.some(
+    ({ content }) =>
+      typeof content !== 'string' &&
+      content.some(({ type }) => type === 'tool_use' || type === 'tool_result')
+  );
+
 /**
  * The warnings of a backend without tools: for the `tools` that it leaves out, and for the
  * calls and results that `toolBlocksToText()` turned into text.
  */
 export function buildToolWarnings(request: IRChatRequest, backendName: string): IRWarning[] {
-  const inMessages = request.messages.some(
-    ({ content }) =>
-      typeof content !== 'string' &&
-      content.some(({ type }) => type === 'tool_use' || type === 'tool_result')
-  );
   return [
     ...(request.tools?.length ? [buildToolsUnsupportedWarning(backendName)] : []),
-    ...(inMessages
+    ...(hasToolBlocks(request.messages)
       ? [
           {
             category: 'tool-unsupported' as const,

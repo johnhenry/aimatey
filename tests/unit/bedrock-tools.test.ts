@@ -140,6 +140,126 @@ describe('the second turn', () => {
   });
 });
 
+describe('names and ids that AWS refuses (#506)', () => {
+  const long = 'x'.repeat(70);
+  const names = ['time', 'a.b', 'a_b', 'a/b', long, `${long}y`, 'größe', ''];
+  const messages: IRMessage[] = [
+    {
+      role: 'assistant',
+      content: names.map((name, i) => ({ type: 'tool_use', id: `call|${i}`, name, input: {} })),
+    },
+    {
+      role: 'tool',
+      content: names.map((_, i) => ({
+        type: 'tool_result',
+        toolUseId: `call|${i}`,
+        content: `${i}`,
+      })),
+    },
+  ];
+  const all = request({
+    tools: names.map((name) => ({ name, description: 'd', parameters })),
+    toolChoice: { name: 'a/b' },
+    messages,
+  });
+
+  it('sends others, the same ones everywhere', () => {
+    const { toolConfig, messages: sentMessages } = backend().fromIR(all);
+    const sentNames = toolConfig!.tools.map(({ toolSpec }) => toolSpec.name);
+    expect(sentNames).toEqual([
+      'time',
+      'a_b_2',
+      'a_b',
+      'a_b_3',
+      'x'.repeat(64),
+      `${'x'.repeat(62)}_2`,
+      'gr__e',
+      '_',
+    ]);
+    expect(toolConfig!.toolChoice).toEqual({ tool: { name: 'a_b_3' } });
+    const [calls, results] = sentMessages.map(({ content }) => content as any[]);
+    expect(calls!.map(({ toolUse: { name } }) => name)).toEqual(sentNames);
+    const ids = calls!.map(({ toolUse: { toolUseId } }) => toolUseId);
+    expect(ids.slice(0, 2)).toEqual(['call_0', 'call_1']);
+    expect(results!.map(({ toolResult: { toolUseId } }) => toolUseId)).toEqual(ids);
+  });
+
+  it('keeps ids apart, and the ones that AWS takes', () => {
+    const ids = ['a|b', 'a_b', 'a.b:c-1', 'a b'];
+    const { messages: sentMessages } = backend().fromIR(
+      request({
+        messages: [
+          {
+            role: 'assistant',
+            content: ids.map((id) => ({ type: 'tool_use', id, name: 'time', input: {} })),
+          },
+        ],
+      })
+    );
+    expect(sentMessages[0]!.content.map((block: any) => block.toolUse.toolUseId)).toEqual([
+      'a_b_2',
+      'a_b',
+      'a.b:c-1',
+      'a_b_3',
+    ]);
+  });
+
+  it('gives the names of the client back, streamed too', async () => {
+    const call = { toolUse: { toolUseId: 'n', name: 'a_b_2', input: {} } };
+    reply(() => Response.json(answer([call])));
+    expect((await backend().execute(all)).message.content).toMatchObject([{ name: 'a.b' }]);
+
+    const start = {
+      contentBlockStart: {
+        contentBlockIndex: 0,
+        start: { toolUse: { toolUseId: 'n', name: 'a_b_2' } },
+      },
+    };
+    reply(() => lines(start, stop(), usage));
+    const found: unknown[] = [];
+    for await (const chunk of backend().executeStream(all)) {
+      if (chunk.type === 'tool_use') found.push(chunk.name);
+      if (chunk.type === 'done') found.push((chunk.message!.content as any[])[0].name);
+    }
+    expect(found).toEqual(['a.b', 'a.b']);
+  });
+});
+
+describe('the warning for calls that are sent as text (#507)', () => {
+  const warnings = async (overrides: Partial<IRChatRequest>) => {
+    const asked = request({ messages: conversation, ...overrides });
+    reply(() => Response.json(answer([{ text: 'Hi' }], 'end_turn')));
+    const { metadata } = await backend().execute(asked);
+    reply(() => lines(text('Hi'), stop('end_turn'), usage));
+    for await (const chunk of backend().executeStream(asked)) {
+      if (chunk.type === 'start') {
+        expect(chunk.metadata.warnings ?? []).toEqual(metadata.warnings ?? []);
+      }
+    }
+    return metadata.warnings ?? [];
+  };
+
+  it.each([
+    ['no tools', { tools: undefined }],
+    ['the choice none', { toolChoice: 'none' as const }],
+  ])('is there with %s', async (_, overrides) => {
+    expect(await warnings(overrides)).toMatchObject([
+      {
+        category: 'tool-unsupported',
+        field: 'messages',
+        message: expect.stringContaining('offers no tools'),
+      },
+    ]);
+  });
+
+  it.each([
+    ['tools', {}],
+    ['no calls', { tools: undefined, messages: conversation.slice(0, 1) }],
+  ])('is not there with %s', async (_, overrides) => {
+    expect(await warnings(overrides)).toEqual([]);
+  });
+});
+
 describe('the answer', () => {
   it('has the calls', async () => {
     reply(() => Response.json(answer([{ text: 'Let me see.' }, toolUse('a', { zone: 'UTC' })])));
@@ -206,6 +326,25 @@ describe('the answer', () => {
       });
     }
   });
+});
+
+it('many long ids that start the same stay different, in little time', () => {
+  const ids = Array.from({ length: 20_000 }, (_, i) => `${'x'.repeat(64)}${i}`);
+  const start = performance.now();
+  const { messages } = backend().fromIR({
+    messages: [
+      {
+        role: 'assistant',
+        content: ids.map((id) => ({ type: 'tool_use', id, name: 'time', input: {} })),
+      },
+    ],
+    tools,
+    metadata: { requestId: 'r', timestamp: 0 },
+  });
+  expect(performance.now() - start).toBeLessThan(5000);
+  const sentIds = messages[0]!.content.map((block: any) => block.toolUse.toolUseId);
+  expect(new Set(sentIds).size).toBe(ids.length);
+  expect(Math.max(...sentIds.map((id: string) => id.length))).toBe(64);
 });
 
 describe.each([

@@ -30,6 +30,7 @@ import type {
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
   contentToNote,
+  type MediaContent,
   normalizeSystemMessages,
   createWarning,
   parseToolArguments,
@@ -39,6 +40,8 @@ import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
 import {
   buildStaticResult,
+  inlineImageType,
+  type SentMedia,
   withMediaWarning,
   applyModelFilter,
   type StreamedToolCall,
@@ -90,6 +93,8 @@ export interface OllamaTool {
 export interface OllamaMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  /** For models with vision: PNG, JPEG or WebP as base64, without a `data:` prefix. */
+  images?: string[];
   /** Assistant messages: the tool calls the model made. */
   tool_calls?: OllamaToolCall[];
   /** `role: 'tool'` messages: the tool the result belongs to (Ollama >= 0.4). */
@@ -178,6 +183,17 @@ function mapDoneReason(reason: string | undefined, hasToolCalls: boolean): Finis
   return hasToolCalls ? 'tool_calls' : 'stop';
 }
 
+/** What Ollama reads. It takes no URLs. */
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+
+const takesImage = (source: MediaContent['source']): boolean =>
+  IMAGE_TYPES.has(inlineImageType(source) ?? '');
+
+const SENT_MEDIA: SentMedia = {
+  image: takesImage,
+  parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
+};
+
 // ============================================================================
 // Ollama Backend Adapter
 // ============================================================================
@@ -215,7 +231,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         decisionImages: true,
         decisionLimits: { maxQuestions: 64, maxChoiceOptions: 255, maxScoreLevels: 26 },
         streaming: true,
-        multiModal: false,
+        multiModal: true, // With models that have vision
         // `tools` / `tool_calls` on `/api/chat`. Models that lack tool support
         // make Ollama answer HTTP 400 ("does not support tools"), which is
         // surfaced as the usual provider error.
@@ -321,9 +337,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
-    });
+    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -362,9 +376,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, {
-      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
-    });
+    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let sequence = 0;
     const link = linkRequest(signal);
     let model: string | undefined;
@@ -731,8 +743,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
    * - Each `tool_result` block becomes its own `role: 'tool'` message; the
    *   `tool_name` is resolved from the matching earlier `tool_use` id when
    *   there is one (Ollama >= 0.4 uses it, older versions ignore it).
-   * - Remaining text keeps the previous behaviour (text joined, other block
-   *   types JSON-stringified).
+   * - The text of the rest is joined, images go in `images`, and what Ollama does not take,
+   *   such as an image by URL, becomes a note in the text.
    */
   private convertMessages(messages: readonly IRMessage[]): OllamaMessage[] {
     const toolNames = new Map<string, string>();
@@ -744,8 +756,22 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         continue;
       }
 
-      const textOf = (blocks: readonly MessageContent[]): string =>
-        blocks.map((c) => (c.type === 'text' ? c.text : contentToNote(c))).join('');
+      const contentOf = (
+        blocks: readonly MessageContent[]
+      ): Pick<OllamaMessage, 'content' | 'images'> => {
+        const images = blocks.flatMap((c) =>
+          c.type === 'image' && c.source.type === 'base64' && takesImage(c.source)
+            ? [c.source.data]
+            : []
+        );
+        return {
+          content: blocks
+            .filter((c) => !(c.type === 'image' && takesImage(c.source)))
+            .map(contentToNote)
+            .join(''),
+          ...(images.length > 0 && { images }),
+        };
+      };
 
       const toolUses = msg.content.filter((c) => c.type === 'tool_use');
       const toolResults = msg.content.filter((c) => c.type === 'tool_result');
@@ -767,13 +793,13 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (toolUses.length > 0) {
         out.push({
           role: 'assistant',
-          content: textOf(rest),
+          ...contentOf(rest),
           tool_calls: toolUses.map((use) => ({
             function: { name: use.name, arguments: { ...use.input } },
           })),
         });
       } else if (rest.length > 0 || toolResults.length === 0) {
-        out.push({ role: msg.role, content: textOf(rest) });
+        out.push({ role: msg.role, ...contentOf(rest) });
       }
     }
 

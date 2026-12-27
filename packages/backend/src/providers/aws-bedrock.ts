@@ -18,14 +18,20 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  IRTool,
   IRUsage,
   IRWarning,
   FinishReason,
+  MessageContent,
   StreamDoneChunk,
+  ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
+  anthropicCacheControl,
+  type AnthropicCacheControl,
   contentToNote,
+  createWarning,
   type MediaContent,
   normalizeSystemMessages,
   parseToolArguments,
@@ -33,12 +39,14 @@ import {
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  inlineImageType,
   withMediaWarning,
   type SentMedia,
   buildOpenAICompatResponseMessage,
   buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
   invalidToolArgumentsFailure,
+  hasToolBlocks,
   toolBlocksToText,
   ToolCallAssembler,
   extractStructuredOutputJSON,
@@ -61,7 +69,8 @@ import { CorruptEventStreamError, EventStreamDecoder } from '../event-stream.js'
 import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
-import { resolveClaudeSampling } from './anthropic.js';
+import { cacheMarkWarnings, cacheUsageToIR, countRequestMarks } from '../anthropic-cache.js';
+import { convertSystem, resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
 // AWS Bedrock API Types (Converse API)
@@ -69,29 +78,43 @@ import { resolveClaudeSampling } from './anthropic.js';
 
 export type BedrockMessageContent =
   | { text: string }
-  | { image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } } }
+  | BedrockImageContent
+  | BedrockCachePoint
   | BedrockToolUseContent
   | {
       toolResult: {
         toolUseId: string;
-        content: Array<{ text: string }>;
+        content: Array<{ text: string } | BedrockImageContent>;
         /** Only sent for errors: not every model takes it. */
         status?: 'error';
       };
     };
+
+/** The prompt is cached up to here. */
+export interface BedrockCachePoint {
+  /** Without `ttl`, for 5 minutes. */
+  cachePoint: { type: 'default'; ttl?: '1h' };
+}
+
+export interface BedrockImageContent {
+  image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } };
+}
 
 export interface BedrockToolUseContent {
   toolUse: { toolUseId: string; name: string; input: Record<string, unknown> };
 }
 
 export interface BedrockToolConfig {
-  tools: Array<{
-    toolSpec: {
-      name: string;
-      description?: string;
-      inputSchema: { json: Record<string, unknown> };
-    };
-  }>;
+  tools: Array<
+    | {
+        toolSpec: {
+          name: string;
+          description?: string;
+          inputSchema: { json: Record<string, unknown> };
+        };
+      }
+    | BedrockCachePoint
+  >;
   /** Not every model takes `any` and `tool`. */
   toolChoice?: { auto: object } | { any: object } | { tool: { name: string } };
 }
@@ -115,9 +138,11 @@ export interface BedrockInferenceConfig {
 export interface BedrockRequest {
   modelId: string;
   messages: BedrockMessage[];
-  system?: BedrockSystemContent[];
+  system?: Array<BedrockSystemContent | BedrockCachePoint>;
   inferenceConfig?: BedrockInferenceConfig;
   toolConfig?: BedrockToolConfig;
+  /** What only this model knows: automatic caching of Claude. */
+  additionalModelRequestFields?: { cache_control: AnthropicCacheControl };
   // Note: Bedrock Converse API doesn't support streaming in all regions/models
 }
 
@@ -145,6 +170,18 @@ const BEDROCK_FINISH_REASONS: ReadonlyMap<string, FinishReason> = new Map([
   ['malformed_tool_use', 'error'],
 ]);
 
+/** https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_TokenUsage.html */
+export interface BedrockUsage {
+  /** Without the ones that were read from the cache or written to it. */
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  cacheReadInputTokens?: number;
+  cacheWriteInputTokens?: number;
+  /** What was written, by lifetime. */
+  cacheDetails?: Array<{ inputTokens: number; ttl: '5m' | '1h' }>;
+}
+
 export interface BedrockResponse {
   output: {
     message: {
@@ -153,11 +190,7 @@ export interface BedrockResponse {
     };
   };
   stopReason: BedrockStopReason;
-  usage?: {
-    inputTokens: number;
-    outputTokens: number;
-    totalTokens: number;
-  };
+  usage?: BedrockUsage;
   metrics?: {
     latencyMs: number;
   };
@@ -176,11 +209,7 @@ export interface BedrockStreamChunk {
   contentBlockStop?: { contentBlockIndex: number };
   messageStop?: { stopReason: BedrockStopReason };
   metadata?: {
-    usage: {
-      inputTokens: number;
-      outputTokens: number;
-      totalTokens: number;
-    };
+    usage: BedrockUsage;
     metrics?: {
       latencyMs: number;
     };
@@ -225,27 +254,106 @@ function streamError(
   };
 }
 
+const offersTools = ({ tools, toolChoice }: Pick<IRChatRequest, 'tools' | 'toolChoice'>) =>
+  Boolean(tools?.length) && toolChoice !== 'none';
+
+/** What AWS takes in place of a name or an id that it refuses. */
+interface SentAs {
+  sent(value: string): string;
+  /** The value of the request for the one that AWS gives back. */
+  original(sent: string): string;
+}
+
+/** AWS takes 1 to 64 characters of each. */
+const MAX_LENGTH = 64;
+const REFUSED_IN_NAME = /[^a-zA-Z0-9_-]/gu;
+const REFUSED_IN_ID = /[^a-zA-Z0-9_.:-]/gu;
+
+/**
+ * Values that AWS takes stay as they are. In any other `_` replaces what is refused, and what is
+ * too long is cut, with a number at the end where two would become the same. As the order of a
+ * conversation stays, so do the replacements in its next turns.
+ */
+function sentAs(values: Iterable<string>, refused: RegExp): SentAs {
+  const all = new Set(values);
+  const replace = (value: string) => value.replace(refused, '_').slice(0, MAX_LENGTH) || '_';
+  const taken = new Set([...all].filter((value) => replace(value) === value));
+  const toSent = new Map<string, string>();
+  const toOriginal = new Map<string, string>();
+  /** The next number for values that start the same, so that many of them take no long search. */
+  const next = new Map<string, number>();
+  for (const value of all) {
+    if (taken.has(value)) {
+      continue;
+    }
+    const base = replace(value);
+    const start = base.slice(0, MAX_LENGTH - 8);
+    let sent = base;
+    let count = next.get(start) ?? 2;
+    for (; taken.has(sent); count++) {
+      const end = `_${count}`;
+      sent = base.slice(0, MAX_LENGTH - end.length) + end;
+    }
+    next.set(start, count);
+    taken.add(sent);
+    toSent.set(value, sent);
+    toOriginal.set(sent, value);
+  }
+  return {
+    sent: (value) => toSent.get(value) ?? value,
+    original: (sent) => toOriginal.get(sent) ?? sent,
+  };
+}
+
+const blocksOf = ({ messages }: IRChatRequest): MessageContent[] =>
+  messages.flatMap(({ content }) => (typeof content === 'string' ? [] : content));
+
+const toolNames = (request: IRChatRequest): SentAs =>
+  sentAs(
+    [
+      ...(request.tools ?? []).map(({ name }) => name),
+      ...(typeof request.toolChoice === 'object' ? [request.toolChoice.name] : []),
+      ...blocksOf(request).flatMap((block) => (block.type === 'tool_use' ? [block.name] : [])),
+    ],
+    REFUSED_IN_NAME
+  );
+
+const toolUseIds = (request: IRChatRequest): SentAs =>
+  sentAs(
+    blocksOf(request).flatMap((block) =>
+      block.type === 'tool_use' ? [block.id] : block.type === 'tool_result' ? [block.toolUseId] : []
+    ),
+    REFUSED_IN_ID
+  );
+
 /**
  * The tools of a request. There is no choice `none`, so that leaves them out.
  * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolConfiguration.html
  */
-function toolConfig({ tools, toolChoice }: IRChatRequest): BedrockToolConfig | undefined {
-  if (!tools?.length || toolChoice === 'none') {
+function toolConfig(
+  { tools, toolChoice }: IRChatRequest,
+  names: SentAs,
+  cachePointOf: (marked: MessageContent | IRTool) => BedrockCachePoint[]
+): BedrockToolConfig | undefined {
+  if (!offersTools({ tools, toolChoice })) {
     return undefined;
   }
   return {
-    tools: tools.map(({ name, description, parameters }) => ({
-      toolSpec: {
-        name,
-        // An empty one is refused.
-        ...(description && { description }),
-        inputSchema: { json: parameters as unknown as Record<string, unknown> },
+    tools: tools!.flatMap((tool) => [
+      {
+        toolSpec: {
+          name: names.sent(tool.name),
+          // An empty one is refused.
+          ...(tool.description && { description: tool.description }),
+          inputSchema: { json: tool.parameters as unknown as Record<string, unknown> },
+        },
       },
-    })),
+      ...cachePointOf(tool),
+    ]),
     ...(toolChoice && {
       toolChoice:
         typeof toolChoice === 'object'
-          ? { tool: { name: toolChoice.name } }
+          ? { tool: { name: names.sent(toolChoice.name) } }
           : toolChoice === 'required'
             ? { any: {} }
             : { auto: {} },
@@ -543,15 +651,95 @@ const IMAGE_FORMATS = new Map<string | undefined, 'png' | 'jpeg' | 'gif' | 'webp
   ['image/webp', 'webp'],
 ]);
 
-const imageFormat = (source: MediaContent['source']) =>
-  source.type === 'base64'
-    ? IMAGE_FORMATS.get(source.mediaType?.split(';')[0]!.trim().toLowerCase())
+const imageFormat = (source: MediaContent['source']) => IMAGE_FORMATS.get(inlineImageType(source));
+
+function toImage(block: MessageContent): BedrockImageContent | undefined {
+  const format = block.type === 'image' && imageFormat(block.source);
+  return format && block.type === 'image' && block.source.type === 'base64'
+    ? { image: { format, source: { bytes: block.source.data } } }
     : undefined;
+}
 
 const SENT_MEDIA: SentMedia = {
   image: (source) => imageFormat(source) !== undefined,
   parameters: ['stopSequences'],
 };
+
+/**
+ * The models that take an image in the result of a tool.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolResultContentBlock.html
+ */
+const IMAGE_IN_RESULT = /anthropic\.claude-(?!v2|instant)|amazon\.nova-(?!micro)/;
+
+type BedrockToolResult = Extract<BedrockMessageContent, { toolResult: unknown }>['toolResult'];
+
+/** The result of a tool for `model`. A blank text is refused. */
+function toolResultContent(
+  content: ToolResultContent['content'],
+  model: string
+): BedrockToolResult['content'] {
+  if (typeof content !== 'string' && IMAGE_IN_RESULT.test(model) && content.some(toImage)) {
+    return content
+      .map((block) => toImage(block) ?? { text: contentToNote(block) })
+      .filter((block) => !('text' in block) || block.text.trim());
+  }
+  const text = toolResultText(content);
+  return text ? [{ text }] : [];
+}
+
+/**
+ * Where a model takes a `cachePoint`; `undefined` for nowhere. It refuses one that it does not know.
+ * https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html
+ */
+function cachingOf(model: string) {
+  if (/anthropic\.claude-(?!v2|instant|3-)/.test(model)) {
+    return {
+      tools: true,
+      // Not Claude 4 and 4.1
+      hour: !/claude-(?:opus|sonnet)-4-(?:1-|20)/.test(model),
+      automatic: /claude-(?:haiku-4-5|sonnet-4-6|opus-4-[78]|(?:opus|sonnet|haiku)-5)/.test(model),
+    };
+  }
+  return /amazon\.nova-(?:2-)?(?:lite|pro|micro)/.test(model)
+    ? { tools: false, hour: false, automatic: false }
+    : undefined;
+}
+
+/** The mark of a block. A `cachePoint` cannot be inside a result, so it follows the whole one. */
+const markOf = (block: MessageContent): AnthropicCacheControl | undefined =>
+  anthropicCacheControl(block) ??
+  (block.type === 'tool_result' && typeof block.content !== 'string'
+    ? block.content.map(anthropicCacheControl).find(Boolean)
+    : undefined);
+
+/** `inputTokens` leaves out what the cache has to do with, like the usage of Anthropic's API. */
+function usageToIR(usage: BedrockUsage): IRUsage {
+  const written = (ttl: '5m' | '1h') =>
+    (usage.cacheDetails ?? []).reduce((n, d) => (d.ttl === ttl ? n + d.inputTokens : n), 0);
+  return cacheUsageToIR(
+    {
+      input_tokens: usage.inputTokens,
+      cache_read_input_tokens: usage.cacheReadInputTokens,
+      cache_creation_input_tokens: usage.cacheWriteInputTokens,
+      ...(usage.cacheDetails?.length && {
+        cache_creation: {
+          ephemeral_5m_input_tokens: written('5m'),
+          ephemeral_1h_input_tokens: written('1h'),
+        },
+      }),
+    },
+    usage.outputTokens
+  );
+}
+
+/** A request, and what became of its marks for caching. */
+interface Converted {
+  body: BedrockRequest;
+  /** How many are at another place. */
+  moved: number;
+  /** How many have a shorter lifetime. */
+  shortened: number;
+}
 
 // ============================================================================
 // AWS Bedrock Backend Adapter
@@ -617,47 +805,74 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Convert IR to Bedrock format.
    */
   public fromIR(request: IRChatRequest): BedrockRequest {
-    const tools = toolConfig(request);
+    return this.convert(request).body;
+  }
+
+  private convert(request: IRChatRequest): Converted {
+    const modelId = this.resolveModelId(request);
+    const caching = cachingOf(modelId);
+    let shortened = 0;
+    const toCachePoint = ({ ttl }: AnthropicCacheControl): BedrockCachePoint => {
+      if (ttl === '1h' && !caching?.hour) {
+        shortened++;
+      }
+      return { cachePoint: { type: 'default', ...(ttl === '1h' && caching?.hour && { ttl }) } };
+    };
+    const names = toolNames(request);
+    const ids = toolUseIds(request);
+    const tools = toolConfig(request, names, (tool) => {
+      const mark = caching?.tools ? anthropicCacheControl(tool) : undefined;
+      return mark ? [toCachePoint(mark)] : [];
+    });
+    const allMessages = buildStructuredOutputFallbackMessages(
+      // Bedrock refuses the calls and results of a conversation without `toolConfig`.
+      tools ? request.messages : toolBlocksToText(request.messages),
+      request.responseFormat
+    );
     const { messages, systemParameter } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(
-        // Bedrock refuses the calls and results of a conversation without `toolConfig`.
-        tools ? request.messages : toolBlocksToText(request.messages),
-        request.responseFormat
-      ),
+      allMessages,
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
+    /** The blocks that a `cachePoint` follows. */
+    const marks = new Map<BedrockMessageContent, AnthropicCacheControl>();
     const perMessage: BedrockMessage[] = messages.map((msg) => {
       const role = msg.role === 'assistant' ? 'assistant' : 'user';
+      const convert = (block: MessageContent): BedrockMessageContent => {
+        if (block.type === 'text') {
+          return { text: block.text };
+        }
+        if (block.type === 'tool_use') {
+          return {
+            toolUse: {
+              toolUseId: ids.sent(block.id),
+              name: names.sent(block.name),
+              input: block.input,
+            },
+          };
+        }
+        if (block.type === 'tool_result') {
+          return {
+            toolResult: {
+              toolUseId: ids.sent(block.toolUseId),
+              content: toolResultContent(block.content, modelId),
+              ...(block.isError && { status: 'error' as const }),
+            },
+          };
+        }
+        return toImage(block) ?? { text: contentToNote(block) };
+      };
       const content: BedrockMessageContent[] =
         typeof msg.content === 'string'
           ? [{ text: msg.content }]
           : msg.content.map((block) => {
-              if (block.type === 'text') {
-                return { text: block.text };
+              const converted = convert(block);
+              const mark = caching && markOf(block);
+              if (mark) {
+                marks.set(converted, mark);
               }
-              if (block.type === 'image' && block.source.type === 'base64') {
-                const format = imageFormat(block.source);
-                return format
-                  ? { image: { format, source: { bytes: block.source.data } } }
-                  : { text: contentToNote(block) };
-              }
-              if (block.type === 'tool_use') {
-                return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
-              }
-              if (block.type === 'tool_result') {
-                const text = toolResultText(block.content);
-                return {
-                  toolResult: {
-                    toolUseId: block.toolUseId,
-                    // A blank text is refused.
-                    content: text ? [{ text }] : [],
-                    ...(block.isError && { status: 'error' as const }),
-                  },
-                };
-              }
-              return { text: contentToNote(block) };
+              return converted;
             });
 
       // A blank text beside a call is refused too.
@@ -681,17 +896,27 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     }
 
     // The results of parallel calls are now in one message. Claude wants them before the text.
+    let moved = 0;
     for (const message of bedrockMessages) {
-      if (message.content.some(isToolResult)) {
-        message.content = [
-          ...message.content.filter(isToolResult),
-          ...message.content.filter((block) => !isToolResult(block)),
-        ];
-      }
+      const before = message.content;
+      const ordered = before.some(isToolResult)
+        ? [...before.filter(isToolResult), ...before.filter((block) => !isToolResult(block))]
+        : before;
+      moved += ordered.filter((block, i) => marks.has(block) && block !== before[i]).length;
+      message.content = ordered.flatMap((block) => {
+        const mark = marks.get(block);
+        return mark ? [block, toCachePoint(mark)] : [block];
+      });
     }
 
-    const modelId = this.resolveModelId(request);
     const sampling = resolveClaudeSampling(request, modelId, this.metadata.name);
+
+    const automatic = request.parameters?.custom?.cache_control as
+      | AnthropicCacheControl
+      | undefined;
+    const systemMessages = allMessages.filter(({ role }) => role === 'system');
+    const isMarked = ({ content }: IRMessage) =>
+      typeof content !== 'string' && content.some((block) => anthropicCacheControl(block));
 
     const bedrockRequest: BedrockRequest = {
       modelId,
@@ -705,10 +930,23 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           : undefined,
       },
       ...(tools && { toolConfig: tools }),
+      ...(automatic &&
+        caching?.automatic && {
+          additionalModelRequestFields: { cache_control: automatic },
+        }),
     };
 
     // Add system messages
-    if (systemParameter) {
+    if (caching && systemMessages.some(isMarked)) {
+      // Each text by itself, as a point can follow each
+      const blocks = convertSystem(systemMessages) as Array<{
+        text: string;
+        cache_control?: AnthropicCacheControl;
+      }>;
+      bedrockRequest.system = blocks?.flatMap(({ text, cache_control }) =>
+        cache_control ? [{ text }, toCachePoint(cache_control)] : [{ text }]
+      );
+    } else if (systemParameter) {
       if (typeof systemParameter === 'string') {
         bedrockRequest.system = [{ text: systemParameter }];
       } else {
@@ -718,7 +956,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       }
     }
 
-    return bedrockRequest;
+    return { body: bedrockRequest, moved, shortened };
   }
 
   private resolveModelId(request: IRChatRequest): string {
@@ -733,10 +971,74 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     );
   }
 
-  /** The request's warnings, plus one when sampling params were left out. */
-  private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
-    return resolveClaudeSampling(request, this.resolveModelId(request), this.metadata.name)
-      .warnings;
+  private cacheWarnings(request: IRChatRequest): IRWarning[] {
+    const marks = countRequestMarks(request);
+    if (marks === 0) {
+      return [];
+    }
+    const { body, moved, shortened } = this.convert(request);
+    const points = [
+      ...(body.system ?? []),
+      ...(body.toolConfig?.tools ?? []),
+      ...body.messages.flatMap(({ content }) => content),
+    ].filter((block) => 'cachePoint' in block);
+    const sent = points.length + (body.additionalModelRequestFields ? 1 : 0);
+    const { name } = this.metadata;
+    return [
+      ...cacheMarkWarnings(
+        marks - sent,
+        moved,
+        name,
+        `as ${body.modelId} does not take them there, or their blocks were left out`
+      ),
+      ...(shortened > 0
+        ? [
+            createWarning(
+              'parameter-normalized',
+              `${shortened} part(s) of the prompt are cached for 5 minutes and not for an hour, which ${body.modelId} does not have`,
+              { field: 'cache_control', source: name }
+            ),
+          ]
+        : []),
+    ];
+  }
+
+  private withMediaWarning(request: IRChatRequest): IRChatRequest {
+    // Without tools the results are written as text
+    const inResult = offersTools(request) && IMAGE_IN_RESULT.test(this.resolveModelId(request));
+    return withMediaWarning(request, this.metadata.name, {
+      ...SENT_MEDIA,
+      ...(inResult && { imageInResult: (source) => imageFormat(source) !== undefined }),
+    });
+  }
+
+  /**
+   * The request's warnings, plus those for sampling params that were left out, for marks for
+   * caching, and for calls of tools that were written as text.
+   */
+  private warningsOf(request: IRChatRequest): readonly IRWarning[] | undefined {
+    const sampling = resolveClaudeSampling(
+      request,
+      this.resolveModelId(request),
+      this.metadata.name
+    ).warnings;
+    const cache = this.cacheWarnings(request);
+    const warnings = cache.length > 0 ? [...(sampling ?? []), ...cache] : sampling;
+    if (offersTools(request) || !hasToolBlocks(request.messages)) {
+      return warnings;
+    }
+    return [
+      ...(warnings ?? []),
+      {
+        category: 'tool-unsupported',
+        severity: 'warning',
+        message:
+          'The request offers no tools, and Bedrock refuses tool calls and results without them; ' +
+          'those in the messages were sent as text.',
+        field: 'messages',
+        source: this.metadata.name,
+      },
+    ];
   }
 
   /**
@@ -748,6 +1050,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     latencyMs: number
   ): IRChatResponse {
     const { content } = response.output.message;
+    const names = toolNames(originalRequest);
     const rawContent = content.map((block) => ('text' in block ? block.text : '')).join('');
 
     const message: IRMessage = buildOpenAICompatResponseMessage(
@@ -758,7 +1061,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           ? [
               {
                 id: block.toolUse.toolUseId,
-                function: { name: block.toolUse.name, arguments: block.toolUse.input },
+                function: {
+                  name: names.original(block.toolUse.name),
+                  arguments: block.toolUse.input,
+                },
               },
             ]
           : []
@@ -769,13 +1075,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     return {
       message,
       finishReason: BEDROCK_FINISH_REASONS.get(response.stopReason) ?? 'stop',
-      usage: response.usage
-        ? {
-            promptTokens: response.usage.inputTokens,
-            completionTokens: response.usage.outputTokens,
-            totalTokens: response.usage.totalTokens,
-          }
-        : undefined,
+      usage: response.usage && usageToIR(response.usage),
       metadata: {
         ...originalRequest.metadata,
         providerResponseId: '', // Bedrock doesn't provide a unique ID in Converse API
@@ -795,10 +1095,10 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         },
         warnings: originalRequest.responseFormat
           ? [
-              ...(this.withSamplingWarnings(originalRequest) ?? []),
+              ...(this.warningsOf(originalRequest) ?? []),
               buildResponseFormatFallbackWarning(this.metadata.name),
             ]
-          : this.withSamplingWarnings(originalRequest),
+          : this.warningsOf(originalRequest),
       },
       raw: response as unknown as Record<string, unknown>,
     };
@@ -808,7 +1108,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
+    request = this.withMediaWarning(request);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -841,7 +1141,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
+    request = this.withMediaWarning(request);
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -879,6 +1179,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         });
       }
       let contentBuffer = '';
+      const names = toolNames(request);
       const toolAssembler = new ToolCallAssembler();
       /** The id of the call in each content block. */
       const callIds = new Map<number, string>();
@@ -888,7 +1189,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         sequence: sequence++,
         metadata: {
           ...request.metadata,
-          warnings: this.withSamplingWarnings(request),
+          warnings: this.warningsOf(request),
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,
@@ -979,7 +1280,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 finished = undefined;
                 callIds.set(contentBlockStart.contentBlockIndex, call.toolUseId);
                 yield* toolAssembler.ingest(
-                  [{ id: call.toolUseId, function: { name: call.name } }],
+                  [{ id: call.toolUseId, function: { name: names.original(call.name) } }],
                   () => sequence++
                 );
               }
@@ -1023,12 +1324,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
               }
 
               if (event.metadata?.usage) {
-                const { inputTokens, outputTokens, totalTokens } = event.metadata.usage;
-                usage = {
-                  promptTokens: inputTokens,
-                  completionTokens: outputTokens,
-                  totalTokens,
-                };
+                usage = usageToIR(event.metadata.usage);
               }
             }
             // The usage is the last event.

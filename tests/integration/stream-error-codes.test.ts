@@ -64,6 +64,8 @@ const create = (Adapter: unknown, baseURL: string): BackendAdapter =>
     apiKey: 'k',
     accessKeyId: 'k',
     secretAccessKey: 's',
+    awsAccessKeyId: 'k',
+    awsSecretAccessKey: 's',
     region: 'us-east-1',
     accountId: 'a',
     resourceName: 'r',

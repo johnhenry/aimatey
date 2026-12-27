@@ -173,7 +173,15 @@ const messages = [
 
 `usage.promptTokens` is all input. `usage.details` has the part that was read from the cache (`cache_read_input_tokens`) and written to it (`cache_creation_input_tokens`). When both are 0, nothing was cached. The cost tracking middleware reads them.
 
-The adapter adds no marks, and does not count them: the API limits their number. When it has to leave out a mark, or to move it, there is a `parameter-unsupported` warning. Other backends ignore the marks, also Bedrock.
+The adapter adds no marks, and does not count them: the API limits their number. When it has to leave out a mark, or to move it, there is a `parameter-unsupported` warning.
+
+The Bedrock backend sends the same marks as [`cachePoint` blocks](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html), and counts the usage the same way:
+
+- Claude 4 and later takes them everywhere, and Amazon Nova in the system prompt and in messages. Other models get none, as they would refuse the request.
+- The model is known by its id. An application inference profile has none in its ARN, so nothing is cached with one.
+- A mark that is not sent gives a warning, and so does `ttl: '1h'` for a model that keeps the cache only for 5 minutes.
+
+Other backends ignore the marks.
 
 ### Features
 
