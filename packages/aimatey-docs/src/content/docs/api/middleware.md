@@ -610,7 +610,10 @@ ends; histories are not evicted.
 
 ```typescript
 interface ConversationHistoryConfig {
-  /** Maximum messages to keep (default: 20) */
+  /**
+   * Maximum pairs of user and assistant messages to keep (default: -1, no limit; 0: no history).
+   * A turn is never cut in two: one that is longer is sent whole.
+   */
   maxHistorySize?: number;
 
   /** Trim strategy: 'fifo' | 'smart' (default: 'smart') */
