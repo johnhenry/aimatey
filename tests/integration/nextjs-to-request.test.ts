@@ -176,6 +176,25 @@ describe('mistakes in the options', () => {
     expect(() => createChatHandler({ bridge, ...both })).toThrow(/not both/);
   });
 
+  it.each(['toRequest', 'transformRequest', 'validate', 'bridge'] as const)(
+    'an error thrown by %s stays on the server',
+    async (option) => {
+      const { bridge, seen } = setup(new OpenAIFrontendAdapter());
+      const fail = () => {
+        throw new Error('db at 10.0.0.1 refused');
+      };
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const response = await post({ bridge, [option]: fail }, { messages });
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: 'Internal server error' });
+      expect(String(log.mock.calls[0]![1])).toContain('10.0.0.1');
+      const onError = vi.fn((error: Error) => new Response(error.message, { status: 401 }));
+      expect((await post({ bridge, [option]: fail, onError }, { messages })).status).toBe(401);
+      expect(onError.mock.calls[0]![0].message).toContain('10.0.0.1');
+      expect(seen).toEqual([]);
+    }
+  );
+
   it('toRequest without a result: a 500 without details', async () => {
     const { bridge } = setup(new OpenAIFrontendAdapter());
     const onError = vi.fn(() => new Response('mine'));

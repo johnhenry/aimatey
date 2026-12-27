@@ -99,6 +99,9 @@ export const POST = createChatHandler({
 Pick the fields one by one, as here: `...body` passes everything that the browser sends, `metadata` and `tools`
 included. `transformRequest` and `toRequest` do not work together.
 
+When one of your functions throws, for example because the session is unknown, the browser gets a 500 with a general
+text. The error itself goes to the log, or to `onError(error)`, which can return another answer, such as a 401.
+
 The route answers pages of the app and requests that do not come from a web page. Pages of other origins get a
 403 before the backend runs. To allow some, list them:
 

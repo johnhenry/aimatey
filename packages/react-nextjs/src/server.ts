@@ -231,7 +231,11 @@ export interface CreateChatHandlerOptions {
    * before the change.
    */
   transformChunk?: (text: string) => string;
-  /** Error handler */
+  /**
+   * Makes the answer to an error. Without it, the browser gets a 500 with the message of the
+   * error. For an error thrown by `toRequest`, `transformRequest`, `validate` or the function
+   * that gives the bridge, it is a general text, and the error itself is only logged.
+   */
   onError?: (error: Error) => Response | Promise<Response>;
   /**
    * Origins whose pages may use the route, besides those of the app itself. Requests from
@@ -365,6 +369,8 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
     const link = linkSignals(request.signal);
     const { signal } = link;
     let streaming = false;
+    // An error of a function from the options, say of a database, is not for the browser.
+    let inOption = false;
 
     try {
       // Parse request body
@@ -376,6 +382,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       })) as ChatRequestBody;
 
       // Validate if provided
+      inOption = true;
       if (validate && !validate(body)) {
         return new Response(JSON.stringify({ error: 'Invalid request body' }), {
           status: 400,
@@ -400,9 +407,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       } else {
         checkFrontend(bridge);
         const processedBody = transformRequest ? transformRequest(body) : body;
+        inOption = false;
         chatRequest = requestOf(bridge, processedBody);
         wantsStream = processedBody.stream;
       }
+      inOption = false;
 
       if (wantsStream !== false) {
         // Streaming response
@@ -431,7 +440,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       }
 
       let message =
-        error instanceof Error && !(error instanceof ChatHandlerOptionsError)
+        error instanceof Error && !(error instanceof ChatHandlerOptionsError) && !inOption
           ? error.message
           : 'Internal server error';
       if (onError) {
