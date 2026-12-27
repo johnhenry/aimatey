@@ -241,15 +241,19 @@ function bridgeFor(frontend: FrontendAdapter, backend: BackendAdapter): Bridge {
       ? metadata
       : { ...metadata, provenance: { ...provenance, servedModel: model } };
   };
+  /** `Bridge` takes anything but an `Error` for a fault of the middleware. */
+  const rethrow = (error: unknown): never => {
+    throw error instanceof Error ? error : new Error(String(error));
+  };
   return new Bridge(checked, backend)
     .use(async (context, next) => {
       restore(context);
-      const response = await next();
+      const response = await next().catch(rethrow);
       return { ...response, metadata: named(response.metadata) };
     })
     .useStreaming(async (context, next) => {
       restore(context);
-      const stream = await next();
+      const stream = await next().catch(rethrow);
       return (async function* () {
         for await (const chunk of stream) {
           yield chunk.type === 'start' ? { ...chunk, metadata: named(chunk.metadata) } : chunk;
