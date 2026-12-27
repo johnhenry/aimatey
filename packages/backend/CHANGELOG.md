@@ -1,5 +1,48 @@
 # @johnhenry/aimatey-backend
 
+## 0.20.0
+
+### Minor Changes
+
+- e273b37: A client no longer gets the name of the adapter, such as `aws-bedrock-backend`, as the `model` of an answer from Bedrock, Cohere or Replicate, whose APIs do not name the model (#586). It gets the model that was asked for: the one of the request, after a router may have changed it, or the default of the backend. For an ARN of Bedrock it is only the last part, without the number of the account. Clients of the Mistral and Ollama formats got `mistral-small` or `unknown`.
+
+  An ARN as the model of Bedrock is now one segment of the address, with its `/` encoded as the API wants it. An ARN that you encoded yourself stays as it is.
+
+  In the IR it is `provenance.requestedModel`. `provenance.servedModel` stays empty for these, as it says what the provider reported. `resolveModelName()` of `aimatey-types` reads both.
+
+- 8bfaf94: The Bedrock backend sends `output_config.effort` of an Anthropic client to Claude (#584). Other models still do not get it, with a warning. Other fields of `output_config` are not sent either, and have a warning of their own.
+
+  **Requests can fail that worked before:** an effort that the model refuses, such as `max` for a model without it, or any effort for a model that has none, now fails the request. Before, the backend ignored the effort, with a warning. The same goes for an application inference profile of a model other than Claude, as its ARN does not say which model it is. Leave the effort out there.
+
+### Patch Changes
+
+- 3601dfd: The Bedrock backend encodes a `/` in a model id also when another part of the id is encoded already, so that the id is always one segment of the address.
+- 246ffc1: Error texts for clients no longer name accounts, users or internal servers of the operator, and errors in a stream reach the log.
+
+  **What clients could see before.** The text of a provider's error went to the client as it was. It can have the number of an AWS account, the name of an IAM user or role, ids of organizations and projects, addresses in a private network, and the last characters of a key. Whole keys were taken out already. This was so in:
+  - `ai-matey proxy`, `createChatHandler()` of `aimatey-react-nextjs` and the WebSocket handler, for every error.
+  - The HTTP handlers (Node, Express, Fastify, Hono, Koa, Deno), for the statuses 400, 401 and 429 and an unknown model. For 403 and 5xx the client got only the text of the status.
+  - All of them, and `handleStreamingRequest()` of `aimatey-http-core`, for an error in a stream that had begun.
+
+  For answers with an error status it was so since `aimatey-backend` 0.7.0, for errors in a stream in all versions. If people that you do not know use your server, the readmes of `aimatey-react-nextjs` and `aimatey-http` say how to show only a fixed sentence.
+
+  **Now**
+  - These ids, addresses and rests of keys are masked. Model names, parameters, limits and request ids stay. `maskIdentifiers()` of `aimatey-errors` does it for your own code.
+  - The log or `onError` gets the full error, also for one in a stream that has begun, which nothing reported before. `onError` of the HTTP and Next.js handlers is called for these too, so a function that counts requests or errors now counts them as well. What it answers is not used then, and `res.headersSent` is `true`.
+  - `handleStreamingRequest()` writes the full error to `console.error`.
+  - With `onError` set, `createChatHandler()` gives it an error of `transformChunk` in a stream too, and no longer writes that to the console.
+  - An error in a stream has only the codes, the status, the request id and the retry fields as its `details` for the client.
+  - `createChatHandler()`: the option `onlyUserMessages` sends only a fixed sentence for the kind of the error, also in a stream. Without it, `userMessage` has that sentence next to `error`.
+  - `chatStream()` takes `describeError`, which gives the text for an error in the stream. If you pass its stream to `createStreamingResponse()` or `createSSEResponse()`, add it: without it, the client still gets the full text of the provider.
+  - In an id of a Bedrock model with a `%XX` in it, all other special characters are encoded too, not only `/`.
+  - Warnings of the Bedrock backend name an ARN only by its last part.
+
+- Updated dependencies [e273b37]
+- Updated dependencies [246ffc1]
+  - @johnhenry/aimatey-types@0.17.0
+  - @johnhenry/aimatey-errors@0.6.0
+  - @johnhenry/aimatey-utils@0.14.1
+
 ## 0.19.0
 
 ### Minor Changes
