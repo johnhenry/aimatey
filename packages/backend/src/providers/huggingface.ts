@@ -215,7 +215,9 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     try {
       const hfRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -230,7 +232,9 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    * Execute streaming chat completion request (SSE).
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     let sequence = 0;
 
     yield {

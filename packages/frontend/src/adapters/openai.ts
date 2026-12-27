@@ -28,6 +28,7 @@ import {
   requireResolvedContent,
   collectNativeFields,
   droppedFieldWarning,
+  hasImageDetail,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -545,7 +546,8 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
       dropped.push(
         ...(request.tools ?? []).flatMap((tool) =>
           tool.function?.strict ? [`tools.${tool.function.name}.strict`] : []
-        )
+        ),
+        ...(hasImageDetail(messages) ? ['image_url.detail'] : [])
       );
 
       // Build IR request
@@ -961,13 +963,15 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
           );
         } else {
           // Some clients send the URL without the object around it
-          const image = block.image_url as { url: string } | string | undefined;
+          const image = block.image_url as { url: string; detail?: string } | string | undefined;
+          const detail = typeof image === 'string' ? undefined : image?.detail;
           return {
             type: 'image',
             source: urlToSource(
               typeof image === 'string' ? image : (image?.url as string),
               'image_url.url'
             ),
+            ...(detail && detail !== 'auto' && { providerMetadata: { openai: { detail } } }),
           };
         }
       });

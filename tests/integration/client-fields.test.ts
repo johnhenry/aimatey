@@ -1,6 +1,7 @@
 /** What becomes of the fields of a client that the IR has no place for (#532). */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as backends from '@johnhenry/aimatey-backend';
 import {
   AnthropicBackendAdapter,
   GroqBackendAdapter,
@@ -10,7 +11,12 @@ import {
 import { Bridge } from '@johnhenry/aimatey-core';
 import { AnthropicFrontendAdapter, OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
-import type { BackendAdapter, FrontendAdapter, IRWarning } from '@johnhenry/aimatey-types';
+import type {
+  BackendAdapter,
+  FrontendAdapter,
+  IRChatRequest,
+  IRWarning,
+} from '@johnhenry/aimatey-types';
 
 const openAIAnswer = {
   id: 'c',
@@ -48,7 +54,7 @@ async function send(frontend: FrontendAdapter, backend: BackendAdapter, request:
   });
   await target.chat(request as never);
   return {
-    body: JSON.parse(fetch.mock.calls[0]![1]!.body as string),
+    body: JSON.parse(fetch.mock.lastCall![1]!.body as string),
     warned: warnings.map(({ field }) => field),
   };
 }
@@ -86,6 +92,7 @@ describe('OpenAI format', () => {
     ['another one', new MistralBackendAdapter(key)],
     ['one that extends the OpenAI backend', new GroqBackendAdapter(key)],
     ['Anthropic', new AnthropicBackendAdapter(key)],
+    ['another server', new OpenAIBackendAdapter({ ...key, baseURL: 'https://other.test/v1' })],
   ])('has a warning for each with %s', async (_, backend) => {
     const { body, warned } = await send(frontend, backend, request);
     for (const field of [...Object.keys(native), 'openai']) expect(body).not.toHaveProperty(field);
@@ -130,6 +137,22 @@ describe('Anthropic format', () => {
     expect(warned).toEqual(['container']);
   });
 
+  it('another server gets them only with `clientFields`', async () => {
+    const config = { ...key, baseURL: 'https://other.test/v1' };
+    const { body, warned } = await send(frontend, new AnthropicBackendAdapter(config), request);
+    expect(JSON.stringify(body)).not.toMatch(/user-1|service_tier|strict|parallel|effort/);
+    expect(warned).toContain('metadata');
+    const proxy = new AnthropicBackendAdapter({ ...config, clientFields: true });
+    const sent = await send(frontend, proxy, request);
+    expect(sent.body).toMatchObject({ metadata: request.metadata, service_tier: 'standard_only' });
+    expect(sent.warned).toEqual(['container']);
+  });
+
+  it('a `tool_choice` that is a string is ignored', async () => {
+    const ir = await frontend.toIR({ ...request, tool_choice: 'auto' } as never);
+    expect(ir.toolChoice).toBeUndefined();
+  });
+
   it('settings without a schema', async () => {
     const { body } = await send(frontend, new AnthropicBackendAdapter(key), {
       ...request,
@@ -146,6 +169,7 @@ describe('Anthropic format', () => {
     expect([...warned].sort()).toEqual([
       'container',
       'disable_parallel_tool_use',
+      'metadata',
       'output_config',
       'service_tier',
       'tools.f.strict',
@@ -173,6 +197,67 @@ describe('Anthropic format', () => {
   );
 });
 
+it.each(['low', undefined])('the `detail` %s of an image', async (detail) => {
+  const image_url = { url: 'https://images.test/a.png', ...(detail && { detail }) };
+  const request = {
+    model: 'm',
+    messages: [{ role: 'user', content: [{ type: 'image_url', image_url }] }],
+  };
+  const own = await send(new OpenAIFrontendAdapter(), new OpenAIBackendAdapter(key), request);
+  expect(own.body.messages[0].content[0]).toEqual({ type: 'image_url', image_url });
+  expect(own.warned).toEqual([]);
+  const other = await send(new OpenAIFrontendAdapter(), new GroqBackendAdapter(key), request);
+  expect(other.body.messages[0].content[0].image_url).not.toHaveProperty('detail');
+  expect(other.warned).toEqual(detail ? ['image_url.detail'] : []);
+});
+
+describe('each backend has a warning for exactly the parameters that it does not send', () => {
+  const values = {
+    topK: 91,
+    seed: 92,
+    frequencyPenalty: 0.93,
+    presencePenalty: 0.94,
+    user: 'user-95',
+    thinking: { type: 'enabled', budget_tokens: 96 },
+  };
+  const adapters = Object.entries(backends).filter(
+    ([name, Adapter]) =>
+      name.endsWith('BackendAdapter') &&
+      'fromIR' in ((Adapter as { prototype?: object }).prototype ?? {})
+  );
+  it.each(adapters)('%s', async (_, Adapter) => {
+    let body = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      body ||= String(init?.body ?? '');
+      return new Response('{}', { status: 400 });
+    });
+    const backend = new (Adapter as unknown as new (config: object) => BackendAdapter)({
+      apiKey: 'k',
+      accountId: 'a',
+      resourceName: 'r',
+      deploymentId: 'd',
+    });
+    const { thinking, ...parameters } = values;
+    const fromIR = vi.spyOn(
+      backend as unknown as { fromIR: (r: IRChatRequest) => object },
+      'fromIR'
+    );
+    await backend
+      .execute({
+        messages: [{ role: 'user', content: 'Hi' }],
+        parameters: { model: 'm', maxTokens: 9, ...parameters, custom: { thinking } },
+        metadata: { requestId: 'r', timestamp: 0 },
+      } as IRChatRequest)
+      .catch(() => {});
+    const request = fromIR.mock.calls[0]![0];
+    const lost = Object.entries(values)
+      .filter(([, value]) => !body.includes(JSON.stringify(value)))
+      .map(([name]) => (name === 'thinking' ? 'parameters.custom.thinking' : `parameters.${name}`));
+    expect(body).toContain('Hi');
+    expect(request.metadata.warnings?.map(({ field }) => field) ?? []).toEqual(lost);
+  });
+});
+
 it('a cache keeps answers for other settings apart', async () => {
   const { bridge: target, fetch } = bridge(
     new OpenAIFrontendAdapter(),
@@ -186,6 +271,7 @@ it('a cache keeps answers for other settings apart', async () => {
     {},
     { reasoning_effort: 'low' },
     { reasoning_effort: 'high' },
+    { reasoning_effort: 'high', metadata: { trace: '1' }, safety_identifier: 'u' },
     format('a'),
     format('b'),
     format('b'),

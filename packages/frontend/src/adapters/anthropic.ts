@@ -429,7 +429,6 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
   'stop_sequences',
   'stream',
   'thinking',
-  'metadata',
   'tools',
   'tool_choice',
 ]);
@@ -438,6 +437,7 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
 const NATIVE_FIELDS: ReadonlySet<string> = new Set([
   'disable_parallel_tool_use',
   'inference_geo',
+  'metadata',
   'output_config',
   'service_tier',
 ]);
@@ -521,8 +521,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           output_config: Object.keys(outputConfig).length > 0 ? outputConfig : undefined,
           'output_config.format': schema ? undefined : format,
           disable_parallel_tool_use:
-            (choice && 'disable_parallel_tool_use' in choice && choice.disable_parallel_tool_use) ||
-            undefined,
+            (choice as { disable_parallel_tool_use?: boolean } | undefined)
+              ?.disable_parallel_tool_use || undefined,
         },
         KNOWN_FIELDS,
         NATIVE_FIELDS
@@ -586,10 +586,6 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           },
           custom: {
             anthropicMetadata: request.metadata,
-            // Only the Anthropic backend sends it: no other provider gets to know the user
-            ...(typeof request.metadata?.user_id === 'string' && {
-              userId: request.metadata.user_id,
-            }),
           },
           ...(warnings.length > 0 && { warnings }),
         },

@@ -454,7 +454,10 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = false;
@@ -483,7 +486,10 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Execute streaming request (v2 server-sent events).
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name);
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {

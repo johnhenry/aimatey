@@ -320,7 +320,9 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -359,7 +361,9 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
-    request = withMediaWarning(request, this.metadata.name, {});
+    request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty'],
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     let model: string | undefined;

@@ -364,6 +364,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK'],
       image: 'base64',
       audio: 'base64',
       document: 'base64',
@@ -396,6 +397,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK'],
       image: 'base64',
       audio: 'base64',
       document: 'base64',

@@ -8,7 +8,13 @@
  * @module
  */
 
-import type { IRChatRequest, IRTool, IRWarning } from '@johnhenry/aimatey-types';
+import type {
+  IRChatRequest,
+  IRMessage,
+  IRTool,
+  IRWarning,
+  MessageContent,
+} from '@johnhenry/aimatey-types';
 import { createWarning } from './warnings.js';
 
 /** A format whose frontend and backend adapter pass fields on to each other. */
@@ -54,6 +60,19 @@ export function isStrictTool(tool: IRTool, format: NativeFormat): boolean {
   return (tool.metadata?.[format] as { strict?: unknown } | undefined)?.strict === true;
 }
 
+/** How closely the client asked OpenAI to look at an image; `undefined` for its default. */
+export function imageDetail(block: MessageContent): 'low' | 'high' | undefined {
+  const openai = block.type === 'image' ? block.providerMetadata?.openai : undefined;
+  return (openai as { detail?: 'low' | 'high' } | undefined)?.detail;
+}
+
+/** Whether an image in `messages` has an {@link imageDetail}. */
+export function hasImageDetail(messages: readonly IRMessage[]): boolean {
+  return messages.some(
+    ({ content }) => typeof content !== 'string' && content.some((block) => imageDetail(block))
+  );
+}
+
 /** The request without the warnings for the fields that a backend of `format` does send. */
 export function acceptNativeFields(request: IRChatRequest, format: NativeFormat): IRChatRequest {
   const { warnings } = request.metadata;
@@ -65,6 +84,7 @@ export function acceptNativeFields(request: IRChatRequest, format: NativeFormat)
     ...(request.tools ?? []).flatMap((tool) =>
       isStrictTool(tool, format) ? [`tools.${tool.name}.strict`] : []
     ),
+    ...(format === 'openai' && hasImageDetail(request.messages) ? ['image_url.detail'] : []),
   ]);
   const rest = warnings.filter(
     ({ category, field, source }) =>

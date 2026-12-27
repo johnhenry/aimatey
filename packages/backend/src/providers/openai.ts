@@ -45,6 +45,7 @@ import {
   getModelCache,
   isStrictTool,
   nativeFields,
+  imageDetail,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { localityForBaseURL, servedByForBaseURL } from '@johnhenry/aimatey-utils';
@@ -264,6 +265,12 @@ export type OpenAIBackendAdapterConfig = ApiKeyBackendAdapterConfig & {
    * forwards `/decisions`.
    */
   readonly decisions?: boolean;
+  /**
+   * Whether fields that only OpenAI knows, such as `store`, go from an OpenAI client to this
+   * server. Defaults to `true` when `baseURL` is api.openai.com and `false` otherwise, as others
+   * may refuse them, and should not get to know `metadata`; set it `true` for a proxy to OpenAI.
+   */
+  readonly clientFields?: boolean;
 };
 
 function isOpenAIHost(baseURL: string): boolean {
@@ -413,9 +420,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     );
   }
 
-  /** Whether a client's own fields go out. Not for the providers that extend this class. */
   private get sendsNativeFields(): boolean {
-    return this.metadata.name === 'openai-backend';
+    return this.config.clientFields ?? isOpenAIHost(this.baseURL);
   }
 
   /**
@@ -423,6 +429,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty'],
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
@@ -449,6 +456,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['seed', 'user', 'frequencyPenalty', 'presencePenalty'],
       image: true,
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
@@ -998,20 +1006,22 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                 case 'text':
                   return { type: 'text' as const, text: block.text };
 
-                case 'image':
+                case 'image': {
+                  const detail = this.sendsNativeFields ? imageDetail(block) : undefined;
                   if (block.source.type === 'url') {
                     return {
                       type: 'image_url' as const,
-                      image_url: { url: block.source.url },
+                      image_url: { url: block.source.url, ...(detail && { detail }) },
                     };
                   } else {
                     // Convert base64 to data URL
                     const dataUrl = `data:${block.source.mediaType};base64,${block.source.data}`;
                     return {
                       type: 'image_url' as const,
-                      image_url: { url: dataUrl },
+                      image_url: { url: dataUrl, ...(detail && { detail }) },
                     };
                   }
+                }
 
                 case 'audio': {
                   const { source } = block;

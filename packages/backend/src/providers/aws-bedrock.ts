@@ -548,7 +548,10 @@ const imageFormat = (source: MediaContent['source']) =>
     ? IMAGE_FORMATS.get(source.mediaType?.split(';')[0]!.trim().toLowerCase())
     : undefined;
 
-const SENT_MEDIA: SentMedia = { image: (source) => imageFormat(source) !== undefined };
+const SENT_MEDIA: SentMedia = {
+  image: (source) => imageFormat(source) !== undefined,
+  parameters: [],
+};
 
 // ============================================================================
 // AWS Bedrock Backend Adapter

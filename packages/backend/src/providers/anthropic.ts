@@ -434,6 +434,25 @@ interface AnthropicModelsResponse {
 // Anthropic Backend Adapter
 // ============================================================================
 
+/** The options of {@link AnthropicBackendAdapter}. */
+export type AnthropicBackendAdapterConfig = ApiKeyBackendAdapterConfig & {
+  /**
+   * Whether fields that only Anthropic knows, such as `service_tier` and `metadata.user_id`, go
+   * from an Anthropic client to this server. Defaults to `true` when `baseURL` is
+   * api.anthropic.com and `false` otherwise, as others may refuse them, and should not get to
+   * know the user; set it `true` for a proxy to Anthropic.
+   */
+  readonly clientFields?: boolean;
+};
+
+function isAnthropicHost(baseURL: string): boolean {
+  try {
+    return new URL(baseURL).hostname === 'api.anthropic.com';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Backend adapter for Anthropic Messages API.
  */
@@ -442,11 +461,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   AnthropicResponse
 > {
   readonly metadata: AdapterMetadata;
-  private readonly config: ApiKeyBackendAdapterConfig;
+  private readonly config: AnthropicBackendAdapterConfig;
   private readonly baseURL: string;
   private readonly modelCache: ReturnType<typeof getModelCache>;
 
-  constructor(config: ApiKeyBackendAdapterConfig) {
+  constructor(config: AnthropicBackendAdapterConfig) {
     this.config = config;
     this.modelCache = getModelCache(config.modelsCacheScope || 'global');
     this.baseURL = config.baseURL || 'https://api.anthropic.com/v1';
@@ -476,16 +495,21 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     };
   }
 
+  private get sendsNativeFields(): boolean {
+    return this.config.clientFields ?? isAnthropicHost(this.baseURL);
+  }
+
   /**
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK', 'thinking'],
       image: true,
       document: true,
       anthropic: true,
     });
-    request = acceptNativeFields(request, 'anthropic');
+    request = this.sendsNativeFields ? acceptNativeFields(request, 'anthropic') : request;
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -515,11 +539,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
+      parameters: ['topK', 'thinking'],
       image: true,
       document: true,
       anthropic: true,
     });
-    request = acceptNativeFields(request, 'anthropic');
+    request = this.sendsNativeFields ? acceptNativeFields(request, 'anthropic') : request;
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -1101,7 +1126,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         disable_parallel_tool_use: oneTool,
         output_config: outputConfig,
         ...fields
-      } = nativeFields(request, 'anthropic');
+      } = this.sendsNativeFields ? nativeFields(request, 'anthropic') : {};
       const toolChoice = this.convertToolChoice(request.toolChoice);
 
       // Build Anthropic request
@@ -1126,13 +1151,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           (typeof request.metadata.custom.userId === 'string' ||
             typeof request.metadata.custom.userId === 'number')
             ? { user_id: String(request.metadata.custom.userId) }
-            : undefined,
+            : (fields.metadata as AnthropicRequest['metadata']),
         tools: request.tools?.map((tool) => ({
           name: tool.name,
           description: tool.description,
           input_schema: tool.parameters as unknown as Record<string, unknown>,
           cache_control: anthropicCacheControl(tool),
-          ...(isStrictTool(tool, 'anthropic') && { strict: true }),
+          ...(this.sendsNativeFields && isStrictTool(tool, 'anthropic') && { strict: true }),
         })),
         tool_choice:
           oneTool && toolChoice && toolChoice.type !== 'none'
