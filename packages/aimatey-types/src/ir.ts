@@ -48,6 +48,8 @@ export type MessageTrust = 'user' | 'tool' | 'third-party';
 export interface TextContent {
   readonly type: 'text';
   readonly text: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -225,6 +227,8 @@ export interface DocumentContent {
     | BlobRefSource;
   /** Optional filename for display and download purposes. */
   readonly filename?: string;
+  /** Opaque, provider-keyed data; see {@link ToolUseContent.providerMetadata}. */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -294,7 +298,12 @@ export interface ToolUseContent {
 export interface ToolResultContent {
   readonly type: 'tool_result';
   readonly toolUseId: string;
-  readonly content: string | TextContent[];
+  /**
+   * The result. Not every provider takes images and documents here; an adapter for one that
+   * does not writes a note such as `[Image]` in the text (`toolResultText()` in
+   * `@johnhenry/aimatey-utils`).
+   */
+  readonly content: string | Array<TextContent | ImageContent | DocumentContent>;
   readonly isError?: boolean;
 }
 
@@ -1706,6 +1715,12 @@ export interface StreamMetadataChunk extends BaseStreamChunk {
   readonly type: 'metadata';
   readonly usage?: Partial<IRUsage>;
   readonly metadata?: Partial<IRMetadata>;
+
+  /**
+   * Opaque, provider-keyed data for a frontend of the same provider, for example an event about
+   * Claude's thinking under `anthropic`. Consumers ignore keys that are not theirs.
+   */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**

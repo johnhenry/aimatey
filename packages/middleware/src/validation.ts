@@ -21,10 +21,15 @@
  */
 
 import type { Middleware } from '@johnhenry/aimatey-types';
-import type { IRChatRequest, MessageContent } from '@johnhenry/aimatey-types';
+import type { IRChatRequest, IRMessage, MessageContent } from '@johnhenry/aimatey-types';
 import { ValidationError, ErrorCode } from '@johnhenry/aimatey-errors';
 import type { ErrorProvenance } from '@johnhenry/aimatey-types';
-import { validateIRChatRequest, validateTemperature } from '@johnhenry/aimatey-utils';
+import {
+  mapContentText,
+  validateIRChatRequest,
+  validateTemperature,
+} from '@johnhenry/aimatey-utils';
+import { mapToolText, toolPatterns } from './pii-text.js';
 
 /**
  * Helper to create a structured validation error from simple field/value/message
@@ -163,13 +168,21 @@ export interface ValidationConfig {
   allowedRoles?: Array<'user' | 'assistant' | 'system'>;
 
   /**
-   * Block requests with empty messages
+   * Block requests with empty messages: without any text, tool call, tool result or file
    * @default true
    */
   blockEmptyMessages?: boolean;
 
   /**
-   * Detect and handle PII (Personally Identifiable Information)
+   * Detect and handle PII (Personally Identifiable Information).
+   *
+   * Looks at the text of messages, at the results of tools, and at the name, context and text of
+   * documents. Not at the input of tool calls, at thinking, at addresses, or inside files such as
+   * PDFs.
+   *
+   * When a result is JSON, only its values that are strings count, not keys or numbers, and the
+   * rest stays as it is. In results, the default pattern for phone numbers needs a separator or
+   * a `+`, since a Unix time or an id is not one.
    * @default false
    */
   detectPII?: boolean;
@@ -797,6 +810,60 @@ function extractText(content: string | readonly MessageContent[]): string {
     .join('\n');
 }
 
+/** A call, a result, a file or thinking is something, also without a text beside it. */
+const isEmptyMessage = ({ content, metadata }: IRMessage): boolean =>
+  extractText(content).trim().length === 0 &&
+  (typeof content === 'string' || content.every(({ type }) => type === 'text')) &&
+  !(metadata?.anthropic as { thinking?: unknown } | undefined)?.thinking;
+
+/**
+ * Apply one change to the text of a message, and one to the results of tools in it.
+ * @internal
+ */
+export function mapMessageText(
+  { role, content }: IRMessage,
+  change: (text: string) => string,
+  changeResult: (text: string) => string
+): IRMessage['content'] {
+  return typeof content === 'string'
+    ? (role === 'tool' ? changeResult : change)(content)
+    : content.map((block) => mapContentText(block, change, changeResult));
+}
+
+/**
+ * PII in all that the model reads of a message, with the patterns for each kind of text.
+ * @internal
+ */
+export function detectMessagePII(
+  message: IRMessage,
+  patterns: Record<string, RegExp> = DEFAULT_PII_PATTERNS
+): PIIDetectionResult {
+  const found: PIIDetectionResult[] = [];
+  const look = (used: Record<string, RegExp>) => (text: string) => {
+    found.push(detectPII(text, used));
+    return text;
+  };
+  const inResults = look(toolPatterns(patterns, DEFAULT_PII_PATTERNS));
+  mapMessageText(message, look(patterns), (text) => mapToolText(text, inResults));
+  const matches = found.flatMap((one) => one.matches);
+  return {
+    detected: matches.length > 0,
+    types: [...new Set(found.flatMap(({ types }) => types))],
+    matches,
+  };
+}
+
+/** The text that a custom detector gets: the same that `redact` can change. */
+function textForDetector(message: IRMessage): string {
+  const texts: string[] = [];
+  const collect = (text: string) => {
+    texts.push(text);
+    return text;
+  };
+  mapMessageText(message, collect, (text) => mapToolText(text, collect));
+  return texts.join('\n');
+}
+
 /**
  * Validate request
  */
@@ -860,7 +927,7 @@ export async function validateRequest(
     const text = extractText(message.content);
 
     // Check empty messages
-    if (config.blockEmptyMessages !== false && text.trim().length === 0) {
+    if (config.blockEmptyMessages !== false && isEmptyMessage(message)) {
       errors.push(
         createValidationError(`Empty message at index ${i}`, `messages[${i}].content`, text)
       );
@@ -894,9 +961,10 @@ export async function validateRequest(
 
     // Detect PII
     if (config.detectPII) {
+      // Also in what tools and documents say, not only in the text of the message
       const piiResult = config.piiDetector
-        ? await config.piiDetector(text)
-        : detectPII(text, config.piiPatterns);
+        ? await config.piiDetector(textForDetector(message))
+        : detectMessagePII(message, config.piiPatterns);
 
       // Recorded for every action, not just the blocking ones: `redact` needs
       // these so that a custom detector can drive `sanitizeRequest` (#67).
@@ -997,8 +1065,8 @@ export async function validateRequest(
 }
 
 /**
- * Sanitize a request: apply the text sanitizer, then redact PII when
- * `piiAction` is `'redact'`.
+ * Sanitize a request: apply the text sanitizer, unless `sanitizeMessages` is `false`, then
+ * redact PII when `piiAction` is `'redact'`.
  *
  * Redaction honours {@link ValidationConfig.piiDetector} when one is set,
  * replacing the strings it reported rather than the ones
@@ -1020,48 +1088,35 @@ export function sanitizeRequest(
   config: ValidationConfig,
   piiResults?: ReadonlyArray<PIIDetectionResult | undefined>
 ): IRChatRequest {
-  if (config.sanitizeMessages === false) {
-    return request;
-  }
-
   const sanitizer = config.sanitizer || sanitizeText;
 
   // Sanitize messages
-  const sanitizedMessages = request.messages.map((message) => {
-    if (typeof message.content === 'string') {
-      return {
-        ...message,
-        content: sanitizer(message.content),
-      };
-    }
-
-    return {
-      ...message,
-      content: message.content.map((content) => {
-        if (content.type === 'text') {
-          return {
-            ...content,
-            text: sanitizer(content.text),
-          };
-        }
-        return content;
-      }),
-    };
-  });
+  const sanitizedMessages =
+    config.sanitizeMessages === false
+      ? request.messages
+      : request.messages.map((message) => ({
+          ...message,
+          content:
+            typeof message.content === 'string'
+              ? sanitizer(message.content)
+              : message.content.map((content) =>
+                  content.type === 'text' ? mapContentText(content, sanitizer) : content
+                ),
+        }));
 
   // Redact PII if configured
   if (config.detectPII && config.piiAction === 'redact') {
     const patterns = config.piiPatterns || DEFAULT_PII_PATTERNS;
+    const resultPatterns = toolPatterns(patterns, DEFAULT_PII_PATTERNS);
     const detector = config.piiDetector;
 
     // A custom detector replaces the patterns entirely - see
     // ValidationConfig.piiDetector. Build one redactor per message index so
     // that already-computed results are used in preference to re-running it.
-    const redactorFor = (index: number): ((text: string) => string) => {
-      if (!detector) {
-        return (text) => redactPII(text, patterns);
-      }
-
+    const redactorFor = (
+      index: number,
+      detector: NonNullable<ValidationConfig['piiDetector']>
+    ): ((text: string) => string) => {
       const precomputed = piiResults?.[index];
       if (precomputed) {
         return (text) => redactPIIMatches(text, precomputed.matches);
@@ -1089,26 +1144,13 @@ export function sanitizeRequest(
     return {
       ...request,
       messages: sanitizedMessages.map((message, index) => {
-        const redact = redactorFor(index);
-
-        if (typeof message.content === 'string') {
-          return {
-            ...message,
-            content: redact(message.content),
-          };
-        }
-
+        const redact = detector
+          ? redactorFor(index, detector)
+          : (text: string) => redactPII(text, patterns);
+        const redactResult = detector ? redact : (text: string) => redactPII(text, resultPatterns);
         return {
           ...message,
-          content: message.content.map((content) => {
-            if (content.type === 'text') {
-              return {
-                ...content,
-                text: redact(content.text),
-              };
-            }
-            return content;
-          }),
+          content: mapMessageText(message, redact, (text) => mapToolText(text, redactResult)),
         };
       }),
     };

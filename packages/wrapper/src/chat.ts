@@ -7,6 +7,7 @@
  * @module
  */
 
+import { historyCut } from '@johnhenry/aimatey-utils';
 import type {
   IRMessage,
   IRChatRequest,
@@ -693,19 +694,10 @@ export class Chat {
   }
 
   private trimHistory(): void {
-    const limit = this.config.historyLimit;
-    if (this._messages.length > limit) {
-      // Keep system message if present
-      const systemMessage = this._messages[0]?.role === 'system' ? this._messages[0] : null;
-      const excess = this._messages.length - limit;
-
-      if (systemMessage) {
-        // Remove messages after system, keeping system
-        this._messages.splice(1, excess);
-      } else {
-        this._messages.splice(0, excess);
-      }
-    }
+    // Keep the system message if there is one
+    const kept = this._messages[0]?.role === 'system' ? 1 : 0;
+    const cut = historyCut(this._messages.slice(kept), this.config.historyLimit - kept);
+    this._messages.splice(kept, cut);
   }
 
   private generateRequestId(): string {

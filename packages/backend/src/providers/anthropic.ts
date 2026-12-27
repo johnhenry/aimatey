@@ -21,6 +21,8 @@ import type {
   IRWarning,
   FinishReason,
   MessageContent,
+  TextContent,
+  ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import {
@@ -32,14 +34,22 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  foreignAnthropicBlock,
+  contentToNote,
   normalizeSystemMessages,
   createWarning,
+  isAnthropicThinking,
   parseToolArguments,
   requireResolvedContent,
+  restoreAnthropicThinking,
+  takeAnthropicThinking,
+  type AnthropicThinkingBlock,
 } from '@johnhenry/aimatey-utils';
+import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-prefix.js';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -152,15 +162,19 @@ export type AnthropicContentBlock =
   | {
       type: 'document';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
-      filename?: string;
+      title?: string | null;
+      context?: string | null;
+      citations?: { enabled?: boolean } | null;
     }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | {
       type: 'tool_result';
       tool_use_id: string;
-      content: string | { type: 'text'; text: string }[];
+      content?: string | AnthropicContentBlock[];
       is_error?: boolean;
-    };
+    }
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string };
 
 /**
  * Anthropic message.
@@ -212,6 +226,8 @@ export interface AnthropicRequest {
   top_k?: number;
   stop_sequences?: string[];
   stream?: boolean;
+  /** From `parameters.custom.thinking`. */
+  thinking?: Record<string, unknown>;
   metadata?: {
     user_id?: string;
   };
@@ -268,7 +284,9 @@ export type AnthropicStreamEvent =
       index: number;
       delta:
         | { type: 'text_delta'; text: string }
-        | { type: 'input_json_delta'; partial_json: string };
+        | { type: 'input_json_delta'; partial_json: string }
+        | { type: 'thinking_delta'; thinking: string }
+        | { type: 'signature_delta'; signature: string };
     }
   | { type: 'content_block_stop'; index: number }
   | {
@@ -278,6 +296,56 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+/** A block of thinking with a `thinking_delta` or `signature_delta` added. */
+function addThinking(
+  block: AnthropicThinkingBlock,
+  delta: { type: string; [field: string]: unknown }
+): AnthropicThinkingBlock {
+  const field = delta.type.replace(/_delta$/, '');
+  const added = delta[field];
+  // Another delta only counts tokens, for example.
+  return (field === 'thinking' || field === 'signature') && typeof added === 'string' && added
+    ? { ...block, [field]: ((block[field] as string | undefined) ?? '') + added }
+    : block;
+}
+
+/** The message of a stream with thinking. Its blocks stay in the order of the API. */
+function messageWithThinking(
+  thinking: ReadonlyMap<number, AnthropicThinkingBlock>,
+  texts: ReadonlyMap<number, string>,
+  calls: ReadonlyMap<number, StreamedToolCall>
+): IRMessage {
+  const indexes = [...thinking.keys(), ...texts.keys(), ...calls.keys()].sort((a, b) => a - b);
+  const { blocks, metadata } = takeAnthropicThinking(
+    indexes.flatMap((index): Array<AnthropicThinkingBlock | TextContent | ToolUseContent> => {
+      const thought = thinking.get(index);
+      if (thought) {
+        return [thought];
+      }
+      const call = calls.get(index);
+      if (call) {
+        const input = parseToolArguments(call.args);
+        // Without readable input, the answer was cut there.
+        return input ? [{ type: 'tool_use', id: call.id, name: call.name, input }] : [];
+      }
+      const text = texts.get(index);
+      return text ? [{ type: 'text', text }] : [];
+    })
+  );
+  const [first] = blocks;
+  return {
+    role: 'assistant',
+    // An empty list is not valid.
+    content:
+      blocks.length === 0
+        ? [{ type: 'text', text: '' }]
+        : blocks.length === 1 && first?.type === 'text'
+          ? first.text
+          : blocks,
+    ...(metadata && { metadata }),
+  };
+}
 
 /**
  * The HTTP status of each error type, for an `error` event in a stream.
@@ -364,6 +432,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      document: true,
+      anthropic: true,
+    });
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -375,7 +448,14 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Convert response to IR
       const irResponse = this.toIR(response, request, Date.now() - startTime);
 
-      return irResponse;
+      return {
+        ...irResponse,
+        message: this.withPrefix(irResponse.message, anthropicRequest),
+        metadata: {
+          ...irResponse.metadata,
+          warnings: this.withWarnings(request, anthropicRequest),
+        },
+      };
     } catch (error) {
       // Re-throw adapter errors
       if (error instanceof AdapterError) {
@@ -399,6 +479,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute streaming chat completion request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      document: true,
+      anthropic: true,
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -445,6 +530,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
       // Tool calls accumulated by Anthropic content-block index
       const toolCallsByBlockIndex = new Map<number, StreamedToolCall>();
+
+      // The text and thinking of each content block, to keep their order
+      const textByBlockIndex = new Map<number, string>();
+      const thinkingByBlockIndex = new Map<number, AnthropicThinkingBlock>();
+      const thinkingChunk = (
+        event: Extract<AnthropicStreamEvent, { type: `content_block_${string}` }>
+      ): IRStreamChunk => ({
+        type: 'metadata',
+        sequence: sequence++,
+        providerMetadata: { anthropic: { event } },
+      });
 
       // Read stream
       const reader = response.body.getReader();
@@ -515,7 +611,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       sequence: sequence++,
                       metadata: {
                         ...request.metadata,
-                        warnings: this.withSamplingWarnings(request),
+                        warnings: this.withWarnings(request, anthropicRequest),
                         requestId: messageId,
                         provenance: {
                           ...request.metadata.provenance,
@@ -550,6 +646,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         inputDelta: '',
                         index: toolCall.index,
                       };
+                    } else if (isAnthropicThinking(event.content_block)) {
+                      thinkingByBlockIndex.set(event.index, event.content_block);
+                      yield thinkingChunk(event);
                     }
                     break;
 
@@ -557,6 +656,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Content delta
                     if (event.delta.type === 'text_delta') {
                       contentBuffer += event.delta.text;
+                      textByBlockIndex.set(
+                        event.index,
+                        (textByBlockIndex.get(event.index) ?? '') + event.delta.text
+                      );
 
                       // Build content chunk with optional accumulated field
                       const contentChunk: IRStreamChunk = {
@@ -587,11 +690,20 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           index: toolCall.index,
                         };
                       }
+                    } else {
+                      const block = thinkingByBlockIndex.get(event.index);
+                      if (block) {
+                        thinkingByBlockIndex.set(event.index, addThinking(block, event.delta));
+                        yield thinkingChunk(event);
+                      }
                     }
                     break;
 
                   case 'content_block_stop':
                     // Content block completed
+                    if (thinkingByBlockIndex.has(event.index)) {
+                      yield thinkingChunk(event);
+                    }
                     break;
 
                   case 'message_delta':
@@ -638,9 +750,19 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     }
 
                     // Build final message (structured content when tools were streamed)
-                    const message: IRMessage = buildStreamDoneMessage(contentBuffer, [
-                      ...toolCallsByBlockIndex.values(),
-                    ]);
+                    const message: IRMessage =
+                      thinkingByBlockIndex.size > 0
+                        ? this.withPrefix(
+                            messageWithThinking(
+                              thinkingByBlockIndex,
+                              textByBlockIndex,
+                              toolCallsByBlockIndex
+                            ),
+                            anthropicRequest
+                          )
+                        : buildStreamDoneMessage(contentBuffer, [
+                            ...toolCallsByBlockIndex.values(),
+                          ]);
 
                     doneAt = sequence;
                     yield {
@@ -731,6 +853,34 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     const model =
       request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
     return resolveClaudeSampling(request, model, this.metadata.name).warnings;
+  }
+
+  /** The warnings for what `body`, made of `request`, does not have. */
+  private withWarnings(
+    request: IRChatRequest,
+    body: AnthropicRequest
+  ): readonly IRWarning[] | undefined {
+    const warnings = this.withSamplingWarnings(request);
+    const { messages } = request;
+    const before = countThinking(
+      messages.flatMap((m) => (m.role === 'assistant' ? [this.convertMessageToAnthropic(m)] : []))
+    );
+    const dropped = before - countThinking(body.messages);
+    return dropped === 0
+      ? warnings
+      : [
+          ...(warnings ?? []),
+          createWarning(
+            'content-redacted',
+            `The thinking of ${dropped} earlier answer(s) was not sent: the system prompt, the tools or the messages before it changed since, and the API refuses it then`,
+            { severity: 'info', field: 'messages', source: this.metadata.name }
+          ),
+        ];
+  }
+
+  /** Record what an answer with thinking was made with. */
+  private withPrefix(answer: IRMessage, body: AnthropicRequest): IRMessage {
+    return recordPrefix(answer, this.convertMessageToAnthropic(answer), body);
   }
 
   /**
@@ -927,6 +1077,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           ? [...request.parameters.stopSequences].slice(0, 4) // Anthropic max is 4
           : undefined,
         stream: request.stream,
+        thinking: request.parameters?.custom?.thinking as AnthropicRequest['thinking'],
         metadata:
           request.metadata.custom?.userId !== undefined &&
           (typeof request.metadata.custom.userId === 'string' ||
@@ -949,7 +1100,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           : undefined,
       };
 
-      return anthropicRequest;
+      return {
+        ...anthropicRequest,
+        messages: withoutStaleThinking(anthropicRequest, request.messages) as AnthropicMessage[],
+      };
     } catch (error) {
       throw new AdapterConversionError({
         code: ErrorCode.ADAPTER_CONVERSION_ERROR,
@@ -996,8 +1150,9 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Extract text content from content blocks
       let textContent = '';
       const contentBlocks: MessageContent[] = [];
+      const { blocks, metadata } = takeAnthropicThinking(response.content);
 
-      for (const block of response.content) {
+      for (const block of blocks) {
         if (block.type === 'text') {
           textContent += block.text;
           contentBlocks.push({ type: 'text', text: block.text });
@@ -1016,7 +1171,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const message: IRMessage = {
         role: 'assistant',
         content:
-          contentBlocks.length === 1 && firstBlock?.type === 'text' ? textContent : contentBlocks,
+          contentBlocks.length === 1 && firstBlock?.type === 'text'
+            ? textContent
+            : metadata && contentBlocks.length === 0
+              ? [{ type: 'text', text: '' }] // Only thinking: an empty list is not valid
+              : contentBlocks,
+        ...(metadata && { metadata }),
       };
 
       // Map stop reason
@@ -1083,94 +1243,15 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     let content: string | AnthropicContentBlock[];
 
     if (typeof message.content === 'string') {
-      content = message.content;
+      const text = message.content;
+      const blocks = restoreAnthropicThinking<AnthropicContentBlock>(message, [
+        { type: 'text', text },
+      ]) as AnthropicContentBlock[];
+      content = blocks.some(isAnthropicThinking) ? blocks : text;
     } else {
       // Convert content blocks
-      content = message.content.map((rawBlock) => {
-        const block = requireResolvedContent(rawBlock, 'anthropic-backend');
-        switch (block.type) {
-          case 'text':
-            return { type: 'text', text: block.text };
-
-          case 'image':
-            if (block.source.type === 'url') {
-              return {
-                type: 'image',
-                source: { type: 'url', url: block.source.url },
-              };
-            } else {
-              return {
-                type: 'image',
-                source: {
-                  type: 'base64',
-                  media_type: block.source.mediaType,
-                  data: block.source.data,
-                },
-              };
-            }
-
-          case 'document':
-            // Anthropic natively supports document content (e.g., PDFs)
-            if (block.source.type === 'url') {
-              return {
-                type: 'document',
-                source: { type: 'url', url: block.source.url },
-                filename: block.filename,
-              };
-            } else {
-              return {
-                type: 'document',
-                source: {
-                  type: 'base64',
-                  media_type: block.source.mediaType,
-                  data: block.source.data,
-                },
-                filename: block.filename,
-              };
-            }
-
-          case 'audio':
-            // Anthropic doesn't natively support audio; fallback to text
-            if (block.transcript) {
-              return { type: 'text', text: `[Audio transcript: ${block.transcript}]` };
-            }
-            return { type: 'text', text: '[Audio attachment]' };
-
-          case 'video':
-            // Anthropic doesn't natively support video; fallback to text
-            if (block.source.type === 'url') {
-              return { type: 'text', text: `[Video: ${block.source.url}]` };
-            }
-            return { type: 'text', text: '[Video attachment]' };
-
-          case 'tool_use':
-            return {
-              type: 'tool_use',
-              id: block.id,
-              name: block.name,
-              input: block.input,
-            };
-
-          case 'tool_result':
-            return {
-              type: 'tool_result',
-              tool_use_id: block.toolUseId,
-              content:
-                typeof block.content === 'string'
-                  ? block.content
-                  : block.content.map((c) =>
-                      c.type === 'text'
-                        ? { type: 'text', text: c.text }
-                        : { type: 'text', text: '' }
-                    ),
-              ...(block.isError ? { is_error: true } : {}),
-            };
-
-          default:
-            // Fallback to text for unsupported types
-            return { type: 'text', text: JSON.stringify(block) };
-        }
-      });
+      const blocks = message.content.map((block) => this.convertBlockToAnthropic(block));
+      content = restoreAnthropicThinking(message, blocks) as AnthropicContentBlock[];
     }
 
     return {
@@ -1178,6 +1259,86 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content,
     };
+  }
+
+  /** Convert an IR content block, or a part of the result of a tool. */
+  private convertBlockToAnthropic(rawBlock: MessageContent): AnthropicContentBlock {
+    const block = requireResolvedContent(rawBlock, 'anthropic-backend');
+    switch (block.type) {
+      case 'text':
+        return (
+          (foreignAnthropicBlock(block) as AnthropicContentBlock | undefined) ?? {
+            type: 'text',
+            text: block.text,
+          }
+        );
+
+      case 'image':
+        if (block.source.type === 'url') {
+          return {
+            type: 'image',
+            source: { type: 'url', url: block.source.url },
+          };
+        } else {
+          return {
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: block.source.mediaType,
+              data: block.source.data,
+            },
+          };
+        }
+
+      case 'document': {
+        const { source, filename, providerMetadata } = block;
+        const { context, citations } = (providerMetadata?.anthropic ?? {}) as Pick<
+          Extract<AnthropicContentBlock, { type: 'document' }>,
+          'context' | 'citations'
+        >;
+        return {
+          type: 'document',
+          source:
+            source.type === 'url'
+              ? { type: 'url', url: source.url }
+              : { type: 'base64', media_type: source.mediaType, data: source.data },
+          title: filename,
+          context,
+          citations,
+        };
+      }
+
+      case 'audio':
+      case 'video':
+        // Anthropic has neither
+        return { type: 'text', text: contentToNote(block) };
+
+      case 'tool_use':
+        return {
+          type: 'tool_use',
+          id: block.id,
+          name: block.name,
+          input: block.input,
+        };
+
+      case 'tool_result':
+        return {
+          type: 'tool_result',
+          tool_use_id: block.toolUseId,
+          // The API takes a result without content.
+          ...(block.content.length > 0 && {
+            content:
+              typeof block.content === 'string'
+                ? block.content
+                : block.content.map((part) => this.convertBlockToAnthropic(part)),
+          }),
+          ...(block.isError ? { is_error: true } : {}),
+        };
+
+      default:
+        // Fallback to text for unsupported types
+        return { type: 'text', text: contentToNote(block) };
+    }
   }
 
   /**

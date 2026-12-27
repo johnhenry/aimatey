@@ -31,13 +31,16 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  contentToNote,
   normalizeSystemMessages,
   requireResolvedContent,
+  toolResultText,
   type ResolvedContent,
 } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStaticResult,
   applyModelFilter,
   DEFAULT_GEMINI_MODELS,
@@ -356,6 +359,12 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: 'base64',
+      audio: 'base64',
+      document: 'base64',
+      video: 'base64',
+    });
     try {
       const geminiRequest = this.fromIR(request);
       const model = request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
@@ -391,6 +400,12 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: 'base64',
+      audio: 'base64',
+      document: 'base64',
+      video: 'base64',
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -960,32 +975,28 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           return [{ inlineData: { mimeType: c.source.mediaType, data: c.source.data } }];
         }
         // URL-based images: Gemini supports fileData for URLs
-        return [{ text: `[Image: ${c.source.url}]` }];
+        return [{ text: contentToNote(c) }];
 
       case 'audio':
         // Gemini supports audio via inlineData
         if (c.source.type === 'base64') {
           return [{ inlineData: { mimeType: c.source.mediaType, data: c.source.data } }];
         }
-        return [
-          {
-            text: c.transcript ? `[Audio transcript: ${c.transcript}]` : `[Audio: ${c.source.url}]`,
-          },
-        ];
+        return [{ text: contentToNote(c) }];
 
       case 'video':
         // Gemini supports video via inlineData
         if (c.source.type === 'base64') {
           return [{ inlineData: { mimeType: c.source.mediaType, data: c.source.data } }];
         }
-        return [{ text: `[Video: ${c.source.url}]` }];
+        return [{ text: contentToNote(c) }];
 
       case 'document':
         // Gemini supports documents (PDF) via inlineData
         if (c.source.type === 'base64') {
           return [{ inlineData: { mimeType: c.source.mediaType, data: c.source.data } }];
         }
-        return [{ text: `[Document: ${c.filename || c.source.url}]` }];
+        return [{ text: contentToNote(c) }];
 
       case 'tool_use': {
         toolNames.set(c.id, c.name);
@@ -1014,8 +1025,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             provenance: { backend: this.metadata.name },
           });
         }
-        const text =
-          typeof c.content === 'string' ? c.content : c.content.map((t) => t.text).join('');
+        const text = toolResultText(c.content);
         let response: Record<string, unknown>;
         const parsed = safeParseJSON(text);
         if (Object.keys(parsed).length > 0 || text.trim() === '{}') {
@@ -1031,7 +1041,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       }
 
       default:
-        return [{ text: JSON.stringify(c) }];
+        return [{ text: contentToNote(c) }];
     }
   }
 

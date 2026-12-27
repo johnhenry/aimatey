@@ -14,6 +14,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import {
+  withMediaWarning,
   executeOpenAICompatibleEmbed,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
@@ -310,6 +311,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
   }
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = false;
@@ -348,6 +350,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

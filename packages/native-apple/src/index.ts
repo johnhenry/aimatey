@@ -30,6 +30,7 @@
 import type { BackendAdapter, AdapterMetadata } from '@johnhenry/aimatey-types';
 import type { IRChatRequest, IRChatResponse, IRChatStream } from '@johnhenry/aimatey-types';
 import { AdapterError, ErrorCode, ProviderError, StreamError } from '@johnhenry/aimatey-errors';
+import { contentToNote } from '@johnhenry/aimatey-utils';
 import { platform } from 'node:os';
 
 // Dynamic import to handle @johnhenry/apple-foundation-models
@@ -408,7 +409,9 @@ export class AppleBackend implements BackendAdapter {
     // Convert non-system messages to prompt
     const userMessages = request.messages.filter((m) => m.role !== 'system');
     const prompt = userMessages
-      .map((msg) => (typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)))
+      .map((msg) =>
+        typeof msg.content === 'string' ? msg.content : msg.content.map(contentToNote).join('')
+      )
       .join('\n\n');
 
     // Build options

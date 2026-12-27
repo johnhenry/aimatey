@@ -131,6 +131,19 @@ It also has older models that Anthropic still serves: `claude-fable-5-1`, `claud
 
 When a request names no model and the adapter has no `defaultModel`, the adapter uses `claude-haiku-4-5-20251001`. To pick a current model, use `recommendedModel('anthropic')` from `@johnhenry/aimatey-models`.
 
+### Thinking
+
+The answers of Claude can have thinking, which the API wants back in the next request. The adapter keeps it in `metadata.anthropic` of the message, so keep the whole message in a history, not only its text. Set it up with `parameters.custom.thinking`, or `thinking` in a request of the Anthropic format.
+
+On newer models, thinking is [bound to what came before it](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks): the system prompt, the tools and all earlier messages. The API can answer 400 when any of it changed. So the adapter records what each answer was made with, and leaves out thinking that no longer fits, with a `content-redacted` warning. Claude goes on without that reasoning, which can cost quality and output tokens, and the prompt cache starts anew. To avoid it:
+
+- Keep the system prompt and the tools the same in a conversation. A `systemPrompt` function with the time in it changes them each time.
+- Limit a history rarely and in large steps. When `historyLimit` of `createChat()` or `maxHistorySize` of the history middleware is reached, each new turn cuts again.
+
+A client of the Anthropic format keeps its own history. Its thinking is sent as it is, and it gets the error of the API when it changed something. The one exception is a system message after the start: the adapter moves it to `system`, so the thinking before it is left out.
+
+The PII, sanitizing and transform middleware do not look at thinking. It can repeat a text that they removed, also in the encrypted part, which nobody but Claude can read. To be sure, delete `metadata.anthropic` of the messages after such a text.
+
 ### Features
 
 - ✅ Chat completions

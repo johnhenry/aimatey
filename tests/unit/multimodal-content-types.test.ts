@@ -462,7 +462,7 @@ describe('Frontend Adapter Multimodal Serialization', () => {
       expect(result.content[1].type).toBe('document');
       if (result.content[1].type === 'document' && result.content[1].source.type === 'base64') {
         expect(result.content[1].source.media_type).toBe('application/pdf');
-        expect(result.content[1].filename).toBe('result.pdf');
+        expect(result.content[1].title).toBe('result.pdf');
       }
     });
 
@@ -813,7 +813,7 @@ describe('Backend Adapter Multimodal Deserialization', () => {
         if (content[1].type === 'document' && content[1].source.type === 'base64') {
           expect(content[1].source.media_type).toBe('application/pdf');
           expect(content[1].source.data).toBe('JVBERi0=');
-          expect(content[1].filename).toBe('report.pdf');
+          expect(content[1].title).toBe('report.pdf');
         }
       }
     });
@@ -1147,7 +1147,7 @@ describe('Multimodal Edge Cases', () => {
     const docBlock = anthropicResp.content[0];
     expect(docBlock.type).toBe('document');
     if (docBlock.type === 'document') {
-      expect(docBlock.filename).toBe('test.pdf');
+      expect(docBlock.title).toBe('test.pdf');
       if (docBlock.source.type === 'base64') {
         expect(docBlock.source.media_type).toBe('application/pdf');
         expect(docBlock.source.data).toBe('JVBERi0xLjQ=');

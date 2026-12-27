@@ -14,11 +14,19 @@ import type {
   IRChatStream,
   IRMessage,
   MessageContent,
+  ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { convertStreamMode, requireResolvedContent } from '@johnhenry/aimatey-utils';
+import {
+  foreignAnthropicBlockToIR,
+  convertStreamMode,
+  requireResolvedContent,
+  restoreAnthropicThinking,
+  stringifyWithoutFiles,
+  takeAnthropicThinking,
+} from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Anthropic API Types
@@ -79,15 +87,21 @@ export type AnthropicContentBlock =
   | {
       type: 'document';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
+      title?: string | null;
+      /** @deprecated The API has `title`. */
       filename?: string;
+      context?: string | null;
+      citations?: { enabled?: boolean } | null;
     }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | {
       type: 'tool_result';
       tool_use_id: string;
-      content: string | { type: 'text'; text: string }[];
+      content?: string | AnthropicContentBlock[];
       is_error?: boolean;
-    };
+    }
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string };
 
 /**
  * Anthropic message structure in a conversation.
@@ -158,6 +172,9 @@ export interface AnthropicRequest {
 
   /** Enable streaming responses via Server-Sent Events */
   stream?: boolean;
+
+  /** How Claude thinks, for example `{ type: 'adaptive' }`. Only the Anthropic backend reads it. */
+  thinking?: { type: string; [field: string]: unknown };
 
   /** Optional metadata for tracking and abuse prevention */
   metadata?: {
@@ -292,7 +309,9 @@ export type AnthropicStreamEvent =
       index: number;
       delta:
         | { type: 'text_delta'; text: string }
-        | { type: 'input_json_delta'; partial_json: string };
+        | { type: 'input_json_delta'; partial_json: string }
+        | { type: 'thinking_delta'; thinking: string }
+        | { type: 'signature_delta'; signature: string };
     }
   | { type: 'content_block_stop'; index: number }
   | {
@@ -302,6 +321,8 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+type ToolResultPart = Exclude<ToolResultContent['content'], string>[number];
 
 // ============================================================================
 // Anthropic Frontend Adapter
@@ -414,6 +435,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           topP: request.top_p,
           topK: request.top_k,
           stopSequences: request.stop_sequences,
+          ...(request.thinking && { custom: { thinking: request.thinking } }),
         },
         tools: request.tools?.map((tool) => ({
           name: tool.name,
@@ -469,7 +491,10 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
   fromIR(response: IRChatResponse): Promise<AnthropicResponse> {
     try {
       // Convert message content
-      const content = this.convertContentFromIR(response.message.content);
+      const content = restoreAnthropicThinking(
+        response.message,
+        this.convertContentFromIR(response.message.content)
+      ) as AnthropicContentBlock[];
 
       // Map finish reason
       const stopReason = this.mapFinishReason(response.finishReason);
@@ -542,6 +567,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       let nextBlockIndex = 0;
       let openBlockIndex: number | null = null;
       let openTextBlockIndex: number | null = null;
+      let openThinkingBlockIndex: number | null = null;
       const toolBlockIndexById = new Map<string, number>();
 
       for await (const chunk of processedStream) {
@@ -617,6 +643,34 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 index: blockIndex,
                 delta: { type: 'input_json_delta', partial_json: chunk.inputDelta },
               };
+            }
+            break;
+          }
+
+          case 'metadata': {
+            // Thinking: the events of the API, with the index of our own blocks
+            const { event } = (chunk.providerMetadata?.anthropic ?? {}) as {
+              event?: AnthropicStreamEvent;
+            };
+            if (event?.type === 'content_block_start') {
+              if (openBlockIndex !== null) {
+                yield { type: 'content_block_stop', index: openBlockIndex };
+                openTextBlockIndex = null;
+              }
+              openBlockIndex = nextBlockIndex++;
+              openThinkingBlockIndex = openBlockIndex;
+              yield { ...event, index: openBlockIndex };
+            } else if (
+              openThinkingBlockIndex !== null &&
+              openThinkingBlockIndex === openBlockIndex
+            ) {
+              if (event?.type === 'content_block_delta') {
+                yield { ...event, index: openThinkingBlockIndex };
+              } else if (event?.type === 'content_block_stop') {
+                yield { ...event, index: openThinkingBlockIndex };
+                openBlockIndex = null;
+                openThinkingBlockIndex = null;
+              }
             }
             break;
           }
@@ -703,18 +757,19 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic message to IR message.
    */
   private convertMessageToIR(message: AnthropicMessage): IRMessage {
-    // Convert content
-    let content: string | MessageContent[];
-
     if (typeof message.content === 'string') {
-      content = message.content;
-    } else {
-      content = message.content.map((block) => this.convertContentBlockToIR(block));
+      return { role: message.role, content: message.content };
     }
 
+    const { blocks, metadata } = takeAnthropicThinking(message.content);
     return {
       role: message.role,
-      content,
+      // Only thinking, when the token limit cut the answer there: an empty list is not valid
+      content:
+        metadata && blocks.length === 0
+          ? [{ type: 'text', text: '' }]
+          : blocks.map((block) => this.convertContentBlockToIR(block)),
+      ...(metadata && { metadata }),
     };
   }
 
@@ -722,6 +777,12 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic content block to IR content block.
    */
   private convertContentBlockToIR(block: AnthropicContentBlock): MessageContent {
+    if (
+      (block.type === 'image' || block.type === 'document') &&
+      !['url', 'base64'].includes(block.source?.type)
+    ) {
+      return foreignAnthropicBlockToIR(block);
+    }
     switch (block.type) {
       case 'text':
         return {
@@ -749,27 +810,24 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           };
         }
 
-      case 'document':
-        if (block.source.type === 'url') {
-          return {
-            type: 'document',
-            source: {
-              type: 'url',
-              url: block.source.url,
+      case 'document': {
+        const { source, context, citations } = block;
+        // `filename` was this package's own name for it
+        const title = block.title ?? block.filename;
+        return {
+          type: 'document',
+          source:
+            source.type === 'url'
+              ? { type: 'url', url: source.url }
+              : { type: 'base64', mediaType: source.media_type, data: source.data },
+          ...(title && { filename: title }),
+          ...((context || citations) && {
+            providerMetadata: {
+              anthropic: { ...(context && { context }), ...(citations && { citations }) },
             },
-            filename: block.filename,
-          };
-        } else {
-          return {
-            type: 'document',
-            source: {
-              type: 'base64',
-              mediaType: block.source.media_type,
-              data: block.source.data,
-            },
-            filename: block.filename,
-          };
-        }
+          }),
+        };
+      }
 
       case 'tool_use':
         return {
@@ -786,16 +844,16 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           content:
             typeof block.content === 'string'
               ? block.content
-              : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+              : (block.content ?? []).map(
+                  // Any other type of part becomes text
+                  (part) => this.convertContentBlockToIR(part) as ToolResultPart
+                ),
           isError: block.is_error,
         };
 
       default:
-        // Unknown block type, convert to text
-        return {
-          type: 'text',
-          text: JSON.stringify(block),
-        };
+        // Any other block becomes text
+        return foreignAnthropicBlockToIR(block);
     }
   }
 
@@ -837,7 +895,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             return {
               type: 'document',
               source: { type: 'url', url: block.source.url },
-              filename: block.filename,
+              title: block.filename,
             };
           } else {
             return {
@@ -847,7 +905,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 media_type: block.source.mediaType,
                 data: block.source.data,
               },
-              filename: block.filename,
+              title: block.filename,
             };
           }
 
@@ -880,13 +938,13 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             content:
               typeof block.content === 'string'
                 ? block.content
-                : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+                : this.convertContentFromIR(block.content),
             is_error: block.isError,
           };
 
         default:
           // Fallback to text
-          return { type: 'text', text: JSON.stringify(block) };
+          return { type: 'text', text: stringifyWithoutFiles(block) };
       }
     });
   }

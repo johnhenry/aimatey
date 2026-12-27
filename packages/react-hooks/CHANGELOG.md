@@ -1,5 +1,34 @@
 # @johnhenry/aimatey-react-hooks
 
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [3575109]
+- Updated dependencies [b5a066b]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-react-core@0.2.0
+
+## 0.2.9
+
+### Patch Changes
+
+- 65af19a: `stop()` of `useStream` stops the stream (#482). Before, only `isStreaming` became `false`: the text went on, the source was not cancelled, and `onComplete` was called at the end. Now `stop()` cancels the source at once, also while it waits for the next chunk. The text so far stays, the promise of the start function resolves to it, and `onComplete` is not called.
+
+  A stream that was stopped no longer writes into the next one, and starting a stream stops the one that still runs. An unmount stops it too. `startStream` calls the callbacks of the latest render; before, it kept those of the first.
+
+  `useAssistant`: `stop()` also works for a message sent right after another `stop()`, and an unmount ends the request.
+
+- Updated dependencies [8cbee88]
+- Updated dependencies [903f2fa]
+  - @johnhenry/aimatey-react-core@0.1.16
+
 ## 0.2.8
 
 ### Patch Changes

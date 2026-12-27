@@ -1,5 +1,47 @@
 # @johnhenry/aimatey-react-core
 
+## 0.2.0
+
+### Minor Changes
+
+- 3575109: `maxToolRounds` of `createChat()`, and of `useChat` with `direct`, counts rounds of tools whose results are sent to the model (#479). **One more request may be sent than before**: with `maxToolRounds: N`, one message makes up to `N + 1` requests, by default 11 in place of 10.
+
+  Before, it counted the requests. The tools of the last answer were executed, with their side effects, and then the chat failed without sending their results, so `maxToolRounds: 1` always failed when the model called a tool. Now `1` executes the tools once and gives the answer of the model.
+
+  When the answer after the last round has tool calls again, the chat still fails with `Max tool rounds (N) exceeded`, but these tools are not executed. That answer is not kept in the history either, so the next `send()` works. With `0`, tools are not executed, as before.
+
+### Patch Changes
+
+- Updated dependencies [607e327]
+- Updated dependencies [85247d7]
+- Updated dependencies [5ef173c]
+- Updated dependencies [203aa1b]
+- Updated dependencies [3575109]
+- Updated dependencies [b5a066b]
+- Updated dependencies [a5d7242]
+- Updated dependencies [ac3a33f]
+  - @johnhenry/aimatey-types@0.15.0
+  - @johnhenry/aimatey-utils@0.10.0
+  - @johnhenry/aimatey-core@0.12.0
+  - @johnhenry/aimatey-wrapper@0.3.0
+
+## 0.1.16
+
+### Patch Changes
+
+- 8cbee88: `useChat`, `useCompletion` and `useObject` keep the state of each request apart (#471).
+  - After `stop()` and at once a new request, the end of the first one no longer clears the state of the second: `isLoading` stays `true`, and `stop()` works. `isLoading` is `false` right after `stop()`.
+  - When the component unmounts, its requests end, and their `onFinish` and `onError` are not called. Before, the answer was read to its end and `onFinish` came. An app that relies on that, for example to save the answer of a page that the user left, has to do it on the server or keep the hook mounted.
+  - `data: [DONE]` ends the answer, also when the server leaves the connection open. The hook closes it a second later.
+  - `useChat` with `direct`: a `stop()` no longer calls `onFinish` with a part of the answer, the same as without `direct`.
+
+- 903f2fa: `useChat` leaves empty assistant messages out of its requests (#480). Such a message stays after `stop()` before the first text, after an error, or when the model only called tools. It was sent as `{ "role": "assistant", "content": "" }` each time, and a server or provider that refuses an empty message then refused the whole conversation. The message is still in `messages`. With `sendExtraMessageFields` a message that has `toolCalls` or `toolInvocations` is sent as before.
+- Updated dependencies [92e3594]
+- Updated dependencies [f159463]
+- Updated dependencies [bfd2bbc]
+  - @johnhenry/aimatey-core@0.11.2
+  - @johnhenry/aimatey-wrapper@0.2.13
+
 ## 0.1.15
 
 ### Patch Changes

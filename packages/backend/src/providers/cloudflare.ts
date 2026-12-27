@@ -28,13 +28,20 @@ import {
   ErrorCode,
   AdapterError,
 } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  buildToolsUnsupportedWarning,
+  buildOpenAICompatResponseMessage,
+  buildOpenAICompatToolFields,
+  buildStreamDoneMessage,
+  convertIRMessageToOpenAICompat,
+  openAICompatContentToText,
+  ToolCallAssembler,
+  type OpenAICompatToolFields,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -59,7 +66,8 @@ export type CloudflareMessageContent =
 
 export interface CloudflareMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
-  content: CloudflareMessageContent;
+  content: CloudflareMessageContent | null;
+  tool_call_id?: string;
   name?: string;
   tool_calls?: Array<{
     id: string;
@@ -71,7 +79,7 @@ export interface CloudflareMessage {
   }>;
 }
 
-export interface CloudflareRequest {
+export interface CloudflareRequest extends OpenAICompatToolFields {
   model: string;
   messages: CloudflareMessage[];
   temperature?: number;
@@ -111,8 +119,14 @@ export interface CloudflareStreamChunk {
     delta: {
       role?: 'assistant';
       content?: string;
+      tool_calls?: Array<{
+        index?: number;
+        id?: string;
+        type?: 'function';
+        function?: { name?: string; arguments?: string };
+      }>;
     };
-    finish_reason: 'stop' | 'length' | null;
+    finish_reason: 'stop' | 'length' | 'tool_calls' | null;
   }>;
 }
 
@@ -181,7 +195,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       capabilities: {
         streaming: true,
         multiModal: true, // Vision models available
-        tools: false, // Function calling
+        tools: true, // Function calling
         structuredOutput: 'fallback',
         maxContextTokens: 128000,
         systemMessageStrategy: 'in-messages',
@@ -223,25 +237,9 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
-    const cloudflareMessages: CloudflareMessage[] = messages.map((msg) => ({
-      role: msg.role,
-      content:
-        typeof msg.content === 'string'
-          ? msg.content
-          : msg.content.map((block) => {
-              if (block.type === 'text') {
-                return { type: 'text', text: block.text };
-              } else if (block.type === 'image') {
-                return {
-                  type: 'image_url',
-                  image_url: {
-                    url: mediaSourceToUrl(block.source, 'cloudflare-backend'),
-                  },
-                };
-              }
-              return { type: 'text', text: JSON.stringify(block) };
-            }),
-    }));
+    const cloudflareMessages = messages.flatMap((msg) =>
+      convertIRMessageToOpenAICompat(msg, this.metadata.name)
+    ) as CloudflareMessage[];
 
     return {
       model: request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL,
@@ -253,6 +251,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       presence_penalty: request.parameters?.presencePenalty,
       stop: request.parameters?.stopSequences ? [...request.parameters.stopSequences] : undefined,
       stream: request.stream || false,
+      ...buildOpenAICompatToolFields(request),
     };
   }
 
@@ -274,23 +273,18 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       });
     }
 
-    const rawContent =
-      typeof choice.message.content === 'string'
-        ? choice.message.content
-        : choice.message.content.map((c: any) => (c.type === 'text' ? c.text : '')).join('');
-    const content = originalRequest.responseFormat
-      ? extractStructuredOutputJSON(rawContent)
-      : rawContent;
-    const message: IRMessage = {
-      role: choice.message.role === 'assistant' ? 'assistant' : 'user',
-      content,
-    };
+    const rawContent = openAICompatContentToText(choice.message.content);
+    const message: IRMessage = buildOpenAICompatResponseMessage(
+      choice.message.role === 'assistant' ? 'assistant' : 'user',
+      originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
+      choice.message.tool_calls,
+      { finishReason: choice.finish_reason, backendName: this.metadata.name, response }
+    );
 
     const extraWarnings = [
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
         : []),
-      ...(originalRequest.tools?.length ? [buildToolsUnsupportedWarning(this.metadata.name)] : []),
     ];
 
     return {
@@ -329,6 +323,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const cloudflareRequest = this.fromIR(request);
       cloudflareRequest.stream = false;
@@ -367,6 +362,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -398,6 +394,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
         });
       }
       let contentBuffer = '';
+      const toolAssembler = new ToolCallAssembler();
 
       yield {
         type: 'start',
@@ -446,13 +443,15 @@ export class CloudflareBackendAdapter implements BackendAdapter<
           yield contentChunk;
         }
 
+        yield* toolAssembler.ingest(choice?.delta?.tool_calls, () => sequence++);
+
         if (choice?.finish_reason && !doneYielded) {
           doneYielded = true;
           yield {
             type: 'done',
             sequence: sequence++,
             finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
-            message: { role: 'assistant', content: contentBuffer },
+            message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
             ...(event.usage && { usage: event.usage }),
             ...(event.interrupted && { interrupted: event.interrupted }),
           };

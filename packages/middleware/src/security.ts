@@ -45,16 +45,12 @@
  * @module
  */
 
-import type {
-  IRChatRequest,
-  IRWarning,
-  Middleware,
-  MessageContent,
-} from '@johnhenry/aimatey-types';
+import type { IRChatRequest, IRWarning, Middleware } from '@johnhenry/aimatey-types';
 import { createWarning } from '@johnhenry/aimatey-utils';
 import {
   createValidationMiddleware,
-  detectPII,
+  detectMessagePII,
+  mapMessageText,
   DEFAULT_PII_PATTERNS,
   type ValidationConfig,
 } from './validation.js';
@@ -335,26 +331,17 @@ export function getSecurityHeaders(request: IRChatRequest): Record<string, strin
 }
 
 /**
- * Extract plain text from message content.
+ * How many replacements the texts of a request have.
  * @internal
  */
-function extractText(content: string | readonly MessageContent[]): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-
-  return content
-    .filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('\n');
-}
-
-/**
- * Concatenated text of every message in a request.
- * @internal
- */
-function allText(request: IRChatRequest): string {
-  return request.messages.map((message) => extractText(message.content)).join('\n');
+function countRedactions(request: IRChatRequest): number {
+  let count = 0;
+  const look = (text: string) => {
+    count += text.split(REDACTION_MARKER).length - 1;
+    return text;
+  };
+  request.messages.forEach((message) => mapMessageText(message, look, look));
+  return count;
 }
 
 /**
@@ -457,16 +444,12 @@ export function createSecurityMiddleware(config: SecurityConfig = {}): Middlewar
     // pass as `next`, so by the time this runs the redaction has happened.
     return await validation(context, async () => {
       if (redact) {
-        const beforeText = allText(before);
-        const afterText = allText(context.request);
-
-        const redacted =
-          beforeText !== afterText &&
-          afterText.includes(REDACTION_MARKER) &&
-          !beforeText.includes(REDACTION_MARKER);
-
-        if (redacted) {
-          const { types } = detectPII(beforeText, piiPatterns);
+        if (countRedactions(context.request) > countRedactions(before)) {
+          const types = [
+            ...new Set(
+              before.messages.flatMap((message) => detectMessagePII(message, piiPatterns).types)
+            ),
+          ];
           context.request = withMetadata(context.request, undefined, [
             createWarning(
               'content-redacted',

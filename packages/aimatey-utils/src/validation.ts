@@ -27,6 +27,17 @@ export function isValidMessageRole(role: string): role is MessageRole {
   return ['system', 'user', 'assistant', 'tool'].includes(role);
 }
 
+/** The types of content of the IR. A new one does not compile until it is here. */
+const CONTENT_TYPES: Record<MessageContent['type'], true> = {
+  text: true,
+  image: true,
+  audio: true,
+  document: true,
+  video: true,
+  tool_use: true,
+  tool_result: true,
+};
+
 /**
  * Validate message content.
  */
@@ -101,7 +112,7 @@ export function validateMessageContent(content: unknown, provenance?: ErrorProve
     }
 
     const blockType = (block as MessageContent).type;
-    if (!['text', 'image', 'tool_use', 'tool_result'].includes(blockType)) {
+    if (!Object.hasOwn(CONTENT_TYPES, blockType)) {
       throw new ValidationError({
         code: ErrorCodeEnum.INVALID_MESSAGE_FORMAT,
         message: `Invalid content block type: ${blockType}`,
@@ -110,7 +121,7 @@ export function validateMessageContent(content: unknown, provenance?: ErrorProve
             field: `content[${index}].type`,
             value: blockType,
             reason: 'Unknown content block type',
-            expected: 'text, image, tool_use, or tool_result',
+            expected: Object.keys(CONTENT_TYPES).join(', '),
           },
         ],
         provenance,

@@ -21,11 +21,13 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import {
+  withMediaWarning,
   executeOpenAICompatibleEmbed,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
-  buildToolsUnsupportedWarning,
+  buildToolWarnings,
+  toolBlocksToText,
   streamErrorDetails,
   mapOpenAICompatFinishReason,
   readOpenAICompatChatSSE,
@@ -41,7 +43,7 @@ import type {
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -182,7 +184,10 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    */
   public fromIR(request: IRChatRequest): GitHubModelsRequest {
     const { messages } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(
+        toolBlocksToText(request.messages),
+        request.responseFormat
+      ),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
@@ -203,7 +208,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
                   },
                 };
               }
-              return { type: 'text', text: JSON.stringify(block) };
+              return { type: 'text', text: contentToNote(block) };
             }),
     }));
 
@@ -254,7 +259,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       ...(originalRequest.responseFormat
         ? [buildResponseFormatFallbackWarning(this.metadata.name)]
         : []),
-      ...(originalRequest.tools?.length ? [buildToolsUnsupportedWarning(this.metadata.name)] : []),
+      ...buildToolWarnings(originalRequest, this.metadata.name),
     ];
 
     return {
@@ -308,6 +313,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     try {
       const githubRequest = this.fromIR(request);
@@ -347,6 +353,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     let sequence = 0;
     const link = linkRequest(signal);
@@ -378,12 +385,16 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         });
       }
       let contentBuffer = '';
+      const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
       yield {
         type: 'start',
         sequence: sequence++,
         metadata: {
           ...request.metadata,
+          warnings: toolWarnings.length
+            ? [...(request.metadata.warnings ?? []), ...toolWarnings]
+            : request.metadata.warnings,
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,

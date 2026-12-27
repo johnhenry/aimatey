@@ -20,12 +20,15 @@ import type {
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
+  buildToolWarnings,
+  toolBlocksToText,
   streamErrorDetails,
   readOpenAICompatChatSSE,
   streamFailureChunk,
@@ -148,13 +151,16 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   public fromIR(request: IRChatRequest): AnyscaleRequest {
     const { messages } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(
+        toolBlocksToText(request.messages),
+        request.responseFormat
+      ),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
     const anyscaleMessages: AnyscaleMessage[] = messages.map((msg) => ({
-      role: msg.role === 'tool' ? 'user' : msg.role, // Map tool to user
+      role: msg.role as 'system' | 'user' | 'assistant',
       content:
         typeof msg.content === 'string'
           ? msg.content
@@ -169,7 +175,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
                   },
                 };
               }
-              return { type: 'text', text: JSON.stringify(block) };
+              return { type: 'text', text: contentToNote(block) };
             }),
     }));
 
@@ -216,6 +222,13 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         : rawContent,
     };
 
+    const extraWarnings = [
+      ...(originalRequest.responseFormat
+        ? [buildResponseFormatFallbackWarning(this.metadata.name)]
+        : []),
+      ...buildToolWarnings(originalRequest, this.metadata.name),
+    ];
+
     return {
       message,
       finishReason: mapOpenAICompatFinishReason(choice.finish_reason),
@@ -240,11 +253,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
           latencyMs,
           ...(originalRequest.responseFormat ? { responseFormatEnforced: false } : {}),
         },
-        warnings: originalRequest.responseFormat
-          ? [
-              ...(originalRequest.metadata.warnings ?? []),
-              buildResponseFormatFallbackWarning(this.metadata.name),
-            ]
+        warnings: extraWarnings.length
+          ? [...(originalRequest.metadata.warnings ?? []), ...extraWarnings]
           : originalRequest.metadata.warnings,
       },
       raw: response as unknown as Record<string, unknown>,
@@ -255,6 +265,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = false;
@@ -293,6 +304,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -323,12 +335,16 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         });
       }
       let contentBuffer = '';
+      const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
       yield {
         type: 'start',
         sequence: sequence++,
         metadata: {
           ...request.metadata,
+          warnings: toolWarnings.length
+            ? [...(request.metadata.warnings ?? []), ...toolWarnings]
+            : request.metadata.warnings,
           provenance: {
             ...request.metadata.provenance,
             backend: this.metadata.name,

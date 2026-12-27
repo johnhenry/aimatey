@@ -33,6 +33,8 @@ import {
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  mediaToNotes,
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
@@ -218,6 +220,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {});
     try {
       const hfRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -243,6 +246,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
    * Execute streaming chat completion request (SSE).
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
 
     yield {
@@ -398,7 +402,10 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
   public fromIR(request: IRChatRequest): HuggingFaceRequest {
     try {
       const { messages } = normalizeSystemMessages(
-        buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+        buildStructuredOutputFallbackMessages(
+          mediaToNotes(request.messages),
+          request.responseFormat
+        ),
         this.metadata.capabilities.systemMessageStrategy,
         this.metadata.capabilities.supportsMultipleSystemMessages
       );
