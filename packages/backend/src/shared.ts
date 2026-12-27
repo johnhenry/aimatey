@@ -1590,6 +1590,7 @@ export function streamErrorDetails(error: unknown): Record<string, unknown> | un
     ...(error.statusCode !== undefined && { statusCode: error.statusCode }),
     ...(error.providerMessage !== undefined && { providerMessage: error.providerMessage }),
     ...(typeof error.details?.requestId === 'string' && { requestId: error.details.requestId }),
+    ...(typeof error.details?.retryAfter === 'number' && { retryAfter: error.details.retryAfter }),
     ...(error instanceof RateLimitError &&
       error.retryAfter !== undefined && { retryAfter: error.retryAfter }),
   };
