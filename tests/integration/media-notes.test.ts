@@ -129,6 +129,25 @@ it.each([
   }
 });
 
+it.each([
+  ['audio/ogg; codecs=opus', 'ogg'],
+  ['audio/x-flac', 'flac'],
+  ['audio/mp4', 'm4a'],
+  ['audio/mpeg', 'mp3'],
+])('another server gets audio of the type %s', async (mediaType, format) => {
+  const audio: MessageContent = { type: 'audio', source: base64(mediaType) };
+  const backend = new backends.OpenAIBackendAdapter({ ...config, baseURL: 'http://localhost/v1' });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve(Response.json({ choices: [{ message: { content: 'Hi' } }] }))
+  );
+  const { content } = backend.fromIR(request([audio])).messages[0]!;
+  expect((content as unknown[])[1]).toEqual({
+    type: 'input_audio',
+    input_audio: { data, format },
+  });
+  expect((await backend.execute(request([audio]))).metadata.warnings ?? []).toEqual([]);
+});
+
 it('knows all backends', () => {
   expect(adapters.length).toBeGreaterThan(25);
 });

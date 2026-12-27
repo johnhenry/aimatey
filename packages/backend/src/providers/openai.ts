@@ -210,10 +210,6 @@ export interface OpenAIModelsResponse {
   data: OpenAIModel[];
 }
 
-/** Whether the API takes this audio: only MP3 and WAV, and no URL. */
-const hasAudioFormat = (source: MediaContent['source']): boolean =>
-  source.type === 'base64' && audioFormat(source.mediaType) !== undefined;
-
 /**
  * Whether a model requires `max_completion_tokens` instead of the legacy
  * `max_tokens` parameter.
@@ -395,12 +391,27 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   }
 
   /**
+   * The name of the format for `input_audio`, which takes no URL. OpenAI itself only has MP3 and
+   * WAV; another server gets the name of any format, as some take more.
+   */
+  private audioFormatOf(source: MediaContent['source']): string | undefined {
+    if (source.type !== 'base64') {
+      return undefined;
+    }
+    const other = /^\s*audio\/(?:x-)?([\w.+-]+)/i.exec(source.mediaType)?.[1]?.toLowerCase();
+    return (
+      audioFormat(source.mediaType) ??
+      (isOpenAIHost(this.baseURL) ? undefined : other === 'mp4' ? 'm4a' : other)
+    );
+  }
+
+  /**
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: hasAudioFormat,
+      audio: (source) => this.audioFormatOf(source) !== undefined,
     });
     try {
       // Convert IR to OpenAI format
@@ -439,7 +450,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {
       image: true,
-      audio: hasAudioFormat,
+      audio: (source) => this.audioFormatOf(source) !== undefined,
     });
     let sequence = 0;
     const link = linkRequest(signal);
@@ -1008,9 +1019,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
                   }
 
                 case 'audio': {
-                  // It takes no URL of audio, and no other formats
                   const { source } = block;
-                  const format = source.type === 'base64' && audioFormat(source.mediaType);
+                  const format = this.audioFormatOf(source);
                   return source.type === 'base64' && format
                     ? { type: 'input_audio' as const, input_audio: { data: source.data, format } }
                     : { type: 'text' as const, text: contentToNote(block) };
