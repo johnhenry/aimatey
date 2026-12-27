@@ -150,14 +150,14 @@ describe('terminal error chunk continues the stream sequence', () => {
     expectContiguousFromZero(chunks);
   });
 
-  it('HuggingFace, which simulates a stream, numbers its error chunk after start', async () => {
+  it('HuggingFace has only an error chunk when there is no answer', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('inference endpoint down')) as never;
 
     const chunks = await collect(
       new HuggingFaceBackendAdapter({ apiKey: 'k' }).executeStream(createRequest())
     );
 
-    expect(chunks.map((c) => c.type)).toEqual(['start', 'error']);
+    expect(chunks.map((c) => c.type)).toEqual(['error']);
     expectContiguousFromZero(chunks);
   });
 
