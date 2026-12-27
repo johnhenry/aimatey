@@ -130,7 +130,10 @@ keys masked. The log or `onError` gets the full error, also for one in a stream 
 
 Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence that
 is in the body of every error. To send nothing else, make the answer in `onError`; if it
-sends nothing, the client gets the built-in answer. An error in a stream
+sends nothing, the client gets the built-in answer. If it answers later, it has to return a promise that waits for its
+answer (`return save(error).then(...)`, or `async` with `await`); otherwise the client gets the built-in answer, and a
+later write to the response of the server fails with an error, which can end a Node.js process if nobody catches it.
+An error in a stream
 has only the masked message: these handlers cannot send the fixed sentence there. For that, answer the stream in a route
 of your own, with `describeError` of `bridge.chatStream()` and `toUserMessage()` of `@johnhenry/aimatey-errors`.
 
