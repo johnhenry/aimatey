@@ -75,13 +75,14 @@ describe('maskIdentifiers()', () => {
     expect(maskIdentifiers(text)).toBe(text);
   });
 
-  it('takes no long time for a text made for it', () => {
+  // One quadratic pattern alone takes longer than this
+  it('takes no long time for a text made for it', { timeout: 60_000 }, () => {
     const parts = ['a', '-', '*', '.', 'a.', 'a@', 'arn:aws', 'arn:', 'fd12:', 'key ', 'key'];
     const start = performance.now();
     for (const part of [...parts, '/home/', 'sk-', 'account ', '1', '10.', 'a***', ' ', "'"]) {
-      maskIdentifiers(part.repeat(20_000 / part.length));
-      maskIdentifiers(`sk-${part.repeat(20_000 / part.length)}`);
+      maskIdentifiers(part.repeat(200_000 / part.length));
+      maskIdentifiers(`sk-${part.repeat(200_000 / part.length)}`);
     }
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(performance.now() - start).toBeLessThan(30_000);
   });
 });

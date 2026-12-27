@@ -78,6 +78,7 @@ network and rests of keys are masked in it. The log or `onError` gets the full e
 
 Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence
 that is in the body of every error. To send nothing else, make the answer in `onError`.
+An error in a stream has only the masked message: this handler cannot send the fixed sentence there.
 
 ### Stream framing
 

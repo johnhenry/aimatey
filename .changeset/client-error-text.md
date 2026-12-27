@@ -23,6 +23,7 @@ For answers with an error status it was so since `aimatey-backend` 0.7.0, for er
 
 - These ids, addresses and rests of keys are masked. Model names, parameters, limits and request ids stay. `maskIdentifiers()` of `aimatey-errors` does it for your own code.
 - The log or `onError` gets the full error, also for one in a stream that has begun, which nothing reported before. `onError` of the HTTP and Next.js handlers is called for these too: what it answers is not used then, and `res.headersSent` is `true`.
+- With `onError` set, `createChatHandler()` gives it an error of `transformChunk` in a stream too, and no longer writes that to the console.
 - An error in a stream has only the codes, the status, the request id and the retry fields as its `details` for the client.
 - `createChatHandler()`: the option `onlyUserMessages` sends only a fixed sentence for the kind of the error, also in a stream. Without it, `userMessage` has that sentence next to `error`.
 - `chatStream()` takes `describeError`, which gives the text for an error in the stream.

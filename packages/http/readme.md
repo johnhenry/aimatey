@@ -130,7 +130,8 @@ keys masked. The log or `onError` gets the full error, also for one in a stream 
 
 Patterns never find everything. For people that you do not know, show `userMessage` instead, a fixed sentence that
 is in the body of every error. To send nothing else, make the answer in `onError`. An error in a stream
-has only the message.
+has only the masked message: these handlers cannot send the fixed sentence there. For that, answer the stream in a route
+of your own, with `describeError` of `bridge.chatStream()` and `toUserMessage()` of `@johnhenry/aimatey-errors`.
 
 ## API Reference
 
