@@ -24,18 +24,25 @@ import type {
   FinishReason,
   MessageContent,
   StreamDoneChunk,
+  TextContent,
   ToolResultContent,
+  ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
   anthropicCacheControl,
   type AnthropicCacheControl,
+  type AnthropicThinkingBlock,
   contentToNote,
   createWarning,
+  isAnthropicThinking,
   type MediaContent,
   normalizeSystemMessages,
   parseToolArguments,
+  restoreAnthropicThinking,
+  takeAnthropicThinking,
   toolResultText,
+  withAnthropicCacheControl,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -70,7 +77,10 @@ import { httpError, redactorOf, safeFetch, safeURL, type Redactor } from '../saf
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 import { cacheMarkWarnings, cacheUsageToIR, countRequestMarks } from '../anthropic-cache.js';
-import { convertSystem, resolveClaudeSampling } from './anthropic.js';
+import { createAnthropicConverter } from '../anthropic-converter.js';
+import { messageOfBlocks } from '../anthropic-message.js';
+import { countThinking, droppedThinkingWarning, recordPrefix } from '../anthropic-prefix.js';
+import { type AnthropicRequest, convertSystem, resolveClaudeSampling } from './anthropic.js';
 
 // ============================================================================
 // AWS Bedrock API Types (Converse API)
@@ -81,6 +91,7 @@ export type BedrockMessageContent =
   | BedrockImageContent
   | BedrockCachePoint
   | BedrockToolUseContent
+  | BedrockReasoningContent
   | {
       toolResult: {
         toolUseId: string;
@@ -98,6 +109,17 @@ export interface BedrockCachePoint {
 
 export interface BedrockImageContent {
   image: { format: 'png' | 'jpeg' | 'gif' | 'webp'; source: { bytes: string } };
+}
+
+/**
+ * What the model thought. Claude's has a signature, and has to go back unchanged.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ReasoningContentBlock.html
+ */
+export interface BedrockReasoningContent {
+  reasoningContent:
+    | { reasoningText: { text: string; signature?: string } }
+    /** In base64. */
+    | { redactedContent: string };
 }
 
 export interface BedrockToolUseContent {
@@ -186,7 +208,7 @@ export interface BedrockResponse {
   output: {
     message: {
       role: 'assistant';
-      content: Array<{ text: string } | BedrockToolUseContent>;
+      content: Array<{ text: string } | BedrockToolUseContent | BedrockReasoningContent>;
     };
   };
   stopReason: BedrockStopReason;
@@ -203,7 +225,11 @@ export interface BedrockStreamChunk {
     contentBlockIndex: number;
   };
   contentBlockDelta?: {
-    delta: { text?: string; toolUse?: { input: string } };
+    delta: {
+      text?: string;
+      toolUse?: { input: string };
+      reasoningContent?: { text?: string; signature?: string; redactedContent?: string };
+    };
     contentBlockIndex: number;
   };
   contentBlockStop?: { contentBlockIndex: number };
@@ -305,7 +331,7 @@ function sentAs(values: Iterable<string>, refused: RegExp): SentAs {
   };
 }
 
-const blocksOf = ({ messages }: IRChatRequest): MessageContent[] =>
+const blocksOf = ({ messages }: Pick<IRChatRequest, 'messages'>): MessageContent[] =>
   messages.flatMap(({ content }) => (typeof content === 'string' ? [] : content));
 
 const toolNames = (request: IRChatRequest): SentAs =>
@@ -361,6 +387,7 @@ function toolConfig(
   };
 }
 
+const isToolUse = ({ type }: MessageContent): boolean => type === 'tool_use';
 const isToolResult = (block: BedrockMessageContent): boolean => 'toolResult' in block;
 
 /** The payload of an exception. Its name says what failed, also when this is not JSON. */
@@ -732,9 +759,149 @@ function usageToIR(usage: BedrockUsage): IRUsage {
   );
 }
 
+/**
+ * Whether the reasoning of a model is Claude's. The ARN of an application inference profile does
+ * not name its model.
+ */
+const isClaude = (model: string): boolean =>
+  /anthropic\.claude|application-inference-profile/.test(model);
+
+/** The reasoning of Claude as a block of its own API, which is how the IR carries it. */
+function toThinking({
+  reasoningContent,
+}: BedrockReasoningContent): AnthropicThinkingBlock | undefined {
+  if ('redactedContent' in reasoningContent) {
+    return { type: 'redacted_thinking', data: reasoningContent.redactedContent };
+  }
+  const { text = '', signature } = reasoningContent.reasoningText ?? {};
+  // Without a signature it cannot go back.
+  return signature ? { type: 'thinking', thinking: text, signature } : undefined;
+}
+
+function fromThinking(block: AnthropicThinkingBlock): BedrockReasoningContent[] {
+  if (block.type === 'redacted_thinking') {
+    return [{ reasoningContent: { redactedContent: block.data as string } }];
+  }
+  const { thinking, signature } = block as { thinking?: string; signature?: string };
+  return signature
+    ? [{ reasoningContent: { reasoningText: { text: thinking ?? '', signature } } }]
+    : [];
+}
+
+const hasThinking = (message: IRMessage): boolean =>
+  restoreAnthropicThinking(message, []).some(isAnthropicThinking);
+
+/** A block with what Bedrock gets of it: notes for some media, and names and ids that it takes. */
+function blockAsSent(
+  block: MessageContent,
+  names: SentAs,
+  ids: SentAs,
+  imageInResult: boolean
+): MessageContent {
+  switch (block.type) {
+    case 'text':
+      // Without a block or citations that only the Anthropic API knows
+      return withAnthropicCacheControl(
+        { type: 'text', text: block.text },
+        { cache_control: anthropicCacheControl(block) }
+      );
+    case 'tool_use':
+      return { ...block, id: ids.sent(block.id), name: names.sent(block.name) };
+    case 'tool_result':
+      return {
+        ...block,
+        toolUseId: ids.sent(block.toolUseId),
+        content:
+          typeof block.content === 'string'
+            ? block.content
+            : block.content.map((part) =>
+                part.type === 'image' && !imageInResult
+                  ? { type: 'text' as const, text: contentToNote(part) }
+                  : (blockAsSent(part, names, ids, imageInResult) as typeof part)
+              ),
+      };
+    default:
+      return toImage(block) ? block : { type: 'text', text: contentToNote(block) };
+  }
+}
+
+/**
+ * The messages and tools with what Bedrock gets of them. Without tools, calls are text there. So
+ * the thinking of an answer with a call, which was made with tools, does not fit then, also when
+ * a client that keeps its own history sent it, without a fingerprint: it gets one that never fits.
+ */
+function asSent(request: IRChatRequest, modelId: string): IRChatRequest {
+  const names = toolNames(request);
+  const ids = toolUseIds(request);
+  const tools = offersTools(request) ? request.tools : undefined;
+  const messages = tools
+    ? request.messages
+    : toolBlocksToText(
+        request.messages.map((message) =>
+          hasThinking(message) && blocksOf({ messages: [message] }).some(isToolUse)
+            ? {
+                ...message,
+                metadata: {
+                  ...message.metadata,
+                  anthropic: { ...(message.metadata?.anthropic as object), prefix: '' },
+                },
+              }
+            : message
+        )
+      );
+  return {
+    ...request,
+    tools: tools?.map((tool) => ({ ...tool, name: names.sent(tool.name) })),
+    messages: messages.map((message) =>
+      typeof message.content === 'string'
+        ? message
+        : {
+            ...message,
+            content: message.content.map((block) =>
+              blockAsSent(block, names, ids, IMAGE_IN_RESULT.test(modelId))
+            ),
+          }
+    ),
+  };
+}
+
+/**
+ * The request as Claude's own API would get it. With it, the check whether earlier thinking still
+ * fits is the one of the Anthropic backend, so a conversation can go on there, and the reverse.
+ * `undefined` for content that the API has no place for.
+ */
+function asAnthropic(request: IRChatRequest, modelId: string): AnthropicRequest | undefined {
+  try {
+    const sent = asSent(request, modelId);
+    return createAnthropicConverter().fromIR({
+      ...sent,
+      // Here the schema is an instruction. It is first, as thinking before a later one is left out.
+      messages: buildStructuredOutputFallbackMessages([], request.responseFormat).concat(
+        sent.messages
+      ),
+      responseFormat: undefined,
+      parameters: { ...request.parameters, model: modelId.replace(/-v\d+(?::\d+)?$/, '') },
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** `answer` with a record of what it was made with, if it has thinking. */
+function withPrefix(answer: IRMessage, request: IRChatRequest, modelId: string): IRMessage {
+  if (!hasThinking(answer)) {
+    return answer;
+  }
+  const body = asAnthropic(request, modelId);
+  const converted = asAnthropic({ ...request, messages: [answer] }, modelId)?.messages.at(-1);
+  return body && converted ? recordPrefix(answer, converted, body) : answer;
+}
+
 /** A request, and what became of its marks for caching. */
 interface Converted {
   body: BedrockRequest;
+  /** How many answers were sent without their thinking. */
+  dropped: number;
   /** How many are at another place. */
   moved: number;
   /** How many have a shorter lifetime. */
@@ -835,9 +1002,17 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
+    const answers = isClaude(modelId) ? messages.filter(hasThinking) : [];
+    // Earlier thinking is dropped before later one.
+    const dropped =
+      answers.length > 0
+        ? answers.length - countThinking(asAnthropic(request, modelId)?.messages ?? [])
+        : 0;
+    const kept = new Set(answers.slice(dropped));
+
     /** The blocks that a `cachePoint` follows. */
     const marks = new Map<BedrockMessageContent, AnthropicCacheControl>();
-    const perMessage: BedrockMessage[] = messages.map((msg) => {
+    const perMessage: BedrockMessage[] = messages.flatMap((msg) => {
       const role = msg.role === 'assistant' ? 'assistant' : 'user';
       const convert = (block: MessageContent): BedrockMessageContent => {
         if (block.type === 'text') {
@@ -863,22 +1038,30 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         }
         return toImage(block) ?? { text: contentToNote(block) };
       };
-      const content: BedrockMessageContent[] =
-        typeof msg.content === 'string'
-          ? [{ text: msg.content }]
-          : msg.content.map((block) => {
-              const converted = convert(block);
-              const mark = caching && markOf(block);
-              if (mark) {
-                marks.set(converted, mark);
-              }
-              return converted;
-            });
+      const blocks: readonly MessageContent[] =
+        typeof msg.content === 'string' ? [{ type: 'text', text: msg.content }] : msg.content;
+      const content = (kept.has(msg) ? restoreAnthropicThinking(msg, blocks) : blocks).flatMap(
+        (block): BedrockMessageContent[] => {
+          if (isAnthropicThinking(block)) {
+            return fromThinking(block);
+          }
+          const converted = convert(block);
+          const mark = caching && markOf(block);
+          if (mark) {
+            marks.set(converted, mark);
+          }
+          return [converted];
+        }
+      );
+      // An answer with nothing but thinking that is not sent
+      if (hasThinking(msg) && content.every((b) => 'text' in b && !b.text)) {
+        return [];
+      }
 
       // A blank text beside a call is refused too.
       return content.some((block) => 'toolUse' in block)
-        ? { role, content: content.filter((block) => !('text' in block) || block.text.trim()) }
-        : { role, content };
+        ? [{ role, content: content.filter((block) => !('text' in block) || block.text.trim()) }]
+        : [{ role, content }];
     });
 
     // Converse rejects a conversation that does not alternate between user and
@@ -956,7 +1139,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       }
     }
 
-    return { body: bedrockRequest, moved, shortened };
+    return { body: bedrockRequest, dropped, moved, shortened };
   }
 
   private resolveModelId(request: IRChatRequest): string {
@@ -969,6 +1152,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       this.config.defaultModel ||
       'global.anthropic.claude-haiku-4-5-20251001-v1:0'
     );
+  }
+
+  private thinkingWarnings(request: IRChatRequest): IRWarning[] {
+    const dropped = request.messages.some(hasThinking) ? this.convert(request).dropped : 0;
+    return dropped > 0 ? [droppedThinkingWarning(dropped, this.metadata.name)] : [];
   }
 
   private cacheWarnings(request: IRChatRequest): IRWarning[] {
@@ -1014,7 +1202,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
 
   /**
    * The request's warnings, plus those for sampling params that were left out, for marks for
-   * caching, and for calls of tools that were written as text.
+   * caching, for thinking that was not sent, and for calls of tools that were written as text.
    */
   private warningsOf(request: IRChatRequest): readonly IRWarning[] | undefined {
     const sampling = resolveClaudeSampling(
@@ -1023,7 +1211,9 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       this.metadata.name
     ).warnings;
     const cache = this.cacheWarnings(request);
-    const warnings = cache.length > 0 ? [...(sampling ?? []), ...cache] : sampling;
+    const thinking = this.thinkingWarnings(request);
+    const more = [...thinking, ...cache];
+    const warnings = more.length > 0 ? [...(sampling ?? []), ...more] : sampling;
     if (offersTools(request) || !hasToolBlocks(request.messages)) {
       return warnings;
     }
@@ -1041,6 +1231,49 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     ];
   }
 
+  /** The message of an answer. With Claude's reasoning, its blocks keep their order. */
+  private withReasoning(
+    content: BedrockResponse['output']['message']['content'],
+    request: IRChatRequest,
+    build: () => IRMessage
+  ): IRMessage {
+    const message = build();
+    const modelId = this.resolveModelId(request);
+    if (!isClaude(modelId)) {
+      return message;
+    }
+    const names = toolNames(request);
+    const { blocks, metadata } = takeAnthropicThinking(
+      content.flatMap((block): Array<AnthropicThinkingBlock | TextContent | ToolUseContent> => {
+        if ('reasoningContent' in block) {
+          const thinking = toThinking(block);
+          return thinking ? [thinking] : [];
+        }
+        if ('toolUse' in block) {
+          const { toolUseId, name, input } = block.toolUse;
+          // One that was cut has no object there
+          return parseToolArguments(input)
+            ? [{ type: 'tool_use', id: toolUseId, name: names.original(name), input }]
+            : [];
+        }
+        return block.text ? [{ type: 'text', text: block.text }] : [];
+      })
+    );
+    if (!metadata) {
+      return message;
+    }
+    if (blocks.length === 0) {
+      blocks.push({ type: 'text', text: '' });
+    }
+    // For a schema, the text is only the JSON of it.
+    const inOrder = !request.responseFormat && (blocks.length > 1 || !message.content);
+    return withPrefix(
+      { ...message, ...(inOrder && { content: blocks }), metadata },
+      request,
+      modelId
+    );
+  }
+
   /**
    * Convert Bedrock response to IR.
    */
@@ -1053,23 +1286,25 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     const names = toolNames(originalRequest);
     const rawContent = content.map((block) => ('text' in block ? block.text : '')).join('');
 
-    const message: IRMessage = buildOpenAICompatResponseMessage(
-      'assistant',
-      originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
-      content.flatMap((block) =>
-        'toolUse' in block
-          ? [
-              {
-                id: block.toolUse.toolUseId,
-                function: {
-                  name: names.original(block.toolUse.name),
-                  arguments: block.toolUse.input,
+    const message: IRMessage = this.withReasoning(content, originalRequest, () =>
+      buildOpenAICompatResponseMessage(
+        'assistant',
+        originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,
+        content.flatMap((block) =>
+          'toolUse' in block
+            ? [
+                {
+                  id: block.toolUse.toolUseId,
+                  function: {
+                    name: names.original(block.toolUse.name),
+                    arguments: block.toolUse.input,
+                  },
                 },
-              },
-            ]
-          : []
-      ),
-      { finishReason: response.stopReason, backendName: this.metadata.name }
+              ]
+            : []
+        ),
+        { finishReason: response.stopReason, backendName: this.metadata.name }
+      )
     );
 
     return {
@@ -1183,6 +1418,29 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       const toolAssembler = new ToolCallAssembler();
       /** The id of the call in each content block. */
       const callIds = new Map<number, string>();
+      const readsThinking = isClaude(bedrockRequest.modelId);
+      const texts = new Map<number, string>();
+      const thinking = new Map<number, AnthropicThinkingBlock>();
+      /** An event of Claude's own API, for an Anthropic client. */
+      const eventChunk = (event: object): IRStreamChunk => ({
+        type: 'metadata',
+        sequence: sequence++,
+        providerMetadata: { anthropic: { event } },
+      });
+      const doneMessage = (): IRMessage => {
+        const signed = new Map([...thinking].filter(([, block]) => block.signature || block.data));
+        if (signed.size === 0) {
+          return buildStreamDoneMessage(contentBuffer, toolAssembler.calls);
+        }
+        const calls = new Map(
+          [...callIds].flatMap(([index, id]) => {
+            const call = toolAssembler.calls.find((one) => one.id === id);
+            return call ? [[index, call] as const] : [];
+          })
+        );
+        const message = messageOfBlocks(signed, texts, new Map(), calls);
+        return withPrefix(message, request, bedrockRequest.modelId);
+      };
 
       yield {
         type: 'start',
@@ -1209,7 +1467,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         type: 'done',
         sequence: sequence++,
         finishReason: finished!.reason,
-        message: buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
+        message: doneMessage(),
         ...(usage && { usage }),
         ...(interrupted && { interrupted }),
       });
@@ -1265,6 +1523,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 // The answer goes on, so it was not finished.
                 finished = undefined;
                 contentBuffer += delta;
+                const index = event.contentBlockDelta!.contentBlockIndex;
+                texts.set(index, (texts.get(index) ?? '') + delta);
                 const contentChunk: IRStreamChunk = {
                   type: 'content',
                   sequence: sequence++,
@@ -1274,7 +1534,49 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 yield includeBoth ? { ...contentChunk, accumulated: contentBuffer } : contentChunk;
               }
 
-              const { contentBlockStart, contentBlockDelta } = event;
+              const { contentBlockStart, contentBlockDelta, contentBlockStop } = event;
+              const reasoning = contentBlockDelta?.delta?.reasoningContent;
+              if (contentBlockDelta && reasoning && readsThinking) {
+                finished = undefined;
+                const index = contentBlockDelta.contentBlockIndex;
+                const { text: thought, signature, redactedContent } = reasoning;
+                const block = thinking.get(index);
+                if (redactedContent) {
+                  const content_block = {
+                    type: 'redacted_thinking' as const,
+                    data: redactedContent,
+                  };
+                  thinking.set(index, content_block);
+                  yield eventChunk({ type: 'content_block_start', index, content_block });
+                } else {
+                  // Bedrock sends no start for it.
+                  if (!block) {
+                    const content_block = {
+                      type: 'thinking' as const,
+                      thinking: '',
+                      signature: '',
+                    };
+                    yield eventChunk({ type: 'content_block_start', index, content_block });
+                  }
+                  const { thinking: before = '', signature: signed = '' } = (block ?? {}) as {
+                    thinking?: string;
+                    signature?: string;
+                  };
+                  thinking.set(index, {
+                    type: 'thinking',
+                    thinking: before + (thought ?? ''),
+                    signature: signed + (signature ?? ''),
+                  });
+                  const deltaOf = signature
+                    ? { type: 'signature_delta', signature }
+                    : { type: 'thinking_delta', thinking: thought ?? '' };
+                  yield eventChunk({ type: 'content_block_delta', index, delta: deltaOf });
+                }
+              }
+              if (contentBlockStop && thinking.has(contentBlockStop.contentBlockIndex)) {
+                const index = contentBlockStop.contentBlockIndex;
+                yield eventChunk({ type: 'content_block_stop', index });
+              }
               const call = contentBlockStart?.start?.toolUse;
               if (contentBlockStart && call) {
                 finished = undefined;

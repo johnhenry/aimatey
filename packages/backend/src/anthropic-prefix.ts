@@ -13,8 +13,8 @@
  * @module
  */
 
-import type { IRMessage } from '@johnhenry/aimatey-types';
-import { isAnthropicThinking } from '@johnhenry/aimatey-utils';
+import type { IRMessage, IRWarning } from '@johnhenry/aimatey-types';
+import { createWarning, isAnthropicThinking } from '@johnhenry/aimatey-utils';
 
 interface Block {
   readonly type: string;
@@ -208,6 +208,14 @@ export function withoutStaleThinking<B extends Block>(
     return content.length > 0 ? [{ ...message, content }] : [];
   });
 }
+
+/** For the answers whose thinking `withoutStaleThinking()` left out. */
+export const droppedThinkingWarning = (dropped: number, source: string): IRWarning =>
+  createWarning(
+    'content-redacted',
+    `The thinking of ${dropped} earlier answer(s) was not sent: the system prompt, the tools or the messages before it changed since, and the API refuses it then`,
+    { severity: 'info', field: 'messages', source }
+  );
 
 /** How many answers have thinking. */
 export const countThinking = <B extends Block>(messages: ReadonlyArray<Message<B>>): number =>
