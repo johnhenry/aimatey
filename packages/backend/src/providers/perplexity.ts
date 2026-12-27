@@ -375,7 +375,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
       let citations: string[] | undefined;
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

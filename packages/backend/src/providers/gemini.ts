@@ -434,7 +434,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         });
       }
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

@@ -21,10 +21,16 @@ const NO_DATA = /^(?::|event:|id:|retry:|\s*$)/;
  * Read `body` up to the first event, for the model in it: the `start` chunk is the only place for
  * it that every client reads. The events are JSON, one on a line, with or without `data:`.
  *
- * Never throws, and takes nothing away: the returned `body` gives everything from the beginning,
- * and also the error of a read that failed.
+ * Takes nothing away: the returned `body` gives everything from the beginning, and also the error
+ * of a read that failed.
+ *
+ * @throws The reason of `signal`, when it is aborted by then. A `start` chunk after that would
+ * look like a backend that works: a router stops there and never gets to the error.
  */
-export async function peekModel(body: Body): Promise<{ model: string | undefined; body: Body }> {
+export async function peekModel(
+  body: Body,
+  signal: AbortSignal | undefined
+): Promise<{ model: string | undefined; body: Body }> {
   const redactor = redactorOf(body);
   const reader = body.getReader();
   const reads: ReturnType<typeof reader.read>[] = [];
@@ -58,6 +64,8 @@ export async function peekModel(body: Body): Promise<{ model: string | undefined
     rest = lines.pop() ?? '';
     settled = lines.some(settles);
   }
+
+  signal?.throwIfAborted();
 
   const replay = {
     read: () => reads.shift() ?? reader.read(),

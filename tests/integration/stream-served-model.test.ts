@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
-import { Bridge } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { AnthropicFrontendAdapter, OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import type { BackendAdapter, IRChatRequest, IRStreamChunk } from '@johnhenry/aimatey-types';
 
@@ -116,6 +116,36 @@ describe.each(adapters)('%s', (name, Adapter) => {
       expect(seen[0]!.message?.model ?? seen[0]!.model).toBe(SERVED);
     }
   });
+});
+
+it('Anthropic: keeps the key out of the model', async () => {
+  serve(anthropic.replace(SERVED, 'x secret-key-123'));
+  const chunks = await read(create(backends.AnthropicBackendAdapter));
+  expect(modelOf(chunks)).toMatch(/^x /);
+  expect(JSON.stringify(chunks)).not.toContain('secret-key-123');
+});
+
+it.each(adapters)('%s: a router counts a deadline before the first event', async (_, Adapter) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const body = new ReadableStream({
+      start(controller) {
+        init!.signal!.addEventListener('abort', () => controller.error(init!.signal!.reason));
+      },
+    });
+    return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+  });
+  const router = new Router({ circuitBreakerThreshold: 2, enableCircuitBreaker: true });
+  router.register('slow', create(Adapter));
+  for (let i = 0; i < 4; i++) {
+    // Without a backend that is left, the router throws
+    await read(router, AbortSignal.timeout(10)).catch(() => {});
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(router.getBackendStats('slow')).toMatchObject({
+    successfulRequests: 0,
+    failedRequests: 2,
+  });
+  expect(router.getBackendInfo('slow')!.circuitBreakerState).toBe('open');
 });
 
 describe('the first event', () => {

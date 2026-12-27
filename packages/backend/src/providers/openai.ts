@@ -500,7 +500,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         };
       };
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

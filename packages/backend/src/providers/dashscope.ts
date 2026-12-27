@@ -354,7 +354,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

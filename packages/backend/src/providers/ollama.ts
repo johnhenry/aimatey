@@ -398,7 +398,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         });
       }
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

@@ -379,7 +379,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       const toolAssembler = new ToolCallAssembler();
       let usage: IRUsage | undefined;
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

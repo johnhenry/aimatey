@@ -355,7 +355,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         | { completion_time: number; prompt_time: number; total_time: number }
         | undefined;
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

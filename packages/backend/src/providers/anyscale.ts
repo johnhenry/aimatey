@@ -331,7 +331,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,

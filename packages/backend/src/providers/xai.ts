@@ -337,7 +337,7 @@ export class XAIBackendAdapter implements BackendAdapter<XAIRequest, XAIResponse
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body);
+      const answer = await peekModel(response.body, signal);
       yield {
         type: 'start',
         sequence: sequence++,
