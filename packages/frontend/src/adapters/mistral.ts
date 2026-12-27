@@ -219,10 +219,14 @@ function messageToIR(msg: MistralMessage): IRMessage {
   };
 }
 
-/** Mistral has `error` for an answer that did not end well. Only a stream that goes on has null. */
+/** Mistral has `error` for an answer that did not end well. Null is for a stream that goes on. */
 function finishReasonOf(
-  reason: IRChatResponse['finishReason']
-): NonNullable<MistralResponse['choices'][number]['finish_reason']> {
+  // A custom backend may leave it out
+  reason: IRChatResponse['finishReason'] | null | undefined
+): MistralResponse['choices'][number]['finish_reason'] {
+  if (!reason) {
+    return null;
+  }
   return reason === 'stop' || reason === 'length' || reason === 'tool_calls' ? reason : 'error';
 }
 
@@ -412,7 +416,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
     let role: { role?: 'assistant' } = { role: 'assistant' };
     const event = (
       delta: object,
-      finish_reason: ReturnType<typeof finishReasonOf> | null = null,
+      finish_reason: ReturnType<typeof finishReasonOf> = null,
       more: object = {}
     ): string => {
       const choice = { index: 0, delta: { ...role, ...delta }, finish_reason };
@@ -453,7 +457,7 @@ export class MistralFrontendAdapter implements FrontendAdapter<MistralRequest, M
             .map((call, index) => ({ ...call, index }));
           const hasCalls = toolCalls.length > 0;
           let reason = finishReasonOf(chunk.finishReason);
-          if (hasCalls && reason === 'stop') {
+          if (hasCalls && (reason === 'stop' || reason === null)) {
             reason = 'tool_calls';
           } else if (!hasCalls && reason === 'tool_calls') {
             // All of them were cut short.

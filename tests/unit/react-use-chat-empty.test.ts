@@ -38,6 +38,14 @@ it('leaves them out of the request, and keeps them on the screen', async () => {
   expect((await send({ initialMessages: spaces })).messages).toEqual(sent);
 });
 
+it('sends a message of a saved history whose content is not a string', async () => {
+  for (const content of [null, [{ type: 'text', text: 'a' }]]) {
+    const saved = initialMessages.map((m) => (m.id === '2' ? ({ ...m, content } as never) : m));
+    const { messages } = await send({ initialMessages: saved });
+    expect(messages).toEqual([sent[0], { role: 'assistant', content }, ...sent.slice(1)]);
+  }
+});
+
 it('keeps one with tool calls only when these are sent', async () => {
   const toolCalls = [{ id: 'c', name: 'time', arguments: {} }];
   const withTools = initialMessages.map((m) => (m.id === '2' ? { ...m, toolCalls } : m));
