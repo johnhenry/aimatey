@@ -21,6 +21,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import {
+  withMediaWarning,
   executeOpenAICompatibleEmbed,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
@@ -42,7 +43,7 @@ import type {
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
+import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -207,7 +208,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
                   },
                 };
               }
-              return { type: 'text', text: JSON.stringify(block) };
+              return { type: 'text', text: contentToNote(block) };
             }),
     }));
 
@@ -312,6 +313,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     try {
       const githubRequest = this.fromIR(request);
@@ -351,6 +353,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     let sequence = 0;
     const link = linkRequest(signal);

@@ -8,10 +8,15 @@
  */
 
 import {
+  foreignAnthropicBlock,
+  type MediaContent,
+  isMediaContent,
+  contentToNote,
   localityForBaseURL,
   servedByForBaseURL,
   mediaSourceToUrl,
   parseToolArguments,
+  toolResultText,
 } from '@johnhenry/aimatey-utils';
 import type {
   IRChatRequest,
@@ -370,10 +375,7 @@ export function convertIRMessageToOpenAICompat(
       out.push({
         role: 'tool',
         tool_call_id: block.toolUseId,
-        content:
-          typeof block.content === 'string'
-            ? block.content
-            : block.content.map((text) => text.text).join(''),
+        content: toolResultText(block.content),
       });
     }
   }
@@ -393,7 +395,7 @@ export function convertIRMessageToOpenAICompat(
             image_url: { url: mediaSourceToUrl(block.source, backendName) },
           };
         }
-        return { type: 'text' as const, text: JSON.stringify(block) };
+        return { type: 'text' as const, text: contentToNote(block) };
       }),
     };
     if (toolUses.length > 0) {
@@ -911,6 +913,78 @@ export function buildToolsUnsupportedWarning(backendName: string): IRWarning {
   };
 }
 
+/** The media that a backend sends to its provider; `base64` when it cannot send a URL. */
+export type SentMedia = Partial<Record<MediaContent['type'], true | 'base64'>> & {
+  /** Takes the blocks of the Anthropic API: files by id, and media in the results of tools. */
+  readonly anthropic?: true;
+};
+
+const isSent = ({ type, source }: MediaContent, sent: SentMedia): boolean =>
+  sent[type] === true || (sent[type] === 'base64' && source.type === 'base64');
+
+/** Put a note in the place of the media that a backend does not send. */
+export function mediaToNotes(messages: readonly IRMessage[], sent: SentMedia = {}): IRMessage[] {
+  return messages.map((message) =>
+    typeof message.content === 'string'
+      ? message
+      : {
+          ...message,
+          content: message.content.map((block) =>
+            isMediaContent(block) && !isSent(block, sent)
+              ? { type: 'text' as const, text: contentToNote(block) }
+              : block
+          ),
+        }
+  );
+}
+
+/** The types of the media in `block` that become a note. */
+function notedTypes(block: MessageContent, sent: SentMedia): string[] {
+  if (isMediaContent(block)) {
+    return isSent(block, sent) ? [] : [block.type];
+  }
+  if (sent.anthropic) {
+    return [];
+  }
+  if (block.type === 'tool_result' && typeof block.content !== 'string') {
+    // Results are only text with other providers
+    return block.content.flatMap((part) =>
+      isMediaContent(part) ? [`${part.type} in a tool result`] : notedTypes(part, sent)
+    );
+  }
+  const foreign = foreignAnthropicBlock(block);
+  return (foreign?.source as { type?: string } | undefined)?.type === 'file'
+    ? [`${foreign!.type} by file id`]
+    : [];
+}
+
+/** The request with a warning for the media that the provider gets only a note about. */
+export function withMediaWarning(
+  request: IRChatRequest,
+  backendName: string,
+  sent: SentMedia = { image: true }
+): IRChatRequest {
+  const types = new Set(
+    request.messages.flatMap(({ content }) =>
+      typeof content === 'string' ? [] : content.flatMap((block) => notedTypes(block, sent))
+    )
+  );
+  if (types.size === 0) {
+    return request;
+  }
+  const warning: IRWarning = {
+    category: 'content-type-unsupported',
+    severity: 'warning',
+    message: `${backendName} cannot send this content (${[...types].join(', ')}); the model only got a note that it was there.`,
+    field: 'messages',
+    source: backendName,
+  };
+  return {
+    ...request,
+    metadata: { ...request.metadata, warnings: [...(request.metadata.warnings ?? []), warning] },
+  };
+}
+
 /**
  * The warnings of a backend without tools: for the `tools` that it leaves out, and for the
  * calls and results that `toolBlocksToText()` turned into text.
@@ -961,10 +1035,7 @@ export function toolBlocksToText(messages: readonly IRMessage[]): IRMessage[] {
         return { type: 'text', text: `[Called ${block.name}: ${JSON.stringify(block.input)}]` };
       }
       if (block.type === 'tool_result') {
-        const text =
-          typeof block.content === 'string'
-            ? block.content
-            : block.content.map((part) => part.text).join('');
+        const text = toolResultText(block.content);
         const name = names.get(block.toolUseId) ?? 'the tool';
         return {
           type: 'text',

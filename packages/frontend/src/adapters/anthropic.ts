@@ -14,14 +14,17 @@ import type {
   IRChatStream,
   IRMessage,
   MessageContent,
+  ToolResultContent,
 } from '@johnhenry/aimatey-types';
 import type { StreamConversionOptions } from '@johnhenry/aimatey-types';
 import { resolveServedModel } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
+  foreignAnthropicBlockToIR,
   convertStreamMode,
   requireResolvedContent,
   restoreAnthropicThinking,
+  stringifyWithoutFiles,
   takeAnthropicThinking,
 } from '@johnhenry/aimatey-utils';
 
@@ -84,13 +87,17 @@ export type AnthropicContentBlock =
   | {
       type: 'document';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
+      title?: string | null;
+      /** @deprecated The API has `title`. */
       filename?: string;
+      context?: string | null;
+      citations?: { enabled?: boolean } | null;
     }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | {
       type: 'tool_result';
       tool_use_id: string;
-      content: string | { type: 'text'; text: string }[];
+      content?: string | AnthropicContentBlock[];
       is_error?: boolean;
     }
   | { type: 'thinking'; thinking: string; signature: string }
@@ -314,6 +321,8 @@ export type AnthropicStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
+
+type ToolResultPart = Exclude<ToolResultContent['content'], string>[number];
 
 // ============================================================================
 // Anthropic Frontend Adapter
@@ -768,6 +777,12 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * Convert Anthropic content block to IR content block.
    */
   private convertContentBlockToIR(block: AnthropicContentBlock): MessageContent {
+    if (
+      (block.type === 'image' || block.type === 'document') &&
+      !['url', 'base64'].includes(block.source?.type)
+    ) {
+      return foreignAnthropicBlockToIR(block);
+    }
     switch (block.type) {
       case 'text':
         return {
@@ -795,27 +810,24 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           };
         }
 
-      case 'document':
-        if (block.source.type === 'url') {
-          return {
-            type: 'document',
-            source: {
-              type: 'url',
-              url: block.source.url,
+      case 'document': {
+        const { source, context, citations } = block;
+        // `filename` was this package's own name for it
+        const title = block.title ?? block.filename;
+        return {
+          type: 'document',
+          source:
+            source.type === 'url'
+              ? { type: 'url', url: source.url }
+              : { type: 'base64', mediaType: source.media_type, data: source.data },
+          ...(title && { filename: title }),
+          ...((context || citations) && {
+            providerMetadata: {
+              anthropic: { ...(context && { context }), ...(citations && { citations }) },
             },
-            filename: block.filename,
-          };
-        } else {
-          return {
-            type: 'document',
-            source: {
-              type: 'base64',
-              mediaType: block.source.media_type,
-              data: block.source.data,
-            },
-            filename: block.filename,
-          };
-        }
+          }),
+        };
+      }
 
       case 'tool_use':
         return {
@@ -832,16 +844,16 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           content:
             typeof block.content === 'string'
               ? block.content
-              : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+              : (block.content ?? []).map(
+                  // Any other type of part becomes text
+                  (part) => this.convertContentBlockToIR(part) as ToolResultPart
+                ),
           isError: block.is_error,
         };
 
       default:
-        // Unknown block type, convert to text
-        return {
-          type: 'text',
-          text: JSON.stringify(block),
-        };
+        // Any other block becomes text
+        return foreignAnthropicBlockToIR(block);
     }
   }
 
@@ -883,7 +895,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             return {
               type: 'document',
               source: { type: 'url', url: block.source.url },
-              filename: block.filename,
+              title: block.filename,
             };
           } else {
             return {
@@ -893,7 +905,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 media_type: block.source.mediaType,
                 data: block.source.data,
               },
-              filename: block.filename,
+              title: block.filename,
             };
           }
 
@@ -926,13 +938,13 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             content:
               typeof block.content === 'string'
                 ? block.content
-                : block.content.map((text) => ({ type: 'text' as const, text: text.text })),
+                : this.convertContentFromIR(block.content),
             is_error: block.isError,
           };
 
         default:
           // Fallback to text
-          return { type: 'text', text: JSON.stringify(block) };
+          return { type: 'text', text: stringifyWithoutFiles(block) };
       }
     });
   }

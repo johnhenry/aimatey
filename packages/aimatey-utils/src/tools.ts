@@ -14,8 +14,10 @@ import type {
   IRMessage,
   IRTool,
   JSONSchema,
+  ToolResultContent,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
+import { contentToNote } from './content-sources.js';
 
 // ============================================================================
 // Extraction
@@ -71,6 +73,17 @@ export function createToolResultMessage(
       isError: result.isError,
     })),
   };
+}
+
+/**
+ * The result of a tool as text, for a provider that takes nothing else there. An image or a
+ * document becomes a note, so that the model knows that there was one.
+ */
+export function toolResultText(content: ToolResultContent['content']): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  return content.map(contentToNote).join('');
 }
 
 // ============================================================================

@@ -34,6 +34,8 @@ import {
   AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
+  foreignAnthropicBlock,
+  contentToNote,
   normalizeSystemMessages,
   createWarning,
   isAnthropicThinking,
@@ -47,6 +49,7 @@ import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStaticResult,
   applyModelFilter,
   buildStreamDoneMessage,
@@ -159,13 +162,15 @@ export type AnthropicContentBlock =
   | {
       type: 'document';
       source: { type: 'url'; url: string } | { type: 'base64'; media_type: string; data: string };
-      filename?: string;
+      title?: string | null;
+      context?: string | null;
+      citations?: { enabled?: boolean } | null;
     }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | {
       type: 'tool_result';
       tool_use_id: string;
-      content: string | { type: 'text'; text: string }[];
+      content?: string | AnthropicContentBlock[];
       is_error?: boolean;
     }
   | { type: 'thinking'; thinking: string; signature: string }
@@ -427,6 +432,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute non-streaming chat completion request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      document: true,
+      anthropic: true,
+    });
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -469,6 +479,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Execute streaming chat completion request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {
+      image: true,
+      document: true,
+      anthropic: true,
+    });
     let sequence = 0;
     const link = linkRequest(signal);
     try {
@@ -1235,91 +1250,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       content = blocks.some(isAnthropicThinking) ? blocks : text;
     } else {
       // Convert content blocks
-      const blocks = message.content.map((rawBlock): AnthropicContentBlock => {
-        const block = requireResolvedContent(rawBlock, 'anthropic-backend');
-        switch (block.type) {
-          case 'text':
-            return { type: 'text', text: block.text };
-
-          case 'image':
-            if (block.source.type === 'url') {
-              return {
-                type: 'image',
-                source: { type: 'url', url: block.source.url },
-              };
-            } else {
-              return {
-                type: 'image',
-                source: {
-                  type: 'base64',
-                  media_type: block.source.mediaType,
-                  data: block.source.data,
-                },
-              };
-            }
-
-          case 'document':
-            // Anthropic natively supports document content (e.g., PDFs)
-            if (block.source.type === 'url') {
-              return {
-                type: 'document',
-                source: { type: 'url', url: block.source.url },
-                filename: block.filename,
-              };
-            } else {
-              return {
-                type: 'document',
-                source: {
-                  type: 'base64',
-                  media_type: block.source.mediaType,
-                  data: block.source.data,
-                },
-                filename: block.filename,
-              };
-            }
-
-          case 'audio':
-            // Anthropic doesn't natively support audio; fallback to text
-            if (block.transcript) {
-              return { type: 'text', text: `[Audio transcript: ${block.transcript}]` };
-            }
-            return { type: 'text', text: '[Audio attachment]' };
-
-          case 'video':
-            // Anthropic doesn't natively support video; fallback to text
-            if (block.source.type === 'url') {
-              return { type: 'text', text: `[Video: ${block.source.url}]` };
-            }
-            return { type: 'text', text: '[Video attachment]' };
-
-          case 'tool_use':
-            return {
-              type: 'tool_use',
-              id: block.id,
-              name: block.name,
-              input: block.input,
-            };
-
-          case 'tool_result':
-            return {
-              type: 'tool_result',
-              tool_use_id: block.toolUseId,
-              content:
-                typeof block.content === 'string'
-                  ? block.content
-                  : block.content.map((c) =>
-                      c.type === 'text'
-                        ? { type: 'text', text: c.text }
-                        : { type: 'text', text: '' }
-                    ),
-              ...(block.isError ? { is_error: true } : {}),
-            };
-
-          default:
-            // Fallback to text for unsupported types
-            return { type: 'text', text: JSON.stringify(block) };
-        }
-      });
+      const blocks = message.content.map((block) => this.convertBlockToAnthropic(block));
       content = restoreAnthropicThinking(message, blocks) as AnthropicContentBlock[];
     }
 
@@ -1328,6 +1259,86 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content,
     };
+  }
+
+  /** Convert an IR content block, or a part of the result of a tool. */
+  private convertBlockToAnthropic(rawBlock: MessageContent): AnthropicContentBlock {
+    const block = requireResolvedContent(rawBlock, 'anthropic-backend');
+    switch (block.type) {
+      case 'text':
+        return (
+          (foreignAnthropicBlock(block) as AnthropicContentBlock | undefined) ?? {
+            type: 'text',
+            text: block.text,
+          }
+        );
+
+      case 'image':
+        if (block.source.type === 'url') {
+          return {
+            type: 'image',
+            source: { type: 'url', url: block.source.url },
+          };
+        } else {
+          return {
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: block.source.mediaType,
+              data: block.source.data,
+            },
+          };
+        }
+
+      case 'document': {
+        const { source, filename, providerMetadata } = block;
+        const { context, citations } = (providerMetadata?.anthropic ?? {}) as Pick<
+          Extract<AnthropicContentBlock, { type: 'document' }>,
+          'context' | 'citations'
+        >;
+        return {
+          type: 'document',
+          source:
+            source.type === 'url'
+              ? { type: 'url', url: source.url }
+              : { type: 'base64', media_type: source.mediaType, data: source.data },
+          title: filename,
+          context,
+          citations,
+        };
+      }
+
+      case 'audio':
+      case 'video':
+        // Anthropic has neither
+        return { type: 'text', text: contentToNote(block) };
+
+      case 'tool_use':
+        return {
+          type: 'tool_use',
+          id: block.id,
+          name: block.name,
+          input: block.input,
+        };
+
+      case 'tool_result':
+        return {
+          type: 'tool_result',
+          tool_use_id: block.toolUseId,
+          // The API takes a result without content.
+          ...(block.content.length > 0 && {
+            content:
+              typeof block.content === 'string'
+                ? block.content
+                : block.content.map((part) => this.convertBlockToAnthropic(part)),
+          }),
+          ...(block.isError ? { is_error: true } : {}),
+        };
+
+      default:
+        // Fallback to text for unsupported types
+        return { type: 'text', text: contentToNote(block) };
+    }
   }
 
   /**

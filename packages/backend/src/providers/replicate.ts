@@ -23,6 +23,8 @@ import { ProviderError, ErrorCode, AdapterError } from '@johnhenry/aimatey-error
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  mediaToNotes,
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
@@ -174,7 +176,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
   public fromIR(request: IRChatRequest): ReplicateRequest {
     const { messages, systemParameter } = normalizeSystemMessages(
       buildStructuredOutputFallbackMessages(
-        toolBlocksToText(request.messages),
+        mediaToNotes(toolBlocksToText(request.messages)),
         request.responseFormat
       ),
       this.metadata.capabilities.systemMessageStrategy,
@@ -294,6 +296,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    * Uses polling to wait for async prediction.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {});
     try {
       const startTime = Date.now();
       const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
@@ -323,6 +326,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    * when the prediction has ended, because nothing is yielded before.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
     const extraWarnings = [
       ...(request.responseFormat ? [buildResponseFormatFallbackWarning(this.metadata.name)] : []),

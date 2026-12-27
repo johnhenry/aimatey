@@ -24,9 +24,15 @@ import type {
   StreamDoneChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages, parseToolArguments } from '@johnhenry/aimatey-utils';
+import {
+  contentToNote,
+  normalizeSystemMessages,
+  parseToolArguments,
+  toolResultText,
+} from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildOpenAICompatResponseMessage,
   buildStreamDoneMessage,
   buildStructuredOutputFallbackMessages,
@@ -608,13 +614,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           : msg.content.map((block) => {
               if (block.type === 'text') {
                 return { text: block.text };
-              } else if (block.type === 'image') {
-                // Convert base64 data or URL to bytes
-                const bytes = block.source.type === 'base64' ? block.source.data : ''; // Simplified: should decode base64
+              } else if (block.type === 'image' && block.source.type === 'base64') {
                 return {
                   image: {
                     format: 'png' as const, // Simplified: should detect format
-                    source: { bytes },
+                    source: { bytes: block.source.data },
                   },
                 };
               }
@@ -622,10 +626,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                 return { toolUse: { toolUseId: block.id, name: block.name, input: block.input } };
               }
               if (block.type === 'tool_result') {
-                const text =
-                  typeof block.content === 'string'
-                    ? block.content
-                    : block.content.map((part) => part.text).join('');
+                const text = toolResultText(block.content);
                 return {
                   toolResult: {
                     toolUseId: block.toolUseId,
@@ -635,7 +636,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
                   },
                 };
               }
-              return { text: JSON.stringify(block) };
+              return { text: contentToNote(block) };
             });
 
       // A blank text beside a call is refused too.
@@ -784,6 +785,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -826,6 +828,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    * Note: Streaming support varies by model and region.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, { image: 'base64' });
     let sequence = 0;
     const link = linkRequest(signal);
     try {

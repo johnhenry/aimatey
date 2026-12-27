@@ -27,6 +27,7 @@ import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  withMediaWarning,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
   buildResponseFormatFallbackWarning,
@@ -364,6 +365,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = false;
@@ -402,6 +404,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

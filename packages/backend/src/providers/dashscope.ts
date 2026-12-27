@@ -14,6 +14,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import type { IREmbedRequest, IREmbedResponse } from '@johnhenry/aimatey-types';
 import {
+  withMediaWarning,
   executeOpenAICompatibleEmbed,
   buildStructuredOutputFallbackMessages,
   extractStructuredOutputJSON,
@@ -286,6 +287,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name);
     try {
       const dashScopeRequest = this.fromIR(request);
       dashScopeRequest.stream = false;
@@ -324,6 +326,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal);
     try {

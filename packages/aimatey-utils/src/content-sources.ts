@@ -59,6 +59,10 @@ function scanContent(
     if (ref) {
       out.push({ path: `${base}[${i}]`, kind: (block as { type: string }).type, ref });
     }
+    // The images and documents of a tool's result
+    if (block?.type === 'tool_result') {
+      scanContent(block.content ?? [], `${base}[${i}].content`, out);
+    }
   });
 }
 
@@ -181,4 +185,49 @@ export function requireResolvedContent<T extends { readonly type: string }>(
     rejectBlobRef(source as { readonly type: string }, backend);
   }
   return block as ResolvedContent<T>;
+}
+
+/** The content that has a media source. */
+export type MediaContent = Extract<MessageContent, { source: unknown }>;
+
+export function isMediaContent(block: { readonly type: string }): block is MediaContent {
+  return ['image', 'audio', 'document', 'video'].includes(block.type);
+}
+
+/** Looks for one character, as a repetition over a string of some MB overflows the stack. */
+const isFile = (text: string): boolean =>
+  /^data:[^,\s]{0,200},/i.test(text) || (text.length >= 200 && !/[^\w+/=\n\r-]/.test(text));
+
+/**
+ * JSON for a prompt, without files: a long string in base64 only costs tokens there.
+ */
+export function stringifyWithoutFiles(value: unknown): string {
+  return JSON.stringify(value, (_, part: unknown) =>
+    typeof part === 'string' && isFile(part) ? `[${part.length} characters]` : part
+  );
+}
+
+/**
+ * A note in the place of a block that a provider does not take, such as `[Document: a.pdf]`.
+ * It never has the content of a file. Blocks that are not of the IR become JSON.
+ */
+export function contentToNote(block: MessageContent): string {
+  if (block.type === 'text') {
+    return block.text;
+  }
+  if (!isMediaContent(block)) {
+    return stringifyWithoutFiles(block);
+  }
+  if (block.type === 'audio' && block.transcript) {
+    return `[Audio transcript: ${block.transcript}]`;
+  }
+  const { source } = block;
+  const kind = block.type.charAt(0).toUpperCase() + block.type.slice(1);
+  const name = block.type === 'document' ? block.filename : undefined;
+  // A `data:` URL is the file itself
+  if (source.type === 'url' && !/^data:/i.test(source.url)) {
+    return `[${kind}: ${name ? `${name} (${source.url})` : source.url}]`;
+  }
+  const mediaType = 'mediaType' in source ? source.mediaType : undefined;
+  return `[${kind}: ${name || 'attachment'}${mediaType ? ` (${mediaType})` : ''}]`;
 }

@@ -23,7 +23,9 @@ import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
+  mediaToNotes,
   buildStaticResult,
+  withMediaWarning,
   applyModelFilter,
   DEFAULT_AI21_MODELS,
   buildStructuredOutputFallbackMessages,
@@ -176,7 +178,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    */
   public fromIR(request: IRChatRequest): AI21Request {
     const { messages } = normalizeSystemMessages(
-      buildStructuredOutputFallbackMessages(request.messages, request.responseFormat),
+      buildStructuredOutputFallbackMessages(mediaToNotes(request.messages), request.responseFormat),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
@@ -289,6 +291,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    request = withMediaWarning(request, this.metadata.name, {});
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = false;
@@ -327,6 +330,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
     const link = linkRequest(signal);
     try {
