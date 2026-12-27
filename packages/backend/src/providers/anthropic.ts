@@ -23,7 +23,6 @@ import type {
   FinishReason,
   MessageContent,
   TextContent,
-  ToolUseContent,
 } from '@johnhenry/aimatey-types';
 import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
@@ -53,7 +52,13 @@ import {
   countRequestMarks,
   type AnthropicInputUsage,
 } from '../anthropic-cache.js';
-import { countThinking, recordPrefix, withoutStaleThinking } from '../anthropic-prefix.js';
+import { messageOfBlocks } from '../anthropic-message.js';
+import {
+  countThinking,
+  droppedThinkingWarning,
+  recordPrefix,
+  withoutStaleThinking,
+} from '../anthropic-prefix.js';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
   acceptNativeFields,
@@ -378,47 +383,6 @@ function addThinking(
   return (field === 'thinking' || field === 'signature') && typeof added === 'string' && added
     ? { ...block, [field]: ((block[field] as string | undefined) ?? '') + added }
     : block;
-}
-
-/** The message of a stream with thinking or citations. Its blocks stay in the order of the API. */
-function messageOfBlocks(
-  thinking: ReadonlyMap<number, AnthropicThinkingBlock>,
-  texts: ReadonlyMap<number, string>,
-  citations: ReadonlyMap<number, readonly AnthropicCitation[]>,
-  calls: ReadonlyMap<number, StreamedToolCall>
-): IRMessage {
-  const indexes = [...thinking.keys(), ...texts.keys(), ...calls.keys()].sort((a, b) => a - b);
-  const { blocks, metadata } = takeAnthropicThinking(
-    indexes.flatMap((index): Array<AnthropicThinkingBlock | TextContent | ToolUseContent> => {
-      const thought = thinking.get(index);
-      if (thought) {
-        return [thought];
-      }
-      const call = calls.get(index);
-      if (call) {
-        const input = parseToolArguments(call.args);
-        // Without readable input, the answer was cut there.
-        const { id, name, providerMetadata } = call;
-        return input
-          ? [{ type: 'tool_use', id, name, input, ...(providerMetadata && { providerMetadata }) }]
-          : [];
-      }
-      const text = texts.get(index);
-      return text ? [{ type: 'text', text, ...anthropicCitationsToIR(citations.get(index)) }] : [];
-    })
-  );
-  const [first] = blocks;
-  return {
-    role: 'assistant',
-    // An empty list is not valid.
-    content:
-      blocks.length === 0
-        ? [{ type: 'text', text: '' }]
-        : blocks.length === 1 && first?.type === 'text' && !first.providerMetadata
-          ? first.text
-          : blocks,
-    ...(metadata && { metadata }),
-  };
 }
 
 /**
@@ -1002,14 +966,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     const dropped = before - countThinking(body.messages);
     return dropped === 0
       ? warnings
-      : [
-          ...(warnings ?? []),
-          createWarning(
-            'content-redacted',
-            `The thinking of ${dropped} earlier answer(s) was not sent: the system prompt, the tools or the messages before it changed since, and the API refuses it then`,
-            { severity: 'info', field: 'messages', source: this.metadata.name }
-          ),
-        ];
+      : [...(warnings ?? []), droppedThinkingWarning(dropped, this.metadata.name)];
   }
 
   /** Record what an answer with thinking was made with. */
