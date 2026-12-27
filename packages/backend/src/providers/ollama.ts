@@ -53,6 +53,7 @@ import {
   isIdleLine,
   toolArgumentsText,
   caughtErrorChunk,
+  requestError,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -353,13 +354,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (warming) {
         throw warming;
       }
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Ollama request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Ollama', this.metadata.name, signal);
     }
   }
 

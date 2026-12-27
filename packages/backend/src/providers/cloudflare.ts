@@ -26,7 +26,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -47,6 +46,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
@@ -344,17 +344,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       const data = (await response.json()) as CloudflareResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Cloudflare Workers AI request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Cloudflare Workers AI', this.metadata.name, signal);
     }
   }
 

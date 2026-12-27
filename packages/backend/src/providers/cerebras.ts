@@ -19,7 +19,7 @@ import type {
   IRMessage,
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
-import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
+import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -39,6 +39,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
 } from '../shared.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -307,17 +308,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       const data = (await response.json()) as CerebrasResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Cerebras request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Cerebras', this.metadata.name, signal);
     }
   }
 

@@ -29,10 +29,8 @@ import type { AIModel, ListModelsOptions, ListModelsResult } from '@johnhenry/ai
 import {
   AdapterConversionError,
   NetworkError,
-  ProviderError,
   StreamError,
   ErrorCode,
-  AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
   foreignAnthropicBlock,
@@ -75,6 +73,7 @@ import {
   type StreamedToolCall,
   DEFAULT_ANTHROPIC_MODELS,
   caughtErrorChunk,
+  requestError,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
@@ -504,21 +503,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         },
       };
     } catch (error) {
-      // Re-throw adapter errors
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      // Wrap unknown errors
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Anthropic request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: {
-          backend: this.metadata.name,
-        },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Anthropic', this.metadata.name, signal);
     }
   }
 

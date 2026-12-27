@@ -28,7 +28,6 @@ import {
   ProviderError,
   StreamError,
   ErrorCode,
-  AdapterError,
 } from '@johnhenry/aimatey-errors';
 import {
   audioFormat,
@@ -55,6 +54,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   unreadableFrameFailure,
+  requestError,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -387,16 +387,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       const data = (await response.json()) as GeminiResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Gemini request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Gemini', this.metadata.name, signal);
     }
   }
 

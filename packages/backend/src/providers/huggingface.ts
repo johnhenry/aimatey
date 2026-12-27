@@ -25,10 +25,8 @@ import type {
 import {
   AdapterConversionError,
   NetworkError,
-  ProviderError,
   StreamError,
   ErrorCode,
-  AdapterError,
 } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -50,6 +48,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
 } from '../shared.js';
 import { httpError, isFetchFailure, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -227,18 +226,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
       const response = await this.makeRequest(hfRequest, signal);
       return this.toIR(response, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Hugging Face request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: {
-          backend: this.metadata.name,
-        },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Hugging Face', this.metadata.name, signal);
     }
   }
 

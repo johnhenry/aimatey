@@ -62,6 +62,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
 } from '../shared.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, isFetchFailure, redactorOf, safeFetch } from '../safe-fetch.js';
@@ -426,21 +427,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
       return irResponse;
     } catch (error) {
-      // Re-throw adapter errors
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-
-      // Wrap unknown errors
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `OpenAI request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: {
-          backend: this.metadata.name,
-        },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'OpenAI', this.metadata.name, signal);
     }
   }
 

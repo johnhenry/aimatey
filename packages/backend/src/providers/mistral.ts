@@ -20,13 +20,7 @@ import type {
   IRMessage,
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
-import {
-  AdapterConversionError,
-  ProviderError,
-  StreamError,
-  ErrorCode,
-  AdapterError,
-} from '@johnhenry/aimatey-errors';
+import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -53,6 +47,7 @@ import {
   streamFailureChunk,
   streamInterruptedFailure,
   mapOpenAICompatFinishReason,
+  requestError,
 } from '../shared.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -193,16 +188,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       const data = (await response.json()) as MistralResponse;
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
-      if (error instanceof AdapterError) {
-        throw error;
-      }
-      throw new ProviderError({
-        code: ErrorCode.PROVIDER_ERROR,
-        message: `Mistral request failed: ${error instanceof Error ? error.message : String(error)}`,
-        isRetryable: true,
-        provenance: { backend: this.metadata.name },
-        cause: error instanceof Error ? error : undefined,
-      });
+      throw requestError(error, 'Mistral', this.metadata.name, signal);
     }
   }
 
