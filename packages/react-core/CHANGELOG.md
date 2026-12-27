@@ -1,5 +1,46 @@
 # @johnhenry/aimatey-react-core
 
+## 0.1.16
+
+### Patch Changes
+
+- 8cbee88: `useChat`, `useCompletion` and `useObject` keep the state of each request apart (#471).
+  - After `stop()` and at once a new request, the end of the first one no longer clears the state of the second: `isLoading` stays `true`, and `stop()` works. `isLoading` is `false` right after `stop()`.
+  - When the component unmounts, its requests end, and their `onFinish` and `onError` are not called. Before, the answer was read to its end and `onFinish` came. An app that relies on that, for example to save the answer of a page that the user left, has to do it on the server or keep the hook mounted.
+  - `data: [DONE]` ends the answer, also when the server leaves the connection open. The hook closes it a second later.
+  - `useChat` with `direct`: a `stop()` no longer calls `onFinish` with a part of the answer, the same as without `direct`.
+
+- 903f2fa: `useChat` leaves empty assistant messages out of its requests (#480). Such a message stays after `stop()` before the first text, after an error, or when the model only called tools. It was sent as `{ "role": "assistant", "content": "" }` each time, and a server or provider that refuses an empty message then refused the whole conversation. The message is still in `messages`. With `sendExtraMessageFields` a message that has `toolCalls` or `toolInvocations` is sent as before.
+- Updated dependencies [92e3594]
+- Updated dependencies [f159463]
+- Updated dependencies [bfd2bbc]
+  - @johnhenry/aimatey-core@0.11.2
+  - @johnhenry/aimatey-wrapper@0.2.13
+
+## 0.1.15
+
+### Patch Changes
+
+- 440a288: `useChat({ direct: { backend } })` works without `maxToolRounds` (#473). Before, every message failed with `Max tool rounds (0) exceeded`, and the backend was not called. Without a setting there are now up to 10 rounds, as the docs say.
+
+  `maxToolRounds: 0`, in `useChat` and in `createChat()`, had the same failure. It now means that no tools are executed: the question is sent, and the answer comes back with its tool calls.
+
+- 179b4e1: `useChat`, `useCompletion` and `useObject` no longer lose text of a streamed answer (#456).
+  - **Events that the network cuts.** An event that arrived in two pieces was dropped, without an error. Now each event is read whole, wherever the body is cut.
+  - **Errors.** An event that says that the answer failed was skipped, and so was the start of an event at the end of a broken body, so a part of an answer looked like all of it. What your app sees differently: `onError` is called and `error` is set where `onFinish` got a short answer before. The text up to there stays, unless `useChat` has `keepLastMessageOnError: false`. An event of your own server that has both text and a non-empty `error` now counts as an error.
+  - **All frontends.** The hooks understood only the events of the OpenAI and Mistral frontends. With the Anthropic, Gemini, Ollama, Chrome AI and Generic frontends the answer stayed empty. Now they read these too, also as one JSON object per line, which our HTTP handlers send for `/api/chat`. In a stream of your own server (`{ content }`, `{ text }`, ...) they are not read.
+  - A message with the role `user`, the question sent back, is not shown.
+  - Events after `data: [DONE]` are not read any more.
+
+  `parseSSEStream()` of `aimatey-react-stream` accepts the line break `\r\n`. The events of the Gemini frontend, which have it, came out as one event at the end. A `\r` alone is not a line break, for the hooks neither.
+
+- Updated dependencies [440a288]
+- Updated dependencies [ac141ae]
+- Updated dependencies [179b4e1]
+  - @johnhenry/aimatey-wrapper@0.2.12
+  - @johnhenry/aimatey-types@0.14.1
+  - @johnhenry/aimatey-utils@0.9.2
+
 ## 0.1.14
 
 ### Patch Changes

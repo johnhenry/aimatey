@@ -18,6 +18,7 @@ export {
 } from './openai-sdk.js';
 
 export type {
+  OpenAIConstructor,
   OpenAIChatCompletionParams,
   OpenAIChatCompletionChoice,
   OpenAIChatCompletion,
@@ -35,6 +36,7 @@ export {
 } from './anthropic-sdk.js';
 
 export type {
+  AnthropicConstructor,
   AnthropicMessageParams,
   AnthropicMessage,
   AnthropicStreamEvent,

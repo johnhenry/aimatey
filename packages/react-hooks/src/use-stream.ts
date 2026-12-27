@@ -6,7 +6,7 @@
  * @module
  */
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 /**
  * Stream hook options.
@@ -14,7 +14,7 @@ import { useState, useCallback, useRef } from 'react';
 export interface UseStreamOptions {
   /** Called for each chunk */
   onChunk?: (chunk: string) => void;
-  /** Called when stream completes */
+  /** Called when stream completes; not after `stop()` */
   onComplete?: (fullText: string) => void;
   /** Called on error */
   onError?: (error: Error) => void;
@@ -38,12 +38,27 @@ export interface UseStreamReturn {
   startReadableStream: (stream: ReadableStream<Uint8Array>) => Promise<string>;
   /** Start streaming from an async iterable */
   startAsyncIterable: (iterable: AsyncIterable<string>) => Promise<string>;
-  /** Stop streaming */
+  /** Stop streaming: cancels the source and keeps the text so far */
   stop: () => void;
   /** Reset state */
   reset: () => void;
   /** Manually set text */
   setText: (text: string) => void;
+}
+
+/** Where the text comes from: `next()` resolves to `undefined` at the end. */
+interface TextSource {
+  next: () => Promise<string | undefined>;
+  cancel: () => Promise<unknown>;
+}
+
+/** Settles as `promise` does, or resolves to `undefined` as soon as `signal` is aborted. */
+function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => resolve(undefined);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 /**
@@ -84,19 +99,26 @@ export function useStream(options: UseStreamOptions = {}): UseStreamReturn {
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [error, setError] = useState<Error | undefined>(undefined);
 
-  // Refs
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const textRef = useRef<string>(initialText);
+  // The stream that is shown now
+  const currentRef = useRef<AbortController | null>(null);
+  const unmountedRef = useRef<boolean>(false);
 
   /**
    * Stop streaming.
    */
   const stop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    currentRef.current?.abort();
+    currentRef.current = null;
     setIsStreaming(false);
+  }, []);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      currentRef.current?.abort();
+      currentRef.current = null;
+    };
   }, []);
 
   /**
@@ -105,62 +127,61 @@ export function useStream(options: UseStreamOptions = {}): UseStreamReturn {
   const reset = useCallback(() => {
     stop();
     setText(initialText);
-    textRef.current = initialText;
     setError(undefined);
   }, [initialText, stop]);
 
   /**
-   * Start streaming from a fetch Response.
+   * Read a source to its end. It takes the place of the one that is shown now. Once it was
+   * stopped, it changes nothing any more, and resolves to the text it had.
    */
-  const startStream = useCallback(async (response: Response): Promise<string> => {
-    if (!response.body) {
-      throw new Error('Response body is null');
-    }
+  const consume = useCallback(
+    async (open: () => TextSource): Promise<string> => {
+      const controller = new AbortController();
+      const { signal } = controller;
+      let cancel = (): void => {};
+      let received = '';
 
-    return startReadableStream(response.body);
-  }, []);
+      currentRef.current?.abort();
+      currentRef.current = controller;
+      if (unmountedRef.current) {
+        controller.abort();
+      }
 
-  /**
-   * Start streaming from a ReadableStream.
-   */
-  const startReadableStream = useCallback(
-    async (stream: ReadableStream<Uint8Array>): Promise<string> => {
       try {
+        const source = open();
+        cancel = () => void source.cancel().catch(() => {});
+        if (signal.aborted) {
+          cancel();
+          return received;
+        }
+        signal.addEventListener('abort', cancel, { once: true });
         setIsStreaming(true);
         setError(undefined);
         setText('');
-        textRef.current = '';
 
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-
-        const reader = stream.getReader();
-        const decoder = new TextDecoder();
-
-        while (true) {
-          // Check if aborted
-          if (abortControllerRef.current?.signal.aborted) {
-            void reader.cancel();
+        while (!signal.aborted) {
+          const chunk = await unlessAborted(source.next(), signal);
+          if (signal.aborted) {
             break;
           }
-
-          const { done, value } = await reader.read();
-
-          if (done) {
-            break;
+          if (chunk === undefined) {
+            onComplete?.(received);
+            return received;
           }
 
-          const chunk = decoder.decode(value, { stream: true });
-          textRef.current += chunk;
-          setText(textRef.current);
+          received += chunk;
+          setText(received);
           onChunk?.(chunk);
         }
 
-        onComplete?.(textRef.current);
-        return textRef.current;
+        return received;
       } catch (err) {
+        if (signal.aborted) {
+          return received;
+        }
+        cancel();
         if (err instanceof Error && err.name === 'AbortError') {
-          return textRef.current;
+          return received;
         }
 
         const error = err instanceof Error ? err : new Error(String(err));
@@ -168,55 +189,64 @@ export function useStream(options: UseStreamOptions = {}): UseStreamReturn {
         onError?.(error);
         throw error;
       } finally {
-        setIsStreaming(false);
-        abortControllerRef.current = null;
+        if (currentRef.current === controller) {
+          currentRef.current = null;
+          setIsStreaming(false);
+        }
       }
     },
     [onChunk, onComplete, onError]
   );
 
   /**
+   * Start streaming from a ReadableStream.
+   */
+  const startReadableStream = useCallback(
+    (stream: ReadableStream<Uint8Array>): Promise<string> =>
+      consume(() => {
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        return {
+          async next() {
+            const { done, value } = await reader.read();
+            return done ? undefined : decoder.decode(value, { stream: true });
+          },
+          cancel: () => reader.cancel(),
+        };
+      }),
+    [consume]
+  );
+
+  /**
+   * Start streaming from a fetch Response.
+   */
+  const startStream = useCallback(
+    async (response: Response): Promise<string> => {
+      if (!response.body) {
+        throw new Error('Response body is null');
+      }
+
+      return startReadableStream(response.body);
+    },
+    [startReadableStream]
+  );
+
+  /**
    * Start streaming from an async iterable.
    */
   const startAsyncIterable = useCallback(
-    async (iterable: AsyncIterable<string>): Promise<string> => {
-      try {
-        setIsStreaming(true);
-        setError(undefined);
-        setText('');
-        textRef.current = '';
-
-        // Create abort controller
-        abortControllerRef.current = new AbortController();
-
-        for await (const chunk of iterable) {
-          // Check if aborted
-          if (abortControllerRef.current?.signal.aborted) {
-            break;
-          }
-
-          textRef.current += chunk;
-          setText(textRef.current);
-          onChunk?.(chunk);
-        }
-
-        onComplete?.(textRef.current);
-        return textRef.current;
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return textRef.current;
-        }
-
-        const error = err instanceof Error ? err : new Error(String(err));
-        setError(error);
-        onError?.(error);
-        throw error;
-      } finally {
-        setIsStreaming(false);
-        abortControllerRef.current = null;
-      }
-    },
-    [onChunk, onComplete, onError]
+    (iterable: AsyncIterable<string>): Promise<string> =>
+      consume(() => {
+        const iterator = iterable[Symbol.asyncIterator]();
+        return {
+          async next() {
+            const { done, value } = await iterator.next();
+            return done ? undefined : value;
+          },
+          cancel: async () => iterator.return?.(),
+        };
+      }),
+    [consume]
   );
 
   return {

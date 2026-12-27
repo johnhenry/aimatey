@@ -2641,7 +2641,8 @@ export class Router implements IRouter {
 
       if (nextBackend && !attemptedBackends.includes(nextBackend)) {
         attemptedBackends.push(nextBackend);
-        return this.executeOnBackend(nextBackend, request, signal);
+        const translatedRequest = this.applyModelTranslation(request, nextBackend);
+        return this.executeOnBackend(nextBackend, translatedRequest, signal);
       }
     }
 

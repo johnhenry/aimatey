@@ -74,7 +74,7 @@ const response = await bridge.chat({
 ```typescript
 interface OpenAIRequest {
   model: string;
-  messages: OpenAIMessage[];
+  messages: OpenAIRequestMessage[]; // content can be null, for example with tool_calls
   temperature?: number;
   max_tokens?: number;
   top_p?: number;

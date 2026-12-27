@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-http-core",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Framework-agnostic HTTP core utilities for Aimatey",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -37,10 +37,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@johnhenry/aimatey-types": "^0.14.0",
+    "@johnhenry/aimatey-types": "^0.14.1",
     "@johnhenry/aimatey-errors": "^0.5.6",
     "@johnhenry/aimatey-core": "^0.11.1",
-    "@johnhenry/aimatey-utils": "^0.9.1"
+    "@johnhenry/aimatey-utils": "^0.9.2"
   },
   "devDependencies": {
     "@johnhenry/aimatey-testing": "^0.3.4",

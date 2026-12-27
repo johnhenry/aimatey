@@ -20,57 +20,107 @@ function errorOf(event: StreamEvent): string | undefined {
   return typeof message === 'string' && message ? message : 'The answer failed';
 }
 
+/** How long a server may take to close the connection after `[DONE]`. */
+const CLOSE_MS = 1000;
+
+/**
+ * Read what comes after `[DONE]` without anybody waiting for it. A server could take a
+ * connection that is closed at once for a client that left.
+ */
+async function drain(lines: AsyncIterator<string>, request: AbortController): Promise<void> {
+  const timer = setTimeout(() => request.abort(), CLOSE_MS);
+  try {
+    let end;
+    do {
+      end = (await lines.next()).done;
+    } while (!end);
+  } catch {
+    // The answer was complete.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Read the events of a body: server-sent events (`data: <json>`), or one JSON object per
- * line, as Ollama sends them. Data that is not JSON is skipped, and so is all after
- * `[DONE]`.
+ * line, as Ollama sends them. Data that is not JSON is skipped. `[DONE]` is the end, also
+ * when the connection stays open.
  *
+ * @param request Aborted when the connection is still open a second after `[DONE]`
  * @throws {Error} At an event that says that the answer failed, and at the end of a body
- *   that stops in the middle of an event: its last line has no line break and is not a whole
- *   event, or it names an event that never came
+ *   that stops in the middle of an event: its last line has no line break and is neither a
+ *   whole event nor a comment, an id or a retry time, or it names an event that never came
  */
 export async function* readEvents(
-  body: ReadableStream<Uint8Array>
+  body: ReadableStream<Uint8Array>,
+  request: AbortController
 ): AsyncGenerator<StreamEvent | string, void, undefined> {
-  let ended = false;
   let unfinished = false;
   const onUnfinished = (): void => void (unfinished = true);
   /** Whether an event is missing after what was read. */
   let cut = false;
-  for await (const line of readLines(body, { onUnfinished })) {
-    if (line.startsWith('event:')) {
-      cut = true;
-    } else if (!line || line.startsWith('data:')) {
-      cut = false;
-    }
-    cut ||= unfinished && line.trim() !== '';
-    const data = line.startsWith('data:') ? line.slice(5).trim() : line.startsWith('{') ? line : '';
-    // The rest is read, not cut off: a server could take that for a client that left.
-    ended ||= data === '[DONE]';
-    if (ended || !data) {
-      continue;
-    }
-
-    let event: unknown;
-    try {
-      event = JSON.parse(data);
-    } catch {
-      continue;
-    }
-    cut = false;
-    if (typeof event === 'string') {
-      yield event;
-    } else if (event && typeof event === 'object') {
-      const message = errorOf(event);
-      if (message !== undefined) {
-        throw new Error(message);
+  const lines = readLines(body, { onUnfinished });
+  let ended = false;
+  try {
+    for (;;) {
+      const { done, value: line } = await lines.next();
+      if (done) {
+        break;
       }
-      yield event;
+      if (line.startsWith('event:')) {
+        cut = true;
+      } else if (!line || line.startsWith('data:')) {
+        cut = false;
+      }
+      cut ||= unfinished && line.trim() !== '' && !/^(:|id:|retry:)/.test(line);
+      const data = line.startsWith('data:')
+        ? line.slice(5).trim()
+        : line.startsWith('{')
+          ? line
+          : '';
+      if (data === '[DONE]') {
+        ended = true;
+        void drain(lines, request);
+        return;
+      }
+      if (!data) {
+        continue;
+      }
+
+      let event: unknown;
+      try {
+        event = JSON.parse(data);
+      } catch {
+        continue;
+      }
+      cut = false;
+      if (typeof event === 'string') {
+        yield event;
+      } else if (event && typeof event === 'object') {
+        const message = errorOf(event);
+        if (message !== undefined) {
+          throw new Error(message);
+        }
+        yield event;
+      }
+    }
+    if (cut) {
+      throw new Error('The answer was cut off');
+    }
+  } finally {
+    if (!ended) {
+      // Stops the server when nobody reads on.
+      await lines.return();
     }
   }
-  if (cut && !ended) {
-    throw new Error('The answer was cut off');
-  }
+}
+
+/**
+ * Whether a message can have text of the answer. A server can also send the question back.
+ * Any other role counts as the answer, because servers name it in many ways.
+ */
+export function isAnswer(message: StreamEvent | null | undefined): boolean {
+  return message?.role !== 'user';
 }
 
 function geminiText(parts: unknown): string | undefined {
@@ -81,21 +131,33 @@ function geminiText(parts: unknown): string | undefined {
 
 /**
  * The texts of the events of an answer. A server of your own has the text in a field of
- * its own, which `ownText` reads. When it has used that once, no event is read in the
- * format of our frontends any more: its last event can have the whole answer again, in a
- * field that means a piece of text there.
+ * its own, which `ownText` reads.
+ *
+ * The last event of an answer can have the whole text again, in the other format. So when
+ * the own field was used once, no event is read in the format of our frontends any more,
+ * and after a text in such a format, an own text that is all the text so far is skipped.
  */
 export async function* readTexts(
   body: ReadableStream<Uint8Array>,
-  ownText: (event: StreamEvent) => unknown
+  ownText: (event: StreamEvent) => unknown,
+  request: AbortController
 ): AsyncGenerator<string, void, undefined> {
   let isOwn = false;
-  for await (const event of readEvents(body)) {
-    const own = typeof event === 'string' ? undefined : ownText(event);
-    const usesOwn = typeof own === 'string' && own !== '';
-    isOwn ||= usesOwn;
-    const text = usesOwn ? own : isOwn ? '' : textOf(event);
+  let shown = '';
+  for await (const event of readEvents(body, request)) {
+    const own = typeof event === 'string' || !isAnswer(event) ? undefined : ownText(event);
+    let text = '';
+    if (typeof own === 'string' && own) {
+      if (!isOwn && own === shown) {
+        continue;
+      }
+      isOwn = true;
+      text = own;
+    } else if (!isOwn) {
+      text = textOf(event);
+    }
     if (text) {
+      shown += text;
       yield text;
     }
   }
@@ -106,11 +168,16 @@ export function textOf(event: StreamEvent | string): string {
   if (typeof event === 'string') {
     return event; // Chrome AI
   }
+  const choice = event.choices?.[0]?.delta;
+  const candidate = event.candidates?.[0]?.content;
+  if (![event, choice, candidate, event.message].every(isAnswer)) {
+    return '';
+  }
   const text: unknown =
-    event.choices?.[0]?.delta?.content ?? // OpenAI, Mistral
+    choice?.content ?? // OpenAI, Mistral
     (event.type === 'content' ? event.delta : undefined) ?? // Generic
     (event.type === 'content_block_delta' ? event.delta?.text : undefined) ?? // Anthropic
-    geminiText(event.candidates?.[0]?.content?.parts) ??
+    geminiText(candidate?.parts) ??
     (event.type === undefined ? event.message?.content : undefined) ?? // Ollama, chat
     event.response; // Ollama, generate
   return typeof text === 'string' ? text : '';
