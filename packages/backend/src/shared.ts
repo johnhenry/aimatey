@@ -35,7 +35,13 @@ import type {
   ListModelsResult,
   ToolUseContent,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, ProviderError, NetworkError, ErrorCode } from '@johnhenry/aimatey-errors';
+import {
+  AdapterError,
+  ProviderError,
+  NetworkError,
+  StreamError,
+  ErrorCode,
+} from '@johnhenry/aimatey-errors';
 import { connectionErrorCode, httpError, redactorOf, safeFetch } from './safe-fetch.js';
 
 // ============================================================================
@@ -1579,8 +1585,8 @@ export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = [
 /**
  * The error to throw for one that `execute()` caught, with the codes that streams have too (see
  * {@link caughtErrorChunk}): a `NetworkError` when the provider was not reached or hung up in the
- * answer, else a `ProviderError`. A deadline that passed is `PROVIDER_TIMEOUT`, and a request that
- * the caller cancelled `STREAM_CANCELLED`, which is not retryable.
+ * answer, a `StreamError` with `STREAM_CANCELLED` when the caller cancelled the request, which is
+ * not retryable, else a `ProviderError`, with `PROVIDER_TIMEOUT` for a deadline that passed.
  *
  * @param provider The name for the message
  */
@@ -1594,15 +1600,23 @@ export function requestError(
     return error;
   }
   const chunk = errorToStreamChunk(error, 0, { signal, code: connectionErrorCode(error) });
-  const code = chunk.error.code as ErrorCode;
+  const code = chunk.error.code;
   const options = {
     message: `${provider} request failed: ${error instanceof Error ? error.message : String(error)}`,
     provenance: { backend },
     cause: error instanceof Error ? error : undefined,
   };
-  return code === ErrorCode.NETWORK_ERROR || code === ErrorCode.STREAM_INTERRUPTED
-    ? new NetworkError({ ...options, code: ErrorCode.NETWORK_ERROR })
-    : new ProviderError({ ...options, code, isRetryable: code !== ErrorCode.STREAM_CANCELLED });
+  if (code === ErrorCode.NETWORK_ERROR || code === ErrorCode.STREAM_INTERRUPTED) {
+    return new NetworkError({ ...options, code: ErrorCode.NETWORK_ERROR });
+  }
+  if (code === ErrorCode.STREAM_CANCELLED) {
+    return new StreamError({ ...options, code });
+  }
+  return new ProviderError({
+    ...options,
+    code: code === ErrorCode.PROVIDER_TIMEOUT ? code : ErrorCode.PROVIDER_ERROR,
+    isRetryable: true,
+  });
 }
 
 /**
