@@ -28,9 +28,10 @@ const inIR = (block: MessageContent): number =>
   (anthropicCacheControl(block) ? 1 : 0) +
   (block.type === 'tool_result' ? sum<MessageContent>(block.content, inIR) : 0);
 
-const inBody = (block: Block): number =>
+/** How many marks a block has, with those inside the result of a tool. */
+export const countBlockMarks = (block: Block): number =>
   (block.cache_control ? 1 : 0) +
-  (block.type === 'tool_result' ? sum(block.content as Block[] | undefined, inBody) : 0);
+  (block.type === 'tool_result' ? sum(block.content as Block[] | undefined, countBlockMarks) : 0);
 
 /** How many marks `request` has. */
 export const countRequestMarks = ({ messages, tools, parameters }: IRChatRequest): number =>
@@ -39,9 +40,9 @@ export const countRequestMarks = ({ messages, tools, parameters }: IRChatRequest
   (parameters?.custom?.cache_control ? 1 : 0);
 
 const countBodyMarks = ({ messages, tools, system, cache_control }: Body): number =>
-  sum(messages, ({ content }) => sum(content, inBody)) +
-  sum(tools, inBody) +
-  sum(system, inBody) +
+  sum(messages, ({ content }) => sum(content, countBlockMarks)) +
+  sum(tools, countBlockMarks) +
+  sum(system, countBlockMarks) +
   (cache_control ? 1 : 0);
 
 /** Warnings for the marks of `request` that `body` does not have, or has at another place. */

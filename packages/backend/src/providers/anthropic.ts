@@ -52,6 +52,7 @@ import {
 import {
   cacheMarkWarnings,
   cacheUsageToIR,
+  countBlockMarks,
   countRequestMarks,
   type AnthropicInputUsage,
 } from '../anthropic-cache.js';
@@ -206,8 +207,8 @@ export interface AnthropicMessage {
  */
 function joinToolResults(messages: AnthropicMessage[]): {
   messages: AnthropicMessage[];
-  /** The blocks with `cache_control` that are at another place now. */
-  moved: Set<AnthropicContentBlock>;
+  /** How many `cache_control` marks are at another place now. */
+  moved: number;
 } {
   const moved = new Set<AnthropicContentBlock>();
   const isResult = (block: AnthropicContentBlock): boolean => block.type === 'tool_result';
@@ -228,14 +229,14 @@ function joinToolResults(messages: AnthropicMessage[]): {
     const blocks = [...(open ?? []), ...content];
     const ordered = [...blocks.filter(isResult), ...blocks.filter((block) => !isResult(block))];
     ordered.forEach((block, i) => {
-      if (block.cache_control && block !== blocks[i]) {
+      if (block !== blocks[i]) {
         moved.add(block);
       }
     });
     open = ordered;
     joined.push({ role, content: open });
   }
-  return { messages: joined, moved };
+  return { messages: joined, moved: [...moved].reduce((n, b) => n + countBlockMarks(b), 0) };
 }
 
 /**
@@ -911,7 +912,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             messages.flatMap((m) =>
               m.role === 'system' ? [] : [this.convertMessageToAnthropic(m)]
             )
-          ).moved.size
+          ).moved
         : 0;
     const sampling = this.withSamplingWarnings(request);
     const cache = cacheMarkWarnings(request, body, moved, this.metadata.name);
