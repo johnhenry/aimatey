@@ -397,7 +397,10 @@ function googleErrorOf({ code, details }: StreamErrorChunk['error']): {
   const known = googleStatusOf(code);
   const answered = details?.statusCode;
   return typeof answered === 'number' && answered >= 400 && answered <= 599
-    ? { code: answered, status: GOOGLE_STATUSES[answered] ?? known.status }
+    ? {
+        code: answered,
+        status: GOOGLE_STATUSES[answered] ?? GOOGLE_STATUSES[answered < 500 ? 400 : 500]!,
+      }
     : known;
 }
 
