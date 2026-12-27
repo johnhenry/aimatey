@@ -18,6 +18,9 @@ export * from './parameter-normalizer.js';
 // Streaming utilities
 export * from './streaming.js';
 
+// Claude's thinking blocks
+export * from './anthropic-thinking.js';
+
 // Streaming mode conversion utilities
 export * from './streaming-modes.js';
 

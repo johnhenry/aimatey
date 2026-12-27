@@ -1706,6 +1706,12 @@ export interface StreamMetadataChunk extends BaseStreamChunk {
   readonly type: 'metadata';
   readonly usage?: Partial<IRUsage>;
   readonly metadata?: Partial<IRMetadata>;
+
+  /**
+   * Opaque, provider-keyed data for a frontend of the same provider, for example an event about
+   * Claude's thinking under `anthropic`. Consumers ignore keys that are not theirs.
+   */
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
