@@ -187,6 +187,48 @@ export function requireResolvedContent<T extends { readonly type: string }>(
   return block as ResolvedContent<T>;
 }
 
+/**
+ * The source for a URL of a client. A `data:` URL is the file itself, and most providers take
+ * one only as `base64`. A `data:` URL that is not clearly base64 stays a URL.
+ *
+ * @param field The name of the URL in the client's request, for the error when it is missing
+ */
+export function urlToSource(
+  url: string,
+  field = 'url'
+):
+  | { readonly type: 'url'; readonly url: string }
+  | { readonly type: 'base64'; readonly mediaType: string; readonly data: string } {
+  if (typeof url !== 'string') {
+    throw new TypeError(`${field} must be a string`);
+  }
+  const text = url.trim();
+  // The data is not in the regular expression, as it can have many MB
+  const comma = text.indexOf(',');
+  const head =
+    comma > 0 && comma <= 300
+      ? /^data:\s*([^;,\s]+)\s*(?:;[^;,]*)*;\s*base64\s*$/i.exec(text.slice(0, comma))
+      : null;
+  if (!head) {
+    return { type: 'url', url };
+  }
+  const data = text
+    .slice(comma + 1)
+    .replace(/%2b/gi, '+')
+    .replace(/%2f/gi, '/')
+    .replace(/%3d/gi, '=');
+  if (data.includes('%')) {
+    return { type: 'url', url };
+  }
+  const mediaType = head[1]!.toLowerCase();
+  return {
+    type: 'base64',
+    // A common wrong name, which providers refuse
+    mediaType: mediaType === 'image/jpg' ? 'image/jpeg' : mediaType,
+    data,
+  };
+}
+
 /** The content that has a media source. */
 export type MediaContent = Extract<MessageContent, { source: unknown }>;
 
@@ -196,7 +238,8 @@ export function isMediaContent(block: { readonly type: string }): block is Media
 
 /** Looks for one character, as a repetition over a string of some MB overflows the stack. */
 const isFile = (text: string): boolean =>
-  /^data:[^,\s]{0,200},/i.test(text) || (text.length >= 200 && !/[^\w+/=\n\r-]/.test(text));
+  /^\s*data:(?:[^,\s]{0,200}|[^,]{0,200};\s*base64\s*),/i.test(text) ||
+  (text.length >= 200 && !/[^\w+/=\n\r-]/.test(text));
 
 /**
  * JSON for a prompt, without files: a long string in base64 only costs tokens there.
@@ -225,7 +268,7 @@ export function contentToNote(block: MessageContent): string {
   const kind = block.type.charAt(0).toUpperCase() + block.type.slice(1);
   const name = block.type === 'document' ? block.filename : undefined;
   // A `data:` URL is the file itself
-  if (source.type === 'url' && !/^data:/i.test(source.url)) {
+  if (source.type === 'url' && !/^\s*data:/i.test(source.url)) {
     return `[${kind}: ${name ? `${name} (${source.url})` : source.url}]`;
   }
   const mediaType = 'mediaType' in source ? source.mediaType : undefined;
