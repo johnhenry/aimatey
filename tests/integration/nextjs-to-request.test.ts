@@ -195,6 +195,31 @@ describe('mistakes in the options', () => {
     }
   );
 
+  it('an error thrown by transformChunk stays on the server', async () => {
+    const { bridge } = setup(new OpenAIFrontendAdapter());
+    const transformChunk = () => {
+      throw new Error('connect ECONNREFUSED 10.0.0.1:5432');
+    };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onError = vi.fn((error: Error) => new Response(error.message, { status: 401 }));
+
+    // The status of a stream is gone by then
+    const stream = await (await post({ bridge, transformChunk, onError }, { messages })).text();
+    expect(stream).toContain('Internal server error');
+    expect(stream).not.toContain('10.0.0.1');
+    expect(onError).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0]![1])).toContain('10.0.0.1');
+
+    const body = { messages, stream: false };
+    const response = await post({ bridge, transformChunk }, body);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'Internal server error' });
+    expect(String(log.mock.calls[1]![1])).toContain('10.0.0.1');
+    expect((await post({ bridge, transformChunk, onError }, body)).status).toBe(401);
+    expect(onError.mock.calls[0]![0].message).toContain('10.0.0.1');
+  });
+
   it('toRequest without a result: a 500 without details', async () => {
     const { bridge } = setup(new OpenAIFrontendAdapter());
     const onError = vi.fn(() => new Response('mine'));
