@@ -225,27 +225,55 @@ describe('a bridge whose stream fails', () => {
     }
   );
 
-  /** A backend that waits for the signal, and then tells the reason, throws it or only ends. */
-  const waiting = (end: 'chunk' | 'throw' | 'nothing') =>
+  /** A backend that waits for the signal, and then does one of these. */
+  const ends = ['chunk', 'throw', 'nothing', 'more text'] as const;
+  const waiting = (end: (typeof ends)[number]) =>
     async function* (signal: AbortSignal) {
       await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
       if (end === 'throw') throw signal.reason;
       if (end === 'chunk') yield errorToStreamChunk(signal.reason, 2, { signal });
+      if (end === 'more text') yield { type: 'content', sequence: 2, delta: 'late' };
     };
 
-  it.each(['chunk', 'throw', 'nothing'] as const)('a deadline is a failure: %s', async (end) => {
+  it.each(ends)('a deadline is a failure, and the client gets it: %s', async (end) => {
     const { bridge, events, errors } = setup(new OpenAIFrontendAdapter(), waiting(end));
     const seen: unknown[] = [];
     const signal = AbortSignal.timeout(20);
     for await (const chunk of bridge.chatStream(body as never, { signal })) seen.push(chunk);
     expect(events).toEqual(['stream:start', 'stream:error']);
-    expect(errors).toHaveLength(1);
-    expect(bridge.getStats()).toMatchObject({ successfulRequests: 0, failedRequests: 1 });
-    // The client gets to know it
-    if (end !== 'nothing') expect(seen.at(-1)).toHaveProperty('error');
+    expect(errors).toMatchObject([{ code: 'PROVIDER_TIMEOUT', isRetryable: true }]);
+    expect(bridge.getStats()).toMatchObject({
+      successfulRequests: 0,
+      failedRequests: 1,
+      errorBreakdown: { PROVIDER_TIMEOUT: 1 },
+    });
+    expect(seen.at(-1)).toHaveProperty('error');
+    expect(JSON.stringify(seen)).not.toContain('late');
   });
 
-  it.each(['chunk', 'throw', 'nothing'] as const)('a cancel is none: %s', async (end) => {
+  it('a deadline that passes while the client reads', async () => {
+    const more = [2, 3, 4].map((sequence) => ({ type: 'content', sequence, delta: 'x' }));
+    const { bridge, events } = setup(new AnthropicFrontendAdapter(), more);
+    const seen: unknown[] = [];
+    const signal = AbortSignal.timeout(20);
+    for await (const chunk of bridge.chatStream(body as never, { signal })) {
+      seen.push(chunk);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    expect(seen.at(-1)).toMatchObject({ type: 'error' });
+    expect(events).toEqual(['stream:start', 'stream:error']);
+  });
+
+  it('a timeout of the backend itself, before the first chunk', async () => {
+    const { bridge, errors } = setup(new OpenAIFrontendAdapter());
+    bridge.useStreaming(() => Promise.reject(new DOMException('Too slow', 'TimeoutError')));
+    await expect(async () => {
+      for await (const _ of bridge.chatStream(body as never));
+    }).rejects.toMatchObject({ code: 'PROVIDER_TIMEOUT' });
+    expect(errors).toHaveLength(1);
+  });
+
+  it.each(ends)('a cancel is none: %s', async (end) => {
     const { bridge, events } = setup(new OpenAIFrontendAdapter(), waiting(end));
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 20);

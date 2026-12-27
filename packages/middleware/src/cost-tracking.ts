@@ -495,7 +495,7 @@ function cacheWriteFactors(provider: string, model: string): { short: number; ho
   if (/claude/i.test(model) || /anthropic/i.test(provider)) {
     return { short: 1.25, hour: 2 };
   }
-  const [, major, minor = 0] = (/\bgpt-(\d+)(?:\.(\d+))?/i.exec(model) ?? []).map(Number);
+  const [, major, minor = 0] = (/\bgpt-(?!35)(\d+)(?:\.(\d+))?/i.exec(model) ?? []).map(Number);
   const charged = major !== undefined && (major > 5 || (major === 5 && (minor || 0) >= 6));
   return charged ? { short: 1.25, hour: 1.25 } : { short: 1, hour: 1 };
 }
