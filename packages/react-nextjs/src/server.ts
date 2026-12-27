@@ -295,7 +295,7 @@ class NoMessagesError extends Error {
 /** Whether `request`, in the format of the frontend, has no messages. */
 async function isWithoutMessages(bridge: Bridge, request: object): Promise<boolean> {
   try {
-    const ir = await (bridge as Partial<Bridge>).frontend?.toIR(request as never);
+    const ir = await (bridge as Partial<Bridge>).frontend?.toIR?.(request);
     return ir?.messages.length === 0;
   } catch {
     // The bridge says what is wrong with it
