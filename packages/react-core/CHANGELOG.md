@@ -1,5 +1,22 @@
 # @johnhenry/aimatey-react-core
 
+## 0.1.16
+
+### Patch Changes
+
+- 8cbee88: `useChat`, `useCompletion` and `useObject` keep the state of each request apart (#471).
+  - After `stop()` and at once a new request, the end of the first one no longer clears the state of the second: `isLoading` stays `true`, and `stop()` works. `isLoading` is `false` right after `stop()`.
+  - When the component unmounts, its requests end, and their `onFinish` and `onError` are not called. Before, the answer was read to its end and `onFinish` came. An app that relies on that, for example to save the answer of a page that the user left, has to do it on the server or keep the hook mounted.
+  - `data: [DONE]` ends the answer, also when the server leaves the connection open. The hook closes it a second later.
+  - `useChat` with `direct`: a `stop()` no longer calls `onFinish` with a part of the answer, the same as without `direct`.
+
+- 903f2fa: `useChat` leaves empty assistant messages out of its requests (#480). Such a message stays after `stop()` before the first text, after an error, or when the model only called tools. It was sent as `{ "role": "assistant", "content": "" }` each time, and a server or provider that refuses an empty message then refused the whole conversation. The message is still in `messages`. With `sendExtraMessageFields` a message that has `toolCalls` or `toolInvocations` is sent as before.
+- Updated dependencies [92e3594]
+- Updated dependencies [f159463]
+- Updated dependencies [bfd2bbc]
+  - @johnhenry/aimatey-core@0.11.2
+  - @johnhenry/aimatey-wrapper@0.2.13
+
 ## 0.1.15
 
 ### Patch Changes

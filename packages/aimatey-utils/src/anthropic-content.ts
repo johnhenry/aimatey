@@ -33,7 +33,7 @@ const textOf = (content: unknown): string =>
     : Array.isArray(content)
       ? content
           .map((part: { type?: string; text?: string }) =>
-            part.type === 'text' ? part.text : part.type === 'image' ? '[Image: attachment]' : ''
+            part?.type === 'text' ? part.text : part?.type === 'image' ? '[Image: attachment]' : ''
           )
           .join('\n')
       : '';
@@ -84,7 +84,7 @@ function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
       ? change(content)
       : Array.isArray(content)
         ? content.map((part: { type?: string; text?: string }) =>
-            typeof part.text === 'string' ? { ...part, text: change(part.text) } : part
+            typeof part?.text === 'string' ? { ...part, text: change(part.text) } : part
           )
         : content;
   const { title, context, source, content } = block;
@@ -104,23 +104,35 @@ function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
  * Apply `change` to every text of a block that a model reads, for example to redact it: text,
  * the results of tools, the name and context of a document, and the transcript of audio. Not
  * changed are files, addresses, and the input of tool calls.
+ *
+ * @param changeResult - For the texts in the result of a tool, which are often data
  */
-export function mapContentText<T extends MessageContent>(block: T, change: Change): T;
-export function mapContentText(block: MessageContent, change: Change): MessageContent {
+export function mapContentText<T extends MessageContent>(
+  block: T,
+  change: Change,
+  changeResult?: Change
+): T;
+export function mapContentText(
+  block: MessageContent,
+  change: Change,
+  changeResult: Change = change
+): MessageContent {
   switch (block.type) {
     case 'text': {
       const foreign = foreignAnthropicBlock(block);
-      return foreign
-        ? foreignAnthropicBlockToIR(mapForeignBlock(foreign, change))
-        : { ...block, text: change(block.text) };
+      if (foreign) {
+        return foreignAnthropicBlockToIR(mapForeignBlock(foreign, change));
+      }
+      // Clients send blocks without `text` too
+      return typeof block.text === 'string' ? { ...block, text: change(block.text) } : block;
     }
     case 'tool_result':
       return {
         ...block,
         content:
           typeof block.content === 'string'
-            ? change(block.content)
-            : block.content.map((part) => mapContentText(part, change)),
+            ? changeResult(block.content)
+            : block.content.map((part) => mapContentText(part, changeResult)),
       };
     case 'document': {
       const { filename, providerMetadata } = block;
@@ -141,19 +153,4 @@ export function mapContentText(block: MessageContent, change: Change): MessageCo
     default:
       return block;
   }
-}
-
-/** Every text that `mapContentText()` can change, one per line. */
-export function readableContentText(content: string | readonly MessageContent[]): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-  const texts: string[] = [];
-  for (const block of content) {
-    mapContentText(block, (text) => {
-      texts.push(text);
-      return text;
-    });
-  }
-  return texts.join('\n');
 }
