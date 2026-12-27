@@ -147,6 +147,57 @@ async function collect(stream: AsyncIterable<IRStreamChunk>): Promise<IRStreamCh
 
 afterEach(() => void vi.restoreAllMocks());
 
+describe('the setting of thinking', () => {
+  const thinking = { type: 'adaptive', display: 'summarized' };
+  const custom = { thinking };
+
+  it.each([CLAUDE, 'arn:aws:bedrock:us-east-1:1:application-inference-profile/x'])(
+    'goes to %s, streamed too',
+    async (model) => {
+      const fetch = bedrock([text('Noon')]);
+      const bridge = new Bridge(new GenericFrontendAdapter(), backend());
+      const more = { parameters: { model, custom } };
+      const { metadata } = await bridge.chat(request([question], more));
+      expect(sent(fetch).additionalModelRequestFields).toEqual({ thinking });
+      expect(metadata.warnings ?? []).toEqual([]);
+      await collect(bridge.chatStream(request([question], { ...more, stream: true })));
+      expect(sent(fetch).additionalModelRequestFields).toEqual({ thinking });
+    }
+  );
+
+  it.each([thinking, { type: 'disabled' }])('comes from an Anthropic client: %j', async (value) => {
+    const fetch = bedrock([text('Noon')]);
+    const cache_control = { type: 'ephemeral' as const };
+    await new Bridge(new AnthropicFrontendAdapter(), backend()).chat({
+      model: CLAUDE,
+      max_tokens: 9,
+      messages: [question],
+      thinking: value,
+      cache_control,
+    });
+    expect(sent(fetch).additionalModelRequestFields).toEqual({ thinking: value, cache_control });
+  });
+
+  it('does not go to another model, with a warning', async () => {
+    const fetch = bedrock([text('Noon')]);
+    const more = { parameters: { model: 'amazon.nova-pro-v1:0', custom } };
+    const { metadata } = await backend().execute(request([question], more));
+    expect(sent(fetch)).not.toHaveProperty('additionalModelRequestFields');
+    expect(metadata.warnings).toMatchObject([{ field: 'parameters.custom.thinking' }]);
+  });
+
+  it('is not taken for a mark of the cache', async () => {
+    bedrock([text('Noon')]);
+    // This model has no automatic caching, so the mark is lost
+    const model = 'anthropic.claude-opus-4-5-20251101-v1:0';
+    const more = {
+      parameters: { model, custom: { thinking, cache_control: { type: 'ephemeral' } } },
+    };
+    const { metadata } = await backend().execute(request([question], more));
+    expect(metadata.warnings).toMatchObject([{ field: 'cache_control' }]);
+  });
+});
+
 describe.each(answers)('thinking %s', (_, content) => {
   it('goes back with the message of the IR, streamed too', async () => {
     const fetch = bedrock(content);

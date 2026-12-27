@@ -162,8 +162,11 @@ export interface BedrockRequest {
   system?: Array<BedrockSystemContent | BedrockCachePoint>;
   inferenceConfig?: BedrockInferenceConfig;
   toolConfig?: BedrockToolConfig;
-  /** What only this model knows: automatic caching of Claude. */
-  additionalModelRequestFields?: { cache_control: AnthropicCacheControl };
+  /** What only this model knows: automatic caching and thinking of Claude. */
+  additionalModelRequestFields?: {
+    cache_control?: AnthropicCacheControl;
+    thinking?: Record<string, unknown>;
+  };
   // Note: Bedrock Converse API doesn't support streaming in all regions/models
 }
 
@@ -1020,6 +1023,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
     const automatic = request.parameters?.custom?.cache_control as
       | AnthropicCacheControl
       | undefined;
+    const thinking = request.parameters?.custom?.thinking as Record<string, unknown> | undefined;
+    const modelFields: BedrockRequest['additionalModelRequestFields'] = {
+      ...(automatic && caching?.automatic && { cache_control: automatic }),
+      ...(thinking && isClaude(modelId) && { thinking }),
+    };
     const systemMessages = allMessages.filter(({ role }) => role === 'system');
     const isMarked = ({ content }: IRMessage) =>
       typeof content !== 'string' && content.some((block) => anthropicCacheControl(block));
@@ -1036,10 +1044,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           : undefined,
       },
       ...(tools && { toolConfig: tools }),
-      ...(automatic &&
-        caching?.automatic && {
-          additionalModelRequestFields: { cache_control: automatic },
-        }),
+      ...(Object.keys(modelFields).length > 0 && { additionalModelRequestFields: modelFields }),
     };
 
     // Add system messages
@@ -1093,7 +1098,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       ...(body.toolConfig?.tools ?? []),
       ...body.messages.flatMap(({ content }) => content),
     ].filter((block) => 'cachePoint' in block);
-    const sent = points.length + (body.additionalModelRequestFields ? 1 : 0);
+    const sent = points.length + (body.additionalModelRequestFields?.cache_control ? 1 : 0);
     const { name } = this.metadata;
     return [
       ...cacheMarkWarnings(
@@ -1116,9 +1121,11 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
 
   private withMediaWarning(request: IRChatRequest): IRChatRequest {
     // Without tools the results are written as text
-    const inResult = offersTools(request) && IMAGE_IN_RESULT.test(this.resolveModelId(request));
+    const modelId = this.resolveModelId(request);
+    const inResult = offersTools(request) && IMAGE_IN_RESULT.test(modelId);
     return withMediaWarning(request, this.metadata.name, {
       ...SENT_MEDIA,
+      ...(isClaude(modelId) && { parameters: ['stopSequences', 'thinking'] }),
       ...(inResult && { imageInResult: (source) => imageFormat(source) !== undefined }),
     });
   }
