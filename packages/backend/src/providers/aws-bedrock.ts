@@ -42,6 +42,7 @@ import {
   restoreAnthropicThinking,
   takeAnthropicThinking,
   toolResultText,
+  withAnthropicCacheControl,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -330,7 +331,7 @@ function sentAs(values: Iterable<string>, refused: RegExp): SentAs {
   };
 }
 
-const blocksOf = ({ messages }: IRChatRequest): MessageContent[] =>
+const blocksOf = ({ messages }: Pick<IRChatRequest, 'messages'>): MessageContent[] =>
   messages.flatMap(({ content }) => (typeof content === 'string' ? [] : content));
 
 const toolNames = (request: IRChatRequest): SentAs =>
@@ -386,6 +387,7 @@ function toolConfig(
   };
 }
 
+const isToolUse = ({ type }: MessageContent): boolean => type === 'tool_use';
 const isToolResult = (block: BedrockMessageContent): boolean => 'toolResult' in block;
 
 /** The payload of an exception. Its name says what failed, also when this is not JSON. */
@@ -789,6 +791,80 @@ function fromThinking(block: AnthropicThinkingBlock): BedrockReasoningContent[] 
 const hasThinking = (message: IRMessage): boolean =>
   restoreAnthropicThinking(message, []).some(isAnthropicThinking);
 
+/** A block with what Bedrock gets of it: notes for some media, and names and ids that it takes. */
+function blockAsSent(
+  block: MessageContent,
+  names: SentAs,
+  ids: SentAs,
+  imageInResult: boolean
+): MessageContent {
+  switch (block.type) {
+    case 'text':
+      // Without a block or citations that only the Anthropic API knows
+      return withAnthropicCacheControl(
+        { type: 'text', text: block.text },
+        { cache_control: anthropicCacheControl(block) }
+      );
+    case 'tool_use':
+      return { ...block, id: ids.sent(block.id), name: names.sent(block.name) };
+    case 'tool_result':
+      return {
+        ...block,
+        toolUseId: ids.sent(block.toolUseId),
+        content:
+          typeof block.content === 'string'
+            ? block.content
+            : block.content.map((part) =>
+                part.type === 'image' && !imageInResult
+                  ? { type: 'text' as const, text: contentToNote(part) }
+                  : (blockAsSent(part, names, ids, imageInResult) as typeof part)
+              ),
+      };
+    default:
+      return toImage(block) ? block : { type: 'text', text: contentToNote(block) };
+  }
+}
+
+/**
+ * The messages and tools with what Bedrock gets of them. Without tools, calls are text there. So
+ * the thinking of an answer with a call, which was made with tools, does not fit then, also when
+ * a client that keeps its own history sent it, without a fingerprint: it gets one that never fits.
+ */
+function asSent(request: IRChatRequest, modelId: string): IRChatRequest {
+  const names = toolNames(request);
+  const ids = toolUseIds(request);
+  const tools = offersTools(request) ? request.tools : undefined;
+  const messages = tools
+    ? request.messages
+    : toolBlocksToText(
+        request.messages.map((message) =>
+          hasThinking(message) && blocksOf({ messages: [message] }).some(isToolUse)
+            ? {
+                ...message,
+                metadata: {
+                  ...message.metadata,
+                  anthropic: { ...(message.metadata?.anthropic as object), prefix: '' },
+                },
+              }
+            : message
+        )
+      );
+  return {
+    ...request,
+    tools: tools?.map((tool) => ({ ...tool, name: names.sent(tool.name) })),
+    messages: messages.map((message) =>
+      typeof message.content === 'string'
+        ? message
+        : {
+            ...message,
+            content: message.content.map((block) =>
+              blockAsSent(block, names, ids, IMAGE_IN_RESULT.test(modelId))
+            ),
+          }
+    ),
+  };
+}
+
 /**
  * The request as Claude's own API would get it. With it, the check whether earlier thinking still
  * fits is the one of the Anthropic backend, so a conversation can go on there, and the reverse.
@@ -796,11 +872,12 @@ const hasThinking = (message: IRMessage): boolean =>
  */
 function asAnthropic(request: IRChatRequest, modelId: string): AnthropicRequest | undefined {
   try {
+    const sent = asSent(request, modelId);
     return createAnthropicConverter().fromIR({
-      ...request,
+      ...sent,
       // Here the schema is an instruction. It is first, as thinking before a later one is left out.
       messages: buildStructuredOutputFallbackMessages([], request.responseFormat).concat(
-        request.messages
+        sent.messages
       ),
       responseFormat: undefined,
       parameters: { ...request.parameters, model: modelId.replace(/-v\d+(?::\d+)?$/, '') },
@@ -976,8 +1053,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
           return [converted];
         }
       );
-      // An answer that had nothing but thinking
-      if (!kept.has(msg) && hasThinking(msg) && content.every((b) => 'text' in b && !b.text)) {
+      // An answer with nothing but thinking that is not sent
+      if (hasThinking(msg) && content.every((b) => 'text' in b && !b.text)) {
         return [];
       }
 
