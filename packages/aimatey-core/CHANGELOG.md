@@ -1,5 +1,30 @@
 # @johnhenry/aimatey-core
 
+## 0.14.0
+
+### Minor Changes
+
+- 87117e4: Two more failures of a stream give `stream:error` and count as failed requests (#542). Both counted as a success, with `stream:complete`:
+  - A backend, or a middleware for streams, that throws after the first text, with the OpenAI, Anthropic, Mistral and Ollama frontends.
+  - A deadline that passes, `signal: AbortSignal.timeout(ms)`. The client now gets the error of the stream too, where the stream just ended before. A request that the caller cancels is still no failure.
+
+  A `baseURL` that is no URL is `retryable: false` in the error of a stream.
+
+### Patch Changes
+
+- 56ea99e: `MistralFrontendAdapter` takes a message whose `content` is `null` or missing as one without text, like `OpenAIFrontendAdapter`; the provider then decides (#543). A part of `content` that is no object, and an `image_url` or `document_url` without a URL, throw an `AdapterConversionError` that names the field. With `aimatey proxy --format mistral` that is a 400; all of these were a 500.
+
+  When a backend throws a text and no `Error`, the bridge no longer says that a middleware failed.
+
+- a29310a: A stream whose deadline (`signal: AbortSignal.timeout(ms)`) passes always ends with an error for the client, also when the backend just ends or goes on. A timeout that a backend throws as it is counts as `PROVIDER_TIMEOUT` in `stream:error` and in the statistics.
+
+  The cost tracking middleware does not take `gpt-35-turbo`, Azure's name for GPT-3.5, for a new model.
+
+- Updated dependencies [016b544]
+- Updated dependencies [87117e4]
+  - @johnhenry/aimatey-types@0.16.1
+  - @johnhenry/aimatey-utils@0.12.1
+
 ## 0.13.0
 
 ### Minor Changes
