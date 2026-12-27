@@ -265,6 +265,8 @@ export interface StreamedToolCall {
   args: string;
   /** Zero-based position of the tool call within the message. */
   index: number;
+  /** See `ToolUseContent.providerMetadata`. */
+  providerMetadata?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -283,9 +285,19 @@ export function buildStreamDoneMessage(
 ): IRMessage {
   const calls = [...toolCalls]
     .sort((a, b) => a.index - b.index)
-    .flatMap(({ id, name, args }) => {
+    .flatMap(({ id, name, args, providerMetadata }) => {
       const input = parseToolArguments(args);
-      return input ? [{ type: 'tool_use' as const, id, name, input }] : [];
+      return input
+        ? [
+            {
+              type: 'tool_use' as const,
+              id,
+              name,
+              input,
+              ...(providerMetadata && { providerMetadata }),
+            },
+          ]
+        : [];
     });
   return withToolCalls('assistant', text, calls);
 }

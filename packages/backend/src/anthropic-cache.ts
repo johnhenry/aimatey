@@ -6,7 +6,7 @@
  */
 
 import type { IRChatRequest, IRUsage, IRWarning, MessageContent } from '@johnhenry/aimatey-types';
-import { anthropicCacheControl, createWarning } from '@johnhenry/aimatey-utils';
+import { anthropicCacheControl, createWarning, keptAnthropicTools } from '@johnhenry/aimatey-utils';
 
 interface Block {
   readonly type?: string;
@@ -34,10 +34,11 @@ export const countBlockMarks = (block: Block): number =>
   (block.type === 'tool_result' ? sum(block.content as Block[] | undefined, countBlockMarks) : 0);
 
 /** How many marks `request` has. */
-export const countRequestMarks = ({ messages, tools, parameters }: IRChatRequest): number =>
-  sum(messages, ({ content }) => sum(content, inIR)) +
-  sum(tools, (tool) => (anthropicCacheControl(tool) ? 1 : 0)) +
-  (parameters?.custom?.cache_control ? 1 : 0);
+export const countRequestMarks = (request: IRChatRequest): number =>
+  sum(request.messages, ({ content }) => sum(content, inIR)) +
+  sum(request.tools, (tool) => (anthropicCacheControl(tool) ? 1 : 0)) +
+  sum(keptAnthropicTools(request), ({ tool }) => countBlockMarks(tool)) +
+  (request.parameters?.custom?.cache_control ? 1 : 0);
 
 const countBodyMarks = ({ messages, tools, system, cache_control }: Body): number =>
   sum(messages, ({ content }) => sum(content, countBlockMarks)) +

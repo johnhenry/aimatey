@@ -33,6 +33,11 @@ import {
   collectNativeFields,
   createWarning,
   droppedFieldWarning,
+  anthropicToolField,
+  isAnthropicClientTool,
+  toolsetFromIR,
+  toolsetToIR,
+  type AnthropicClientTool,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -100,12 +105,20 @@ export type AnthropicContentBlock = (
       context?: string | null;
       citations?: { enabled?: boolean } | null;
     }
-  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+  | {
+      type: 'tool_use';
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+      /** For a tool of a toolset, such as `computer`. Its result has the same. */
+      toolset_name?: string;
+    }
   | {
       type: 'tool_result';
       tool_use_id: string;
       content?: string | AnthropicContentBlock[];
       is_error?: boolean;
+      toolset_name?: string;
     }
   | { type: 'thinking'; thinking: string; signature: string }
   | { type: 'redacted_thinking'; data: string }
@@ -197,16 +210,19 @@ export interface AnthropicRequest {
   };
 
   /** Tools Claude may use */
-  tools?: Array<{
-    name: string;
-    description?: string;
-    input_schema: Record<string, unknown>;
-    cache_control?: AnthropicCacheControl;
-    /** Whether calls follow the schema exactly. Only the Anthropic backend sends it. */
-    strict?: boolean;
-    /** Tools of another type than `custom`, such as web search, are left out with a warning. */
-    type?: string;
-  }>;
+  tools?: Array<
+    | AnthropicClientTool
+    | {
+        name: string;
+        description?: string;
+        input_schema: Record<string, unknown>;
+        cache_control?: AnthropicCacheControl;
+        /** Whether calls follow the schema exactly. Only the Anthropic backend sends it. */
+        strict?: boolean;
+        /** Tools that Anthropic runs, such as web search, are left out with a warning. */
+        type?: string;
+      }
+  >;
 
   /** Controls how Claude uses tools */
   tool_choice?:
@@ -443,7 +459,8 @@ const NATIVE_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Whether the client describes the tool itself. Others are known to Claude by their `type`. */
-const isCustomTool = (tool: { type?: string; input_schema?: unknown }): boolean =>
+type AnthropicTool = NonNullable<AnthropicRequest['tools']>[number];
+const isCustomTool = (tool: AnthropicTool): tool is Exclude<AnthropicTool, AnthropicClientTool> =>
   tool.type === undefined || tool.type === null || tool.type === 'custom' || !!tool.input_schema;
 
 /**
@@ -536,14 +553,25 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
         ...dropped.map((field) => droppedFieldWarning(field, this.metadata.name)),
         ...(request.tools ?? [])
           .filter((tool) => !isCustomTool(tool))
-          .map(({ name, type }) =>
+          .map((tool) =>
             createWarning(
               'tool-unsupported',
-              `The tool '${name}' was not sent to the provider: tools of the type '${type}' are not supported`,
-              { field: `tools.${name}`, source: this.metadata.name }
+              `The tool '${tool.name ?? tool.type}' was not sent to the provider: tools of the type '${tool.type}' are not supported there`,
+              { field: anthropicToolField(tool), source: this.metadata.name }
             )
           ),
       ];
+      // Only the Anthropic backend sends these, so the warnings stay with any other
+      const clientTools = (request.tools ?? [])
+        .filter((tool) => isCustomTool(tool) || isAnthropicClientTool(tool))
+        .flatMap((tool, index) => (isCustomTool(tool) ? [] : [{ index, tool }]));
+      const toolChoice = this.convertToolChoiceToIR(choice, request.tools);
+      if (clientTools.length > 0) {
+        kept.tools = clientTools;
+        if (choice && !toolChoice) {
+          kept.tool_choice = choice;
+        }
+      }
       const custom = {
         ...(request.thinking && { thinking: request.thinking }),
         ...(request.cache_control && { cache_control: request.cache_control }),
@@ -575,7 +603,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             },
           }),
         })),
-        toolChoice: this.convertToolChoiceToIR(choice, request.tools),
+        toolChoice,
         ...(schema && { responseFormat: { type: 'json_schema' as const, schema } }),
         stream: request.stream ?? false,
         metadata: {
@@ -769,7 +797,13 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
               yield {
                 type: 'content_block_start',
                 index: blockIndex,
-                content_block: { type: 'tool_use', id: chunk.id, name: chunk.name, input: {} },
+                content_block: {
+                  type: 'tool_use',
+                  id: chunk.id,
+                  name: chunk.name,
+                  input: {},
+                  ...toolsetFromIR(chunk),
+                },
               };
             }
 
@@ -981,6 +1015,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           id: block.id,
           name: block.name,
           input: block.input,
+          ...toolsetToIR(block),
         };
 
       case 'tool_result':
@@ -995,6 +1030,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                   (part) => this.convertContentBlockToIR(part) as ToolResultPart
                 ),
           isError: block.is_error,
+          ...toolsetToIR(block),
         };
 
       default:
@@ -1075,6 +1111,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             id: block.id,
             name: block.name,
             input: block.input,
+            ...toolsetFromIR(block),
           };
 
         case 'tool_result':
@@ -1086,6 +1123,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 ? block.content
                 : this.convertContentFromIR(block.content),
             is_error: block.isError,
+            ...toolsetFromIR(block),
           };
 
         default:

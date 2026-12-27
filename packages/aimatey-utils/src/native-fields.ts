@@ -73,6 +73,80 @@ export function hasImageDetail(messages: readonly IRMessage[]): boolean {
   );
 }
 
+/**
+ * A tool that Anthropic defines and the client runs, such as bash. Claude knows it by its `type`,
+ * and everything else in the entry is passed on as it is.
+ */
+export interface AnthropicClientTool {
+  readonly type: string;
+  /** The toolsets, for the computer and the browser, have none. */
+  readonly name?: string;
+  readonly [field: string]: unknown;
+}
+
+/**
+ * The families of these tools. The date after them is the version, and any is passed on. The
+ * tools that Anthropic runs are not here, as their answers have blocks that the IR has no place for.
+ */
+const CLIENT_TOOL = /^(?:bash|text_editor|memory|computer|computer_toolset|browser_toolset)_\d+$/;
+
+export function isAnthropicClientTool(tool: object): tool is AnthropicClientTool {
+  const { type } = tool as { type?: unknown };
+  return typeof type === 'string' && CLIENT_TOOL.test(type) && !('input_schema' in tool);
+}
+
+/** The field that a warning about this tool is for. */
+export const anthropicToolField = ({ name, type }: { name?: string; type?: string }): string =>
+  `tools.${name ?? type}`;
+
+/** A tool that the Anthropic frontend kept, and its place in the client's list. */
+export interface KeptAnthropicTool {
+  readonly index: number;
+  readonly tool: AnthropicClientTool;
+}
+
+/** The tools that the Anthropic frontend kept for its provider. */
+export function keptAnthropicTools(request: IRChatRequest): readonly KeptAnthropicTool[] {
+  const { tools } = nativeFields(request, 'anthropic');
+  return Array.isArray(tools) ? (tools as KeptAnthropicTool[]) : [];
+}
+
+/** `tools` with the kept ones at their places: the order is part of the prompt that is cached. */
+export function withKeptAnthropicTools<T>(
+  tools: readonly T[] | undefined,
+  kept: readonly KeptAnthropicTool[]
+): Array<T | AnthropicClientTool> | undefined {
+  if (kept.length === 0) {
+    return tools && [...tools];
+  }
+  const all: Array<T | AnthropicClientTool> = [...(tools ?? [])];
+  for (const { index, tool } of kept) {
+    all.splice(index, 0, tool);
+  }
+  return all;
+}
+
+/**
+ * The toolset that a call belongs to, which its result has to name too: `providerMetadata` for
+ * the block of the IR, made of the block of the API.
+ */
+export function toolsetToIR(block: object): {
+  providerMetadata?: { anthropic: { toolset_name: string } };
+} {
+  const { toolset_name } = block as { toolset_name?: unknown };
+  return typeof toolset_name === 'string'
+    ? { providerMetadata: { anthropic: { toolset_name } } }
+    : {};
+}
+
+/** The reverse of {@link toolsetToIR}. */
+export function toolsetFromIR(block: {
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
+}): { toolset_name?: string } {
+  const { toolset_name } = (block.providerMetadata?.anthropic ?? {}) as { toolset_name?: string };
+  return toolset_name ? { toolset_name } : {};
+}
+
 /** The request without the warnings for the fields that a backend of `format` does send. */
 export function acceptNativeFields(request: IRChatRequest, format: NativeFormat): IRChatRequest {
   const { warnings } = request.metadata;
@@ -84,11 +158,14 @@ export function acceptNativeFields(request: IRChatRequest, format: NativeFormat)
     ...(request.tools ?? []).flatMap((tool) =>
       isStrictTool(tool, format) ? [`tools.${tool.name}.strict`] : []
     ),
+    ...(format === 'anthropic'
+      ? keptAnthropicTools(request).map(({ tool }) => anthropicToolField(tool))
+      : []),
     ...(format === 'openai' && hasImageDetail(request.messages) ? ['image_url.detail'] : []),
   ]);
   const rest = warnings.filter(
     ({ category, field, source }) =>
-      category !== 'parameter-unsupported' ||
+      !['parameter-unsupported', 'tool-unsupported'].includes(category) ||
       source !== `${format}-frontend` ||
       field === undefined ||
       !sent.has(field)
