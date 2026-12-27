@@ -947,11 +947,13 @@ function nameOf(modelId: string): string {
 
 /**
  * The path of a call. The model is one segment of it, so the `/` of an ARN is encoded. An id that
- * is encoded already stays as it is: no id of Bedrock has a `%` in it.
+ * is encoded already is not encoded again: no id of Bedrock has a `%` in it.
  */
 function pathOf(modelId: string, operation: string): string {
   const id = modelId.trim();
-  const segment = /%[0-9a-f]{2}/i.test(id) ? id : sigV4UriEncode(id).replaceAll('%3A', ':');
+  const segment = /%[0-9a-f]{2}/i.test(id)
+    ? id.replaceAll('/', '%2F')
+    : sigV4UriEncode(id).replaceAll('%3A', ':');
   return `/model/${segment}/${operation}`;
 }
 
