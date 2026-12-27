@@ -32,7 +32,12 @@ import {
   streamHeaders,
   type StreamFraming,
 } from '@johnhenry/aimatey-http-core';
-import type { BackendAdapter, FrontendAdapter, IRStreamChunk } from '@johnhenry/aimatey-types';
+import {
+  ErrorCategory,
+  type BackendAdapter,
+  type FrontendAdapter,
+  type IRStreamChunk,
+} from '@johnhenry/aimatey-types';
 import {
   allowsEveryOrigin,
   createRequestGuard,
@@ -187,7 +192,8 @@ async function errorAnswer(
   const { details, provenance, ...own } = error as Partial<AdapterError> & { retryAfter?: number };
   // A stream that fails has the original error in `details`
   const code = String(details?.errorCode ?? own.code ?? ErrorCode.INTERNAL_ERROR);
-  const category = ERROR_CODE_CATEGORIES[code as ErrorCode];
+  // Another code, for example that of a failed `fetch()`, is a provider that was not reached
+  const category = ERROR_CODE_CATEGORIES[code as ErrorCode] ?? ErrorCategory.NETWORK;
   const upstream = Number(own.statusCode ?? details?.statusCode);
   const status =
     upstream >= 400 && upstream <= 599
