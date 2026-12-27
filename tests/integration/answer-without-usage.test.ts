@@ -68,13 +68,19 @@ it.each(adapters)('%s', async (name, Adapter) => {
   if (name !== 'HuggingFaceBackendAdapter') expect(usage).toBeUndefined();
 });
 
-it('a stream of the Anthropic backend', async () => {
+it.each([
+  [undefined, undefined],
+  [
+    { input_tokens: 3, output_tokens: 2 },
+    { promptTokens: 3, completionTokens: 2, totalTokens: 5 },
+  ],
+])('a stream of the Anthropic backend with %j at its end', async (last, expected) => {
   const events = [
     { type: 'message_start', message: { ...anthropic, content: [] } },
     { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
     { type: 'content_block_stop', index: 0 },
-    { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: last },
     { type: 'message_stop' },
   ];
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -85,7 +91,7 @@ it('a stream of the Anthropic backend', async () => {
   const types: string[] = [];
   for await (const chunk of create(backends.AnthropicBackendAdapter).executeStream!(request)) {
     types.push(chunk.type);
-    if (chunk.type === 'done') expect(chunk.usage).toBeUndefined();
+    if (chunk.type === 'done') expect(chunk.usage).toEqual(expected);
   }
   expect(types).toEqual(['start', 'content', 'done']);
 });

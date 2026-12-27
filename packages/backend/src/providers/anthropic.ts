@@ -55,6 +55,11 @@ import {
   acceptNativeFields,
   getModelCache,
   isStrictTool,
+  keptAnthropicTools,
+  toolsetFromIR,
+  toolsetToIR,
+  withKeptAnthropicTools,
+  type AnthropicClientTool,
   nativeFields,
 } from '@johnhenry/aimatey-utils';
 import {
@@ -176,12 +181,20 @@ export type AnthropicContentBlock = (
       context?: string | null;
       citations?: { enabled?: boolean } | null;
     }
-  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+  | {
+      type: 'tool_use';
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+      /** For a tool of a toolset, such as `computer`. Its result has the same. */
+      toolset_name?: string;
+    }
   | {
       type: 'tool_result';
       tool_use_id: string;
       content?: string | AnthropicContentBlock[];
       is_error?: boolean;
+      toolset_name?: string;
     }
   | { type: 'thinking'; thinking: string; signature: string }
   | { type: 'redacted_thinking'; data: string }
@@ -279,13 +292,16 @@ export interface AnthropicRequest {
   metadata?: {
     user_id?: string;
   };
-  tools?: Array<{
-    name: string;
-    description?: string;
-    input_schema: Record<string, unknown>;
-    cache_control?: AnthropicCacheControl;
-    strict?: boolean;
-  }>;
+  tools?: Array<
+    | AnthropicClientTool
+    | {
+        name: string;
+        description?: string;
+        input_schema: Record<string, unknown>;
+        cache_control?: AnthropicCacheControl;
+        strict?: boolean;
+      }
+  >;
   tool_choice?:
     | { type: 'auto'; disable_parallel_tool_use?: boolean }
     | { type: 'any'; disable_parallel_tool_use?: boolean }
@@ -340,7 +356,7 @@ export type AnthropicStreamEvent =
   | {
       type: 'message_delta';
       delta: { stop_reason: string; stop_sequence?: string | null };
-      usage: { output_tokens: number };
+      usage?: Partial<AnthropicInputUsage> & { output_tokens: number };
     }
   | { type: 'message_stop' }
   | { type: 'error'; error: { type: string; message: string } };
@@ -375,7 +391,10 @@ function messageWithThinking(
       if (call) {
         const input = parseToolArguments(call.args);
         // Without readable input, the answer was cut there.
-        return input ? [{ type: 'tool_use', id: call.id, name: call.name, input }] : [];
+        const { id, name, providerMetadata } = call;
+        return input
+          ? [{ type: 'tool_use', id, name, input, ...(providerMetadata && { providerMetadata }) }]
+          : [];
       }
       const text = texts.get(index);
       return text ? [{ type: 'text', text }] : [];
@@ -691,6 +710,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         name: event.content_block.name,
                         args: '',
                         index: toolCallsByBlockIndex.size,
+                        ...toolsetToIR(event.content_block),
                       };
                       toolCallsByBlockIndex.set(event.index, toolCall);
 
@@ -701,6 +721,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         name: toolCall.name,
                         inputDelta: '',
                         index: toolCall.index,
+                        ...toolsetToIR(event.content_block),
                       };
                     } else if (isAnthropicThinking(event.content_block)) {
                       thinkingByBlockIndex.set(event.index, event.content_block);
@@ -774,6 +795,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         completionTokens,
                         totalTokens: usage.promptTokens + completionTokens,
                       };
+                    } else if (typeof event.usage?.input_tokens === 'number') {
+                      // Some compatible servers count only at the end
+                      const { input_tokens, output_tokens } = event.usage;
+                      usage = cacheUsageToIR({ ...event.usage, input_tokens }, output_tokens);
                     }
                     break;
 
@@ -1126,9 +1151,13 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const {
         disable_parallel_tool_use: oneTool,
         output_config: outputConfig,
+        tools: _,
+        tool_choice: keptToolChoice,
         ...fields
       } = this.sendsNativeFields ? nativeFields(request, 'anthropic') : {};
-      const toolChoice = this.convertToolChoice(request.toolChoice);
+      const toolChoice =
+        this.convertToolChoice(request.toolChoice) ??
+        (keptToolChoice as AnthropicRequest['tool_choice']);
 
       // Build Anthropic request
       const anthropicRequest: AnthropicRequest = {
@@ -1153,13 +1182,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             typeof request.metadata.custom.userId === 'number')
             ? { user_id: String(request.metadata.custom.userId) }
             : (fields.metadata as AnthropicRequest['metadata']),
-        tools: request.tools?.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          input_schema: tool.parameters as unknown as Record<string, unknown>,
-          cache_control: anthropicCacheControl(tool),
-          ...(this.sendsNativeFields && isStrictTool(tool, 'anthropic') && { strict: true }),
-        })),
+        tools: withKeptAnthropicTools(
+          request.tools?.map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            input_schema: tool.parameters as unknown as Record<string, unknown>,
+            cache_control: anthropicCacheControl(tool),
+            ...(this.sendsNativeFields && isStrictTool(tool, 'anthropic') && { strict: true }),
+          })),
+          this.sendsNativeFields ? keptAnthropicTools(request) : []
+        ),
         tool_choice:
           oneTool && toolChoice && toolChoice.type !== 'none'
             ? { ...toolChoice, disable_parallel_tool_use: true }
@@ -1237,6 +1269,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             id: block.id,
             name: block.name,
             input: block.input,
+            ...toolsetToIR(block),
           });
         }
       }
@@ -1398,6 +1431,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           id: block.id,
           name: block.name,
           input: block.input,
+          ...(this.sendsNativeFields && toolsetFromIR(block)),
         };
 
       case 'tool_result':
@@ -1412,6 +1446,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                 : block.content.map((part) => this.convertBlockToAnthropic(part)),
           }),
           ...(block.isError ? { is_error: true } : {}),
+          ...(this.sendsNativeFields && toolsetFromIR(block)),
         };
 
       default:
