@@ -1,150 +1,9 @@
 {
-  "fetchedOn": "2026-11-02",
+  "fetchedOn": "2026-12-28",
   "live": {},
   "openrouter": [
     {
       "id": "anthropic/claude-fable-5",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-fable-5-1",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-haiku-5-5",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-haiku-5.5",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-4-6",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-4-7",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-4-8",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-5",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-5-5",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-opus-5.5",
-      "top_provider": {
-        "max_completion_tokens": 128000
-      },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "anthropic/claude-sonnet-4-6",
       "top_provider": {
         "context_length": 1000000,
         "max_completion_tokens": 128000
@@ -157,11 +16,227 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00001",
+        "completion": "0.00005",
+        "input_cache_read": "0.000001"
+      }
+    },
+    {
+      "id": "anthropic/claude-fable-5.1",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.00001",
+        "completion": "0.00005",
+        "input_cache_read": "0.00000025"
+      }
+    },
+    {
+      "id": "anthropic/claude-fable-5.2",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000008",
+        "completion": "0.00004",
+        "input_cache_read": "0.0000002"
+      }
+    },
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "input_cache_read": "0.00000001"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-4.6",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.000025",
+        "input_cache_read": "0.0000005"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-4.7",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.000025",
+        "input_cache_read": "0.0000005"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-4.8",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.000025",
+        "input_cache_read": "0.0000005"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-5",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.000025",
+        "input_cache_read": "0.0000005"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-5.5",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000004",
+        "completion": "0.00002",
+        "input_cache_read": "0.0000002"
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-5.6",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000004",
+        "completion": "0.00002",
+        "input_cache_read": "0.0000002"
+      }
+    },
+    {
+      "id": "anthropic/claude-sonnet-4.6",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000003",
+        "completion": "0.000015",
+        "input_cache_read": "0.0000003"
       }
     },
     {
       "id": "anthropic/claude-sonnet-5",
       "top_provider": {
+        "context_length": 1000000,
         "max_completion_tokens": 128000
       },
       "supported_parameters": [
@@ -172,23 +247,17 @@
         "input_modalities": [
           "image"
         ]
-      }
-    },
-    {
-      "id": "anthropic/claude-sonnet-5-5",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "input_cache_read": "0.0000002"
       }
     },
     {
       "id": "anthropic/claude-sonnet-5.5",
       "top_provider": {
+        "context_length": 1000000,
         "max_completion_tokens": 128000
       },
       "supported_parameters": [
@@ -199,6 +268,32 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "input_cache_read": "0.0000001"
+      }
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.6",
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "input_cache_read": "0.0000001"
       }
     },
     {
@@ -213,13 +308,17 @@
       ],
       "architecture": {
         "input_modalities": []
+      },
+      "pricing": {
+        "prompt": "0.0000002574",
+        "completion": "0.0000010287"
       }
     },
     {
       "id": "deepseek/deepseek-v4-flash",
       "top_provider": {
-        "context_length": 1048575,
-        "max_completion_tokens": 943717
+        "context_length": 1048576,
+        "max_completion_tokens": 393216
       },
       "supported_parameters": [
         "tools",
@@ -227,6 +326,11 @@
       ],
       "architecture": {
         "input_modalities": []
+      },
+      "pricing": {
+        "prompt": "0.00000009",
+        "completion": "0.00000018",
+        "input_cache_read": "0.000000018"
       }
     },
     {
@@ -240,33 +344,33 @@
         "response_format"
       ],
       "architecture": {
-        "input_modalities": []
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.0000002156",
+        "completion": "0.0000006468",
+        "input_cache_read": "0.0000000069"
       }
     },
     {
       "id": "deepseek/deepseek-v4-pro",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": []
-      }
-    },
-    {
-      "id": "google/gemini-2.5-flash",
       "top_provider": {
         "context_length": 1048576,
-        "max_completion_tokens": 65535
+        "max_completion_tokens": 393216
       },
       "supported_parameters": [
         "tools",
         "response_format"
       ],
       "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+        "input_modalities": []
+      },
+      "pricing": {
+        "prompt": "0.00000089",
+        "completion": "0.0000015069",
+        "input_cache_read": "0.0000002"
       }
     },
     {
@@ -283,22 +387,11 @@
         "input_modalities": [
           "image"
         ]
-      }
-    },
-    {
-      "id": "google/gemini-2.5-pro",
-      "top_provider": {
-        "context_length": 1048576,
-        "max_completion_tokens": 65536
       },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000004",
+        "input_cache_read": "0.00000001"
       }
     },
     {
@@ -315,6 +408,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000015",
+        "completion": "0.000009",
+        "input_cache_read": "0.00000015"
       }
     },
     {
@@ -331,6 +429,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000003",
+        "completion": "0.0000025",
+        "input_cache_read": "0.00000003"
       }
     },
     {
@@ -347,6 +450,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000075",
+        "completion": "0.00000375",
+        "input_cache_read": "0.000000075"
       }
     },
     {
@@ -363,6 +471,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000075",
+        "completion": "0.00000375",
+        "input_cache_read": "0.000000075"
       }
     },
     {
@@ -379,10 +492,19 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000000825",
+        "completion": "0.000004125",
+        "input_cache_read": "0.0000000825"
       }
     },
     {
       "id": "google/gemini-4-argon",
+      "top_provider": {
+        "context_length": 1048576,
+        "max_completion_tokens": 943718
+      },
       "supported_parameters": [
         "tools",
         "response_format"
@@ -391,11 +513,73 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000004",
+        "completion": "0.00002",
+        "input_cache_read": "0.0000002"
+      }
+    },
+    {
+      "id": "google/gemini-4-carbon",
+      "top_provider": {
+        "context_length": 1048576,
+        "max_completion_tokens": 943718
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.000004",
+        "completion": "0.00002",
+        "input_cache_read": "0.0000002"
+      }
+    },
+    {
+      "id": "meta-llama/llama-3.1-70b-instruct",
+      "top_provider": {
+        "context_length": 131072,
+        "max_completion_tokens": 8192
+      },
+      "supported_parameters": [
+        "tools"
+      ],
+      "architecture": {
+        "input_modalities": []
+      },
+      "pricing": {
+        "prompt": "0.00000072",
+        "completion": "0.00000072"
+      }
+    },
+    {
+      "id": "meta-llama/llama-3.1-8b-instruct",
+      "top_provider": {
+        "context_length": 131072,
+        "max_completion_tokens": 16384
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": []
+      },
+      "pricing": {
+        "prompt": "0.00000002",
+        "completion": "0.00000004"
       }
     },
     {
       "id": "mistralai/mistral-large-2512",
       "top_provider": {
+        "context_length": 262144,
         "max_completion_tokens": 209715
       },
       "supported_parameters": [
@@ -406,11 +590,37 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000005",
+        "completion": "0.0000015"
+      }
+    },
+    {
+      "id": "mistralai/mistral-large-4-0",
+      "top_provider": {
+        "context_length": 1048576,
+        "max_completion_tokens": 262144
+      },
+      "supported_parameters": [
+        "tools",
+        "response_format"
+      ],
+      "architecture": {
+        "input_modalities": [
+          "image"
+        ]
+      },
+      "pricing": {
+        "prompt": "0.0000007",
+        "completion": "0.0000021",
+        "input_cache_read": "0.00000007"
       }
     },
     {
       "id": "mistralai/mistral-medium-3-5",
       "top_provider": {
+        "context_length": 262144,
         "max_completion_tokens": 209715
       },
       "supported_parameters": [
@@ -421,11 +631,16 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000015",
+        "completion": "0.0000075"
       }
     },
     {
       "id": "mistralai/mistral-small-2603",
       "top_provider": {
+        "context_length": 262144,
         "max_completion_tokens": 209715
       },
       "supported_parameters": [
@@ -436,6 +651,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000015",
+        "completion": "0.0000006",
+        "input_cache_read": "0.000000015"
       }
     },
     {
@@ -452,11 +672,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000006",
+        "completion": "0.000003",
+        "input_cache_read": "0.0000001"
       }
     },
     {
       "id": "moonshotai/kimi-k2.6",
       "top_provider": {
+        "context_length": 262144,
         "max_completion_tokens": 235929
       },
       "supported_parameters": [
@@ -467,11 +693,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000065",
+        "completion": "0.00000341",
+        "input_cache_read": "0.00000015"
       }
     },
     {
       "id": "moonshotai/kimi-k2.7-code",
       "top_provider": {
+        "context_length": 262144,
         "max_completion_tokens": 235929
       },
       "supported_parameters": [
@@ -482,11 +714,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000063",
+        "completion": "0.0000035",
+        "input_cache_read": "0.00000015"
       }
     },
     {
       "id": "moonshotai/kimi-k3",
       "top_provider": {
+        "context_length": 1048576,
         "max_completion_tokens": 943718
       },
       "supported_parameters": [
@@ -497,6 +735,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000000192",
+        "completion": "0.0000159",
+        "input_cache_read": "0.000000182"
       }
     },
     {
@@ -513,6 +756,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.000008",
+        "input_cache_read": "0.0000005"
       }
     },
     {
@@ -529,6 +777,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000004",
+        "completion": "0.0000016",
+        "input_cache_read": "0.0000001"
       }
     },
     {
@@ -545,6 +798,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000004",
+        "input_cache_read": "0.00000003"
       }
     },
     {
@@ -561,6 +819,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000025",
+        "completion": "0.00001",
+        "input_cache_read": "0.00000125"
       }
     },
     {
@@ -577,6 +840,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000015",
+        "completion": "0.0000006",
+        "input_cache_read": "0.000000075"
       }
     },
     {
@@ -593,13 +861,18 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000125",
+        "completion": "0.00001",
+        "input_cache_read": "0.000000125"
       }
     },
     {
       "id": "openai/gpt-5-mini",
       "top_provider": {
         "context_length": 400000,
-        "max_completion_tokens": 128000
+        "max_completion_tokens": 360000
       },
       "supported_parameters": [
         "tools",
@@ -609,13 +882,18 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000025",
+        "completion": "0.000002",
+        "input_cache_read": "0.00000003"
       }
     },
     {
       "id": "openai/gpt-5-nano",
       "top_provider": {
         "context_length": 400000,
-        "max_completion_tokens": 128000
+        "max_completion_tokens": 360000
       },
       "supported_parameters": [
         "tools",
@@ -625,22 +903,11 @@
         "input_modalities": [
           "image"
         ]
-      }
-    },
-    {
-      "id": "openai/gpt-5-pro",
-      "top_provider": {
-        "context_length": 400000,
-        "max_completion_tokens": 128000
       },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+      "pricing": {
+        "prompt": "0.00000005",
+        "completion": "0.0000004",
+        "input_cache_read": "0.00000001"
       }
     },
     {
@@ -657,6 +924,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000125",
+        "completion": "0.00001",
+        "input_cache_read": "0.000000125"
       }
     },
     {
@@ -673,6 +945,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000175",
+        "completion": "0.000014",
+        "input_cache_read": "0.000000175"
       }
     },
     {
@@ -689,6 +966,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000175",
+        "completion": "0.000014",
+        "input_cache_read": "0.000000175"
       }
     },
     {
@@ -705,6 +987,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000025",
+        "completion": "0.000015",
+        "input_cache_read": "0.00000025"
       }
     },
     {
@@ -721,6 +1008,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000075",
+        "completion": "0.0000045",
+        "input_cache_read": "0.000000075"
       }
     },
     {
@@ -737,6 +1029,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000002",
+        "completion": "0.00000125",
+        "input_cache_read": "0.00000002"
       }
     },
     {
@@ -753,6 +1050,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.00003",
+        "input_cache_read": "0.0000005"
       }
     },
     {
@@ -769,6 +1071,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000002",
+        "completion": "0.0000012",
+        "input_cache_read": "0.00000002"
       }
     },
     {
@@ -785,6 +1092,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000055",
+        "completion": "0.000033",
+        "input_cache_read": "0.00000055"
       }
     },
     {
@@ -801,10 +1113,19 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.000012",
+        "input_cache_read": "0.0000002"
       }
     },
     {
       "id": "openai/gpt-6-astra",
+      "top_provider": {
+        "context_length": 1050000,
+        "max_completion_tokens": 128000
+      },
       "supported_parameters": [
         "tools",
         "response_format"
@@ -813,10 +1134,19 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00001",
+        "completion": "0.00005",
+        "input_cache_read": "0.000001"
       }
     },
     {
       "id": "openai/gpt-6-luna",
+      "top_provider": {
+        "context_length": 1050000,
+        "max_completion_tokens": 128000
+      },
       "supported_parameters": [
         "tools",
         "response_format"
@@ -825,6 +1155,11 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "input_cache_read": "0.00000001"
       }
     },
     {
@@ -841,25 +1176,18 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "input_cache_read": "0.0000002"
       }
     },
     {
       "id": "openai/gpt-6.1-sol",
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
-      }
-    },
-    {
-      "id": "openai/o3",
       "top_provider": {
-        "context_length": 200000,
-        "max_completion_tokens": 100000
+        "context_length": 1050000,
+        "max_completion_tokens": 128000
       },
       "supported_parameters": [
         "tools",
@@ -869,27 +1197,17 @@
         "input_modalities": [
           "image"
         ]
-      }
-    },
-    {
-      "id": "openai/o3-pro",
-      "top_provider": {
-        "context_length": 200000,
-        "max_completion_tokens": 100000
       },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.00001",
+        "input_cache_read": "0.0000001"
       }
     },
     {
       "id": "x-ai/grok-4.3",
       "top_provider": {
+        "context_length": 1000000,
         "max_completion_tokens": 900000
       },
       "supported_parameters": [
@@ -900,11 +1218,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.00000125",
+        "completion": "0.0000025",
+        "input_cache_read": "0.0000002"
       }
     },
     {
       "id": "x-ai/grok-4.5",
       "top_provider": {
+        "context_length": 500000,
         "max_completion_tokens": 450000
       },
       "supported_parameters": [
@@ -915,11 +1239,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.000006",
+        "input_cache_read": "0.0000003"
       }
     },
     {
       "id": "x-ai/grok-4.6",
       "top_provider": {
+        "context_length": 500000,
         "max_completion_tokens": 450000
       },
       "supported_parameters": [
@@ -930,11 +1260,17 @@
         "input_modalities": [
           "image"
         ]
+      },
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.000006",
+        "input_cache_read": "0.0000005"
       }
     },
     {
       "id": "x-ai/grok-4.7",
       "top_provider": {
+        "context_length": 500000,
         "max_completion_tokens": 450000
       },
       "supported_parameters": [
@@ -945,21 +1281,11 @@
         "input_modalities": [
           "image"
         ]
-      }
-    },
-    {
-      "id": "x-ai/grok-build-0.1",
-      "top_provider": {
-        "max_completion_tokens": 230400
       },
-      "supported_parameters": [
-        "tools",
-        "response_format"
-      ],
-      "architecture": {
-        "input_modalities": [
-          "image"
-        ]
+      "pricing": {
+        "prompt": "0.000002",
+        "completion": "0.000006",
+        "input_cache_read": "0.0000005"
       }
     }
   ]
