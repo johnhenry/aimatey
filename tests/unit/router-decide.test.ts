@@ -117,13 +117,16 @@ describe('Router.decide: routing and fallback', () => {
     expect(working.calls).toHaveLength(0);
   });
 
-  it('rethrows the last error when every candidate fails', async () => {
+  it('has all errors when every candidate fails', async () => {
     const e2 = new Error('also down');
     const router = new Router()
       .register('a', backend('a', {}, { error: boom }))
       .register('b', backend('b', {}, { error: e2 }));
     router.setFallbackChain(['a', 'b']);
-    await expect(router.decide(req({ urgent: noulQ }))).rejects.toBe(e2);
+    await expect(router.decide(req({ urgent: noulQ }))).rejects.toMatchObject({
+      code: 'ALL_BACKENDS_FAILED',
+      backendErrors: [boom, e2],
+    });
   });
 
   it('passes the signal to the backend', async () => {

@@ -509,13 +509,15 @@ new RouterError({
 ```
 
 :::note[What the built-in `Router` throws]
-`ALL_BACKENDS_FAILED` is a `RouterError`. When a fallback was tried and failed as
-well, `chat()` throws the error of the last backend instead. The other routing
+`ALL_BACKENDS_FAILED` is a `RouterError`. `chat()` throws it when every backend that was
+tried has failed, with all their errors in `backendErrors`, the first one first.
+`embed()` and `decide()` do the same when more than one was tried. The other routing
 codes (`NO_BACKEND_AVAILABLE`, `ROUTING_FAILED`) come as plain `AdapterError`s, so
 match on `error.code` or `error.category`.
 
 A stream ends with an `error` chunk instead. Its `error.details.retryable` is `true`
-when a retry can help, and the retry middleware uses it.
+when a retry can help with one of the backends, and the retry middleware uses it. The
+rest of the chunk is from the last backend.
 :::
 
 **Example:**
@@ -529,6 +531,21 @@ try {
   if (error instanceof AdapterError && error.code === ErrorCode.ALL_BACKENDS_FAILED) {
     console.error('Every backend failed:', error.message);
   }
+}
+```
+
+#### `decisiveFailure(error)`
+
+One of the failures, if you need a single one, for example for an HTTP status: the last one
+that a retry can help with, or else the last one. Any other error is returned as it is. The
+HTTP handlers, the proxy and `toUserMessage()` go by it.
+
+```typescript
+import { decisiveFailure, RateLimitError } from '@johnhenry/aimatey-errors';
+
+const failure = decisiveFailure(error);
+if (failure instanceof RateLimitError) {
+  console.log('Wait for', failure.retryAfter, 'ms');
 }
 ```
 

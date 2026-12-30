@@ -79,6 +79,10 @@ calls this for you.
 
 **Returns:** `Promise<IRChatResponse>`
 
+**Throws:** a `RouterError` with the code `ALL_BACKENDS_FAILED` when every backend that was tried
+has failed. `backendErrors` has the error of each, and `isRetryable` is `true` if it is for one of
+them. With `fallbackStrategy: 'none'`, the error of the only backend.
+
 ---
 
 ### `executeStream(request, signal?, options?)`
@@ -979,8 +983,9 @@ try {
 }
 ```
 
-`RouterError` (a subclass of `AdapterError`) carries an `attemptedBackends`
-array when it is thrown.
+`RouterError` (a subclass of `AdapterError`) carries `attemptedBackends`, and the
+error of each in `backendErrors`. If you need only one of them, use
+[`decisiveFailure()`](/api/errors#decisivefailureerror).
 
 ---
 

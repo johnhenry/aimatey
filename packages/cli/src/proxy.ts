@@ -59,6 +59,7 @@ import {
   maskIdentifiers,
   parseRetryAfter,
   ValidationError,
+  decisiveFailure,
 } from '@johnhenry/aimatey-errors';
 import { loadBackend } from './utils/backend-loader.js';
 import { success, error as errorLog, info } from './utils/output-formatter.js';
@@ -275,7 +276,8 @@ async function errorAnswer(
 ): Promise<{ status: number; body: unknown; retryAfter?: number }> {
   // `Bridge` wraps an error that is not an `AdapterError`, or is one of another copy of the package
   const { code: outer, cause } = thrown as { code?: string; cause?: unknown };
-  const error = outer === ErrorCode.INTERNAL_ERROR && cause ? cause : thrown;
+  // When every backend failed, the client gets one of the failures
+  const error = decisiveFailure(outer === ErrorCode.INTERNAL_ERROR && cause ? cause : thrown);
   // `status` and `headers` are those of the errors of SDKs
   const {
     details,
@@ -425,9 +427,11 @@ export function createHandler(
         return; // Nobody waits for the answer.
       }
       const status = decisionErrorStatus(err);
-      const full = err instanceof Error ? err.message : String(err);
+      // When every backend failed, the client gets one of the failures
+      const failure = decisiveFailure(err);
+      const full = failure instanceof Error ? failure.message : String(failure);
       const message = maskIdentifiers(full);
-      if (status >= 500 || message !== full) {
+      if (status >= 500 || message !== full || failure !== err) {
         console.error('Decision request error:', err);
       }
       sendError(status, message);

@@ -41,7 +41,7 @@ import type {
   UnregisterOptions,
   UnregisterResult,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
+import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
   supportsEmbeddings,
@@ -84,7 +84,8 @@ function isRetryableError(error: unknown): boolean {
  * and for the `{ code, message }` payload of an in-band stream error chunk.
  */
 function defaultCountAsFailure(error: unknown): boolean {
-  return (error as { code?: unknown } | null | undefined)?.code !== ErrorCode.MODEL_LOADING;
+  const { code } = (decisiveFailure(error) ?? {}) as { code?: unknown };
+  return code !== ErrorCode.MODEL_LOADING;
 }
 
 /**
@@ -1377,6 +1378,8 @@ export class Router implements IRouter {
      * continues this stream's numbering instead of restarting at 0 (#120).
      */
     let lastSequence = -1;
+    /** Whether a new attempt can help: with one of the backends that failed is enough. */
+    let canRetry = false;
 
     try {
       currentBackend = await this.selectBackend(request, preferredBackend);
@@ -1481,6 +1484,12 @@ export class Router implements IRouter {
         lastError = error;
         lastErrorChunk = attemptErrorChunk;
         failover = { from: backendName, errors: [attemptErrorChunk?.error, error] };
+        canRetry =
+          !committed &&
+          (canRetry ||
+            (attemptErrorChunk
+              ? attemptErrorChunk.error.details?.retryable === true
+              : isRetryableError(error)));
 
         // A committed stream cannot be moved, and a cancelled request is not
         // a backend failure. Neither may be failed over.
@@ -1497,8 +1506,12 @@ export class Router implements IRouter {
     // whose preamble this router may have withheld or replaced by failing over.
     // Renumber it onto the stream the consumer actually received, so the
     // terminal chunk is contiguous with what came before it (#120).
+    const last = lastErrorChunk ?? this.createStreamErrorChunk(lastError);
     yield {
-      ...(lastErrorChunk ?? this.createStreamErrorChunk(lastError)),
+      ...last,
+      ...(canRetry && {
+        error: { ...last.error, details: { ...last.error.details, retryable: true } },
+      }),
       sequence: lastSequence + 1,
     };
   }
@@ -2142,7 +2155,9 @@ export class Router implements IRouter {
       });
     }
 
-    let lastError: Error | undefined;
+    const failures: Error[] = [];
+    const attempted: string[] = [];
+    let lastThrown: unknown;
 
     for (const name of ordered) {
       const state = this.backends.get(name);
@@ -2190,7 +2205,9 @@ export class Router implements IRouter {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
         const failure = call.revocation ?? error;
-        lastError = failure as Error;
+        failures.push(asError(failure));
+        attempted.push(name);
+        lastThrown = failure;
         this.recordOutcome(name, state, failure, signal);
         // Fall through to the next candidate (sequential fallback)
         if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
@@ -2201,19 +2218,23 @@ export class Router implements IRouter {
       }
     }
 
+    if (failures.length === 1) {
+      throw lastThrown;
+    }
+    if (failures.length > 1) {
+      throw this.allFailed(failures, attempted);
+    }
+
     // Only reached when every candidate was skipped before it was invoked
     // (circuit open, or the adapter lost embeddings support), so there is no
     // leaf failure to classify from and nothing was actually attempted.
     // `RouterError` answers non-retryable for that, which is the value this
     // site already had - see the same shape in `fallbackSequential` (#70).
-    throw (
-      lastError ??
-      new RouterError({
-        code: ErrorCode.ALL_BACKENDS_FAILED,
-        message: 'All embedding-capable backends failed',
-        provenance: { router: this.metadata.name },
-      })
-    );
+    throw new RouterError({
+      code: ErrorCode.ALL_BACKENDS_FAILED,
+      message: 'All embedding-capable backends failed',
+      provenance: { router: this.metadata.name },
+    });
   }
 
   /**
@@ -2297,7 +2318,9 @@ export class Router implements IRouter {
       });
     }
 
-    let lastError: Error | undefined;
+    const failures: Error[] = [];
+    const attempted: string[] = [];
+    let lastThrown: unknown;
 
     for (const name of ordered) {
       const state = this.backends.get(name);
@@ -2356,7 +2379,9 @@ export class Router implements IRouter {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
         const failure = call.revocation ?? error;
-        lastError = failure as Error;
+        failures.push(asError(failure));
+        attempted.push(name);
+        lastThrown = failure;
         this.recordOutcome(name, state, failure, signal);
         // Fall through to the next candidate (sequential fallback)
         if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
@@ -2367,17 +2392,21 @@ export class Router implements IRouter {
       }
     }
 
+    if (failures.length === 1) {
+      throw lastThrown;
+    }
+    if (failures.length > 1) {
+      throw this.allFailed(failures, attempted);
+    }
+
     // Only reached when every candidate was skipped before it was invoked
     // (circuit open, or the adapter lost decision support), so nothing was
     // attempted: same non-retryable RouterError as `embed()`.
-    throw (
-      lastError ??
-      new RouterError({
-        code: ErrorCode.ALL_BACKENDS_FAILED,
-        message: 'All decision-capable backends failed',
-        provenance: { router: this.metadata.name },
-      })
-    );
+    throw new RouterError({
+      code: ErrorCode.ALL_BACKENDS_FAILED,
+      message: 'All decision-capable backends failed',
+      provenance: { router: this.metadata.name },
+    });
   }
 
   private async executeOnBackend(
@@ -2730,8 +2759,15 @@ export class Router implements IRouter {
       if (nextBackend && !attemptedBackends.includes(nextBackend)) {
         report(nextBackend, { from: attemptedBackends.at(-1), errors: [error] });
         attemptedBackends.push(nextBackend);
-        const translatedRequest = this.applyModelTranslation(request, nextBackend);
-        return this.executeOnBackend(nextBackend, translatedRequest, signal);
+        try {
+          const translatedRequest = this.applyModelTranslation(request, nextBackend);
+          return await this.executeOnBackend(nextBackend, translatedRequest, signal);
+        } catch (nextError) {
+          if (this.isRevocation(nextError) || signal?.aborted) {
+            throw nextError;
+          }
+          throw this.allFailed([asError(error), asError(nextError)], attemptedBackends);
+        }
       }
     }
 
@@ -2967,13 +3003,13 @@ export class Router implements IRouter {
         ? this.fallbackChain.filter((name) => available.includes(name))
         : available;
 
-    let lastError: Error | undefined;
+    const failures: Error[] = [];
 
     for (const backendName of candidates) {
       try {
         report(backendName, {
           from: attemptedBackends.at(-1),
-          errors: [lastError ?? primaryError],
+          errors: [failures.at(-1) ?? primaryError],
         });
         attemptedBackends.push(backendName);
 
@@ -2985,27 +3021,27 @@ export class Router implements IRouter {
         if (this.isRevocation(error) || signal?.aborted) {
           throw error;
         }
-        lastError = error as Error;
-        continue;
+        failures.push(asError(error));
       }
     }
 
-    // The composite is only thrown when `candidates` was empty - every attempt
-    // sets `lastError` and that is thrown as-is. The one failure there is to
-    // report is then the primary's, and it decides whether a retry can help
-    // (#70, #420). With no backend at all that is a selection error, which is
-    // not retryable.
-    throw (
-      lastError ??
-      new RouterError({
-        code: ErrorCode.ALL_BACKENDS_FAILED,
-        message: 'All fallback backends failed',
-        attemptedBackends,
-        backendErrors: [primaryError],
-        cause: primaryError,
-        provenance: { router: this.metadata.name },
-      })
-    );
+    throw this.allFailed([primaryError, ...failures], attemptedBackends);
+  }
+
+  /**
+   * The error for a request that no backend could answer. It has every failure, the first one
+   * first, and a retry can help if it can for one of them (#70, #440). The first can be that no
+   * backend could be selected.
+   */
+  private allFailed(failures: readonly Error[], attemptedBackends: readonly string[]): RouterError {
+    return new RouterError({
+      code: ErrorCode.ALL_BACKENDS_FAILED,
+      message: `All backends failed: ${failures.map((error) => error.message).join(', ')}`,
+      attemptedBackends: [...attemptedBackends],
+      backendErrors: failures,
+      cause: failures[0],
+      provenance: { router: this.metadata.name },
+    });
   }
 
   /**

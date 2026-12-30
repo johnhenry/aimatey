@@ -7,7 +7,7 @@
  */
 
 import { STATUS_CODES, type ServerResponse } from 'node:http';
-import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
+import { decisiveFailure, maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 
 /**
  * Fragments of an error message that describe the *server*, not the request.
@@ -45,7 +45,9 @@ export function sanitizeErrorMessage(error: Error, statusCode: number): string {
     return STATUS_CODES[statusCode] ?? 'Internal Server Error';
   }
 
-  let message = typeof error?.message === 'string' ? error.message : '';
+  // The text belongs to the status: that of the same failure when every backend failed
+  const { message: text } = (decisiveFailure(error) ?? {}) as { message?: unknown };
+  let message = typeof text === 'string' ? text : '';
 
   for (const pattern of INTERNAL_DETAIL_PATTERNS) {
     message = message.replace(pattern, ' ');
