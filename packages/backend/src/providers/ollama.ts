@@ -339,6 +339,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let model: string | undefined;
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ollamaRequest = this.fromIR(request);
       model = ollamaRequest.model;
@@ -350,7 +351,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -367,18 +368,20 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (error instanceof AdapterError) {
         throw error;
       }
-      const warming = await this.loadingFromDeadline(error, signal, model);
+      const warming = await this.loadingFromDeadline(error, link.signal, model);
       if (warming) {
         throw warming;
       }
       throw requestError(error, 'Ollama', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -414,7 +417,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -587,7 +591,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       const warming =
         error instanceof ProviderError && error.code === ErrorCode.MODEL_LOADING
           ? error
-          : await this.loadingFromDeadline(error, signal, model);
+          : await this.loadingFromDeadline(error, link.signal, model);
       yield caughtErrorChunk(warming ?? error, sequence++, signal);
     } finally {
       link.close();

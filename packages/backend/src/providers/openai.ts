@@ -448,13 +448,14 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       audio: (source) => this.audioFormatOf(source) !== undefined,
     });
     request = this.sendsNativeFields ? acceptNativeFields(request, 'openai') : request;
+    const link = linkRequest(signal, this.config.timeout);
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
 
       // Make HTTP request
       const startTime = Date.now();
-      const response = await this.makeRequest(openaiRequest, signal);
+      const response = await this.makeRequest(openaiRequest, link.signal);
 
       // Convert response to IR
       const irResponse = this.toIR(response, request, Date.now() - startTime);
@@ -462,6 +463,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
       return irResponse;
     } catch (error) {
       throw requestError(error, 'OpenAI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -476,7 +479,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     });
     request = this.sendsNativeFields ? acceptNativeFields(request, 'openai') : request;
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       // Convert IR to OpenAI format
       const openaiRequest = this.fromIR(request);
@@ -534,7 +537,8 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         };
       };
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

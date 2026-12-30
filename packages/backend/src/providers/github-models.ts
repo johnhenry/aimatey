@@ -320,6 +320,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = false;
@@ -330,7 +331,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -341,6 +342,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'GitHub Models', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -351,7 +354,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
     request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = true;
@@ -382,7 +385,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

@@ -321,6 +321,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       image: true,
       parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = false;
@@ -331,7 +332,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(fireworksRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -342,6 +343,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Fireworks AI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -354,7 +357,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = true;
@@ -386,7 +389,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       const toolAssembler = new ToolCallAssembler();
       let usage: IRUsage | undefined;
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

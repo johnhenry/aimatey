@@ -302,12 +302,15 @@ export class ReplicateBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, { parameters: ['topK'] });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const startTime = Date.now();
-      const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
+      const prediction = await this.predict({ ...this.fromIR(request), stream: false }, link.signal);
       return this.toIR(prediction, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Replicate', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -347,7 +350,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
       },
     };
 
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
@@ -357,6 +360,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
         { ...this.fromIR(request), stream: false },
         link.signal
       );
+      link.started();
       if (prediction.status !== 'succeeded') {
         throw new ProviderError({
           code: ErrorCode.PROVIDER_ERROR,

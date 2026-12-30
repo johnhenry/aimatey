@@ -292,6 +292,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const deepinfraRequest = this.fromIR(request);
       deepinfraRequest.stream = false;
@@ -302,7 +303,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(deepinfraRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -313,6 +314,8 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'DeepInfra', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -322,7 +325,7 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const deepinfraRequest = this.fromIR(request);
       deepinfraRequest.stream = true;
@@ -353,7 +356,8 @@ export class DeepInfraBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

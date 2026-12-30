@@ -61,16 +61,17 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 const backend = new OpenAIBackendAdapter({
   apiKey: process.env.OPENAI_API_KEY,   // Required
   baseURL: 'https://api.openai.com/v1', // Optional
-  timeout: 60000,                       // Optional (default: 30000)
+  timeout: 60000,                       // Optional (default: no limit), see "Set Timeouts"
   defaultModel: 'gpt-6-astra',          // Optional
   headers: { 'OpenAI-Organization': 'org-xxx' }, // Optional; there is no `organization` field
 });
 ```
 
 All backend adapters take the same [`BackendAdapterConfig`](https://github.com/johnhenry/aimatey/blob/main/packages/aimatey-types/src/adapters.ts):
-`apiKey` (required), `baseURL`, `timeout`, `maxRetries`, `debug`, `headers`,
+`apiKey` (required), `baseURL`, `timeout`, `debug`, `headers`,
 `custom`, `browserMode`, `defaultModel`, `models`. Provider-specific options that
-are not in that list go in `custom` or `headers`.
+are not in that list go in `custom` or `headers`. `maxRetries` has no effect and is deprecated: use
+the [retry middleware](/packages/middleware/).
 
 ### Available Models
 
@@ -634,6 +635,20 @@ const backend = new OpenAIBackendAdapter({
   apiKey: process.env.OPENAI_API_KEY,
   timeout: 30000 // 30 seconds
 });
+```
+
+`timeout` limits the whole answer of `execute()`, and a stream until its first event. After the
+first event a stream may take as long as it needs. The request ends with the code
+`PROVIDER_TIMEOUT`, which is retryable: a `Router` goes to the next backend. With Ollama the code is
+`MODEL_LOADING` if the model was still being loaded.
+
+Without `timeout`, or with `0`, a chat request has no limit. A long answer without streaming can
+take minutes. The provider may charge for a request that was ended.
+
+`embed()` and `decide()` do not use `timeout`. Pass a signal, which works for every request:
+
+```typescript
+await backend.embed(request, AbortSignal.timeout(5000));
 ```
 
 ### 3. Handle Errors

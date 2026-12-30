@@ -219,13 +219,16 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     request = withMediaWarning(request, this.metadata.name, {
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const hfRequest = this.fromIR(request);
       const startTime = Date.now();
-      const response = await this.makeRequest(hfRequest, signal);
+      const response = await this.makeRequest(hfRequest, link.signal);
       return this.toIR(response, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Hugging Face', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -238,7 +241,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     });
     let sequence = 0;
 
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const hfRequest = this.fromIR(request);
       hfRequest.stream = true;
@@ -258,7 +261,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
