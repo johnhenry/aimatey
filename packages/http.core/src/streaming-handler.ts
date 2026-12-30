@@ -10,6 +10,7 @@ import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Bridge } from '@johnhenry/aimatey-core';
 import { maskIdentifiers } from '@johnhenry/aimatey-errors';
+import { checkServerBridge, withoutPrincipal } from '@johnhenry/aimatey-utils';
 import { sendSSEHeaders, sendSSEError } from './response-formatter.js';
 import { createStreamFramer } from './stream-framing.js';
 import type { CoreHandlerOptions } from './types.js';
@@ -26,6 +27,7 @@ export async function handleStreamingRequest(
   headers: Record<string, string> = {},
   options: Pick<CoreHandlerOptions, 'providerTools'> = {}
 ): Promise<void> {
+  checkServerBridge(bridge, options.providerTools === true);
   const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
 
   let reported = false;
@@ -35,7 +37,7 @@ export async function handleStreamingRequest(
 
   try {
     // Get streaming response from bridge
-    const stream = bridge.chatStream(request, {
+    const stream = bridge.chatStream(withoutPrincipal(request), {
       signal: createDisconnectSignal(res),
       providerTools: options.providerTools === true,
       describeError: (error) => {

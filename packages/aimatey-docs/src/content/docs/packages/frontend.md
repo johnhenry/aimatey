@@ -589,6 +589,10 @@ An Anthropic client gets the calls (`server_tool_use`), the results (such as `we
   - `backend` and `capabilityRequirements` in `metadata.custom`, by which a router picks the backend
   - `provider`, `trace`, `session_id` and `keep_alive` on the decision routes of the proxy
 
+  The HTTP and WebSocket handlers also leave out `metadata.principal`, which says who the caller is, with every setting. Set it with `bridge.chat(request, { principal })`, or use `scopeKey` of the caching middleware.
+
+  With `GenericFrontendAdapter`, a client sends the IR itself. Do not rely on anything in it that only your server can know, such as the `trust` of a message, `warnings`, or `metadata.custom` in a `customRouter`.
+
   To set such a field for all requests, use a middleware; it runs after this. To let your clients use all of it, set `providerTools: true` in the options of the HTTP handler, the WebSocket handler or `createChatHandler()`, or start the proxy with `--provider-tools`. If you call a bridge with requests of others yourself, use `bridge.chat(request, { providerTools: false })`.
 
 ## See Also

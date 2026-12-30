@@ -53,7 +53,12 @@ const request: IRDecisionRequest = {
 
 const response: IRDecisionResponse = {
   answers: {
-    team: { type: 'choice', value: 'billing', probabilities: { billing: 0.8, technical: 0.2 }, confidence: 0.8 },
+    team: {
+      type: 'choice',
+      value: 'billing',
+      probabilities: { billing: 0.8, technical: 0.2 },
+      confidence: 0.8,
+    },
     urgency: { type: 'score', value: 2, probabilities: [0.1, 0.2, 0.7], confidence: 0.7 },
     refund: { type: 'noul', value: 0.93 },
     angry: { type: 'noul', value: 0.12, confidence: 0.88 },
@@ -111,7 +116,12 @@ describe('wireToDecisionRequest', () => {
       },
       'systemone'
     );
-    expect(Object.values(parsed.questions).map((q) => q.type)).toEqual(['choice', 'score', 'noul', 'noul']);
+    expect(Object.values(parsed.questions).map((q) => q.type)).toEqual([
+      'choice',
+      'score',
+      'noul',
+      'noul',
+    ]);
   });
 
   it('accepts structured (non-string) state', () => {
@@ -131,11 +141,9 @@ describe('wireToDecisionRequest', () => {
       },
       'systemone'
     );
-    expect(parsed.images?.map((i) => (i.source.type === 'base64' ? i.source.mediaType : 'url'))).toEqual([
-      'image/jpeg',
-      'image/webp',
-      'image/png',
-    ]);
+    expect(
+      parsed.images?.map((i) => (i.source.type === 'base64' ? i.source.mediaType : 'url'))
+    ).toEqual(['image/jpeg', 'image/webp', 'image/png']);
     const second = parsed.images?.[1]?.source;
     expect(second?.type === 'base64' && second.data).toBe('UklGAAAA');
   });
@@ -174,14 +182,49 @@ describe('wireToDecisionRequest', () => {
     ['a non-object body', 'x', /JSON object/],
     ['missing state', { questions: { q: { type: 'noul', instructions: 'i' } } }, /'state'/],
     ['no questions', { state: 's', questions: {} }, /'questions'/],
-    ['a non-object question', { state: 's', questions: { q: 5 } }, /questions\.q must be an object/],
-    ['empty instructions', { state: 's', questions: { q: { type: 'noul', instructions: ' ' } } }, /instructions/],
-    ['an unknown type', { state: 's', questions: { q: { type: 'rank', instructions: 'i' } } }, /type must be one of/],
-    ['choice without criteria', { state: 's', questions: { q: { type: 'choice', instructions: 'i' } } }, /criteria/],
-    ['score with non-string levels', { state: 's', questions: { q: { type: 'score', instructions: 'i', criteria: [1] } } }, /level labels/],
-    ['noul with bad criteria', { state: 's', questions: { q: { type: 'noul', instructions: 'i', criteria: { true: 'a' } } } }, /true: string/],
-    ['non-array images', { state: 's', images: 'x', questions: { q: { type: 'noul', instructions: 'i' } } }, /images/],
-    ['a non-string image', { state: 's', images: [3], questions: { q: { type: 'noul', instructions: 'i' } } }, /images\[0\]/],
+    [
+      'a non-object question',
+      { state: 's', questions: { q: 5 } },
+      /questions\.q must be an object/,
+    ],
+    [
+      'empty instructions',
+      { state: 's', questions: { q: { type: 'noul', instructions: ' ' } } },
+      /instructions/,
+    ],
+    [
+      'an unknown type',
+      { state: 's', questions: { q: { type: 'rank', instructions: 'i' } } },
+      /type must be one of/,
+    ],
+    [
+      'choice without criteria',
+      { state: 's', questions: { q: { type: 'choice', instructions: 'i' } } },
+      /criteria/,
+    ],
+    [
+      'score with non-string levels',
+      { state: 's', questions: { q: { type: 'score', instructions: 'i', criteria: [1] } } },
+      /level labels/,
+    ],
+    [
+      'noul with bad criteria',
+      {
+        state: 's',
+        questions: { q: { type: 'noul', instructions: 'i', criteria: { true: 'a' } } },
+      },
+      /true: string/,
+    ],
+    [
+      'non-array images',
+      { state: 's', images: 'x', questions: { q: { type: 'noul', instructions: 'i' } } },
+      /images/,
+    ],
+    [
+      'a non-string image',
+      { state: 's', images: [3], questions: { q: { type: 'noul', instructions: 'i' } } },
+      /images\[0\]/,
+    ],
   ])('rejects %s with a 400 DecisionWireError', (_label, body, message) => {
     try {
       wireToDecisionRequest(body, 'systemone');
@@ -297,14 +340,28 @@ describe('errors', () => {
     expect(decisionErrorStatus(new DecisionWireError('x', 413))).toBe(413);
     expect(
       decisionErrorStatus(
-        new ValidationError({ code: ErrorCode.INVALID_REQUEST, message: 'x', validationDetails: [] })
+        new ValidationError({
+          code: ErrorCode.INVALID_REQUEST,
+          message: 'x',
+          validationDetails: [],
+        })
       )
     ).toBe(400);
     expect(
-      decisionErrorStatus(new ValidationError({ code: ErrorCode.UNSUPPORTED_MODEL, message: 'x', validationDetails: [] }))
+      decisionErrorStatus(
+        new ValidationError({
+          code: ErrorCode.UNSUPPORTED_MODEL,
+          message: 'x',
+          validationDetails: [],
+        })
+      )
     ).toBe(404);
-    expect(decisionErrorStatus(new RateLimitError({ code: ErrorCode.RATE_LIMIT_EXCEEDED, message: 'x' }))).toBe(429);
-    expect(decisionErrorStatus(new ProviderError({ code: ErrorCode.PROVIDER_ERROR, message: 'x' }))).toBe(502);
+    expect(
+      decisionErrorStatus(new RateLimitError({ code: ErrorCode.RATE_LIMIT_EXCEEDED, message: 'x' }))
+    ).toBe(429);
+    expect(
+      decisionErrorStatus(new ProviderError({ code: ErrorCode.PROVIDER_ERROR, message: 'x' }))
+    ).toBe(502);
     expect(decisionErrorStatus(new Error('boom'))).toBe(500);
   });
 

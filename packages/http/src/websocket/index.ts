@@ -18,11 +18,13 @@
 import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import type { Bridge } from '@johnhenry/aimatey-core';
 import {
+  checkServerBridge,
   createRequestGuard,
   checkRequestOrigin,
   isAllowedHost,
   normalizeHosts,
   normalizeOrigins,
+  withoutPrincipal,
   type AllowedOrigins,
   type OriginRequest,
 } from '@johnhenry/aimatey-utils';
@@ -147,6 +149,7 @@ export function createWebSocketHandler(
   bridge: Bridge,
   options: WebSocketHandlerOptions = {}
 ): (socket: WebSocketLike, request?: OriginRequest) => void {
+  checkServerBridge(bridge, options.providerTools === true);
   const maxConcurrentStreams = options.maxConcurrentStreams ?? 5;
   const heartbeatMs = options.heartbeatMs ?? 30000;
 
@@ -298,7 +301,7 @@ export function createWebSocketHandler(
       };
 
       try {
-        const stream = bridge.chatStream(request, {
+        const stream = bridge.chatStream(withoutPrincipal(request), {
           signal: controller.signal,
           providerTools: options.providerTools === true,
           describeError: describe,

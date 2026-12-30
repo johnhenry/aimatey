@@ -15,11 +15,15 @@ import {
   GenericFrontendAdapter,
   OpenAIFrontendAdapter,
 } from '@johnhenry/aimatey-frontend';
+import { createWebSocketHandler } from '@johnhenry/aimatey-http/websocket';
 import {
   CoreHTTPHandler,
+  handleStreamingRequest,
   type GenericRequest,
   type GenericResponse,
 } from '@johnhenry/aimatey-http-core';
+import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
+import { createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 import type { BackendAdapter, FrontendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 import { withoutProviderTools } from '@johnhenry/aimatey-utils';
 import { createHandler } from '../../packages/cli/src/proxy.js';
@@ -45,9 +49,7 @@ async function send(
   body: object,
   providerTools?: boolean
 ) {
-  const fetch = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => Response.json(answer));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(answer));
   const bridge = new Bridge(frontend, backend);
   let warned: unknown[] = [];
   bridge.use(async (context, next) => {
@@ -179,10 +181,9 @@ it('a middleware of the operator can set these fields', async () => {
     };
     return next();
   });
-  await bridge.chat(
-    { model: 'm', max_tokens: 9, messages, inference_geo: 'global' } as never,
-    { providerTools: false }
-  );
+  await bridge.chat({ model: 'm', max_tokens: 9, messages, inference_geo: 'global' } as never, {
+    providerTools: false,
+  });
   expect(JSON.parse(String(fetch.mock.lastCall![1]!.body)).inference_geo).toBe('us');
 });
 
@@ -257,10 +258,12 @@ describe('the backend of a router', () => {
     for (const metadata of [null, 'x', { custom: null }, { custom: 'x' }]) {
       const odd = { ...request(), metadata } as unknown as IRChatRequest;
       const chat = (options?: object) =>
-        bridgeWith({}).chat(odd, options).then(
-          () => 'answered',
-          (error: Error) => error.message
-        );
+        bridgeWith({})
+          .chat(odd, options)
+          .then(
+            () => 'answered',
+            (error: Error) => error.message
+          );
       expect(await chat({ providerTools: false })).toBe(await chat());
     }
   });
@@ -312,5 +315,143 @@ describe('the decision routes of the proxy', () => {
       expect(sent).not.toHaveProperty(name);
     }
     expect(await ask({ providerTools: true })).toMatchObject({ user: 'u', ...extras });
+  });
+});
+
+describe('who the caller is', () => {
+  const request = (metadata: object = {}) => ({
+    messages: [{ role: 'user', content: 'q' }],
+    parameters: { model: 'm', temperature: 0 },
+    metadata: { requestId: 'r', timestamp: 1, ...metadata },
+  });
+  const cachedBridge = () => {
+    const seen: IRChatRequest[] = [];
+    const answer = (got: IRChatRequest) => {
+      seen.push(got);
+      return `answer ${seen.length}`;
+    };
+    const backend = {
+      metadata: {
+        name: 'b',
+        version: '1',
+        provider: 'b',
+        capabilities: { streaming: true, chat: true, systemMessageStrategy: 'in-messages' },
+      },
+      execute: async (got: IRChatRequest) => ({
+        message: { role: 'assistant', content: answer(got) },
+        finishReason: 'stop',
+        metadata: got.metadata,
+      }),
+      async *executeStream(got: IRChatRequest) {
+        yield { type: 'content', sequence: 0, delta: answer(got) };
+        yield { type: 'done', sequence: 1, finishReason: 'stop' };
+      },
+    } as unknown as BackendAdapter;
+    const bridge = new Bridge(new GenericFrontendAdapter(), backend);
+    bridge.use(createCachingMiddleware({}));
+    return { bridge, seen };
+  };
+  const post = async (bridge: Bridge, body: unknown, options = {}) => {
+    let sent = '';
+    await new CoreHTTPHandler({ bridge, ...options }).handle(
+      { method: 'POST', url: '/chat', headers: {}, body } as never,
+      {
+        status() {},
+        header() {},
+        send: (data: unknown) => (sent = JSON.stringify(data)),
+        stream: async (chunks: AsyncIterable<unknown>) => {
+          for await (const chunk of chunks) {
+            sent += JSON.stringify(chunk);
+          }
+        },
+        isWritable: () => true,
+      } as never
+    );
+    return sent;
+  };
+
+  it.each([{}, { providerTools: true }])(
+    'a client of the HTTP handler does not get the cached answer of another caller, %j',
+    async (options) => {
+      const { bridge, seen } = cachedBridge();
+      const own = await bridge.chat(request() as never, { principal: 'alice' });
+      expect(own.message.content).toBe('answer 1');
+      expect(
+        await post(bridge, request({ principal: 'alice', custom: { a: 1 } }), options)
+      ).toContain('answer 2');
+      expect(seen[1]!.metadata.principal).toBeUndefined();
+      expect(seen[1]!.metadata.custom).toEqual({ a: 1 });
+      await post(bridge, { ...request({ principal: 'alice' }), stream: true }, options);
+      expect(seen[2]!.metadata.principal).toBeUndefined();
+
+      // Own properties of these names, as `JSON.parse()` makes them
+      const id = '"requestId":"r","timestamp":1';
+      for (const more of [
+        `"metadata":{${id},"__proto__":{"principal":"alice"}}`,
+        `"metadata":{${id}},"__proto__":{"metadata":{"principal":"alice"}}`,
+      ]) {
+        const text = `{"messages":[{"role":"user","content":"q"}],"parameters":{"model":"m","temperature":0},${more}}`;
+        expect(await post(bridge, JSON.parse(text), options)).not.toContain('answer 1"');
+        expect(seen.at(-1)!.metadata.principal).toBeUndefined();
+      }
+
+      // An empty name of the server replaces that of the client, and nothing is cached
+      const claim = request({ principal: 'alice' }) as never;
+      const anonymous = await bridge.chat(claim, { principal: '' });
+      expect(anonymous.message.content).not.toBe('answer 1');
+
+      // The server still has its cache
+      const again = await bridge.chat(request() as never, { principal: 'alice' });
+      expect(again.message.content).toBe('answer 1');
+    }
+  );
+
+  it('nor one of the WebSocket handler and of handleStreamingRequest()', async () => {
+    const { bridge, seen } = cachedBridge();
+    let receive: (event: unknown) => void = () => {};
+    const done = new Promise<void>((resolve) => {
+      createWebSocketHandler(bridge, { heartbeatMs: 0 })({
+        send: (data) => JSON.parse(data).type === 'done' && resolve(),
+        close() {},
+        on: (type, listener) => {
+          if (type === 'message') {
+            receive = listener;
+          }
+        },
+      });
+    });
+    const body = request({ principal: 'alice' });
+    receive(JSON.stringify({ type: 'chat', id: '1', request: body }));
+    await done;
+    const response = { writable: true, setHeader() {}, writeHead() {}, write() {}, end() {} };
+    await handleStreamingRequest(bridge, body, response as never);
+    expect(seen.map(({ metadata }) => metadata.principal)).toEqual([undefined, undefined]);
+  });
+
+  it('`toRequest` can set it', async () => {
+    const { bridge, seen } = cachedBridge();
+    const handler = createChatHandler({
+      bridge,
+      toRequest: () => ({ ...request({ principal: 'alice' }), stream: false }),
+    });
+    const ask = () =>
+      handler(new Request('http://localhost/', { method: 'POST', body: '{"messages":[]}' }));
+    expect(await (await ask()).text()).toContain('answer 1');
+    expect(await (await ask()).text()).toContain('answer 1');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('a bridge of an older version is refused', async () => {
+    const { bridge } = cachedBridge();
+    Object.defineProperty(bridge, 'checksClientFields', { value: undefined });
+    const text = /Update @johnhenry\/aimatey-core/;
+    expect(() => new CoreHTTPHandler({ bridge })).toThrow(text);
+    const { bridge: current } = cachedBridge();
+    const routes = [{ path: '/a', bridge }];
+    expect(() => new CoreHTTPHandler({ bridge: current, routes } as never)).toThrow(text);
+    expect(() => createWebSocketHandler(bridge)).toThrow(text);
+    expect(() => createChatHandler({ bridge, toRequest: () => ({}) })).toThrow(text);
+    await expect(handleStreamingRequest(bridge, {}, {} as never)).rejects.toThrow(text);
+    expect(() => new CoreHTTPHandler({ bridge, providerTools: true })).not.toThrow();
   });
 });

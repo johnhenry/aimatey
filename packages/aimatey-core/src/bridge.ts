@@ -164,6 +164,8 @@ export class Bridge<
   readonly frontend: TFrontend;
   readonly backend: BackendAdapter;
   readonly config: BridgeConfig;
+  /** For `checkServerBridge()`: `providerTools: false` covers the fields of every provider. @internal */
+  readonly checksClientFields = true;
   private middlewareStack: MiddlewareStack;
   private embedMiddleware: EmbedMiddleware[] = [];
   private decisionMiddleware: DecisionMiddleware[] = [];

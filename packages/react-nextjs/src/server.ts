@@ -9,6 +9,7 @@
 import type { Bridge } from '@johnhenry/aimatey-core';
 import { decisiveFailure, maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 import {
+  checkServerBridge,
   createRequestGuard,
   escapeControlCharacters,
   linkSignals,
@@ -442,8 +443,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       'createChatHandler() takes `transformRequest` or `toRequest`, not both'
     );
   }
-  if (!toRequest && typeof bridgeOrFactory !== 'function') {
-    checkFrontend(bridgeOrFactory);
+  if (typeof bridgeOrFactory !== 'function') {
+    checkServerBridge(bridgeOrFactory, providerTools === true);
+    if (!toRequest) {
+      checkFrontend(bridgeOrFactory);
+    }
   }
   const guard = createRequestGuard({
     allowedOrigins,
@@ -506,6 +510,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       // Get bridge instance
       const bridge =
         typeof bridgeOrFactory === 'function' ? await bridgeOrFactory() : bridgeOrFactory;
+      checkServerBridge(bridge, providerTools === true);
 
       let chatRequest: object;
       let { stream: wantsStream } = body;
@@ -655,7 +660,9 @@ export function createChatAction(options: { bridge: Bridge | (() => Bridge | Pro
   return async function chatAction(body: ChatRequestBody) {
     let bridge: Bridge | undefined;
     try {
-      bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
+      const given = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
+      checkServerBridge(given, false);
+      bridge = given;
       return await bridge.chat(requestOf(bridge, body), { providerTools: false });
     } catch (error) {
       // Next.js has errors of its own with a `digest`, for example that of `redirect()`

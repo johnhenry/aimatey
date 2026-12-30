@@ -19,9 +19,11 @@ import { RouteMatcher, applyPathPrefix } from './route-matcher.js';
 import { createHealthCheck, createReadinessCheck, createLivenessCheck } from './health.js';
 import { createMetricsHandler } from './metrics.js';
 import {
+  checkServerBridge,
   createRequestGuard,
   irToOpenAIEmbedResponse,
   openaiEmbedRequestToIR,
+  withoutPrincipal,
 } from '@johnhenry/aimatey-utils';
 import { corsHeaders, normalizeCORSOptions, preflightHeaders } from './cors.js';
 import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
@@ -112,6 +114,10 @@ export class CoreHTTPHandler {
       metrics: options.metrics,
       embeddings: options.embeddings,
     };
+
+    for (const bridge of [this.bridge, ...(routes ?? []).map((route) => route.bridge)]) {
+      checkServerBridge(bridge, this.options.providerTools);
+    }
 
     this.guard = createRequestGuard({
       allowedHosts: options.allowedHosts,
@@ -222,7 +228,7 @@ export class CoreHTTPHandler {
         method: req.method,
         url: req.url,
         headers: req.headers,
-        body,
+        body: withoutPrincipal(body),
         params: req.params,
         query: req.query,
         ip: req.ip,
