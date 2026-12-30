@@ -125,10 +125,20 @@ describe('reading usage from a stream (#341)', () => {
     [{ prompt_tokens: 5 }, 5, 0, 5],
     [{ prompt_tokens: 5, total_tokens: 8 }, 5, 3, 8],
     [{ completion_tokens: 3, total_tokens: 8 }, 5, 3, 8],
-  ])('keeps usage without all three counts: %j', async (sent, promptTokens, completionTokens, totalTokens) => {
-    const { chunks } = await runStream(xai(), [content('Hi'), finish, frame({ choices: [], usage: sent }), DONE]);
-    expect(chunks.at(-1)).toMatchObject({ usage: { promptTokens, completionTokens, totalTokens } });
-  });
+  ])(
+    'keeps usage without all three counts: %j',
+    async (sent, promptTokens, completionTokens, totalTokens) => {
+      const { chunks } = await runStream(xai(), [
+        content('Hi'),
+        finish,
+        frame({ choices: [], usage: sent }),
+        DONE,
+      ]);
+      expect(chunks.at(-1)).toMatchObject({
+        usage: { promptTokens, completionTokens, totalTokens },
+      });
+    }
+  );
 
   it('adds up the total when the provider leaves it out, and ignores null', async () => {
     const { chunks } = await runStream(xai(), [
