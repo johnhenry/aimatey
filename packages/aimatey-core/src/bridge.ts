@@ -407,6 +407,7 @@ export class Bridge<
       }
     }
 
+    lastError = deadline.errorOf(lastError);
     this.countError(lastError, options.signal);
 
     // Emit REQUEST_ERROR event

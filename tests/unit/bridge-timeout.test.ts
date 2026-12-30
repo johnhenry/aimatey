@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { ErrorCode, NetworkError } from '@johnhenry/aimatey-errors';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
+import { getHTTPStatusCode } from '@johnhenry/aimatey-http-core';
 import type {
   BackendAdapter,
   BridgeConfig,
@@ -56,6 +57,9 @@ const ir = (): IRChatRequest => ({
 const openai = { model: 'm', messages: [{ role: 'user' as const, content: 'Hi' }] };
 const bridgeTo = (backend: BackendAdapter, config?: Partial<BridgeConfig>) =>
   new Bridge(new OpenAIFrontendAdapter(), backend, config);
+
+const fail = () =>
+  new NetworkError({ code: ErrorCode.NETWORK_ERROR, message: 'reset', provenance: {} });
 
 /** What becomes of `work`, and after how many ms. */
 async function outcome(work: Promise<unknown>) {
@@ -120,8 +124,6 @@ describe.each(Object.entries(WHOLE))('%s', (_name, call) => {
 });
 
 it('the limit is for all retries and all backends together', async () => {
-  const fail = () =>
-    new NetworkError({ code: ErrorCode.NETWORK_ERROR, message: 'reset', provenance: {} });
   const backends = [slow(40, 0, fail), slow(40, 0, fail), slow(40, 0, fail)];
   const router = new Router({ defaultBackend: '0' });
   backends.forEach(({ adapter }, index) => router.register(String(index), adapter));
@@ -133,7 +135,46 @@ it('the limit is for all retries and all backends together', async () => {
   expect(bridge.getStats()).toMatchObject({ failedRequests: 1, successfulRequests: 0 });
 });
 
+it('the limit can pass between two retries', async () => {
+  const { adapter, signals } = slow(0, 0, fail);
+  const bridge = bridgeTo(adapter, { timeout: 300, retries: 5 });
+  const { error, ms } = await outcome(bridge.chat(openai));
+  expect(error).toMatchObject({ code: ErrorCode.PROVIDER_TIMEOUT, isRetryable: true });
+  expect(error.cause).toMatchObject({ code: ErrorCode.NETWORK_ERROR });
+  expect(getHTTPStatusCode(error)).toBe(504);
+  expect(ms).toBe(300);
+  expect(signals).toHaveLength(1);
+  expect(bridge.getStats().errorBreakdown).toEqual({ [ErrorCode.PROVIDER_TIMEOUT]: 1 });
+});
+
+it('the last try keeps its error when there is time left', async () => {
+  const { adapter } = slow(0, 0, fail);
+  const { error } = await outcome(bridgeTo(adapter, { timeout: 5000, retries: 1 }).chat(openai));
+  expect(error).toMatchObject({ code: ErrorCode.NETWORK_ERROR });
+});
+
 describe('a stream', () => {
+  it('of a middleware can be without return()', async () => {
+    const bridge = bridgeTo(slow(10).adapter, { timeout: 50 });
+    bridge.useStreaming(async (_context, next) => {
+      const iterator = (await next())[Symbol.asyncIterator]();
+      return { [Symbol.asyncIterator]: () => ({ next: () => iterator.next() }) } as never;
+    });
+    const { value, error } = await outcome(chunksOf(bridge.executeIRStream(ir())));
+    expect(error).toBeUndefined();
+    expect((value as IRStreamChunk[]).at(-1)).toMatchObject({ type: 'done' });
+
+    const late = bridgeTo(slow(200).adapter, { timeout: 50 });
+    late.useStreaming(
+      async () =>
+        ({
+          [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }),
+        }) as never
+    );
+    const passed = await outcome(chunksOf(late.executeIRStream(ir())));
+    expect(passed.value).toMatchObject([{ error: { code: ErrorCode.PROVIDER_TIMEOUT } }]);
+  });
+
   it('has to begin in time', async () => {
     const bridge = bridgeTo(slow(200).adapter, { timeout: 50 });
     const { value } = await outcome(chunksOf(bridge.executeIRStream(ir())));

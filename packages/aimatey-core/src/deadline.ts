@@ -17,6 +17,8 @@ export interface Deadline {
   readonly signal: AbortSignal | undefined;
   /** `work`, or a `PROVIDER_TIMEOUT` when it takes too long, also when it ignores the signal. */
   race<T>(work: Promise<T>): Promise<T>;
+  /** The error of a call that failed with `error`: a `PROVIDER_TIMEOUT` if the time is over. */
+  errorOf(error: Error | undefined): Error | undefined;
   /** `stream`, or an `error` chunk when its first chunk takes too long. */
   untilFirst(stream: IRChatStream): IRChatStream;
   /** Stop the timer. Call it when the call has ended. */
@@ -32,6 +34,7 @@ export function startDeadline(
     return {
       signal: caller,
       race: (work) => work,
+      errorOf: (error) => error,
       untilFirst: (stream) => stream,
       release: () => {},
     };
@@ -39,7 +42,17 @@ export function startDeadline(
 
   const link = linkSignals(caller);
   const message = `No answer within ${timeout} ms`;
-  let isOver = false;
+  let timeoutError: AdapterError | undefined;
+  const createError = (cause: Error) =>
+    new AdapterError({
+      code: ErrorCode.PROVIDER_TIMEOUT,
+      message,
+      isRetryable: true,
+      // For `getHTTPStatusCode()`: Gateway Timeout
+      details: { httpStatus: 504 },
+      cause,
+      provenance: {},
+    });
   let expire!: (error: AdapterError) => void;
   const expired = new Promise<never>((_, reject) => {
     expire = reject;
@@ -47,18 +60,9 @@ export function startDeadline(
   // It can expire while nothing waits for it
   expired.catch(() => {});
   const timer = setTimeout(() => {
-    isOver = true;
     const cause = new DOMException(message, 'TimeoutError');
     // Before the backend fails with an error of its own for the signal
-    expire(
-      new AdapterError({
-        code: ErrorCode.PROVIDER_TIMEOUT,
-        message,
-        isRetryable: true,
-        cause,
-        provenance: {},
-      })
-    );
+    expire((timeoutError = createError(cause)));
     link.abort(cause);
   }, timeout);
   const race = <T>(work: Promise<T>): Promise<T> =>
@@ -70,17 +74,20 @@ export function startDeadline(
   return {
     signal: link.signal,
     race,
+    // The time can pass between two tries, and then the last one has another error
+    errorOf: (error) =>
+      timeoutError && error && error !== timeoutError ? createError(error) : error,
     async *untilFirst(stream): IRChatStream {
       const iterator = stream[Symbol.asyncIterator]();
       let next: IteratorResult<IRStreamChunk, void>;
       try {
         next = await race(iterator.next());
       } catch (error) {
-        if (!isOver) {
+        if (!timeoutError) {
           throw error;
         }
         // Not awaited: it waits for the chunk that does not come
-        iterator.return().catch(() => {});
+        iterator.return?.().catch(() => {});
         yield errorToStreamChunk(error, 0);
         return;
       }
@@ -91,7 +98,7 @@ export function startDeadline(
           next = await iterator.next();
         }
       } finally {
-        await iterator.return();
+        await iterator.return?.();
       }
     },
     release: () => {
