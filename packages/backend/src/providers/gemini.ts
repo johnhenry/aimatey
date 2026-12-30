@@ -57,6 +57,7 @@ import {
   requestError,
   cacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -371,9 +372,10 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       document: 'base64',
       video: 'base64',
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const geminiRequest = this.fromIR(request);
-      const model = this.resolveModel(request);
+      const model = modelOf(request, this.config, DEFAULT_MODEL);
       const endpoint = `${this.baseURL}/models/${model}:generateContent`;
 
       const startTime = Date.now();
@@ -382,7 +384,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(geminiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -393,6 +395,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Gemini', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -405,10 +409,10 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       video: 'base64',
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const geminiRequest = this.fromIR(request);
-      const model = this.resolveModel(request);
+      const model = modelOf(request, this.config, DEFAULT_MODEL);
       const endpoint = `${this.baseURL}/models/${model}:streamGenerateContent?alt=sse`;
 
       // Get effective streaming configuration
@@ -436,7 +440,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -447,7 +452,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -692,7 +697,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('gemini', model, request);
   }
 
@@ -944,7 +949,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
           locality: 'external',
           // Gemini reports the served model as `modelVersion`, not `model`.
           servedModel: response.modelVersion,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -1077,10 +1082,5 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
   /** Without an entry, a reason counts as `stop`. */
   private mapFinishReason(reason: string): FinishReason {
     return GEMINI_FINISH_REASONS.get(reason) ?? 'stop';
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

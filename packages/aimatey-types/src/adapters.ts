@@ -244,14 +244,20 @@ export interface BackendAdapterConfig {
   readonly baseURL?: string;
 
   /**
-   * Request timeout in milliseconds.
-   * @default 30000
+   * How long to wait for the provider, in milliseconds: for the whole answer of `execute()`, and
+   * for the first event of `executeStream()`. After that the request ends with a retryable
+   * `PROVIDER_TIMEOUT`, so a router goes to the next backend. `0` is no limit.
+   *
+   * It is for the backends of `@johnhenry/aimatey-backend`. `embed()` and `decide()` do not use
+   * it: give them a signal, such as `AbortSignal.timeout(5000)`.
+   *
+   * @default No limit for a chat request. For the list of models, 30000, or 5000 with Ollama.
    */
   readonly timeout?: number;
 
   /**
-   * Maximum number of retries for transient failures.
-   * @default 0
+   * Has no effect.
+   * @deprecated Use `createRetryMiddleware()` of `@johnhenry/aimatey-middleware`.
    */
   readonly maxRetries?: number;
 

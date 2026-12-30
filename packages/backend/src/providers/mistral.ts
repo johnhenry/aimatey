@@ -50,6 +50,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
@@ -169,6 +170,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     request = withMediaWarning(request, this.metadata.name, {
       parameters: ['seed', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -182,7 +184,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           ...this.config.headers,
         },
         body: JSON.stringify(mistralRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -193,6 +195,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Mistral', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -201,7 +205,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       parameters: ['seed', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const mistralRequest = this.fromIR(request);
       mistralRequest.stream = true;
@@ -235,7 +239,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -246,7 +251,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -341,7 +346,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('mistral', model, request);
   }
 
@@ -452,7 +457,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       }));
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: mistralMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -519,7 +524,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -533,10 +538,5 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

@@ -46,9 +46,13 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'Qwen/Qwen3.5-9B';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
 const DEFAULT_BASE_URL = 'https://router.huggingface.co/v1';
@@ -219,13 +223,16 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     request = withMediaWarning(request, this.metadata.name, {
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const hfRequest = this.fromIR(request);
       const startTime = Date.now();
-      const response = await this.makeRequest(hfRequest, signal);
+      const response = await this.makeRequest(hfRequest, link.signal);
       return this.toIR(response, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Hugging Face', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -238,7 +245,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     });
     let sequence = 0;
 
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const hfRequest = this.fromIR(request);
       hfRequest.stream = true;
@@ -258,7 +265,8 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -269,7 +277,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -407,7 +415,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         // Meta's Llama repos require accepting a gated license on HF, which breaks a default
         // that's supposed to "just work". Qwen3.5-9B is ungated (Apache 2.0) and matches the
         // ~8B-class lite tier other aggregator adapters default to.
-        model: this.resolveModel(request),
+        model: modelOf(request, this.config, DEFAULT_MODEL),
         messages: hfMessages,
         temperature: request.parameters?.temperature,
         max_tokens: request.parameters?.maxTokens,
@@ -481,7 +489,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -559,11 +567,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     }
 
     return Math.ceil(totalChars / 4);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'Qwen/Qwen3.5-9B';
   }
 }
 

@@ -47,7 +47,9 @@ import {
   streamInterruptedFailure,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
+import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 
@@ -286,7 +288,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     }
 
     const cohereRequest: CohereRequest = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: wireMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -369,7 +371,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -386,10 +388,6 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 
   /**
@@ -463,6 +461,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       image: true,
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = false;
@@ -473,7 +472,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cohereRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -484,6 +483,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Cohere', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -496,7 +497,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cohereRequest = this.fromIR(request);
       cohereRequest.stream = true;
@@ -531,6 +532,8 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       let usage: CohereUsage | undefined;
       const nextSequence = () => sequence++;
 
+      const { body } = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -541,7 +544,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
             backend: this.metadata.name,
             locality: 'external',
             servedModel: undefined,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -552,7 +555,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       // Cohere sends typed events; the JSON of each `data:` line carries the `type`,
       // and `message-end`, not a finish_reason, marks the answer complete.
       let interrupted: StreamDoneChunk['interrupted'];
-      for await (const event of readOpenAICompatSSE(response.body, this.metadata.name)) {
+      for await (const event of readOpenAICompatSSE(body, this.metadata.name)) {
         if (event.type === 'done') {
           interrupted = event.interrupted;
           continue;
@@ -680,7 +683,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('cohere', model, request);
   }
 

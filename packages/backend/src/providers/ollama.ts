@@ -58,10 +58,14 @@ import {
   caughtErrorChunk,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'llama3.2';
 
 // ============================================================================
 // Ollama API Types
@@ -339,6 +343,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let model: string | undefined;
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ollamaRequest = this.fromIR(request);
       model = ollamaRequest.model;
@@ -350,7 +355,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.config.headers },
         body: JSON.stringify(ollamaRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -367,18 +372,20 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       if (error instanceof AdapterError) {
         throw error;
       }
-      const warming = await this.loadingFromDeadline(error, signal, model);
+      const warming = await this.loadingFromDeadline(error, link.signal, model);
       if (warming) {
         throw warming;
       }
       throw requestError(error, 'Ollama', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, SENT_MEDIA);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     let model: string | undefined;
     try {
       const ollamaRequest = this.fromIR(request);
@@ -414,7 +421,8 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -426,7 +434,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
           warnings: this.withToolChoiceWarnings(request),
         },
@@ -587,7 +595,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
       const warming =
         error instanceof ProviderError && error.code === ErrorCode.MODEL_LOADING
           ? error
-          : await this.loadingFromDeadline(error, signal, model);
+          : await this.loadingFromDeadline(error, link.signal, model);
       yield caughtErrorChunk(warming ?? error, sequence++, signal);
     } finally {
       link.close();
@@ -704,7 +712,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     const repeatPenalty = request.parameters?.custom?.repeatPenalty;
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: ollamaMessages,
       ...(request.responseFormat
         ? { format: request.responseFormat.schema as unknown as Record<string, unknown> }
@@ -870,7 +878,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           locality: localityForBaseURL(this.baseURL),
           servedBy: servedByForBaseURL(this.baseURL),
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -982,10 +990,5 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         supportsJSON: false,
       },
     };
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'llama3.2';
   }
 }

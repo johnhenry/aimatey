@@ -758,8 +758,7 @@ const adapter = new AnthropicBackendAdapter({
   apiKey: 'sk-ant-...',
   baseURL?: 'https://api.anthropic.com',
   defaultModel?: 'claude-3-5-sonnet-20241022',
-  timeout?: 60000,
-  maxRetries?: 3
+  timeout?: 60000
 });
 ```
 
@@ -769,8 +768,7 @@ interface BackendAdapterConfig {
   apiKey: string;
   baseURL?: string;
   defaultModel?: string;
-  timeout?: number;
-  maxRetries?: number;
+  timeout?: number; // Milliseconds for execute(), and for a stream until its first event. No limit by default
   headers?: Record<string, string>;
 }
 ```

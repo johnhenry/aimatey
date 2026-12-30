@@ -36,6 +36,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -49,6 +50,9 @@ import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors
 import { contentToNote, normalizeSystemMessages, mediaSourceToUrl } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'openai/gpt-4o-mini';
 
 // ============================================================================
 // GitHub Models API Types (OpenAI-compatible)
@@ -216,7 +220,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
     }));
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: githubMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -284,7 +288,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -320,6 +324,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = false;
@@ -330,7 +335,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(githubRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -341,6 +346,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'GitHub Models', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -351,7 +358,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
     request = withMediaWarning(request, this.metadata.name);
     warnDeprecated();
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const githubRequest = this.fromIR(request);
       githubRequest.stream = true;
@@ -382,7 +389,8 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -396,7 +404,7 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -493,10 +501,5 @@ export class GitHubModelsBackendAdapter implements BackendAdapter<
    */
   estimateCost(_request: IRChatRequest): Promise<number | null> {
     return Promise.resolve(null);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'openai/gpt-4o-mini';
   }
 }
