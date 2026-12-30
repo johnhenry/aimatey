@@ -205,9 +205,13 @@ it('entries of a list that are no citations stay as they are', () => {
     providerMetadata: { anthropic: { citations } },
   };
   const change = (from: string) => (text: string) => text.replaceAll(from, '***');
-  expect(mapContentText(block, change('sky'))).toMatchObject({ providerMetadata: { anthropic: { citations } } });
+  expect(mapContentText(block, change('sky'))).toMatchObject({
+    providerMetadata: { anthropic: { citations } },
+  });
   // One of them has to change, and there is no place for that
-  expect(mapContentText(block, change('green'))).toMatchObject({ providerMetadata: { anthropic: {} } });
+  expect(mapContentText(block, change('green'))).toMatchObject({
+    providerMetadata: { anthropic: {} },
+  });
   expect(JSON.stringify(mapContentText(block, change('green')))).not.toContain('green');
 });
 

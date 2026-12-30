@@ -53,11 +53,13 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     blockTypes.add(block.type);
     return withAnthropic(content, 'providerMetadata', without('block'));
   };
-  const messages = request.messages.map((message): IRMessage => ({
-    ...withAnthropic(message, 'metadata', without('serverTools', 'container')),
-    content:
-      typeof message.content === 'string' ? message.content : message.content.map(cleanBlock),
-  }));
+  const messages = request.messages.map(
+    (message): IRMessage => ({
+      ...withAnthropic(message, 'metadata', without('serverTools', 'container')),
+      content:
+        typeof message.content === 'string' ? message.content : message.content.map(cleanBlock),
+    })
+  );
 
   const kept = keptAnthropicTools(request);
   const removed = kept.filter(({ tool }) => isAnthropicServerTool(tool));

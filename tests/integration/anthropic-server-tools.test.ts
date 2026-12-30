@@ -140,7 +140,10 @@ const answers: Array<[string, AnthropicResponse]> = [
       container,
     }),
   ],
-  ['a pause with a container', answerOf([code, codeResult], { stop_reason: 'pause_turn', container })],
+  [
+    'a pause with a container',
+    answerOf([code, codeResult], { stop_reason: 'pause_turn', container }),
+  ],
 ];
 
 /** The events of the API for an answer. Results come whole, everything else in parts. */
@@ -669,7 +672,9 @@ it('a streamed call without an input has an empty one in the message', async () 
   const last = (await collect(new AnthropicBackendAdapter(key).executeStream(ir))).at(-1);
   expect(last).toMatchObject({
     type: 'done',
-    message: { metadata: { anthropic: { serverTools: [{ index: 0, block: { ...bare, input: {} } }] } } },
+    message: {
+      metadata: { anthropic: { serverTools: [{ index: 0, block: { ...bare, input: {} } }] } },
+    },
   });
 });
 
