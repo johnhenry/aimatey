@@ -342,6 +342,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       image: true,
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const azureRequest = this.fromIR(request);
       azureRequest.stream = false;
@@ -355,7 +356,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(azureRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -366,6 +367,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Azure OpenAI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -378,7 +381,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const azureRequest = this.fromIR(request);
       azureRequest.stream = true;
@@ -416,7 +419,8 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

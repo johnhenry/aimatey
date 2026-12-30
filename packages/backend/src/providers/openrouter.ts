@@ -376,6 +376,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       image: true,
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = false;
@@ -386,7 +387,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openrouterRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -397,6 +398,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'OpenRouter', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -409,7 +412,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = true;
@@ -453,7 +456,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         };
       };
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

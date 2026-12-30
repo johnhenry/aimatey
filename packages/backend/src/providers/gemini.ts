@@ -372,6 +372,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       document: 'base64',
       video: 'base64',
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const geminiRequest = this.fromIR(request);
       const model = modelOf(request, this.config, DEFAULT_MODEL);
@@ -383,7 +384,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(geminiRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -394,6 +395,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Gemini', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -406,7 +409,7 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
       video: 'base64',
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const geminiRequest = this.fromIR(request);
       const model = modelOf(request, this.config, DEFAULT_MODEL);
@@ -437,7 +440,8 @@ export class GeminiBackendAdapter implements BackendAdapter<GeminiRequest, Gemin
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

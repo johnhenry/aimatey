@@ -517,13 +517,14 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       anthropic: true,
     });
     request = this.sendsNativeFields ? acceptNativeFields(request, 'anthropic') : request;
+    const link = linkRequest(signal, this.config.timeout);
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
 
       // Make HTTP request
       const startTime = Date.now();
-      const response = await this.makeRequest(anthropicRequest, signal);
+      const response = await this.makeRequest(anthropicRequest, link.signal);
 
       // Convert response to IR
       const irResponse = this.toIR(response, request, Date.now() - startTime);
@@ -538,6 +539,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       };
     } catch (error) {
       throw requestError(error, 'Anthropic', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -553,7 +556,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
     });
     request = this.sendsNativeFields ? acceptNativeFields(request, 'anthropic') : request;
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       // Convert IR to Anthropic format
       const anthropicRequest = this.fromIR(request);
@@ -622,6 +625,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       try {
         while (true) {
           const { done, value } = await reader.read();
+          link.started();
           buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           // At the end of the body, a last line without a newline is read too.

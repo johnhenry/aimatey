@@ -170,6 +170,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     request = withMediaWarning(request, this.metadata.name, {
       parameters: ['seed', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const mistralRequest = this.fromIR(request);
       const startTime = Date.now();
@@ -183,7 +184,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
           ...this.config.headers,
         },
         body: JSON.stringify(mistralRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -194,6 +195,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Mistral', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -202,7 +205,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       parameters: ['seed', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const mistralRequest = this.fromIR(request);
       mistralRequest.stream = true;
@@ -236,7 +239,8 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         });
       }
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

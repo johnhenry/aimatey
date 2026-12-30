@@ -315,6 +315,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const perplexityRequest = this.fromIR(request);
       perplexityRequest.stream = false;
@@ -325,7 +326,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(perplexityRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -336,6 +337,8 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Perplexity AI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -345,7 +348,7 @@ export class PerplexityBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const perplexityRequest = this.fromIR(request);
       perplexityRequest.stream = true;
@@ -377,7 +380,8 @@ export class PerplexityBackendAdapter implements BackendAdapter<
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
       let citations: string[] | undefined;
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
