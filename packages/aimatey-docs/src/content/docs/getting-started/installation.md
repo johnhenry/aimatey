@@ -82,7 +82,7 @@ import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';           
 @johnhenry/aimatey-backend/cohere
 @johnhenry/aimatey-backend/groq
 @johnhenry/aimatey-backend/ai21
-@johnhenry/aimatey-backend/anyscale
+@johnhenry/aimatey-backend/anyscale        # deprecated: Anyscale removed its shared API on 2024-08-01
 @johnhenry/aimatey-backend/aws-bedrock
 @johnhenry/aimatey-backend/azure-openai
 @johnhenry/aimatey-backend/cerebras

@@ -177,6 +177,8 @@ describe('helpers', () => {
     expect(limitsFor('anthropic', 'claude-sonnet-5-5').maxTools).toBeUndefined();
     expect(limitsFor('openai', 'unknown-model')).toEqual({ maxTools: 128 });
     // The documented maximum of xAI (#203).
+    // OpenRouter names no maximum (#203)
+    expect(limitsFor('openrouter').maxTools).toBeUndefined();
     expect(limitsFor('xai', 'grok-4.7')).toMatchObject({ maxTools: 1000 });
   });
 });

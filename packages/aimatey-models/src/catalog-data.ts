@@ -2319,14 +2319,11 @@ export const CATALOG: ModelCatalog = {
       "sources": [
         "https://openrouter.ai/api/v1/models (public, fetched 2026-12-24)"
       ],
-      "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. maxTools 128 carried over from clawser's #411 table.",
+      "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. No maximum of tools: the tool calling guide of OpenRouter names none (read 2026-12-30).",
       "recommended": {
         "default": "anthropic/claude-sonnet-5.5",
         "fast": "anthropic/claude-haiku-5.5",
         "best": "anthropic/claude-opus-5.5"
-      },
-      "limits": {
-        "maxTools": 128
       },
       "models": {
         "anthropic/claude-fable-5.2": {
