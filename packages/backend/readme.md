@@ -40,7 +40,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 - **Groq** - Ultra-fast LLaMA, Mixtral inference
 - **Fireworks AI** - Fast inference platform
 - **Together AI** - Open model hosting
-- **Anyscale** - Fast endpoints
+- **Anyscale** - Deprecated. Anyscale removed its shared API on 2024-08-01; the adapter prints a warning on its first request, and will be removed in the next major version. For a model that you deployed at Anyscale, use the OpenAI adapter with its `baseURL`
 - **DeepInfra** - High-performance inference
 - **Cerebras** - AI supercomputer inference
 - **SambaNova** - High-throughput RDU-accelerated inference
