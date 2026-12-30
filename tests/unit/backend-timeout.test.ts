@@ -30,10 +30,16 @@ const request: IRChatRequest = {
 const TIMEOUT = 40;
 
 type Make = (config: Partial<BackendAdapterConfig>) => BackendAdapter;
-const all = Object.entries(backends).flatMap(([name, value]): Array<[string, Make]> =>
-  name.endsWith('BackendAdapter') && typeof value?.prototype?.execute === 'function'
-    ? [[name, (config) => new (value as new (c: object) => BackendAdapter)({ ...CONFIG, ...config })]]
-    : []
+const all = Object.entries(backends).flatMap(
+  ([name, value]): Array<[string, Make]> =>
+    name.endsWith('BackendAdapter') && typeof value?.prototype?.execute === 'function'
+      ? [
+          [
+            name,
+            (config) => new (value as new (c: object) => BackendAdapter)({ ...CONFIG, ...config }),
+          ],
+        ]
+      : []
 );
 const make = Object.fromEntries(all);
 
@@ -77,7 +83,13 @@ async function collect(backend: BackendAdapter, signal?: AbortSignal) {
   return chunks;
 }
 const outcome = (promise: Promise<unknown>) =>
-  Promise.race([promise.then(() => 'ended', (error: unknown) => error), wait(150).then(() => 'waits')]);
+  Promise.race([
+    promise.then(
+      () => 'ended',
+      (error: unknown) => error
+    ),
+    wait(150).then(() => 'waits'),
+  ]);
 
 afterEach(() => vi.restoreAllMocks());
 
