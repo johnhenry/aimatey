@@ -86,6 +86,7 @@ interface ProxyOptions {
   verbose?: boolean;
   corsOrigins: string[];
   allowedHosts: string[];
+  providerTools: boolean;
 }
 
 /** Who may use the proxy, besides programs on this computer. */
@@ -94,6 +95,8 @@ export interface ProxyAccessOptions {
   corsOrigins?: AllowedOrigins;
   /** Names, besides `localhost` and IP addresses, under which the proxy can be reached. */
   allowedHosts?: readonly string[];
+  /** Whether clients may use the tools that the provider runs on the key. Default: `false`. */
+  providerTools?: boolean;
 }
 
 // ============================================================================
@@ -512,6 +515,7 @@ export function createHandler(
         const framer = createStreamFramer(framing);
         const events = bridge.chatStream(request, {
           signal,
+          providerTools: access.providerTools === true,
           throwBeforeFirstChunk: true,
           describeError: (error) => {
             console.error('Stream error:', error);
@@ -529,7 +533,10 @@ export function createHandler(
         // No `[DONE]` after an error
         res.end(failed && framing === 'openai' ? '' : framer.end());
       } else {
-        const response = await bridge.chat(request, { signal });
+        const response = await bridge.chat(request, {
+          signal,
+          providerTools: access.providerTools === true,
+        });
 
         if (verbose) {
           console.log(`[${new Date().toISOString()}] Response:`, JSON.stringify(response, null, 2));
@@ -590,6 +597,9 @@ Options:
   --allowed-host <name>    Another name under which the proxy is reached, for example
                            in a Docker network. Can be repeated. (default: localhost,
                            the value of --host and every IP address)
+  --provider-tools         Let clients use the tools that Anthropic runs on your key, such
+                           as web search and code execution, with the files of your
+                           workspace. They can cost extra. (default: left out)
   --verbose, -v            Verbose logging
   --help, -h               Show this help
 
@@ -633,6 +643,7 @@ function parseArgs(args: string[]): ProxyOptions {
     verbose: false,
     corsOrigins: [],
     allowedHosts: [],
+    providerTools: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -664,6 +675,9 @@ function parseArgs(args: string[]): ProxyOptions {
         }
         break;
       }
+      case '--provider-tools':
+        options.providerTools = true;
+        break;
       case '--verbose':
       case '-v':
         options.verbose = true;
@@ -703,6 +717,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     const handler = createHandler(backend, options.format || 'openai', options.verbose || false, {
       corsOrigins: options.corsOrigins,
       allowedHosts: [...options.allowedHosts, ...(options.host ? [options.host] : [])],
+      providerTools: options.providerTools,
     });
     const server = createServer((req, res) => {
       handler(req, res).catch((err: unknown) => {

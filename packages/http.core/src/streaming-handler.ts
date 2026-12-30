@@ -12,6 +12,7 @@ import type { Bridge } from '@johnhenry/aimatey-core';
 import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import { sendSSEHeaders, sendSSEError } from './response-formatter.js';
 import { createStreamFramer } from './stream-framing.js';
+import type { CoreHandlerOptions } from './types.js';
 
 /**
  * Handle streaming request. The client gets the text of an error with masked identifiers, and
@@ -22,7 +23,8 @@ export async function handleStreamingRequest(
   request: any,
   res: ServerResponse,
   format: 'openai' | 'anthropic' | 'generic' = 'generic',
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  options: Pick<CoreHandlerOptions, 'providerTools'> = {}
 ): Promise<void> {
   const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
 
@@ -35,6 +37,7 @@ export async function handleStreamingRequest(
     // Get streaming response from bridge
     const stream = bridge.chatStream(request, {
       signal: createDisconnectSignal(res),
+      providerTools: options.providerTools === true,
       describeError: (error) => {
         reported = true;
         console.error('Streaming error:', error);

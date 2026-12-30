@@ -110,12 +110,12 @@ describe('the Anthropic backend', () => {
     expect(warned).toEqual([]);
   });
 
-  it('keeps the order, and leaves out what Anthropic runs', async () => {
-    const search = { type: 'web_search_20250305', name: 'web_search' };
-    const tools = [search, bash, custom('a'), computer, custom('b')];
+  it('keeps the order, and leaves out what it does not know', async () => {
+    const advisor = { type: 'advisor_20260301', name: 'advisor' };
+    const tools = [advisor, bash, custom('a'), computer, custom('b')];
     const { body, warned } = await send({ tools }, new AnthropicBackendAdapter(key));
     expect(body.tools).toEqual([bash, custom('a'), computer, custom('b')]);
-    expect(warned).toEqual(['tools.web_search']);
+    expect(warned).toEqual(['tools.advisor']);
   });
 
   it.each([
@@ -128,13 +128,13 @@ describe('the Anthropic backend', () => {
   });
 
   it.each([
-    ['web_search', [bash]],
-    ['web_search', [bash, custom('a')]],
+    ['advisor', [bash]],
+    ['advisor', [bash, custom('a')]],
     ['screenshot', [computer]],
   ])('no choice of a tool that is not sent: %s', async (name, rest) => {
-    const search = { type: 'web_search_20250305', name: 'web_search' };
+    const advisor = { type: 'advisor_20260301', name: 'advisor' };
     const { body } = await send(
-      { tools: [search, ...rest], tool_choice: { type: 'tool', name } },
+      { tools: [advisor, ...rest], tool_choice: { type: 'tool', name } },
       new AnthropicBackendAdapter(key)
     );
     expect(body.tools).toEqual(rest);

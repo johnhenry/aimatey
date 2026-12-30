@@ -88,6 +88,14 @@ export interface WebSocketHandlerOptions {
   allowedHosts?: readonly string[];
 
   /**
+   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
+   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
+   * of a container belong to your whole workspace. Without it they are left out, with a warning in
+   * the IR. Default: `false`.
+   */
+  providerTools?: boolean;
+
+  /**
    * Error observability hook. It gets the full error of a chat, whose text for the client is
    * masked. Without it, these are logged with `console.error`, and refused connections with
    * `console.warn`.
@@ -292,6 +300,7 @@ export function createWebSocketHandler(
       try {
         const stream = bridge.chatStream(request, {
           signal: controller.signal,
+          providerTools: options.providerTools === true,
           describeError: describe,
         });
         for await (const chunk of stream) {
