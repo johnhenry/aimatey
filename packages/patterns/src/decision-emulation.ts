@@ -26,7 +26,7 @@
  * @module
  */
 
-import { AdapterError, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
+import { AdapterError, decisiveFailure, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
 import type {
   AdapterMetadata,
   BackendAdapter,
@@ -661,7 +661,9 @@ const VALUE_REJECTION_WORDING =
   /\b(?:between|at most|at least|no more than|no less than|less than|greater than|too (?:large|high|big|small|low)|exceeds?|out of range|must be (?:<|>|\d)|maximum|minimum)\b/i;
 const VALUE_REJECTION_CODE = /above_max|below_min|out_of_range/i;
 
-function refusesParameter(error: unknown, field: RegExp, mention: RegExp): boolean {
+function refusesParameter(thrown: unknown, field: RegExp, mention: RegExp): boolean {
+  // Of a router whose backends all failed
+  const error = decisiveFailure(thrown);
   if (!isRecord(error) && !(error instanceof Error)) {
     return false;
   }

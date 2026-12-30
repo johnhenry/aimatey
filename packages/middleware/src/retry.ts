@@ -8,7 +8,7 @@
 
 import type { Middleware, MiddlewareContext, MiddlewareNext } from '@johnhenry/aimatey-types';
 import type { IRChatResponse, IRMetadata } from '@johnhenry/aimatey-types';
-import { AdapterError } from '@johnhenry/aimatey-errors';
+import { AdapterError, decisiveFailure } from '@johnhenry/aimatey-errors';
 
 // ============================================================================
 // Types
@@ -302,33 +302,39 @@ export function createRetryMiddleware(config: RetryConfig = {}): Middleware {
 // ============================================================================
 
 /**
- * Check if an error is a rate limit error.
+ * Check if an error is a rate limit error. When every backend of a router failed, its
+ * `decisiveFailure()` counts.
  */
 export function isRateLimitError(error: unknown): boolean {
-  if (error instanceof AdapterError) {
-    return error.code === 'RATE_LIMIT_EXCEEDED';
+  const failure = decisiveFailure(error);
+  if (failure instanceof AdapterError) {
+    return failure.code === 'RATE_LIMIT_EXCEEDED';
   }
 
   return false;
 }
 
 /**
- * Check if an error is a network error.
+ * Check if an error is a network error. When every backend of a router failed, its
+ * `decisiveFailure()` counts.
  */
 export function isNetworkError(error: unknown): boolean {
-  if (error instanceof AdapterError) {
-    return error.code === 'NETWORK_ERROR';
+  const failure = decisiveFailure(error);
+  if (failure instanceof AdapterError) {
+    return failure.code === 'NETWORK_ERROR';
   }
 
   return false;
 }
 
 /**
- * Check if an error is a server error (5xx).
+ * Check if an error is a server error (5xx). When every backend of a router failed, its
+ * `decisiveFailure()` counts.
  */
 export function isServerError(error: unknown): boolean {
-  if (error instanceof AdapterError) {
-    return error.code === 'PROVIDER_ERROR' || error.code === 'INTERNAL_ERROR';
+  const failure = decisiveFailure(error);
+  if (failure instanceof AdapterError) {
+    return failure.code === 'PROVIDER_ERROR' || failure.code === 'INTERNAL_ERROR';
   }
 
   return false;
