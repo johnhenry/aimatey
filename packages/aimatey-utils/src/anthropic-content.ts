@@ -105,7 +105,12 @@ function readable(block: ForeignBlock): string {
     return `[Search result: ${[block.title, block.source].filter(Boolean).join(', ')}]\n${textOf(block.content)}`;
   }
   if (block.type !== 'document' && block.type !== 'image') {
-    return stringifyWithoutFiles(withoutEncrypted(block));
+    // A call can have a changed name, so not `isAnthropicServerToolBlock()` for it
+    return stringifyWithoutFiles(
+      block.type === 'server_tool_use' || isAnthropicOnlyBlock(block)
+        ? withoutEncrypted(block)
+        : block
+    );
   }
   const kind = block.type === 'image' ? 'Image' : 'Document';
   const source = block.source as ForeignSource | undefined;
