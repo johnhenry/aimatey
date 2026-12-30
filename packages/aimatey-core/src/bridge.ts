@@ -52,6 +52,7 @@ import {
   isCancelled,
   isExpired,
 } from './chunk-error.js';
+import { type Deadline, startDeadline } from './deadline.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -214,7 +215,7 @@ export class Bridge<
     this.backend = backend;
     this.config = {
       debug: config.debug ?? false,
-      timeout: config.timeout ?? 30000,
+      timeout: config.timeout,
       retries: config.retries ?? 0,
       autoRequestId: config.autoRequestId ?? true,
       defaultModel: config.defaultModel,
@@ -235,6 +236,24 @@ export class Bridge<
   async chat(
     request: InferFrontendRequest<TFrontend>,
     options?: RequestOptions
+  ): Promise<InferFrontendResponse<TFrontend>> {
+    const deadline = this.startDeadline(options);
+    try {
+      return await this.runChat(request, { ...options, signal: deadline.signal }, deadline);
+    } finally {
+      deadline.release();
+    }
+  }
+
+  /** The time limit of a call: its own, or that of the bridge. */
+  private startDeadline(options: RequestOptions | undefined): Deadline {
+    return startDeadline(options?.signal, options?.timeout ?? this.config.timeout);
+  }
+
+  private async runChat(
+    request: InferFrontendRequest<TFrontend>,
+    options: RequestOptions,
+    deadline: Deadline
   ): Promise<InferFrontendResponse<TFrontend>> {
     const startTime = Date.now();
     this._totalRequests++;
@@ -290,7 +309,7 @@ export class Bridge<
         const context = createMiddlewareContext(
           enrichedRequest,
           this.config as Record<string, unknown>,
-          options?.signal,
+          options.signal,
           this.backend
         );
 
@@ -298,33 +317,35 @@ export class Bridge<
         // Read `context.request` (not the enriched request captured above) so
         // request rewrites a middleware performed - redaction, sanitization,
         // history prepending - actually reach the backend.
-        const irResponse = await this.middlewareStack.execute(context, async () => {
-          // Call backend adapter
-          // Non-null: chat() and executeIR() both check `backend.execute` exists
-          // before reaching this closure -- TS narrowing doesn't survive the
-          // closure boundary, so this asserts what the earlier guard verified.
-          this.assertBlobRefsResolved(context.request);
-          const response = await withCancellation(
-            this.backend,
-            enrichedRequest.metadata.requestId,
-            options?.signal,
-            () =>
-              this.backend.execute!(
-                context.request,
-                options?.signal,
-                ...this.backendCallOptions(enrichedRequest)
-              )
-          );
-          this.narrowContextBackend(context, response.metadata.provenance?.backend);
-          return response;
-        });
+        const irResponse = await deadline.race(
+          this.middlewareStack.execute(context, async () => {
+            // Call backend adapter
+            // Non-null: chat() and executeIR() both check `backend.execute` exists
+            // before reaching this closure -- TS narrowing doesn't survive the
+            // closure boundary, so this asserts what the earlier guard verified.
+            this.assertBlobRefsResolved(context.request);
+            const response = await withCancellation(
+              this.backend,
+              enrichedRequest.metadata.requestId,
+              options.signal,
+              () =>
+                this.backend.execute!(
+                  context.request,
+                  options.signal,
+                  ...this.backendCallOptions(enrichedRequest)
+                )
+            );
+            this.narrowContextBackend(context, response.metadata.provenance?.backend);
+            return response;
+          })
+        );
 
         // Step 6: Enrich response with provenance
         const enrichedResponse = this.enrichResponse(irResponse, enrichedRequest);
 
         // Step 7: Convert IR response to frontend format
         const frontendResponse = await this.requireChatFrontend().fromIR(
-          options?.transformText
+          options.transformText
             ? transformResponseText(enrichedResponse, options.transformText)
             : enrichedResponse
         );
@@ -374,19 +395,19 @@ export class Bridge<
         // packaging artifact is the failure this whole issue is about.
         const isRetryable = (error as { isRetryable?: unknown } | undefined)?.isRetryable === true;
         // Nobody waits for the answer of an aborted request.
-        if (!isRetryable || attempt >= maxAttempts || options?.signal?.aborted) {
+        if (!isRetryable || attempt >= maxAttempts || options.signal?.aborted) {
           break;
         }
 
         // Wait before retrying (simple exponential backoff)
-        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000), options?.signal);
-        if (options?.signal?.aborted) {
+        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000), options.signal);
+        if (options.signal?.aborted) {
           break;
         }
       }
     }
 
-    this.countError(lastError, options?.signal);
+    this.countError(lastError, options.signal);
 
     // Emit REQUEST_ERROR event
     this.emit({
@@ -423,6 +444,19 @@ export class Bridge<
   async *chatStream(
     request: InferFrontendRequest<TFrontend>,
     options?: RequestOptions
+  ): AsyncGenerator<InferFrontendStreamChunk<TFrontend>, void, undefined> {
+    const deadline = this.startDeadline(options);
+    try {
+      yield* this.runChatStream(request, { ...options, signal: deadline.signal }, deadline);
+    } finally {
+      deadline.release();
+    }
+  }
+
+  private async *runChatStream(
+    request: InferFrontendRequest<TFrontend>,
+    options: RequestOptions,
+    deadline: Deadline
   ): AsyncGenerator<InferFrontendStreamChunk<TFrontend>, void, undefined> {
     const startTime = Date.now();
     this._totalRequests++;
@@ -473,7 +507,7 @@ export class Bridge<
     let failed = false;
     const reportFailure = (error: unknown): void => {
       failed = true;
-      this.countError(error, options?.signal);
+      this.countError(error, options.signal);
       this.emit({
         type: BridgeEventType.STREAM_ERROR,
         timestamp: Date.now(),
@@ -494,17 +528,25 @@ export class Bridge<
       const context = createStreamingMiddlewareContext(
         enrichedRequest,
         this.config as Record<string, unknown>,
-        options?.signal,
+        options.signal,
         this.backend
       );
 
       // Step 6: Execute middleware stack + backend
       // Read `context.request` (not the enriched request captured above) so
       // request rewrites a middleware performed actually reach the backend.
-      const irStream = await this.middlewareStack.executeStream(context, () =>
-        // Call backend adapter streaming
-        Promise.resolve(
-          this.dispatchStream(context, options?.signal, ...this.backendCallOptions(enrichedRequest))
+      const irStream = deadline.untilFirst(
+        await deadline.race(
+          this.middlewareStack.executeStream(context, () =>
+            // Call backend adapter streaming
+            Promise.resolve(
+              this.dispatchStream(
+                context,
+                options.signal,
+                ...this.backendCallOptions(enrichedRequest)
+              )
+            )
+          )
         )
       );
 
@@ -517,13 +559,13 @@ export class Bridge<
       // this call with its error, as chat() does, instead of becoming an
       // in-band error frame. The HTTP handler uses this to answer with the
       // real status.
-      const primedStream = options?.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
+      const primedStream = options.throwBeforeFirstChunk ? await primeStream(irStream) : irStream;
 
       let servedBy: string | undefined;
       // Most frontends turn a failure into a value, whether it came as a chunk or was thrown.
       let failure: { readonly error: unknown } | undefined;
       const finalStream = this.watchStream(
-        this.enrichStream(this.guardStream(primedStream, options?.signal)),
+        this.enrichStream(this.guardStream(primedStream, options.signal)),
         (chunk) => {
           if (chunk.type === 'start') {
             servedBy = chunk.metadata?.provenance?.backend;
@@ -534,18 +576,18 @@ export class Bridge<
         (error) => {
           failure ??= { error };
         },
-        options?.signal
+        options.signal
       );
-      const textStream = options?.transformText
+      const textStream = options.transformText
         ? transformStreamText(finalStream, options.transformText)
         : finalStream;
       const frontendStream = this.requireChatFrontend().fromIRStream(
-        options?.describeError
+        options.describeError
           ? describeErrors(textStream, options.describeError, options.signal)
           : textStream
       );
 
-      const signal = options?.signal;
+      const signal = options.signal;
       const cancelled = () => isCancelled(signal);
       const reportOnce = () => {
         // Cancelled by the caller: not a failure
@@ -589,7 +631,7 @@ export class Bridge<
         durationMs,
       });
     } catch (thrown) {
-      const error = classifyTimeout(thrown, options?.signal);
+      const error = classifyTimeout(thrown, options.signal);
       if (!failed) {
         reportFailure(error);
       }
@@ -1014,6 +1056,19 @@ export class Bridge<
    * reports as the one request the caller made rather than one per turn.
    */
   async executeIR(request: IRChatRequest, options?: RequestOptions): Promise<IRChatResponse> {
+    const deadline = this.startDeadline(options);
+    try {
+      return await this.runIR(request, { ...options, signal: deadline.signal }, deadline);
+    } finally {
+      deadline.release();
+    }
+  }
+
+  private async runIR(
+    request: IRChatRequest,
+    options: RequestOptions,
+    deadline: Deadline
+  ): Promise<IRChatResponse> {
     if (!supportsChat(this.backend)) {
       throw new AdapterError({
         code: ErrorCode.UNSUPPORTED_FEATURE,
@@ -1032,27 +1087,29 @@ export class Bridge<
     const context = createMiddlewareContext(
       enrichedRequest,
       this.config as Record<string, unknown>,
-      options?.signal,
+      options.signal,
       this.backend
     );
 
-    const irResponse = await this.middlewareStack.execute(context, async () => {
-      // Non-null: chat() and executeIR() both check `backend.execute` exists
-      // before reaching this closure -- TS narrowing doesn't survive the
-      // closure boundary, so this asserts what the earlier guard verified.
-      this.assertBlobRefsResolved(context.request);
-      const response = await withCancellation(
-        this.backend,
-        enrichedRequest.metadata.requestId,
-        options?.signal,
-        () => this.backend.execute!(context.request, options?.signal)
-      );
-      this.narrowContextBackend(context, response.metadata.provenance?.backend);
-      return response;
-    });
+    const irResponse = await deadline.race(
+      this.middlewareStack.execute(context, async () => {
+        // Non-null: chat() and executeIR() both check `backend.execute` exists
+        // before reaching this closure -- TS narrowing doesn't survive the
+        // closure boundary, so this asserts what the earlier guard verified.
+        this.assertBlobRefsResolved(context.request);
+        const response = await withCancellation(
+          this.backend,
+          enrichedRequest.metadata.requestId,
+          options.signal,
+          () => this.backend.execute!(context.request, options.signal)
+        );
+        this.narrowContextBackend(context, response.metadata.provenance?.backend);
+        return response;
+      })
+    );
 
     const response = this.enrichResponse(irResponse, enrichedRequest);
-    return options?.transformText
+    return options.transformText
       ? transformResponseText(response, options.transformText)
       : response;
   }
@@ -1070,6 +1127,19 @@ export class Bridge<
    * Like {@link executeIR}, it stays outside bridge statistics and the event stream.
    */
   async *executeIRStream(request: IRChatRequest, options?: RequestOptions): IRChatStream {
+    const deadline = this.startDeadline(options);
+    try {
+      yield* this.runIRStream(request, { ...options, signal: deadline.signal }, deadline);
+    } finally {
+      deadline.release();
+    }
+  }
+
+  private async *runIRStream(
+    request: IRChatRequest,
+    options: RequestOptions,
+    deadline: Deadline
+  ): IRChatStream {
     if (!supportsChatStream(this.backend)) {
       throw new AdapterError({
         code: ErrorCode.UNSUPPORTED_FEATURE,
@@ -1089,22 +1159,27 @@ export class Bridge<
     const context = createStreamingMiddlewareContext(
       enrichedRequest,
       this.config as Record<string, unknown>,
-      options?.signal,
+      options.signal,
       this.backend
     );
 
-    const irStream = await this.middlewareStack.executeStream(context, () =>
-      Promise.resolve(this.dispatchStream(context, options?.signal))
+    const irStream = deadline.untilFirst(
+      await deadline.race(
+        this.middlewareStack.executeStream(context, () =>
+          Promise.resolve(this.dispatchStream(context, options.signal))
+        )
+      )
     );
 
-    const stream = this.enrichStream(this.guardStream(irStream, options?.signal));
-    const textStream = options?.transformText
+    const stream = this.enrichStream(this.guardStream(irStream, options.signal));
+    const textStream = options.transformText
       ? transformStreamText(stream, options.transformText)
       : stream;
-    for await (const chunk of options?.describeError
+    for await (const chunk of options.describeError
       ? describeErrors(textStream, options.describeError, options.signal)
       : textStream) {
-      if (options?.signal?.aborted) {
+      // At a deadline, the error of the stream has to go out
+      if (options.signal?.aborted && !(chunk.type === 'error' && isExpired(options.signal))) {
         break;
       }
       yield chunk;

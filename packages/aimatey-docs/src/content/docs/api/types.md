@@ -619,7 +619,7 @@ interface BridgeConfig {
   /** Enable debug mode with detailed logging (default: false) */
   debug?: boolean;
 
-  /** Global request timeout in ms (default: 30000) */
+  /** Time limit of a whole call in ms, for a stream until its first chunk (default: none) */
   timeout?: number;
 
   /** Maximum retries for transient failures (default: 0) */
