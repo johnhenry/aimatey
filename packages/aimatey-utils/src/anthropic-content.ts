@@ -351,7 +351,7 @@ export function mapContentText(
       if (!details || isAllChanged(details, details, change)) {
         return block;
       }
-      const { anthropic: _, ...providerMetadata } = block.providerMetadata!;
+      const { anthropic: _, ...providerMetadata } = block.providerMetadata;
       return { ...block, providerMetadata };
     }
     case 'tool_result':
