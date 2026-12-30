@@ -236,7 +236,7 @@ const THROUGH: Record<string, string> = {
 
 /**
  * They send no error of a provider, or only what the caller gives them. `createChatAction()`
- * throws the error, and Next.js replaces its text in production.
+ * throws an error with a masked text, see below.
  */
 const OTHERS = `
   GenericRateLimiter RateLimiter RouteMatcher SSEKeepAlive applyPathPrefix breakResponse
@@ -285,6 +285,30 @@ describe.each(Object.entries(STREAMS))('%s', (_name, { stream, onlyLogs }) => {
     await vi.waitFor(() => expect(count(onError.mock.calls)).toBe(1));
     expect(count(log.mock.calls)).toBe(0);
   });
+});
+
+it('createChatAction: a masked text is thrown, and the error is in the log', async () => {
+  const fail = (error: unknown) => ({ chat: () => Promise.reject(error) }) as unknown as Bridge;
+  const run = (bridge: Bridge | (() => Bridge)) =>
+    next
+      .createChatAction({ bridge })({ messages: [{ role: 'user', content: 'Hi' }] })
+      .then(
+        () => undefined,
+        (error: Error) => error
+      );
+  const error = new Error(FULL);
+  const thrown = await run(fail(error));
+  expect(thrown).toBeInstanceOf(Error);
+  expect(thrown!.message).toBe(MASKED);
+  expect(thrown).not.toHaveProperty('cause');
+  expect(log).toHaveBeenCalledWith('Chat action error:', error);
+  const ofOption = () => {
+    throw new Error('db.internal is down');
+  };
+  expect((await run(ofOption))!.message).toBe('Internal server error');
+  // `redirect()` of Next.js throws one
+  const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;replace;/' });
+  expect(await run(fail(redirect))).toBe(redirect);
 });
 
 describe('`onError` for an error before the answer', () => {

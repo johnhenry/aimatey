@@ -3,6 +3,9 @@
 "@johnhenry/aimatey-errors": minor
 "@johnhenry/aimatey-http-core": minor
 "@johnhenry/aimatey-cli": minor
+"@johnhenry/aimatey-middleware": minor
+"@johnhenry/aimatey-patterns": minor
+"@johnhenry/aimatey-react-nextjs": minor
 ---
 
 **Breaking:** when every backend of a `Router` fails, the error has all failures, also with `fallbackStrategy: 'sequential'`, the default (#440).
@@ -27,3 +30,5 @@ try {
 - `decisiveFailure()` is new in `aimatey-errors`. `toUserMessage()` uses it.
 - The HTTP handlers and `ai-matey proxy` answer with the status and the text of that failure, so clients still get a 429 or a 400 and not a 500. This is new for `'parallel'` and for a router with one backend, where it was a 500 or 502.
 - The last `error` chunk of a stream is still that of the last backend. Its `details.retryable` is `true` if a retry can help with one of the backends.
+- `isRateLimitError()`, `isNetworkError()`, `isServerError()` and `createRetryPredicate()` of the retry middleware look at that failure too. `createEmulatedDecisionBackend()` over a router still asks again without a parameter that the model refuses.
+- `createChatHandler()` gives the client the text of that failure. `createChatAction()` now throws a plain `Error` with that text, masked like that of `createChatHandler()`, and logs the error itself with `console.error`. **If you catch its errors** to read a `code` or another field, call `bridge.chat()` yourself.

@@ -7,7 +7,7 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
-import { maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
+import { decisiveFailure, maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 import {
   createRequestGuard,
   escapeControlCharacters,
@@ -372,6 +372,12 @@ function checkFrontend(bridge: Bridge): void {
   }
 }
 
+/** The text of an error for a client. When every backend failed, it is that of one of them. */
+function maskedText(error: unknown): string {
+  const { message } = (decisiveFailure(error) ?? {}) as { message?: unknown };
+  return typeof message === 'string' ? maskIdentifiers(message) : 'Internal server error';
+}
+
 /** The fields that a client may set, under the names that the frontends read. */
 function requestOf(bridge: Bridge, body: ChatRequestBody): object {
   const { messages, model, temperature, maxTokens } = body;
@@ -440,7 +446,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
   });
 
   const textFor = (error: Error): string =>
-    onlyUserMessages ? toUserMessage(error) : maskIdentifiers(error.message);
+    onlyUserMessages ? toUserMessage(error) : maskedText(error);
 
   /** Tell the operator of an error in a stream that has begun. */
   const reportStreamError = (error: Error): void => {
@@ -611,6 +617,9 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
  * Next.js does not tell a server action that the client is gone, so the request to
  * the provider then goes on. Use {@link createChatHandler} if it has to stop.
  *
+ * When it fails, it throws an `Error` with a text for the browser, in which identifiers of accounts
+ * are masked, and logs the error itself with `console.error`.
+ *
  * @example
  * ```typescript
  * // app/actions.ts
@@ -627,10 +636,19 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
  */
 export function createChatAction(options: { bridge: Bridge | (() => Bridge | Promise<Bridge>) }) {
   return async function chatAction(body: ChatRequestBody) {
-    const bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
-
-    const response = await bridge.chat(requestOf(bridge, body));
-
-    return response;
+    let bridge: Bridge | undefined;
+    try {
+      bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
+      return await bridge.chat(requestOf(bridge, body));
+    } catch (error) {
+      // Next.js has errors of its own with a `digest`, for example that of `redirect()`
+      if (typeof error === 'object' && error !== null && 'digest' in error) {
+        throw error;
+      }
+      console.error('Chat action error:', error);
+      // Not as the `cause`: Next.js can send that to the browser too. An error of the function
+      // `bridge`, say of a database, is not for the browser.
+      throw new Error(bridge ? maskedText(error) : 'Internal server error');
+    }
   };
 }

@@ -9,6 +9,7 @@ import {
   decisiveFailure,
   ErrorCode,
   NetworkError,
+  ProviderError,
   RateLimitError,
   RouterError,
   toUserMessage,
@@ -16,7 +17,15 @@ import {
 } from '@johnhenry/aimatey-errors';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { getHTTPStatusCode, sanitizeErrorMessage } from '@johnhenry/aimatey-http-core';
-import { createRetryMiddleware } from '@johnhenry/aimatey-middleware';
+import {
+  createRetryMiddleware,
+  createRetryPredicate,
+  isNetworkError,
+  isRateLimitError,
+  isServerError,
+} from '@johnhenry/aimatey-middleware';
+import { createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
+import { createChatAction, createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 import type {
   BackendAdapter,
   IRChatRequest,
@@ -227,5 +236,70 @@ describe('decisiveFailure()', () => {
     expect(getHTTPStatusCode(refused)).toBe(400);
     expect(sanitizeErrorMessage(refused, 400)).toBe('temperature too high');
     expect(getHTTPStatusCode(all(invalid(), limited()))).toBe(429);
+  });
+
+  it('counts for the predicates of the retry middleware', () => {
+    const server = new ProviderError({
+      code: ErrorCode.PROVIDER_ERROR,
+      message: 'down',
+      isRetryable: true,
+      provenance: {},
+    });
+    const predicates = [isRateLimitError, isNetworkError, isServerError];
+    [limited(), network(), server].forEach((error, index) => {
+      const both = all(error, invalid());
+      expect(predicates.map((is) => is(both))).toEqual([0, 1, 2].map((other) => other === index));
+      expect(createRetryPredicate(['rate_limit', 'network', 'server'])(both, 1)).toBe(true);
+    });
+    expect(createRetryPredicate(['network'])(all(limited(), invalid()), 1)).toBe(false);
+    expect(predicates.some((is) => is(all(invalid(), invalid())))).toBe(false);
+  });
+
+  it('an emulated decision is asked again without a parameter that all refuse', async () => {
+    const refusing = (name: string) => {
+      const made = backend(name);
+      made.execute.mockImplementation(async (chat: IRChatRequest) => {
+        if (chat.parameters?.temperature !== undefined) {
+          throw new ProviderError({
+            code: ErrorCode.INVALID_REQUEST,
+            message: "Unsupported parameter: 'temperature' is not supported with this model.",
+            statusCode: 400,
+            isRetryable: false,
+            provenance: {},
+          });
+        }
+        return {
+          message: { role: 'assistant', content: '{"answers":{"ok":0.9}}' },
+          finishReason: 'stop',
+          metadata: chat.metadata,
+        };
+      });
+      return made;
+    };
+    const [a, b] = [refusing('a'), refusing('b')];
+    const made = router({ defaultBackend: 'a' }, a, b);
+    const answer = await createEmulatedDecisionBackend(made, { model: 'm' }).decide!({
+      state: 'x',
+      questions: { ok: { type: 'noul', instructions: 'ok?' } },
+      metadata: { requestId: 'r', timestamp: 0 },
+    });
+    expect(answer.answers.ok).toMatchObject({ value: 0.9 });
+    expect([a.execute.mock.calls.length, b.execute.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it('is the text that createChatHandler() and createChatAction() give', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bridge = () =>
+      new Bridge(
+        new OpenAIFrontendAdapter(),
+        router({ defaultBackend: 'a' }, backend('a', network()), backend('b', limited()))
+      );
+    const body = { messages: [{ role: 'user' as const, content: 'Hi' }], stream: false };
+    const response = await createChatHandler({ bridge })(
+      new Request('http://x.test/', { method: 'POST', body: JSON.stringify(body) })
+    );
+    expect(await response.json()).toMatchObject({ error: 'slow down' });
+    await expect(createChatAction({ bridge })(body)).rejects.toThrow(/^slow down$/);
+    vi.restoreAllMocks();
   });
 });
