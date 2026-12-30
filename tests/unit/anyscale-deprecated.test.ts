@@ -19,5 +19,7 @@ it('AnyscaleBackendAdapter warns once, on the first request, that it is deprecat
   await expect(adapter.execute(request)).rejects.toThrow();
   for await (const _ of adapter.executeStream(request));
   expect(warn).toHaveBeenCalledOnce();
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('AnyscaleBackendAdapter is deprecated'));
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining('AnyscaleBackendAdapter is deprecated')
+  );
 });
