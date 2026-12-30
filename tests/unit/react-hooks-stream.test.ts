@@ -244,7 +244,10 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     choices: [{ index: 0, delta, finish_reason }],
   });
   const claude = [
-    { type: 'message_start', message: { role: 'assistant', content: [], stop_reason: null } },
+    {
+      type: 'message_start',
+      message: { type: 'message', role: 'assistant', content: [], stop_reason: null },
+    },
     { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: TEXT } },
     { type: 'content_block_stop', index: 0 },
   ];
@@ -277,6 +280,9 @@ describe.each(Object.keys(hooks))('%s', (name) => {
     [{ choices: [{ delta: { content: TEXT }, finish_reason: null }] }],
     [{ type: 'start' }, { content: TEXT, text: TEXT }],
     [{ content: TEXT, text: TEXT, done: false }],
+    // Not the one of Anthropic, whose event always has a message with this type
+    [{ type: 'message_start' }, { content: TEXT, text: TEXT }, { type: 'message_end' }],
+    [{ type: 'message_start', message: { id: 'm' } }, { content: TEXT, text: TEXT }],
   ])('needs no end after events that a server writes by hand, %#', async (...events) => {
     respond(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
     expect(await run()).toEqual(complete);

@@ -34,6 +34,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -47,6 +48,9 @@ import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors
 import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'qwen3.7-flash';
 
 // ============================================================================
 // DashScope API Types (OpenAI-compatible mode)
@@ -191,7 +195,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
     ) as DashScopeMessage[];
 
     const chatRequest: DashScopeRequest = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: dashScopeMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -259,7 +263,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -366,7 +370,7 @@ export class DashScopeBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -473,10 +477,5 @@ export class DashScopeBackendAdapter implements BackendAdapter<
    */
   estimateCost(_request: IRChatRequest): Promise<number | null> {
     return Promise.resolve(null);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'qwen3.7-flash';
   }
 }

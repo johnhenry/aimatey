@@ -5,6 +5,7 @@ import * as providers from '@johnhenry/aimatey-backend';
 import {
   AWSBedrockBackendAdapter,
   CohereBackendAdapter,
+  OpenAIBackendAdapter,
   ReplicateBackendAdapter,
   signAwsRequestV4,
 } from '@johnhenry/aimatey-backend';
@@ -230,6 +231,24 @@ describe.each(others)('%s, when the server names no model', (name, Adapter) => {
       }
     }
   });
+});
+
+it.each(others)('%s: a subclass can have a resolveModel() of its own', async (name, Adapter) => {
+  class Own extends (Adapter as unknown as new (config: object) => OpenAIBackendAdapter) {
+    resolveModel(): string {
+      return 'of the subclass';
+    }
+  }
+  const { plain, stream } = own[name.replace('BackendAdapter', '')] ?? openai;
+  serve(plain, stream);
+  const backend = new Own({
+    apiKey: 'k',
+    accountId: 'a',
+    resourceName: 'r',
+    deploymentId: 'd',
+    baseURL: 'http://localhost:9',
+  });
+  expect(new Set(await modelsOf(backend, 'asked'))).toEqual(new Set(['asked']));
 });
 
 const ARN = 'arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc';

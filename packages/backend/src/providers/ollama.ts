@@ -58,10 +58,14 @@ import {
   caughtErrorChunk,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne } from '../decisions/systemone-client.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'llama3.2';
 
 // ============================================================================
 // Ollama API Types
@@ -426,7 +430,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
             locality: localityForBaseURL(this.baseURL),
             servedBy: servedByForBaseURL(this.baseURL),
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
           warnings: this.withToolChoiceWarnings(request),
         },
@@ -704,7 +708,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
     const repeatPenalty = request.parameters?.custom?.repeatPenalty;
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: ollamaMessages,
       ...(request.responseFormat
         ? { format: request.responseFormat.schema as unknown as Record<string, unknown> }
@@ -870,7 +874,7 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
           locality: localityForBaseURL(this.baseURL),
           servedBy: servedByForBaseURL(this.baseURL),
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -982,10 +986,5 @@ export class OllamaBackendAdapter implements BackendAdapter<OllamaRequest, Ollam
         supportsJSON: false,
       },
     };
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'llama3.2';
   }
 }

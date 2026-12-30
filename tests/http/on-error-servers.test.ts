@@ -117,6 +117,7 @@ async function ask(server: string, onError: OnError) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'm', messages: [{ role: 'user', content: 'x' }] }),
+    redirect: 'manual',
     signal: AbortSignal.timeout(5000),
   });
   const text = await response.text();
@@ -146,6 +147,22 @@ describe.each(names)('%s', (server) => {
     expect(status).toBe(429);
     expect(headers.get('retry-after')).toBe('9');
     expect(JSON.parse(text).error.message).toBe('Too Many Requests');
+  });
+
+  it.each([200, 204, 302])('the status of the error when it only sets %i', async (own) => {
+    const { status, text } = await ask(server, (res) => res.status(own));
+    expect(status).toBe(400);
+    expect(JSON.parse(text).error.message).toBe('Bad Request');
+  });
+
+  it('a redirect that it sets without sending anything', async () => {
+    const { status, text, headers } = await ask(server, (res) => {
+      res.status(302);
+      res.header('Location', '/sorry');
+    });
+    expect(status).toBe(302);
+    expect(headers.get('location')).toBe('/sorry');
+    expect(text).toBe('');
   });
 
   it.each([

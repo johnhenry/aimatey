@@ -96,9 +96,13 @@ import {
   caughtErrorChunk,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { estimateListedCost } from '../pricing.js';
 import { httpError, redactorOf, safeFetch, safeURL } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
 
 /**
  * Whether `temperature`/`top_p`/`top_k` are supported by this model. Claude
@@ -704,7 +708,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           backend: this.metadata.name,
                           locality: 'external',
                           servedModel: model,
-                          requestedModel: this.resolveModel(request),
+                          requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
                         },
                         custom: {
                           ...request.metadata.custom,
@@ -980,7 +984,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * left out (see {@link resolveClaudeSampling}).
    */
   private withSamplingWarnings(request: IRChatRequest): readonly IRWarning[] | undefined {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return resolveClaudeSampling(request, model, this.metadata.name).warnings;
   }
 
@@ -1047,7 +1051,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
    * Estimate the cost at the listed price of the model, null when it has none.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('anthropic', model, request);
   }
 
@@ -1191,7 +1195,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const maxTokens = request.parameters?.maxTokens || 4096;
 
       // Leave out the sampling params the model would answer with HTTP 400.
-      const model = this.resolveModel(request);
+      const model = modelOf(request, this.config, DEFAULT_MODEL);
       const sampling = resolveClaudeSampling(request, model, this.metadata.name);
 
       const {
@@ -1358,7 +1362,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: response.model,
-            requestedModel: this.resolveModel(originalRequest),
+            requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
           },
           custom: {
             ...originalRequest.metadata.custom,
@@ -1584,10 +1588,5 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
     // Merge with custom headers (custom headers can override)
     return { ...headers, ...this.config.headers };
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'claude-haiku-4-5-20251001';
   }
 }
