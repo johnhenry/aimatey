@@ -955,13 +955,15 @@ const middleware = createRetryMiddleware({
 
 **Built-in Predicates:**
 ```typescript
-import { isRateLimitError, isNetworkError, isServerError, createRetryPredicate } from '@johnhenry/aimatey-middleware';
+import { createRetryPredicate } from '@johnhenry/aimatey-middleware';
 
 const shouldRetry = createRetryPredicate(['rate_limit', 'network', 'server']);
 ```
 
 **Example:**
 ```typescript
+import { createRetryMiddleware, isNetworkError, isRateLimitError } from '@johnhenry/aimatey-middleware';
+
 const retry = createRetryMiddleware({
   maxAttempts: 3,
   shouldRetry: (error) => isRateLimitError(error) || isNetworkError(error)
