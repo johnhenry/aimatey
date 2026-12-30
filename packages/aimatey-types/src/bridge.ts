@@ -168,7 +168,8 @@ export interface RequestOptions {
    * `false`: leave out what is up to the owner of the key, with a warning. That is, tools that the
    * provider runs, such as web search and code execution, files of the workspace by `file_id`, and
    * every field in `parameters.custom` that is not known to do without them. So `service_tier`,
-   * `store: true` and `inference_geo` are left out too. Set it when the request comes from someone
+   * `store: true` and `inference_geo` are left out too, and so is a choice of the router's backend
+   * in `metadata.custom`. Set it when the request comes from someone
    * else; the HTTP servers of this library do that by default. Middleware runs after it, and can
    * set these fields.
    *

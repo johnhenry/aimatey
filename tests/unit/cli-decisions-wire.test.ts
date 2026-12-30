@@ -156,6 +156,18 @@ describe('wireToDecisionRequest', () => {
       user: 'u1',
     });
     expect(wireToDecisionRequest(body, 'systemone').parameters).toBeUndefined();
+
+    // From a client of a server
+    const parsed = wireToDecisionRequest({ ...body, keep_alive: -1 }, 'openrouter', {
+      providerTools: false,
+    });
+    expect(parsed.parameters?.custom).toEqual({ user: 'u1' });
+    expect(parsed.metadata.warnings?.map(({ field }) => field)).toEqual([
+      'keep_alive',
+      'provider',
+      'trace',
+      'session_id',
+    ]);
   });
 
   it.each([

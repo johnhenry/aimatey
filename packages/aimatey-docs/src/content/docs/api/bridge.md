@@ -506,7 +506,9 @@ await bridge.chat({ model: 'gpt-4', messages }, { backend: 'anthropic' });
 The bridge writes the override onto `metadata.custom.backend`, which is the channel
 the router reads its explicit routing decision from. It is applied last, so it takes
 precedence over a `metadata.custom.backend` already present on the request and over a
-`backend` key passed through `options.metadata`.
+`backend` key passed through `options.metadata`. On a server, that is with `providerTools: false`,
+the `backend` and `capabilityRequirements` of the request itself are left out, so that a client
+cannot pick the backend.
 
 A name that is not registered is rejected up front with an `AdapterError` carrying
 `ErrorCode.ROUTING_FAILED`, so a typo cannot be served by a different provider:

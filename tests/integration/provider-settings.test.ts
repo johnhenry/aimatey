@@ -1,5 +1,7 @@
 /** On a server, a client cannot set what is up to the owner of the key, for any provider. */
 
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AI21BackendAdapter,
@@ -7,7 +9,7 @@ import {
   OpenAIBackendAdapter,
   OpenRouterBackendAdapter,
 } from '@johnhenry/aimatey-backend';
-import { Bridge } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import {
   AnthropicFrontendAdapter,
   GenericFrontendAdapter,
@@ -20,6 +22,7 @@ import {
 } from '@johnhenry/aimatey-http-core';
 import type { BackendAdapter, FrontendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 import { withoutProviderTools } from '@johnhenry/aimatey-utils';
+import { createHandler } from '../../packages/cli/src/proxy.js';
 
 const key = { apiKey: 'k' };
 const messages = [{ role: 'user', content: 'q' }];
@@ -181,4 +184,133 @@ it('a middleware of the operator can set these fields', async () => {
     { providerTools: false }
   );
   expect(JSON.parse(String(fetch.mock.lastCall![1]!.body)).inference_geo).toBe('us');
+});
+
+describe('the backend of a router', () => {
+  const model = (name: string, price: number, qualityScore: number) => ({
+    id: name,
+    name,
+    capabilities: { qualityScore, pricing: { input: price, output: price } },
+  });
+  const backend = (name: string, price: number, qualityScore: number) =>
+    ({
+      metadata: {
+        name,
+        version: '1',
+        provider: name,
+        capabilities: { streaming: true, chat: true, systemMessageStrategy: 'in-messages' },
+      },
+      execute: async (request: IRChatRequest) => ({
+        message: { role: 'assistant', content: name },
+        finishReason: 'stop',
+        metadata: request.metadata,
+      }),
+      async *executeStream() {
+        yield { type: 'content', sequence: 0, delta: name };
+        yield { type: 'done', sequence: 1, finishReason: 'stop' };
+      },
+      listModels: async () => ({ models: [model(name, price, qualityScore)] }),
+    }) as unknown as BackendAdapter;
+  const bridgeWith = (config: object) => {
+    const router = new Router({ defaultBackend: 'cheap', ...config });
+    router.register('cheap', backend('cheap', 0.0001, 10));
+    router.register('good', backend('good', 0.05, 100));
+    return new Bridge(new GenericFrontendAdapter(), router);
+  };
+  const request = (custom?: unknown) =>
+    ({
+      messages: [{ role: 'user', content: 'q' }],
+      parameters: {},
+      metadata: { requestId: 'r', timestamp: 1, provenance: {}, custom },
+    }) as unknown as IRChatRequest;
+  const answered = async (bridge: ReturnType<typeof bridgeWith>, custom: unknown, options = {}) => {
+    const response = await bridge.chat(request(custom), options);
+    let streamed = '';
+    for await (const chunk of bridge.chatStream(request(custom), options)) {
+      streamed += (chunk as { delta?: string }).delta ?? '';
+    }
+    expect(streamed).toBe(response.message.content);
+    return response;
+  };
+  const byCost = { capabilityBasedRouting: true, optimization: 'cost' };
+  const quality = { optimization: 'quality' };
+
+  it.each([
+    ['backend', {}, { backend: 'good' }],
+    ['capabilityRequirements', byCost, { capabilityRequirements: quality }],
+  ])('a client cannot pick it with `%s`', async (name, config, custom) => {
+    const bridge = bridgeWith(config);
+    const response = await answered(bridge, { ...custom, mine: 1 }, { providerTools: false });
+    expect(response.message.content).toBe('cheap');
+    expect(response.metadata.custom).toMatchObject({ mine: 1 });
+    expect(response.metadata.warnings).toMatchObject([{ field: `metadata.custom.${name}` }]);
+    expect((await answered(bridge, custom)).message.content).toBe('good');
+  });
+
+  it('the operator still can', async () => {
+    const options = { providerTools: false, backend: 'good' };
+    const response = await answered(bridgeWith({}), { backend: 'cheap' }, options);
+    expect(response.message.content).toBe('good');
+  });
+
+  it('metadata of a wrong shape is left to the validation', async () => {
+    for (const metadata of [null, 'x', { custom: null }, { custom: 'x' }]) {
+      const odd = { ...request(), metadata } as unknown as IRChatRequest;
+      const chat = (options?: object) =>
+        bridgeWith({}).chat(odd, options).then(
+          () => 'answered',
+          (error: Error) => error.message
+        );
+      expect(await chat({ providerTools: false })).toBe(await chat());
+    }
+  });
+});
+
+describe('the decision routes of the proxy', () => {
+  const extras = {
+    provider: { data_collection: 'allow' },
+    trace: { t: 1 },
+    session_id: 's',
+    keep_alive: -1,
+  };
+  const real = globalThis.fetch;
+  const ask = async (options: object) => {
+    let sent: unknown;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).startsWith('http://127.0.0.1')) {
+        return real(url, init);
+      }
+      sent = JSON.parse(String(init!.body));
+      return Response.json({ model: 'm', answers: { a: { type: 'noul', noul: 0.9 } } });
+    });
+    const backend = new OpenRouterBackendAdapter(key);
+    const server = createServer(createHandler(backend, 'openai', false, options));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/v1/decisions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'm',
+        state: 's',
+        questions: { a: { type: 'noul', instructions: 'i' } },
+        user: 'u',
+        ...extras,
+      }),
+    });
+    expect(response.status).toBe(200);
+    await response.text();
+    server.closeAllConnections();
+    server.close();
+    return sent;
+  };
+
+  it('leave out what is up to the owner of the key', async () => {
+    const sent = await ask({});
+    expect(sent).toMatchObject({ user: 'u' });
+    for (const name of Object.keys(extras)) {
+      expect(sent).not.toHaveProperty(name);
+    }
+    expect(await ask({ providerTools: true })).toMatchObject({ user: 'u', ...extras });
+  });
 });

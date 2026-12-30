@@ -13,5 +13,9 @@
 - `inference_geo` and `service_tier` of Anthropic, and documents and images by `file_id`
 - `service_tier`, `store: true`, `metadata`, `prompt_cache_retention` and every field of OpenAI that the library does not know, such as `web_search_options`
 - everything else in `parameters.custom` that the library does not know to be harmless, such as `provider` and `route` of OpenRouter and `n` of AI21
+- `backend` and `capabilityRequirements` in `metadata.custom`, by which a client could pick the backend of a router
+- on the decision routes of `ai-matey proxy`: `provider`, `trace`, `session_id` and `keep_alive`
+
+If you pick the backend in `toRequest`, use a middleware, or `bridge.chat(request, { backend })`.
 
 If your clients send fields for a backend or middleware of your own in `parameters.custom`, these are left out too. Read them in `toRequest` or in the server and add them with a middleware, which runs after this, or set `providerTools: true` to send everything. The same goes for these fields if you want to set them for all requests. A `Bridge` that you call yourself is not affected, unless you pass `providerTools: false`.

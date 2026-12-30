@@ -417,7 +417,9 @@ export function createHandler(
           JSON.stringify(body)
         );
       }
-      const request = wireToDecisionRequest(body, dialect);
+      const request = wireToDecisionRequest(body, dialect, {
+        providerTools: access.providerTools === true,
+      });
       const response = await backend.decide(request, signal);
       const answer = JSON.stringify(decisionResponseToWire(response, request, dialect));
       res.writeHead(200, {

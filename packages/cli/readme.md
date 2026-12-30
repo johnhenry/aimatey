@@ -137,7 +137,8 @@ are left out without a warning in the answer. So are these, unless you start the
 proxy with `--provider-tools`: for `openai` `service_tier`, `store: true`,
 `metadata` and `prompt_cache_retention`; for `anthropic` `service_tier`,
 `inference_geo`, `container`, files by `file_id`, and the tools that Anthropic
-runs itself, such as web search. Other fields for one provider, such as
+runs itself, such as web search; on the decision routes `provider`, `trace`,
+`session_id` and `keep_alive`. Other fields for one provider, such as
 `parallel_tool_calls` and `output_config`, are sent to that provider only. The
 tools that other providers run do not work.
 
@@ -153,8 +154,8 @@ other POST is the chat proxy described above.
 
 | Path | Dialect | Notes |
 | --- | --- | --- |
-| `/v1/systemone`, `/typesafe/v1/systemone` | TypeSafe / Ollama | `images`, `keep_alive` accepted |
-| `/v1/decisions`, `/api/alpha/decisions` | OpenRouter alpha | `provider`, `trace`, `session_id`, `user` accepted; response adds `id`, `provider`, `usage.cost` |
+| `/v1/systemone`, `/typesafe/v1/systemone` | TypeSafe / Ollama | `images` accepted; `keep_alive` with `--provider-tools` |
+| `/v1/decisions`, `/api/alpha/decisions` | OpenRouter alpha | `user` accepted; `provider`, `trace`, `session_id` with `--provider-tools`; response adds `id`, `provider`, `usage.cost` |
 | `/v1/evaluate` | Vercel AI Gateway | `boolean` for `noul`; `probability` answers; camelCase usage; `providerMetadata.gateway.routing` |
 
 ```bash
@@ -173,7 +174,9 @@ The dialects come from the same table the backend adapters use for
 their clients (`SYSTEMONE_DIALECTS` in `@johnhenry/aimatey-backend`),
 applied in reverse by `src/decisions.ts`, which this package exports
 (`wireToDecisionRequest`, `decisionResponseToWire`, `decisionErrorToWire`,
-...). Errors use each dialect's envelope (`{ error: string }`,
+...). Pass `{ providerTools: false }` as the third argument of
+`wireToDecisionRequest` when the body comes from someone else. Errors use
+each dialect's envelope (`{ error: string }`,
 `{ error: { code, message } }`, `{ error: { type, message } }`) with
 400 for a malformed or invalid request, 404 for an unknown model or
 route, 429, 502 for an upstream failure and 500 otherwise. When the

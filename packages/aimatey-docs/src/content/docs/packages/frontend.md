@@ -586,6 +586,8 @@ An Anthropic client gets the calls (`server_tool_use`), the results (such as `we
   - `inference_geo` and `service_tier` of Anthropic
   - `store: true`, `metadata`, `service_tier` and `prompt_cache_retention` of OpenAI
   - every other field in `parameters.custom` that is not known to be harmless, such as `provider` of OpenRouter and `n` of AI21. That includes your own fields
+  - `backend` and `capabilityRequirements` in `metadata.custom`, by which a router picks the backend
+  - `provider`, `trace`, `session_id` and `keep_alive` on the decision routes of the proxy
 
   To set such a field for all requests, use a middleware; it runs after this. To let your clients use all of it, set `providerTools: true` in the options of the HTTP handler, the WebSocket handler or `createChatHandler()`, or start the proxy with `--provider-tools`. If you call a bridge with requests of others yourself, use `bridge.chat(request, { providerTools: false })`.
 

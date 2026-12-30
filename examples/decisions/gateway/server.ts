@@ -316,7 +316,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
       } catch {
         throw new DecisionWireError('Request body is not valid JSON');
       }
-      const request = wireToDecisionRequest(body, dialect);
+      const request = wireToDecisionRequest(body, dialect, { providerTools: false });
       const answered = await bridge.decideFrom(request, { signal: controller.signal });
 
       // Cost tracking left the call's cost on the response; surface it as `usage.cost`.

@@ -95,8 +95,7 @@ const BLOCKS: ReadonlySet<unknown> = new Set([
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
 
 /** Whether it is a file that was uploaded to the workspace. A client cannot have one of its own. */
-const isWorkspaceFile = ({ source }: Fields): boolean =>
-  isObject(source) && source.type === 'file';
+const isWorkspaceFile = ({ source }: Fields): boolean => isObject(source) && source.type === 'file';
 
 /** The text that stands for a block of the API in the IR. */
 const textOf = (block: Fields): string =>
@@ -299,5 +298,40 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     ...(warnings.length > 0 && {
       metadata: { ...request.metadata, warnings: [...known, ...warnings] },
     }),
+  };
+}
+
+/** The entries of `metadata.custom` by which a router picks the backend. */
+const ROUTING: ReadonlySet<string> = new Set(['backend', 'capabilityRequirements']);
+
+/**
+ * The request without a choice of the backend by the client, with a warning. The options of the
+ * operator go into the same place, so this has to run before they are added. The request can have
+ * any shape, as it was not validated yet.
+ */
+export function withoutBackendChoice(request: IRChatRequest): IRChatRequest {
+  const metadata = request.metadata as unknown;
+  const custom = isObject(metadata) ? metadata.custom : undefined;
+  const chosen = isObject(custom) ? Object.keys(custom).filter((name) => ROUTING.has(name)) : [];
+  if (chosen.length === 0) {
+    return request;
+  }
+  const { warnings } = request.metadata;
+  return {
+    ...request,
+    metadata: {
+      ...request.metadata,
+      custom: without(...chosen)(custom as Fields),
+      warnings: [
+        ...(Array.isArray(warnings) ? (warnings as IRWarning[]) : []),
+        ...chosen.map((name) =>
+          createWarning(
+            'parameter-unsupported',
+            `'${name}' was left out: the server picks the backend`,
+            { field: `metadata.custom.${name}`, source: 'provider-tools' }
+          )
+        ),
+      ],
+    },
   };
 }
