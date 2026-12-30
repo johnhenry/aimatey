@@ -1,6 +1,7 @@
 /**
  * Content of the Anthropic API that the IR has no type for: a document given as text, as a
- * list of content or by file id, an image by file id, and a search result.
+ * list of content or by file id, an image by file id, a search result, and the calls and results
+ * of tools that Anthropic runs, such as web search.
  *
  * In the IR each is a text that every provider can read, and has the block as it was in
  * `providerMetadata`, for the Anthropic backend.
@@ -27,6 +28,52 @@ interface ForeignSource {
   readonly content?: unknown;
 }
 
+/**
+ * A call of a tool that Anthropic runs, or its result. The API wants both back unchanged: a call
+ * without its result fails, and so does a result whose `encrypted_content` was changed.
+ *
+ * @see https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools
+ */
+export interface AnthropicServerToolBlock {
+  readonly type:
+    | 'server_tool_use'
+    | 'web_search_tool_result'
+    | 'web_fetch_tool_result'
+    | 'code_execution_tool_result'
+    | 'bash_code_execution_tool_result'
+    | 'text_editor_code_execution_tool_result'
+    | 'tool_search_tool_result';
+  readonly [field: string]: unknown;
+}
+
+/** The names in `server_tool_use`. Each result has the type `<name>_tool_result`. */
+const SERVER_TOOL_NAME =
+  /^(?:web_search|web_fetch|(?:(?:bash|text_editor)_)?code_execution|tool_search_tool_(?:regex|bm25))$/;
+const SERVER_TOOL_RESULT =
+  /^(?:web_search|web_fetch|(?:(?:bash|text_editor)_)?code_execution|tool_search)_tool_result$/;
+
+/**
+ * Whether it is an {@link AnthropicServerToolBlock}. Those of other tools, such as the advisor, are
+ * not, as they need a beta header.
+ */
+export function isAnthropicServerToolBlock(
+  block: { readonly type: string; readonly name?: unknown } | null | undefined
+): block is AnthropicServerToolBlock {
+  return (
+    typeof block?.type === 'string' &&
+    (block.type === 'server_tool_use'
+      ? SERVER_TOOL_NAME.test(String(block.name))
+      : SERVER_TOOL_RESULT.test(block.type))
+  );
+}
+
+/**
+ * Whether only the API of Anthropic itself takes the block: that of a tool that it runs, a file for
+ * code execution, or a tool that a search of the client found.
+ */
+export const isAnthropicOnlyBlock = (block: { readonly type: string }): boolean =>
+  isAnthropicServerToolBlock(block) || ['container_upload', 'tool_reference'].includes(block.type);
+
 const textOf = (content: unknown): string =>
   typeof content === 'string'
     ? content
@@ -38,12 +85,27 @@ const textOf = (content: unknown): string =>
           .join('\n')
       : '';
 
+/** `value` without what only Anthropic can read. */
+function withoutEncrypted(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.map(withoutEncrypted)
+    : typeof value === 'object' && value
+      ? Object.fromEntries(
+          Object.entries(value).flatMap(([field, inner]) =>
+            field.startsWith('encrypted_') ? [] : [[field, withoutEncrypted(inner)]]
+          )
+        )
+      : value;
+}
+
 function readable(block: ForeignBlock): string {
   if (block.type === 'search_result') {
     return `[Search result: ${[block.title, block.source].filter(Boolean).join(', ')}]\n${textOf(block.content)}`;
   }
   if (block.type !== 'document' && block.type !== 'image') {
-    return stringifyWithoutFiles(block);
+    return stringifyWithoutFiles(
+      isAnthropicServerToolBlock(block) ? withoutEncrypted(block) : block
+    );
   }
   const kind = block.type === 'image' ? 'Image' : 'Document';
   const source = block.source as ForeignSource | undefined;
@@ -57,7 +119,7 @@ function readable(block: ForeignBlock): string {
 export function foreignAnthropicBlockToIR(block: ForeignBlock): TextContent {
   const text = readable(block);
   // Other blocks were never sent as they are, and may need a beta header
-  return ['document', 'image', 'search_result'].includes(block.type)
+  return ['document', 'image', 'search_result'].includes(block.type) || isAnthropicOnlyBlock(block)
     ? { type: 'text', text, providerMetadata: { anthropic: { block } } }
     : { type: 'text', text };
 }
@@ -98,6 +160,18 @@ export function anthropicCitationsFromIR(content: TextContent): {
 
 type Change = (text: string) => string;
 
+/** Changes every text in the input of a call. */
+const mapInput = (value: unknown, change: Change): unknown =>
+  typeof value === 'string'
+    ? change(value)
+    : Array.isArray(value)
+      ? value.map((inner) => mapInput(inner, change))
+      : typeof value === 'object' && value
+        ? Object.fromEntries(
+            Object.entries(value).map(([field, inner]) => [field, mapInput(inner, change)])
+          )
+        : value;
+
 /** Changes the quotes and titles in the citations of a text. */
 function mapCitations(block: TextContent, change: Change): Pick<TextContent, 'providerMetadata'> {
   const { citations } = anthropicCitationsFromIR(block);
@@ -126,8 +200,44 @@ function mapCitations(block: TextContent, change: Change): Pick<TextContent, 'pr
 
 const CITED_TEXTS = new Set(['cited_text', 'document_title', 'title']);
 
+/** What says which thing a block is about. The API would not find it under another name. */
+const REFERENCES = new Set([
+  ...['type', 'id', 'name', 'caller', 'file_id', 'media_type', 'tool_name', 'tool_use_id'],
+  'error_code',
+]);
+
+/** Changes every text in the block of a tool that Anthropic runs. */
+function mapServerToolBlock(value: unknown, change: Change): unknown {
+  if (typeof value === 'string') {
+    return change(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((inner) => mapServerToolBlock(inner, change));
+  }
+  if (typeof value !== 'object' || !value) {
+    return value;
+  }
+  const isFile = (value as { type?: unknown }).type === 'base64';
+  return Object.fromEntries(
+    Object.entries(value).map(([field, inner]) => [
+      field,
+      REFERENCES.has(field) || field.startsWith('encrypted_') || (isFile && field === 'data')
+        ? inner
+        : mapServerToolBlock(inner, change),
+    ])
+  );
+}
+
 /** Changes the parts of a kept block that `readable()` shows. */
 function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
+  if (isAnthropicServerToolBlock(block)) {
+    const { input } = block;
+    return {
+      ...(mapServerToolBlock({ ...block, input: undefined }, change) as ForeignBlock),
+      // Its fields have names of their own, such as `url`
+      ...(input !== undefined && { input: mapInput(input, change) }),
+    };
+  }
   const mapText = (content: unknown): unknown =>
     typeof content === 'string'
       ? change(content)

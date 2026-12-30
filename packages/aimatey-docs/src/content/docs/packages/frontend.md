@@ -514,7 +514,7 @@ Some fields mean something only to the provider whose format the client speaks. 
 | Client | Backend | Fields |
 |--------|---------|--------|
 | OpenAI | `OpenAIBackendAdapter` | `metadata`, `parallel_tool_calls`, `prompt_cache_key`, `prompt_cache_retention`, `reasoning_effort`, `safety_identifier`, `service_tier`, `store`, `verbosity`, `strict` of a tool, `detail` of an image |
-| Anthropic | `AnthropicBackendAdapter` | `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, `strict` of a tool, [some tools](#tools-that-anthropic-defines) |
+| Anthropic | `AnthropicBackendAdapter` | `container`, `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, `strict`, `defer_loading` and `allowed_callers` of a tool, [some tools](#tools-that-anthropic-defines) |
 | Anthropic | `AWSBedrockBackendAdapter`, for Claude | `effort` of `output_config` |
 
 The schema in Anthropic's `output_config.format` goes to every provider, as `response_format` of OpenAI does. OpenAI's [regional hosts](https://developers.openai.com/api/docs/guides/data-residency), such as `eu.api.openai.com`, are the provider's too. With another `baseURL` than those, a backend does not send these fields, as other servers may refuse them and should not get to know the user. For a proxy to the provider, set the option `clientFields: true` of the backend.
@@ -523,7 +523,12 @@ Fields that change the answer in a way that the IR has no place for, such as `n`
 
 ### Tools That Anthropic Defines
 
-Claude knows some tools by their `type` alone. The adapters pass on those that your own program runs, unchanged and in any dated version: `bash_*`, `text_editor_*`, `memory_*`, `computer_*`, `computer_toolset_*` and `browser_toolset_*`. Calls of a toolset have a `toolset_name`, which your program has to repeat in the result.
+Claude knows some tools by their `type` alone. The adapters pass these on, unchanged and in any dated version:
+
+- **Your own program runs** `bash_*`, `text_editor_*`, `memory_*`, `computer_*`, `computer_toolset_*` and `browser_toolset_*`. Calls of a toolset have a `toolset_name`, which your program has to repeat in the result.
+- **Anthropic runs** `web_search_*`, `web_fetch_*`, `code_execution_*`, `tool_search_tool_regex` and `tool_search_tool_bm25`. See [below](#tools-that-anthropic-runs).
+
+Any other, such as the advisor, is left out with a warning.
 
 ```typescript
 const response = await bridge.chat({
@@ -536,7 +541,6 @@ const response = await bridge.chat({
 
 - They reach only the Anthropic backend with Anthropic's own address, or with `clientFields: true`. Any other backend leaves them out, with a warning.
 - Some versions need a beta header. Set it in the `headers` option of the backend: a backend does not take `anthropic-beta` from a client.
-- Tools that Anthropic runs, such as web search and code execution, are left out with a warning.
 
 Middleware finds these tools in `request.parameters.custom.anthropic.tools`, a list of `{ index, tool }` with the place of each in the client's list. They are not in `request.tools`, so middleware that allows only some tools, or none, has to look at both. This one removes all tools:
 
@@ -553,6 +557,30 @@ bridge.use((context, next) => {
   return next();
 });
 ```
+
+#### Tools That Anthropic Runs
+
+```typescript
+const messages = [{ role: 'user', content: 'What is new in Node.js?' }];
+const request = {
+  model: 'your-model',
+  max_tokens: 1024,
+  tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }],
+  messages,
+};
+let response = await bridge.chat(request);
+for (let i = 0; i < 5 && response.stop_reason === 'pause_turn'; i++) {
+  messages.push({ role: 'assistant', content: response.content });
+  response = await bridge.chat(request);
+}
+```
+
+An Anthropic client gets the calls (`server_tool_use`), the results (such as `web_search_tool_result`), citations, `container`, `stop_reason: 'pause_turn'` and `usage.server_tool_use` as the API sends them, in streams too. Send the content of the answer back unchanged, as the API requires.
+
+- **Clients of other formats** get only the text of the answer. In the IR, the calls and results are in `metadata.anthropic.serverTools` of the message, next to Claude's thinking, and `pause_turn` is the finish reason `stop` with `metadata.anthropic.stop_reason`. A loop of this library, such as `runTools()`, does not go on after it by itself, and does not send the `container` back.
+- **Other providers** get the calls and results of earlier messages as JSON text, without what only Anthropic can read. This is for messages from an Anthropic client.
+- **Middleware for the request** finds them as a text with the original in `providerMetadata.anthropic.block`. Change both with `mapContentText()`. If only the text is changed, the original is not sent, and the API refuses a call without its result. Middleware that looks at the text of an answer does not see results.
+- **Costs:** Anthropic bills some of these tools by use, for example each web search. Cost tracking counts only tokens.
 
 ## See Also
 

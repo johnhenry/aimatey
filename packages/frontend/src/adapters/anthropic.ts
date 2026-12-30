@@ -37,10 +37,16 @@ import {
   createWarning,
   droppedFieldWarning,
   anthropicToolField,
+  anthropicToolSettings,
+  answerDetailsOf,
   isAnthropicClientTool,
+  isAnthropicServerTool,
+  callDetailsFromIR,
+  callDetailsToIR,
   toolsetFromIR,
   toolsetToIR,
   type AnthropicClientTool,
+  type AnthropicServerToolBlock,
 } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
@@ -115,6 +121,8 @@ export type AnthropicContentBlock = (
       input: Record<string, unknown>;
       /** For a tool of a toolset, such as `computer`. Its result has the same. */
       toolset_name?: string;
+      /** Who called it, when that can also be code that Anthropic runs */
+      caller?: { type: string; tool_id?: string };
     }
   | {
       type: 'tool_result';
@@ -125,6 +133,8 @@ export type AnthropicContentBlock = (
     }
   | { type: 'thinking'; thinking: string; signature: string }
   | { type: 'redacted_thinking'; data: string }
+  // A call of a tool that Anthropic runs, such as web search, and its result
+  | AnthropicServerToolBlock
 ) & {
   /** The prompt is cached up to here. Not for thinking. */
   cache_control?: AnthropicCacheControl;
@@ -222,7 +232,11 @@ export interface AnthropicRequest {
         cache_control?: AnthropicCacheControl;
         /** Whether calls follow the schema exactly. Only the Anthropic backend sends it. */
         strict?: boolean;
-        /** Tools that Anthropic runs, such as web search, are left out with a warning. */
+        /** With tool search, whether Claude sees the tool only once it is found. As for `strict`. */
+        defer_loading?: boolean;
+        /** With code execution, who can call the tool. As for `strict`. */
+        allowed_callers?: string[];
+        /** `custom`, if any */
         type?: string;
       }
   >;
@@ -242,6 +256,9 @@ export interface AnthropicRequest {
 
   /** Whether priority capacity may be used. Only the Anthropic backend sends it. */
   service_tier?: string;
+
+  /** Where code runs, from an earlier answer. Only the Anthropic backend sends it. */
+  container?: string | { id?: string | null; [field: string]: unknown } | null;
 }
 
 /**
@@ -289,11 +306,24 @@ export interface AnthropicResponse {
   /** Model that generated the response */
   model: string;
 
-  /** Reason generation stopped: 'end_turn' (natural), 'max_tokens', 'stop_sequence', 'tool_use', 'refusal', or null */
-  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'refusal' | null;
+  /**
+   * Reason generation stopped: 'end_turn' (natural), 'max_tokens', 'stop_sequence', 'tool_use', 'refusal', or null.
+   * After 'pause_turn', a tool that Anthropic runs is not done: send the answer back to go on
+   */
+  stop_reason:
+    | 'end_turn'
+    | 'max_tokens'
+    | 'stop_sequence'
+    | 'tool_use'
+    | 'refusal'
+    | 'pause_turn'
+    | null;
 
   /** The actual stop sequence matched (if stop_reason is 'stop_sequence') */
   stop_sequence?: string | null;
+
+  /** Where Anthropic ran code, when it did. Its `id` in the next request keeps the files */
+  container?: { id: string; expires_at?: string; [field: string]: unknown };
 
   /** Token usage statistics */
   usage: {
@@ -311,6 +341,9 @@ export interface AnthropicResponse {
 
     /** Number of tokens in the output/completion */
     output_tokens: number;
+
+    /** How often Anthropic ran its tools, which can cost extra */
+    server_tool_use?: Record<string, number>;
   };
 }
 
@@ -373,7 +406,11 @@ export type AnthropicStreamEvent =
   | { type: 'content_block_stop'; index: number }
   | {
       type: 'message_delta';
-      delta: { stop_reason: string; stop_sequence?: string | null };
+      delta: {
+        stop_reason: string;
+        stop_sequence?: string | null;
+        container?: AnthropicResponse['container'];
+      };
       usage: Partial<AnthropicResponse['usage']> & { output_tokens: number };
     }
   | { type: 'message_stop' }
@@ -384,14 +421,15 @@ function inputUsage(usage: Partial<IRUsage> | undefined): Partial<AnthropicRespo
   if (usage?.promptTokens === undefined) {
     return {};
   }
-  const { cache_read_input_tokens, cache_creation_input_tokens, cache_creation } = (usage.details ??
-    {}) as Partial<AnthropicResponse['usage']>;
+  const { cache_read_input_tokens, cache_creation_input_tokens, cache_creation, server_tool_use } =
+    (usage.details ?? {}) as Partial<AnthropicResponse['usage']>;
   const cached = (cache_read_input_tokens ?? 0) + (cache_creation_input_tokens ?? 0);
   return {
     input_tokens: Math.max(0, usage.promptTokens - cached),
     ...(cache_read_input_tokens !== undefined && { cache_read_input_tokens }),
     ...(cache_creation_input_tokens !== undefined && { cache_creation_input_tokens }),
     ...(cache_creation && { cache_creation }),
+    ...(server_tool_use && { server_tool_use }),
   };
 }
 
@@ -455,6 +493,7 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
 
 /** Fields that only the Anthropic backend sends. */
 const NATIVE_FIELDS: ReadonlySet<string> = new Set([
+  'container',
   'disable_parallel_tool_use',
   'inference_geo',
   'metadata',
@@ -551,7 +590,11 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
 
       const tools = request.tools?.filter(isCustomTool);
       dropped.push(
-        ...(tools ?? []).flatMap((tool) => (tool.strict ? [`tools.${tool.name}.strict`] : []))
+        ...(tools ?? []).flatMap((tool) =>
+          [...(tool.strict ? ['strict'] : []), ...Object.keys(anthropicToolSettings(tool))].map(
+            (field) => `tools.${tool.name}.${field}`
+          )
+        )
       );
       const warnings = [
         ...dropped.map((field) => droppedFieldWarning(field, this.metadata.name)),
@@ -566,12 +609,14 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           ),
       ];
       // Only the Anthropic backend sends these, so the warnings stay with any other
-      const clientTools = (request.tools ?? [])
-        .filter((tool) => isCustomTool(tool) || isAnthropicClientTool(tool))
+      const ownTools = (request.tools ?? [])
+        .filter(
+          (tool) => isCustomTool(tool) || isAnthropicClientTool(tool) || isAnthropicServerTool(tool)
+        )
         .flatMap((tool, index) => (isCustomTool(tool) ? [] : [{ index, tool }]));
       const toolChoice = this.convertToolChoiceToIR(choice, request.tools);
-      if (clientTools.length > 0) {
-        kept.tools = clientTools;
+      if (ownTools.length > 0) {
+        kept.tools = ownTools;
         if (choice && !toolChoice) {
           kept.tool_choice = choice;
         }
@@ -594,19 +639,19 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           stopSequences: stopSequencesOf(request.stop_sequences, 'stop_sequences'),
           ...(Object.keys(custom).length > 0 && { custom }),
         },
-        tools: (tools?.length || !request.tools?.length ? tools : undefined)?.map((tool) => ({
-          name: tool.name,
-          description: tool.description ?? '',
-          parameters: tool.input_schema,
-          ...((tool.cache_control || tool.strict) && {
-            metadata: {
-              anthropic: {
-                ...(tool.cache_control && { cache_control: tool.cache_control }),
-                ...(tool.strict && { strict: true }),
-              },
-            },
-          }),
-        })),
+        tools: (tools?.length || !request.tools?.length ? tools : undefined)?.map((tool) => {
+          const anthropic = {
+            ...(tool.cache_control && { cache_control: tool.cache_control }),
+            ...(tool.strict && { strict: true }),
+            ...anthropicToolSettings(tool),
+          };
+          return {
+            name: tool.name,
+            description: tool.description ?? '',
+            parameters: tool.input_schema,
+            ...(Object.keys(anthropic).length > 0 && { metadata: { anthropic } }),
+          };
+        }),
         toolChoice,
         ...(schema && { responseFormat: { type: 'json_schema' as const, schema } }),
         stream: request.stream ?? false,
@@ -660,11 +705,15 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       // Convert message content
       const content = restoreAnthropicThinking(
         response.message,
-        this.convertContentFromIR(response.message.content)
+        this.convertContentFromIR(response.message.content),
+        { serverTools: true }
       ) as AnthropicContentBlock[];
 
       // Map finish reason
-      const stopReason = this.mapFinishReason(response.finishReason);
+      const { stop_reason: ownReason, container } = answerDetailsOf(response.message);
+      const stopReason =
+        (response.finishReason === 'stop' && ownReason) ||
+        this.mapFinishReason(response.finishReason);
 
       // Build Anthropic response
       const anthropicResponse: AnthropicResponse = {
@@ -678,6 +727,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           response.metadata.provenance?.backend ??
           'unknown',
         stop_reason: stopReason,
+        ...(container && { container: container as AnthropicResponse['container'] }),
         usage: {
           input_tokens: 0,
           ...inputUsage(response.usage),
@@ -735,7 +785,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
       let nextBlockIndex = 0;
       let openBlockIndex: number | null = null;
       let openTextBlockIndex: number | null = null;
-      let openThinkingBlockIndex: number | null = null;
+      let openEventBlockIndex: number | null = null;
       const toolBlockIndexById = new Map<string, number>();
       /** Opens a text block on the first text (or after a tool block). */
       const openText = function* (): Generator<AnthropicStreamEvent> {
@@ -809,8 +859,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                   id: chunk.id,
                   name: chunk.name,
                   input: {},
-                  ...toolsetFromIR(chunk),
-                },
+                  ...callDetailsFromIR(chunk),
+                } as AnthropicContentBlock,
               };
             }
 
@@ -825,7 +875,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           }
 
           case 'metadata': {
-            // Thinking and citations: the events of the API, with the index of our own blocks
+            // Thinking, citations and the tools that Anthropic runs: the events of the API, with
+            // the index of our own blocks
             const { event } = (chunk.providerMetadata?.anthropic ?? {}) as {
               event?: AnthropicStreamEvent;
             };
@@ -835,7 +886,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
                 openTextBlockIndex = null;
               }
               openBlockIndex = nextBlockIndex++;
-              openThinkingBlockIndex = openBlockIndex;
+              openEventBlockIndex = openBlockIndex;
               yield { ...event, index: openBlockIndex };
             } else if (
               event?.type === 'content_block_delta' &&
@@ -849,16 +900,13 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
               yield { ...event, index: openTextBlockIndex };
               openBlockIndex = null;
               openTextBlockIndex = null;
-            } else if (
-              openThinkingBlockIndex !== null &&
-              openThinkingBlockIndex === openBlockIndex
-            ) {
+            } else if (openEventBlockIndex !== null && openEventBlockIndex === openBlockIndex) {
               if (event?.type === 'content_block_delta') {
-                yield { ...event, index: openThinkingBlockIndex };
+                yield { ...event, index: openEventBlockIndex };
               } else if (event?.type === 'content_block_stop') {
-                yield { ...event, index: openThinkingBlockIndex };
+                yield { ...event, index: openEventBlockIndex };
                 openBlockIndex = null;
-                openThinkingBlockIndex = null;
+                openEventBlockIndex = null;
               }
             }
             break;
@@ -872,11 +920,15 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
               openTextBlockIndex = null;
             }
             // Emit message_delta with stop reason
-            const stopReason = this.mapFinishReason(chunk.finishReason);
+            const { stop_reason: ownReason, container } = answerDetailsOf(chunk.message);
+            const stopReason =
+              (chunk.finishReason === 'stop' && ownReason) ||
+              this.mapFinishReason(chunk.finishReason);
             yield {
               type: 'message_delta',
               delta: {
                 stop_reason: stopReason || 'end_turn',
+                ...(container && { container: container as AnthropicResponse['container'] }),
               },
               usage: {
                 ...inputUsage(chunk.usage),
@@ -1035,7 +1087,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
           id: block.id,
           name: block.name,
           input: block.input,
-          ...toolsetToIR(block),
+          ...callDetailsToIR(block),
         };
 
       case 'tool_result':
@@ -1131,8 +1183,8 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
             id: block.id,
             name: block.name,
             input: block.input,
-            ...toolsetFromIR(block),
-          };
+            ...callDetailsFromIR(block),
+          } as AnthropicContentBlock;
 
         case 'tool_result':
           return {

@@ -143,14 +143,15 @@ describe('Anthropic format', () => {
     tools: [{ name: 'f', input_schema: schema, strict: true }],
     tool_choice: { type: 'any', disable_parallel_tool_use: true },
     container: 'c',
+    speed: 'fast',
   };
 
   it('reaches Anthropic, with a warning for the rest', async () => {
     const { body, warned } = await send(frontend, new AnthropicBackendAdapter(key), request);
-    const { messages: _, container: __, ...rest } = request;
+    const { messages: _, speed: __, ...rest } = request;
     expect(body).toMatchObject(rest);
-    expect(body).not.toHaveProperty('container');
-    expect(warned).toEqual(['container']);
+    expect(body).not.toHaveProperty('speed');
+    expect(warned).toEqual(['speed']);
   });
 
   it('another server gets them only with `clientFields`', async () => {
@@ -161,7 +162,7 @@ describe('Anthropic format', () => {
     const proxy = new AnthropicBackendAdapter({ ...config, clientFields: true });
     const sent = await send(frontend, proxy, request);
     expect(sent.body).toMatchObject({ metadata: request.metadata, service_tier: 'standard_only' });
-    expect(sent.warned).toEqual(['container']);
+    expect(sent.warned).toEqual(['speed']);
   });
 
   it('a `tool_choice` that is a string is ignored', async () => {
@@ -188,27 +189,28 @@ describe('Anthropic format', () => {
       'metadata',
       'output_config',
       'service_tier',
+      'speed',
       'tools.f.strict',
     ]);
   });
 
   it.each([
     ['any', { type: 'any' }, [], undefined, undefined],
-    ['tool', { type: 'tool', name: 'web_search' }, request.tools, ['f'], undefined],
+    ['tool', { type: 'tool', name: 'advisor' }, request.tools, ['f'], undefined],
     ['auto', { type: 'auto' }, request.tools, ['f'], { type: 'auto' }],
   ])(
-    'leaves out tools that Anthropic runs, with a warning: %s',
+    'leaves out tools that it does not know, with a warning: %s',
     async (_, tool_choice, others, names, choice) => {
       const { body, warned } = await send(frontend, new AnthropicBackendAdapter(key), {
         model: 'claude-sonnet-4-6',
         max_tokens: 9,
         messages,
-        tools: [{ type: 'web_search_20250305', name: 'web_search' }, ...others],
+        tools: [{ type: 'advisor_20260301', name: 'advisor' }, ...others],
         tool_choice,
       });
       expect(body.tools?.map(({ name }: { name: string }) => name)).toEqual(names);
       expect(body.tool_choice).toEqual(choice);
-      expect(warned).toEqual(['tools.web_search']);
+      expect(warned).toEqual(['tools.advisor']);
     }
   );
 });
