@@ -1260,6 +1260,9 @@ export class Router implements IRouter {
   /**
    * Execute request with automatic backend selection and fallback.
    *
+   * An answer with the finish reason `error` is a failure, as in a stream: the next backend is
+   * tried. When none of them answers in full, the last such answer is returned.
+   *
    * `options.onBackendEvent` is told about each backend that is tried.
    */
   async execute(
@@ -1272,6 +1275,7 @@ export class Router implements IRouter {
 
     const preferredBackend = request.metadata?.custom?.backend as string | undefined;
     const attemptedBackends: string[] = [];
+    const failedAnswers: IRChatResponse[] = [];
 
     try {
       // Select primary backend
@@ -1283,7 +1287,12 @@ export class Router implements IRouter {
       const translatedRequest = this.applyModelTranslation(request, primaryBackend);
 
       // Try primary backend
-      const response = await this.executeOnBackend(primaryBackend, translatedRequest, signal);
+      const response = await this.executeOnBackend(
+        primaryBackend,
+        translatedRequest,
+        signal,
+        failedAnswers
+      );
       this.stats.successfulRequests++;
       return response;
     } catch (primaryError) {
@@ -1296,6 +1305,10 @@ export class Router implements IRouter {
       // Handle fallback. Nobody waits for the answer of an aborted request.
       if (this.config.fallbackStrategy === 'none' || signal?.aborted) {
         this.countUnanswered(signal);
+        const answer = failedAnswers.at(-1);
+        if (answer) {
+          return answer;
+        }
         throw primaryError;
       }
 
@@ -1305,13 +1318,20 @@ export class Router implements IRouter {
           attemptedBackends,
           primaryError as AdapterError,
           report,
-          signal
+          signal,
+          failedAnswers
         );
         this.stats.successfulRequests++;
         this.stats.totalFallbacks++;
         return response;
       } catch (fallbackError) {
         this.countUnanswered(signal);
+        // Nobody could answer in full. The text so far is paid for, so the caller gets it, with
+        // its finish reason `error`.
+        const answer = failedAnswers.at(-1);
+        if (answer && !signal?.aborted && !this.isRevocation(fallbackError)) {
+          return answer;
+        }
         throw fallbackError;
       }
     }
@@ -2116,9 +2136,6 @@ export class Router implements IRouter {
   // ==========================================================================
 
   /**
-   * Execute request on specific backend.
-   */
-  /**
    * Generate embeddings via the best available backend.
    *
    * Candidates are registered backends that implement embeddings and whose
@@ -2409,10 +2426,17 @@ export class Router implements IRouter {
     });
   }
 
+  /**
+   * Execute request on specific backend.
+   *
+   * @param failedAnswers Gets an answer with the finish reason `error`, before the error for it is
+   *   thrown
+   */
   private async executeOnBackend(
     name: string,
     request: IRChatRequest,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    failedAnswers?: IRChatResponse[]
   ): Promise<IRChatResponse> {
     const state = this.backends.get(name);
     if (!state) {
@@ -2449,6 +2473,16 @@ export class Router implements IRouter {
     const call = this.beginCall(state, request.metadata?.requestId, signal);
     try {
       const response = await this.raceRevocation(call, state.adapter.execute(request, call.signal));
+      if (response.finishReason === 'error') {
+        failedAnswers?.push(response);
+        throw new AdapterError({
+          code: ErrorCode.PROVIDER_ERROR,
+          message: `Backend '${name}' could not finish its answer`,
+          isRetryable: true,
+          provenance: { router: this.metadata.name, backend: name },
+          irState: { response },
+        });
+      }
       await this.recordSuccess(state, request, startTime);
       return response;
     } catch (error) {
@@ -2736,14 +2770,29 @@ export class Router implements IRouter {
     attemptedBackends: string[],
     error: AdapterError,
     report: AttemptReporter,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    failedAnswers?: IRChatResponse[]
   ): Promise<IRChatResponse> {
     const strategy = this.config.fallbackStrategy ?? 'sequential';
 
     if (strategy === 'sequential') {
-      return this.fallbackSequential(request, attemptedBackends, asError(error), report, signal);
+      return this.fallbackSequential(
+        request,
+        attemptedBackends,
+        asError(error),
+        report,
+        signal,
+        failedAnswers
+      );
     } else if (strategy === 'parallel') {
-      return this.fallbackParallel(request, attemptedBackends, asError(error), report, signal);
+      return this.fallbackParallel(
+        request,
+        attemptedBackends,
+        asError(error),
+        report,
+        signal,
+        failedAnswers
+      );
     } else if (strategy === 'custom' && this.config.customFallback) {
       const available = this.getAvailableBackends().filter(
         (name) => !attemptedBackends.includes(name)
@@ -2761,7 +2810,7 @@ export class Router implements IRouter {
         attemptedBackends.push(nextBackend);
         try {
           const translatedRequest = this.applyModelTranslation(request, nextBackend);
-          return await this.executeOnBackend(nextBackend, translatedRequest, signal);
+          return await this.executeOnBackend(nextBackend, translatedRequest, signal, failedAnswers);
         } catch (nextError) {
           if (this.isRevocation(nextError) || signal?.aborted) {
             throw nextError;
@@ -2991,7 +3040,8 @@ export class Router implements IRouter {
     attemptedBackends: string[],
     primaryError: Error,
     report: AttemptReporter,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    failedAnswers?: IRChatResponse[]
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
       (name) => !attemptedBackends.includes(name)
@@ -3016,7 +3066,7 @@ export class Router implements IRouter {
         // Translate model for this backend (attaches substitution warnings)
         const translatedRequest = this.applyModelTranslation(request, backendName);
 
-        return await this.executeOnBackend(backendName, translatedRequest, signal);
+        return await this.executeOnBackend(backendName, translatedRequest, signal, failedAnswers);
       } catch (error) {
         if (this.isRevocation(error) || signal?.aborted) {
           throw error;
@@ -3052,7 +3102,8 @@ export class Router implements IRouter {
     attemptedBackends: string[],
     primaryError: Error,
     report: AttemptReporter,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    failedAnswers?: IRChatResponse[]
   ): Promise<IRChatResponse> {
     const available = this.getAvailableBackends().filter(
       (name) => !attemptedBackends.includes(name)
@@ -3074,7 +3125,7 @@ export class Router implements IRouter {
     const promises = available.map((backendName) => {
       report(backendName, { from, errors: [primaryError] });
       const translatedRequest = this.applyModelTranslation(request, backendName);
-      return this.executeOnBackend(backendName, translatedRequest, signal);
+      return this.executeOnBackend(backendName, translatedRequest, signal, failedAnswers);
     });
 
     try {
