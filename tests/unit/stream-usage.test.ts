@@ -159,7 +159,8 @@ describe('reading usage from a stream (#341)', () => {
   });
 
   it.each([
-    [undefined, false],
+    [undefined, true],
+    ['2024-02-15-preview', false],
     ['2024-06-01', false],
     ['2024-09-01-preview', true],
     ['2025-04-01-preview', true],
@@ -167,4 +168,14 @@ describe('reading usage from a stream (#341)', () => {
     await runStream(azure(version)(), [finish]);
     expect('stream_options' in sentBody()).toBe(asks);
   });
+});
+
+it.each([
+  [undefined, '2024-10-21'],
+  ['2024-02-15-preview', '2024-02-15-preview'],
+])('Azure OpenAI with apiVersion %s asks for %s (#508)', async (version, sent) => {
+  await runStream(azure(version)(), [finish]);
+  const [url] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+  expect(new URL(String(url)).searchParams.get('api-version')).toBe(sent);
+  vi.restoreAllMocks();
 });
