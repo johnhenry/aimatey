@@ -3066,12 +3066,7 @@ export class Router implements IRouter {
         // Translate model for this backend (attaches substitution warnings)
         const translatedRequest = this.applyModelTranslation(request, backendName);
 
-        return await this.executeOnBackend(
-          backendName,
-          translatedRequest,
-          signal,
-          failedAnswers
-        );
+        return await this.executeOnBackend(backendName, translatedRequest, signal, failedAnswers);
       } catch (error) {
         if (this.isRevocation(error) || signal?.aborted) {
           throw error;
