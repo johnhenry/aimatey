@@ -250,10 +250,9 @@ getModelEntry('gpt-6-preview');
 getModelPricingInfo('claude-sonnet-5');
 ```
 
-Lookup resolves exact ids first, then aliases, then the longest matching id/alias prefix - so
-an unrecognized dated snapshot still resolves to its family entry instead of returning nothing.
-An unknown `-mini`, `-nano` or `-lite` model is not matched to its larger sibling: the lookup
-returns `null` until you add the model with `registerModels`.
+Lookup resolves exact ids first, then aliases, then snapshots: a known id or alias with a date,
+`-latest` or `-preview` after it has the entry of that model. For every other unknown id, such as a
+new version or a `-mini`, the lookup returns `null` until you add the model with `registerModels`.
 
 ## Schema & Validation Utilities
 
