@@ -19,6 +19,7 @@
  */
 
 import { SYSTEMONE_DIALECTS, type SystemOneDialect } from '@johnhenry/aimatey-backend';
+import { decisiveFailure } from '@johnhenry/aimatey-errors';
 import { ErrorCategory, ErrorCode } from '@johnhenry/aimatey-types';
 import type {
   IRDecisionAnswer,
