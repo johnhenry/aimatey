@@ -23,7 +23,9 @@ import {
   supportsChatStream,
   supportsChatFrontend,
   supportsDecisionFrontend,
+  getDecisionPricingInfo,
   getModelEntry,
+  getModelPricingInfo,
 } from '@johnhenry/aimatey-utils';
 import { createMockDecisionBackend } from '@johnhenry/aimatey-testing';
 import { LayaBackendAdapter } from '@johnhenry/aimatey-native-laya';
@@ -790,12 +792,14 @@ describe('decision model registry seeds', () => {
     expect(entry?.pricing).toEqual({ inputPer1M: input, outputPer1M: 0 });
   });
 
-  it('seeds gpt-6-luna as an OpenAI decision model without a price, as chat and decisions differ', () => {
+  it('seeds gpt-6-luna as an OpenAI decision model with one price for chat and one for decisions (#194)', () => {
     const entry = getModelEntry('gpt-6-luna');
     expect(entry?.id).toBe('gpt-6-luna');
     expect(entry?.kind).toBe('decision');
     expect(entry?.provider).toBe('openai');
-    expect(entry?.pricing).toBeUndefined();
+    const rates = { inputPer1M: 0.1, cachedInputPer1M: 0.01 };
+    expect(getModelPricingInfo('gpt-6-luna')).toEqual({ ...rates, outputPer1M: 0.5 });
+    expect(getDecisionPricingInfo('gpt-6-luna')).toEqual({ ...rates, outputPer1M: 0 });
   });
 
   it('gives the Clef models their hosted context windows', () => {
