@@ -908,7 +908,8 @@ describe('on a server', () => {
       expect(new Set(types)).toEqual(
         new Set(['document', 'content', 'text', 'search_result', 'tool_result'])
       );
-      expect(sent.messages[0].content[0]).toEqual({
+      // The results of tools come first
+      expect(sent.messages[0].content).toContainEqual({
         ...inDocument,
         source: {
           type: 'content',
