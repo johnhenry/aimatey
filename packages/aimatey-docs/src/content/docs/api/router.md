@@ -85,8 +85,9 @@ them. With `fallbackStrategy: 'none'`, the error of the only backend.
 
 :::note[An answer that failed]
 An answer with the finish reason `error` is a failure too: the next backend is tried, and the
-circuit breaker counts it. The provider may charge for both. If no backend answers in full, you get
-the last such answer, with its text so far, and not an error. `cancelled` is not a failure.
+circuit breaker counts it. The provider may charge for both, but the cost tracking middleware sees
+only the answer that you get. If no backend answers in full, you get the last such answer, with its
+text so far, and not an error. `cancelled` is not a failure.
 
 A backend event, `customFallback` and `countAsFailure` see a `PROVIDER_ERROR`; the answer is in its
 `irState.response`. `dispatchParallel()` has it in `failedBackends`, or in `backendErrors` of the
