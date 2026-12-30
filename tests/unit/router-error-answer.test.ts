@@ -53,14 +53,16 @@ describe.each(['sequential', 'parallel', 'custom'] as const)('%s', (fallbackStra
   };
 
   it('goes to the next backend, and says why', async () => {
-    const onBackendEvent = vi.fn();
-    const made = router({ ...config, onBackendEvent }, backend('a', 'error'), backend('b', 'stop'));
-    expect(await made.execute(request)).toMatchObject({
+    const events: unknown[] = [];
+    const onBackendEvent = (event: unknown) => void events.push(event);
+    const made = router(config, backend('a', 'error'), backend('b', 'stop'));
+    const answer = await made.execute(request, undefined, { onBackendEvent });
+    expect(answer).toMatchObject({
       message: { content: 'b' },
       finishReason: 'stop',
     });
     expect(made.getStats()).toMatchObject({ successfulRequests: 1, failedRequests: 0 });
-    expect(JSON.stringify(onBackendEvent.mock.calls)).toContain(ErrorCode.PROVIDER_ERROR);
+    expect(JSON.stringify(events)).toContain(ErrorCode.PROVIDER_ERROR);
   });
 
   it.each([
