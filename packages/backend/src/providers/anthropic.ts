@@ -837,13 +837,19 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     if (typeof event.usage?.output_tokens === 'number') {
                       // The counts are for the whole answer. The input grows with each result of a
                       // tool that Anthropic runs; some compatible servers count it only here, and
-                      // others have a 0.
+                      // others have a 0. One number for the input makes all of them valid.
                       const { output_tokens, ...counts } = event.usage;
                       const known = inputUsage as Record<string, unknown>;
+                      const hasInput =
+                        counts.input_tokens ||
+                        counts.cache_read_input_tokens ||
+                        counts.cache_creation_input_tokens;
                       inputUsage = {
                         ...inputUsage,
                         ...Object.fromEntries(
-                          Object.entries(counts).filter(([name, count]) => count || !known[name])
+                          Object.entries(counts).filter(
+                            ([name, count]) => count || !known[name] || (hasInput && count === 0)
+                          )
                         ),
                       };
                       const { input_tokens } = inputUsage;

@@ -433,6 +433,14 @@ export interface CoreHandlerOptions {
    * Enable streaming support
    */
   streaming?: boolean;
+
+  /**
+   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
+   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
+   * of a container belong to your whole workspace. Without it they are left out, with a warning in
+   * the IR. Default: `false`.
+   */
+  providerTools?: boolean;
 }
 
 // ============================================================================
@@ -595,6 +603,14 @@ export interface HTTPListenerOptions {
    * Enable streaming support (default: true)
    */
   streaming?: boolean;
+
+  /**
+   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
+   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
+   * of a container belong to your whole workspace. Without it they are left out, with a warning in
+   * the IR. Default: `false`.
+   */
+  providerTools?: boolean;
 }
 
 // ============================================================================

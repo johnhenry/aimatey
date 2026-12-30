@@ -39,9 +39,12 @@ export function messageOfBlocks(
       const serverTool = serverTools.get(index);
       if (serverTool) {
         const { block, args } = serverTool;
-        const input = args ? parseToolArguments(args) : block.input;
+        if (block.type !== 'server_tool_use') {
+          return [block];
+        }
+        const input = args ? parseToolArguments(args) : (block.input ?? {});
         // As for the calls below
-        return input ? [{ ...block, input }] : block.type === 'server_tool_use' ? [] : [block];
+        return input ? [{ ...block, input }] : [];
       }
       const call = calls.get(index);
       if (call) {

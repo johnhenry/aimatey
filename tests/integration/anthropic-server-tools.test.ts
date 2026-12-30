@@ -18,13 +18,19 @@ import {
   type AnthropicStreamEvent,
   OpenAIFrontendAdapter,
 } from '@johnhenry/aimatey-frontend';
-import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
+import { createCachingMiddleware, createValidationMiddleware } from '@johnhenry/aimatey-middleware';
 import type { BackendAdapter, IRMessage, IRWarning } from '@johnhenry/aimatey-types';
 import {
   foreignAnthropicBlock,
   foreignAnthropicBlockToIR,
   mapContentText,
+  withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
+import {
+  CoreHTTPHandler,
+  type GenericRequest,
+  type GenericResponse,
+} from '@johnhenry/aimatey-http-core';
 
 const key = { apiKey: 'k' };
 const foreign = { ...key, baseURL: 'https://other.test/v1' };
@@ -123,6 +129,10 @@ const answers: Array<[string, AnthropicResponse]> = [
   ['a search with citations', answerOf([{ type: 'text', text: 'Wait.' }, call, result, cited])],
   ['thinking around a search', answerOf([thinking, call, result, thinking, cited])],
   ['nothing but a call', answerOf([call], { stop_reason: 'pause_turn' })],
+  [
+    'a file that code made',
+    answerOf([code, codeResult, { type: 'container_upload', file_id: 'file_1' }]),
+  ],
   [
     'code and a call from it',
     answerOf([code, codeResult, { type: 'text', text: 'Now.' }, waiting, fromCode], {
@@ -545,10 +555,60 @@ describe('mapContentText()', () => {
   });
 
   it('leaves alone what the API has to find again', () => {
-    const all = mapContentText(foreignAnthropicBlockToIR(result), () => 'x');
+    const all = mapContentText(foreignAnthropicBlockToIR(result), (text) =>
+      text.replace(/^(?:Claude|April) .*/, 'x')
+    );
     expect(foreignAnthropicBlock(all)).toEqual({
       ...result,
-      content: [{ ...result.content[0], url: 'x', title: 'x', page_age: 'x' }],
+      content: [{ ...result.content[0], title: 'x', page_age: 'x' }],
+    });
+  });
+
+  const mail = 'jane.doe@example.com';
+  const places: Record<string, object> = {
+    'the id of a call': { ...call, id: mail },
+    'the caller of a call': { ...call, caller: { type: 'direct', note: mail } },
+    'the name of an input': { ...call, input: { [mail]: 1 } },
+    'the id in a result': { ...result, tool_use_id: mail },
+    'a name in a result': { ...codeResult, content: { ...codeResult.content, name: mail } },
+    'an error code': { ...codeResult, content: { type: 'error', error_code: mail } },
+    'the name of a field': { ...codeResult, content: { [mail]: 1 } },
+    'a short encrypted text': { ...codeResult, content: { encrypted_stdout: mail } },
+    'the output of code': { ...codeResult, content: { ...codeResult.content, stdout: mail } },
+    'a tool that was found': { type: 'tool_reference', tool_name: mail },
+    'a new field of it': { type: 'tool_reference', tool_name: 'x', note: mail },
+    'a file for code': { type: 'container_upload', file_id: mail },
+    'a new field of a file for code': { type: 'container_upload', file_id: 'f', note: mail },
+    'the file of a document': { type: 'document', source: { type: 'file', file_id: mail } },
+    'a new field of a document': {
+      type: 'document',
+      source: { type: 'file', file_id: 'f' },
+      note: mail,
+    },
+    'a field of a citation': { ...cited, citations: [{ ...cited.citations[0], note: mail }] },
+    'the caller of a tool of the client': { ...fromCode, caller: { type: 'direct', note: mail } },
+  };
+  const openAIAnswer = {
+    choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
+  };
+  describe.each([
+    ['Anthropic', () => new AnthropicBackendAdapter(key), answerOf([cited])],
+    ['OpenAI', () => new OpenAIBackendAdapter(key), openAIAnswer],
+  ])('covers all fields of a block for %s:', (_, backend, answer) => {
+    it.each(Object.entries(places))('%s', async (_name, block) => {
+      const send = async (piiAction: 'redact' | 'block') => {
+        const fetch = vi
+          .spyOn(globalThis, 'fetch')
+          .mockImplementation(async () => Response.json(answer));
+        fetch.mockClear();
+        const bridge = new Bridge(new AnthropicFrontendAdapter(), backend());
+        bridge.use(createValidationMiddleware({ detectPII: true, piiAction }));
+        const messages = [{ role: 'user', content: [{ type: 'text', text: 'q' }, block] }];
+        await bridge.chat({ ...request, messages } as unknown as AnthropicRequest);
+        return String(fetch.mock.lastCall![1]!.body);
+      };
+      expect(await send('redact')).not.toContain(mail);
+      await expect(send('block')).rejects.toThrow();
     });
   });
 });
@@ -571,6 +631,11 @@ describe('the usage at the end of a stream', () => {
       { input_tokens: 105, cache_read_input_tokens: 50, output_tokens: 39 },
       { input_tokens: 105, cache_read_input_tokens: 50, output_tokens: 39 },
     ],
+    [
+      'has all input from the cache',
+      { input_tokens: 0, cache_read_input_tokens: 12, output_tokens: 39 },
+      { input_tokens: 0, cache_read_input_tokens: 12, output_tokens: 39 },
+    ],
   ])('%s', async (_, end, expected) => {
     const events = eventsOf(answerOf([cited])).map((event) =>
       event.type === 'message_start'
@@ -585,5 +650,115 @@ describe('the usage at the end of a stream', () => {
     const bridge = new Bridge(new AnthropicFrontendAdapter(), new AnthropicBackendAdapter(key));
     const got = await collect(bridge.chatStream({ ...request, stream: true }));
     expect(answerFrom(got).usage).toEqual(expected);
+  });
+});
+
+it('a streamed call without an input has an empty one in the message', async () => {
+  const { input: _, ...bare } = call;
+  const events = [
+    { type: 'message_start', message: { ...answerOf([]), stop_reason: null } },
+    { type: 'content_block_start', index: 0, content_block: bare },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'pause_turn' }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' },
+  ];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async () => new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
+  );
+  const ir = await new AnthropicFrontendAdapter().toIR(request);
+  const last = (await collect(new AnthropicBackendAdapter(key).executeStream(ir))).at(-1);
+  expect(last).toMatchObject({
+    type: 'done',
+    message: { metadata: { anthropic: { serverTools: [{ index: 0, block: { ...bare, input: {} } }] } } },
+  });
+});
+
+describe('on a server', () => {
+  const memory = { type: 'memory_20250818', name: 'memory' };
+  const finder = { type: 'tool_search_tool_regex_20251119', name: 'tool_search_tool_regex' };
+  const body = {
+    ...request,
+    container: 'container_1',
+    tools: [
+      search,
+      { ...lookup, defer_loading: true, allowed_callers: ['code_execution_20260120'] },
+      finder,
+      memory,
+    ],
+    tool_choice: { type: 'tool', name: 'web_search' },
+    messages: [
+      { role: 'user', content: [{ type: 'container_upload', file_id: 'file_1' }] },
+      { role: 'assistant', content: [call, result, fromCode] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' }] },
+    ],
+  };
+  const send = async (providerTools?: boolean) => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json(answerOf([cited])));
+    const bridge = new Bridge(new AnthropicFrontendAdapter(), new AnthropicBackendAdapter(key));
+    let warnings: readonly IRWarning[] = [];
+    bridge.use(async (context, next) => {
+      const response = await next();
+      warnings = response.metadata.warnings ?? [];
+      return response;
+    });
+    const handler = new CoreHTTPHandler({ bridge, ...(providerTools && { providerTools }) });
+    const answer = vi.fn();
+    await handler.handle(
+      { method: 'POST', url: '/v1/messages', headers: {}, body } as unknown as GenericRequest,
+      {
+        status: () => {},
+        header: () => {},
+        send: answer,
+        stream: async () => {},
+        isWritable: () => true,
+      } as unknown as GenericResponse
+    );
+    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ type: 'message' }));
+    return { sent: JSON.parse(String(fetch.mock.lastCall![1]!.body)), warnings };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('they are left out with a warning', async () => {
+    const { sent, warnings } = await send();
+    expect(sent).not.toHaveProperty('container');
+    expect(sent).not.toHaveProperty('tool_choice');
+    expect(sent.tools).toEqual([{ ...lookup }, memory]);
+    const blocks = sent.messages.flatMap((message: { content: unknown }) => message.content);
+    expect(blocks.map(({ type }: { type: string }) => type)).toEqual([
+      'text',
+      'text',
+      'text',
+      'tool_use',
+      'tool_result',
+    ]);
+    expect(blocks[3]).not.toHaveProperty('caller');
+    const text = JSON.stringify(warnings);
+    for (const name of [
+      "'container'",
+      "'web_search'",
+      "'tool_search_tool_regex'",
+      'defer_loading',
+      'allowed_callers',
+      "'container_upload'",
+      "'server_tool_use'",
+    ]) {
+      expect(text).toContain(name);
+    }
+    expect(text).not.toContain("'memory'");
+  });
+
+  it('they are sent when the operator allows them', async () => {
+    const { sent, warnings } = await send(true);
+    expect(sent).toMatchObject(body);
+    expect(warnings).toEqual([]);
+  });
+
+  it('the proxy and other callers can set it for each request', async () => {
+    const ir = await new AnthropicFrontendAdapter().toIR(body as unknown as AnthropicRequest);
+    const cleaned = withoutProviderTools(ir);
+    expect(cleaned.parameters?.custom?.anthropic).toEqual({ tools: [{ index: 1, tool: memory }] });
+    expect(withoutProviderTools(cleaned)).toEqual(cleaned);
   });
 });

@@ -42,7 +42,9 @@ export interface AnthropicServerToolBlock {
     | 'code_execution_tool_result'
     | 'bash_code_execution_tool_result'
     | 'text_editor_code_execution_tool_result'
-    | 'tool_search_tool_result';
+    | 'tool_search_tool_result'
+    // A file that the code made, or one for it
+    | 'container_upload';
   readonly [field: string]: unknown;
 }
 
@@ -50,7 +52,7 @@ export interface AnthropicServerToolBlock {
 const SERVER_TOOL_NAME =
   /^(?:web_search|web_fetch|(?:(?:bash|text_editor)_)?code_execution|tool_search_tool_(?:regex|bm25))$/;
 const SERVER_TOOL_RESULT =
-  /^(?:web_search|web_fetch|(?:(?:bash|text_editor)_)?code_execution|tool_search)_tool_result$/;
+  /^(?:(?:web_search|web_fetch|(?:(?:bash|text_editor)_)?code_execution|tool_search)_tool_result|container_upload)$/;
 
 /**
  * Whether it is an {@link AnthropicServerToolBlock}. Those of other tools, such as the advisor, are
@@ -72,7 +74,7 @@ export function isAnthropicServerToolBlock(
  * code execution, or a tool that a search of the client found.
  */
 export const isAnthropicOnlyBlock = (block: { readonly type: string }): boolean =>
-  isAnthropicServerToolBlock(block) || ['container_upload', 'tool_reference'].includes(block.type);
+  isAnthropicServerToolBlock(block) || block.type === 'tool_reference';
 
 const textOf = (content: unknown): string =>
   typeof content === 'string'
@@ -103,9 +105,7 @@ function readable(block: ForeignBlock): string {
     return `[Search result: ${[block.title, block.source].filter(Boolean).join(', ')}]\n${textOf(block.content)}`;
   }
   if (block.type !== 'document' && block.type !== 'image') {
-    return stringifyWithoutFiles(
-      isAnthropicServerToolBlock(block) ? withoutEncrypted(block) : block
-    );
+    return stringifyWithoutFiles(withoutEncrypted(block));
   }
   const kind = block.type === 'image' ? 'Image' : 'Document';
   const source = block.source as ForeignSource | undefined;
@@ -172,30 +172,81 @@ const mapInput = (value: unknown, change: Change): unknown =>
           )
         : value;
 
-/** Changes the quotes and titles in the citations of a text. */
+/** A long text in base64. Shorter ones are looked at like any text. */
+const isOpaque = (text: unknown): boolean =>
+  typeof text === 'string' && text.length >= 200 && !/[^\w+/=\n\r-]/.test(text);
+
+/** Changes all that is in `value`, also names of fields and numbers, but no files. */
+function mapAll(value: unknown, change: Change): unknown {
+  if (typeof value === 'string') {
+    return change(value);
+  }
+  if (typeof value === 'number') {
+    const text = String(value);
+    const changed = change(text);
+    return changed === text ? value : changed;
+  }
+  if (Array.isArray(value)) {
+    return value.map((inner) => mapAll(inner, change));
+  }
+  if (typeof value !== 'object' || !value) {
+    return value;
+  }
+  const isFile = (value as { type?: unknown }).type === 'base64';
+  return Object.fromEntries(
+    Object.entries(value).map(([field, inner]) => [
+      change(field),
+      (field.startsWith('encrypted_') || (isFile && field === 'data')) && isOpaque(inner)
+        ? inner
+        : mapAll(inner, change),
+    ])
+  );
+}
+
+/**
+ * Whether `mapped`, made of `original`, needs no further change: none in a field that was left as
+ * it is, and none in the text as a whole.
+ */
+function isAllChanged(original: unknown, mapped: unknown, change: Change): boolean {
+  const all = JSON.stringify(mapAll(original, change));
+  const whole = JSON.stringify(mapped, (_, part: unknown) => (isOpaque(part) ? '' : part));
+  // Both always run: a `change` can also only look for something
+  return change(whole) === whole && all === JSON.stringify(mapped);
+}
+
+/**
+ * Changes the quotes and titles in the citations of a text. They are left out when something else
+ * in them has to change.
+ */
 function mapCitations(block: TextContent, change: Change): Pick<TextContent, 'providerMetadata'> {
   const { citations } = anthropicCitationsFromIR(block);
-  return citations
-    ? {
-        providerMetadata: {
-          ...block.providerMetadata,
-          anthropic: {
-            ...(block.providerMetadata?.anthropic as object),
-            // A client can send anything in the list
-            citations: citations.map((citation: unknown) =>
-              typeof citation === 'object' && citation && !Array.isArray(citation)
-                ? Object.fromEntries(
-                    Object.entries(citation).map(([field, value]) => [
-                      field,
-                      CITED_TEXTS.has(field) && typeof value === 'string' ? change(value) : value,
-                    ])
-                  )
-                : citation
-            ),
-          },
-        },
-      }
-    : {};
+  if (!citations) {
+    return {};
+  }
+  // A client can send anything in the list
+  const mapped = citations.map((citation: unknown) =>
+    typeof citation === 'object' && citation && !Array.isArray(citation)
+      ? Object.fromEntries(
+          Object.entries(citation).map(([field, value]) => [
+            field,
+            CITED_TEXTS.has(field) && typeof value === 'string' ? change(value) : value,
+          ])
+        )
+      : citation
+  );
+  const { citations: _, ...anthropic } = block.providerMetadata?.anthropic as Record<
+    string,
+    unknown
+  >;
+  return {
+    providerMetadata: {
+      ...block.providerMetadata,
+      anthropic: {
+        ...anthropic,
+        ...(isAllChanged(citations, mapped, change) && { citations: mapped }),
+      },
+    },
+  };
 }
 
 const CITED_TEXTS = new Set(['cited_text', 'document_title', 'title']);
@@ -230,8 +281,8 @@ function mapServerToolBlock(value: unknown, change: Change): unknown {
 
 /** Changes the parts of a kept block that `readable()` shows. */
 function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
-  if (isAnthropicServerToolBlock(block)) {
-    const { input } = block;
+  if (isAnthropicOnlyBlock(block)) {
+    const { input } = block as { input?: unknown };
     return {
       ...(mapServerToolBlock({ ...block, input: undefined }, change) as ForeignBlock),
       // Its fields have names of their own, such as `url`
@@ -264,6 +315,9 @@ function mapForeignBlock(block: ForeignBlock, change: Change): ForeignBlock {
  * the results of tools, the name and context of a document, the quotes in citations, and the transcript of audio. Not
  * changed are files, addresses, and the input of tool calls.
  *
+ * A block of the Anthropic API that the IR has no type for is looked at as a whole. When a place
+ * has to change that the API needs as it is, such as an id, only the changed text is left of it.
+ *
  * @param changeResult - For the texts in the result of a tool, which are often data
  */
 export function mapContentText<T extends MessageContent>(
@@ -280,12 +334,25 @@ export function mapContentText(
     case 'text': {
       const foreign = foreignAnthropicBlock(block);
       if (foreign) {
-        return foreignAnthropicBlockToIR(mapForeignBlock(foreign, change));
+        const mapped = mapForeignBlock(foreign, change);
+        if (isAllChanged(foreign, mapped, change)) {
+          return foreignAnthropicBlockToIR(mapped);
+        }
+        const all = { ...(mapAll(foreign, change) as object), type: foreign.type };
+        return { type: 'text', text: change(readable(all)) };
       }
       // Clients send blocks without `text` too
       return typeof block.text === 'string'
         ? { ...block, text: change(block.text), ...mapCitations(block, change) }
         : block;
+    }
+    case 'tool_use': {
+      const details = block.providerMetadata?.anthropic;
+      if (!details || isAllChanged(details, details, change)) {
+        return block;
+      }
+      const { anthropic: _, ...providerMetadata } = block.providerMetadata!;
+      return { ...block, providerMetadata };
     }
     case 'tool_result':
       return {

@@ -66,6 +66,7 @@ import {
   withCancellation,
   withStreamCancellation,
   linkSignals,
+  withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
 import { createRunTools } from './run-tools.js';
 import { mapWithConcurrency } from './concurrency.js';
@@ -1579,7 +1580,9 @@ export class Bridge<
   /**
    * Enrich request with metadata (requestId, timestamp, provenance) and apply defaults.
    */
-  private enrichRequest(request: IRChatRequest, options?: RequestOptions): IRChatRequest {
+  private enrichRequest(original: IRChatRequest, options?: RequestOptions): IRChatRequest {
+    const request = options?.providerTools === false ? withoutProviderTools(original) : original;
+
     // Always generate requestId if missing (frontend adapters should provide it)
     const requestId = request.metadata?.requestId || this.generateRequestId();
 

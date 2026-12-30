@@ -3,6 +3,12 @@
 "@johnhenry/aimatey-frontend": minor
 "@johnhenry/aimatey-utils": minor
 "@johnhenry/aimatey-wrapper": patch
+"@johnhenry/aimatey-types": minor
+"@johnhenry/aimatey-core": minor
+"@johnhenry/aimatey-http-core": minor
+"@johnhenry/aimatey-http": minor
+"@johnhenry/aimatey-react-nextjs": minor
+"@johnhenry/aimatey-cli": minor
 ---
 
 Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
@@ -12,6 +18,10 @@ Tools that Anthropic runs work for an Anthropic client with the Anthropic backen
 - Clients of other formats get only the text of the answer.
 - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
 
+**Servers leave them out by default.** These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. To allow them for your clients, set `providerTools: true`, or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
 In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
 
 **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.

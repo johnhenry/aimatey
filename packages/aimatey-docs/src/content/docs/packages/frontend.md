@@ -579,8 +579,9 @@ An Anthropic client gets the calls (`server_tool_use`), the results (such as `we
 
 - **Clients of other formats** get only the text of the answer. In the IR, the calls and results are in `metadata.anthropic.serverTools` of the message, next to Claude's thinking, and `pause_turn` is the finish reason `stop` with `metadata.anthropic.stop_reason`. A loop of this library, such as `runTools()`, does not go on after it by itself, and does not send the `container` back.
 - **Other providers** get the calls and results of earlier messages as JSON text, without what only Anthropic can read. This is for messages from an Anthropic client.
-- **Middleware for the request** finds them as a text with the original in `providerMetadata.anthropic.block`. Change both with `mapContentText()`. If only the text is changed, the original is not sent, and the API refuses a call without its result. Middleware that looks at the text of an answer does not see results.
+- **Middleware for the request** finds them as a text with the original in `providerMetadata.anthropic.block`. Change both with `mapContentText()`. If only the text is changed, the original is not sent, and the API refuses a call without its result. The same happens when `mapContentText()` has to change something that the API needs as it is, such as an id. Middleware that looks at the text of an answer does not see results.
 - **Costs:** Anthropic bills some of these tools by use, for example each web search. Cost tracking counts only tokens.
+- **Servers** leave these tools out by default, with `container` and `container_upload`, as they run on your key, and the files of a container belong to your whole workspace. To allow them, set `providerTools: true` in the options of the HTTP handler, the WebSocket handler or `createChatHandler()`, or start the proxy with `--provider-tools`. If you call a bridge with requests of others yourself, use `bridge.chat(request, { providerTools: false })`.
 
 ## See Also
 
