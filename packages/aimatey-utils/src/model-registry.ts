@@ -19,10 +19,9 @@
  * ]);
  * ```
  *
- * Lookup resolves exact ids first, then aliases, then falls back to the
- * longest matching id/alias prefix — so an unknown dated snapshot like
- * `claude-sonnet-4-5-20991231` still resolves to the `claude-sonnet-4-5`
- * family entry instead of returning nothing.
+ * Lookup resolves exact ids first, then aliases, then takes an unknown snapshot
+ * such as `claude-sonnet-4-5-20991231` for the model it is one of. A new version
+ * is not a snapshot and has no entry until one is added.
  *
  * @module
  */
@@ -34,12 +33,21 @@ import { MODEL_REGISTRY_SEED } from './model-registry-data.js';
 const MIN_PREFIX_LENGTH = 6;
 
 /**
- * A size or a purpose in the part of an id that a known id does not cover. Such a
- * model is not a snapshot of its sibling and has another price, so the prefix
- * fallback does not match it (#194).
+ * What a provider adds to the id of a model for a snapshot of it: a date, `-latest` or
+ * `-preview`, also together. Dates are written as `-20250929`, `-2025-09-29`, `-2025-09`,
+ * `-09-2025`, `-05-20`, `-0309`, `-2512` or `-2027`, and after an `@` by Vertex AI.
+ *
+ * Anything else can be another model with another price: a version (`-6`, `.7`), a size or a
+ * purpose (#194, #400).
  */
-const OTHER_MODEL =
-  /-(?:mini|nano|lite|pro|cyber|highspeed|deep-research|tts|audio|image|live|realtime|transcribe)(?![a-z0-9])/i;
+const YEAR = '20\\d{2}';
+const MONTH = '(?:0[1-9]|1[0-2])';
+const DAY = '(?:0[1-9]|[12]\\d|3[01])';
+const SNAPSHOT = new RegExp(
+  `^(?:[-@](?:latest|preview|${YEAR}${MONTH}${DAY}|${YEAR}-${MONTH}-${DAY}|${YEAR}-${MONTH}|` +
+    `${MONTH}-${YEAR}|${MONTH}-${DAY}|${MONTH}${DAY}|\\d{2}${MONTH}|${YEAR}))+$`,
+  'i'
+);
 
 /** User-registered entries; always take precedence over the seed. */
 const userEntries = new Map<string, ModelRegistryEntry>();
@@ -90,14 +98,14 @@ export function registerModels(entries: readonly ModelRegistryEntry[]): void {
 }
 
 /**
- * Look up a model entry by id, alias, or longest-prefix fallback.
+ * Look up a model entry by id or alias, or as a snapshot of a known one: the id with a date,
+ * `-latest` or `-preview` after it.
  *
- * The fallback covers new dated snapshots of a known model. It never matches a
- * model of another size or purpose, such as `-mini`, `-pro` or `-tts`, to its
- * sibling: without an entry of its own, such a model returns null.
+ * Every other unknown id returns null, also a new version of a known model, such as
+ * `claude-opus-5-9` next to `claude-opus-5`: its price is not known.
  *
- * @param modelId - Model identifier (canonical id, alias, or unknown variant)
- * @returns The best matching entry, or null when nothing plausibly matches
+ * @param modelId - Model identifier (canonical id, alias, or snapshot)
+ * @returns The best matching entry, or null when there is none
  */
 export function getModelEntry(modelId: string): ModelRegistryEntry | null {
   if (!modelId) {
@@ -111,8 +119,7 @@ export function getModelEntry(modelId: string): ModelRegistryEntry | null {
     return exact;
   }
 
-  // Fallback: longest id/alias that prefixes the queried id (handles new
-  // dated snapshots of known models, e.g. 'claude-sonnet-4-5-20991231')
+  // The longest id or alias that the queried id is a snapshot of
   let best: ModelRegistryEntry | null = null;
   let bestLength = MIN_PREFIX_LENGTH - 1;
 
@@ -120,7 +127,7 @@ export function getModelEntry(modelId: string): ModelRegistryEntry | null {
     if (
       key.length > bestLength &&
       modelId.startsWith(key) &&
-      !OTHER_MODEL.test(modelId.slice(key.length))
+      SNAPSHOT.test(modelId.slice(key.length))
     ) {
       best = entry;
       bestLength = key.length;

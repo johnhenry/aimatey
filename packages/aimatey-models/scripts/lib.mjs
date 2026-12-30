@@ -341,6 +341,10 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
         if (missing.length)
           errors.push(`${pid}/${m.id}: priceChange.pricing has no valid ${missing.join(', ')}`);
       }
+      if (m.priceChange && m.priceChange.from <= today)
+        warnings.push(
+          `${pid}/${m.id}: the price of ${m.priceChange.from} is in effect; make it \`pricing\``
+        );
       if (m.status !== 'current') continue;
       if (!m.pricing) {
         warnings.push(`${pid}/${m.id}: current model has no pricing`);
@@ -354,10 +358,6 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
       else if (!m.pricingAsOf || age > maxPricingAgeDays)
         errors.push(
           `${pid}/${m.id}: pricingAsOf ${m.pricingAsOf ?? 'missing'} is ${m.pricingAsOf ? `${age} days` : 'unknown age'} old (limit ${maxPricingAgeDays})`
-        );
-      if (m.priceChange && m.priceChange.from <= today)
-        warnings.push(
-          `${pid}/${m.id}: the price of ${m.priceChange.from} is in effect; make it \`pricing\``
         );
       if (m.pricingEffectiveUntil && m.pricingEffectiveUntil < today)
         errors.push(

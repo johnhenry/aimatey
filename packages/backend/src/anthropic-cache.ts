@@ -78,17 +78,21 @@ export interface AnthropicInputUsage {
     ephemeral_5m_input_tokens?: number;
     ephemeral_1h_input_tokens?: number;
   } | null;
+  /** How often Anthropic ran its tools. Not tokens, and it can cost extra. */
+  server_tool_use?: Readonly<Record<string, unknown>> | null;
 }
 
 /** The API counts cached input beside `input_tokens`; `promptTokens` is all input. */
 export function cacheUsageToIR(usage: AnthropicInputUsage, completionTokens: number): IRUsage {
-  const { cache_read_input_tokens, cache_creation_input_tokens, cache_creation } = usage;
+  const { cache_read_input_tokens, cache_creation_input_tokens, cache_creation, server_tool_use } =
+    usage;
   const promptTokens =
     usage.input_tokens + (cache_read_input_tokens ?? 0) + (cache_creation_input_tokens ?? 0);
   const details = {
     ...(typeof cache_read_input_tokens === 'number' && { cache_read_input_tokens }),
     ...(typeof cache_creation_input_tokens === 'number' && { cache_creation_input_tokens }),
     ...(cache_creation && { cache_creation }),
+    ...(server_tool_use && { server_tool_use }),
   };
   return {
     promptTokens,

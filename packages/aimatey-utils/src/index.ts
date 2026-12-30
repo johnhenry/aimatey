@@ -27,6 +27,7 @@ export * from './streaming-modes.js';
 // Warning utilities
 export * from './warnings.js';
 export * from './native-fields.js';
+export * from './provider-tools.js';
 
 // Conversation history utilities
 export * from './conversation-history.js';

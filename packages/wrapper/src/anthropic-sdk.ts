@@ -19,6 +19,7 @@ import type {
 import {
   AnthropicFrontendAdapter,
   type AnthropicRequest,
+  type AnthropicResponse,
   type AnthropicStreamEvent,
   type AnthropicContentBlock,
 } from '@johnhenry/aimatey-frontend';
@@ -89,7 +90,7 @@ export interface AnthropicSDKMessageResponse {
   role: 'assistant';
   content: AnthropicContentBlock[];
   model: string;
-  stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'refusal' | null;
+  stop_reason: AnthropicResponse['stop_reason'];
   stop_sequence: string | null;
   usage: AnthropicSDKUsage;
 }

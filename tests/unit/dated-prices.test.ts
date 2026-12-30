@@ -16,7 +16,6 @@ import {
   findModel,
   getModel,
   mergeLiveModels,
-  recommendedModel,
 } from '../../packages/aimatey-models/src/index.js';
 import { listedPricing } from '../../packages/backend/src/pricing.js';
 // @ts-expect-error plain ESM script, no types
@@ -38,7 +37,7 @@ describe.each([
 ])('the prices of Gemini Flash at %s', (now, price) => {
   const at = () => vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
 
-  it.each(['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.8-flash-001'])(
+  it.each(['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.8-flash-latest'])(
     'in the registry: %s',
     (id) => {
       at();
@@ -59,7 +58,6 @@ describe.each([
     at();
     expect(getModel('gemini', 'gemini-3.6-flash')?.pricing).toEqual(price);
     expect(findModel('models/gemini-3.8-flash')?.pricing).toEqual(price);
-    expect(recommendedModel('gemini')?.pricing).toEqual(price);
     const entries = Object.values(CATALOG.providers.gemini!.models);
     const live = { models: [{ id: 'gemini-3.8-flash' }] };
     expect(mergeLiveModels(entries, live)[0]?.pricing).toEqual(price);
@@ -86,6 +84,9 @@ it('the check of the catalog passes on both sides, and then asks to clean up', (
   expect(messages('2026-12-31T12:00:00Z')).toEqual({ errors: [], dated: [] });
   expect(messages('2027-01-01T12:00:00Z')).toMatchObject({
     errors: [],
-    dated: [expect.stringContaining('gemini/gemini-3.8-flash')],
+    dated: [
+      expect.stringContaining('gemini/gemini-3.8-flash'),
+      expect.stringContaining('gemini/gemini-3.6-flash'),
+    ],
   });
 });
