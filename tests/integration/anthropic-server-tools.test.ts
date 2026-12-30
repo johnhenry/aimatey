@@ -928,5 +928,65 @@ describe('on a server', () => {
       const sent = await sendIR(irWith({ container: 'c', ...listed(search) }), true);
       expect(sent).toMatchObject({ container: 'c', tools: [search] });
     });
+
+    const good = { role: 'user', content: 'q' };
+    it.each([
+      ['no messages', undefined, 'missing required field'],
+      ['messages: null', null, 'missing required field'],
+      ['messages: an object', { 0: good }, 'must be an array'],
+      ['messages: a string', 'q', 'must be an array'],
+      ['a message: null', [null], 'must be an object'],
+      ['a block: null', [{ role: 'user', content: [null] }], 'Invalid content block'],
+      ['no content', [{ role: 'user' }], 'content'],
+      ['content: null', [{ role: 'user', content: null }], 'content'],
+      ['content: a number', [{ role: 'user', content: 7 }], 'content'],
+      ['content: an object', [{ role: 'user', content: {} }], 'content'],
+    ])('a request of a wrong shape is a 400: %s', async (_, messages, message) => {
+      const fetch = vi.spyOn(globalThis, 'fetch');
+      const bridge = new Bridge(new GenericFrontendAdapter(), new AnthropicBackendAdapter(key));
+      for (const stream of [false, true]) {
+        const status = vi.fn();
+        const send = vi.fn();
+        await new CoreHTTPHandler({ bridge }).handle(
+          {
+            method: 'POST',
+            url: '/v1/messages',
+            headers: {},
+            body: { ...irWith({ container: 'c' }), messages, stream },
+          } as unknown as GenericRequest,
+          {
+            status,
+            header: () => {},
+            send,
+            stream: async () => {},
+            isWritable: () => true,
+          } as unknown as GenericResponse
+        );
+        expect(status).toHaveBeenLastCalledWith(400);
+        expect(JSON.stringify(send.mock.lastCall)).toContain(message);
+        const direct = { ...irWith({}), messages } as unknown as IRChatRequest;
+        const call = stream
+          ? bridge.executeIRStream(direct, { providerTools: false }).next()
+          : bridge.executeIR(direct, { providerTools: false });
+        await expect(call).rejects.toThrow(message);
+      }
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('wrong shapes inside the blocks, tools and warnings are left for the backend', () => {
+      const odd = {
+        ...irWith({ tools: [null, 1, {}] }, [
+          { type: 'tool_result', toolUseId: 't', content: [null, 'x'] },
+          { type: 'tool_result', toolUseId: 't', content: null },
+          { type: 'text' },
+        ]),
+        tools: [null, { name: 'a' }],
+      };
+      const cleaned = withoutProviderTools(odd as unknown as IRChatRequest);
+      expect(cleaned.messages).toEqual(odd.messages);
+      expect(cleaned.tools).toEqual(odd.tools);
+      const noList = { ...odd, tools: {}, metadata: { ...odd.metadata, warnings: 'x' } };
+      expect(withoutProviderTools(noList as unknown as IRChatRequest).tools).toEqual({});
+    });
   });
 });

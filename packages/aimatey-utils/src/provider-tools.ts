@@ -6,7 +6,13 @@
  * @module
  */
 
-import type { IRChatRequest, IRMessage, IRWarning, MessageContent } from '@johnhenry/aimatey-types';
+import type {
+  IRChatRequest,
+  IRMessage,
+  IRTool,
+  IRWarning,
+  MessageContent,
+} from '@johnhenry/aimatey-types';
 import { foreignAnthropicBlock, foreignAnthropicBlockToIR } from './anthropic-content.js';
 import {
   anthropicToolField,
@@ -98,10 +104,17 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
       }),
   });
 
+  // What has a wrong shape stays as it is, for the backend to say so
   const cleanBlock = (content: MessageContent): MessageContent => {
+    if (typeof content !== 'object' || content === null) {
+      return content;
+    }
     if (content.type === 'tool_result') {
-      return typeof content.content === 'object'
-        ? ({ ...content, content: content.content.map(cleanBlock) } as MessageContent)
+      return Array.isArray(content.content)
+        ? ({
+            ...content,
+            content: (content.content as MessageContent[]).map(cleanBlock),
+          } as MessageContent)
         : content;
     }
     if (content.type === 'tool_use') {
@@ -154,8 +167,9 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     left.length > 0 &&
     (choice?.type !== 'tool' || left.some(({ tool }) => tool.name === choice.name));
 
-  const known = request.metadata?.warnings ?? [];
-  const warned = new Set(known.map(({ field }) => field));
+  const { warnings: list } = request.metadata ?? {};
+  const known = Array.isArray(list) ? (list as IRWarning[]) : [];
+  const warned = new Set(known.map((warning) => warning?.field));
   const dropped = [
     ...Object.keys(fields).filter((name) => name !== 'tools' && !FIELDS.has(name)),
     ...removed.map(({ tool }) => anthropicToolField(tool)),
@@ -186,8 +200,12 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
         ...(left.length > 0 && { tools: left }),
       })),
     }),
-    ...(request.tools && {
-      tools: request.tools.map((tool) => withAnthropic(tool, 'metadata', without(...settings))),
+    ...(Array.isArray(request.tools) && {
+      tools: (request.tools as IRTool[]).map((tool) =>
+        typeof tool === 'object' && tool !== null
+          ? withAnthropic(tool, 'metadata', without(...settings))
+          : tool
+      ),
     }),
     ...(warnings.length > 0 && {
       metadata: { ...request.metadata, warnings: [...known, ...warnings] },

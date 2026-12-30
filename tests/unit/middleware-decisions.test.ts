@@ -314,6 +314,27 @@ describe('createDecisionCostTrackingMiddleware', () => {
     expect(costs[0]!.totalCost).toBeCloseTo(0.12, 9); // 0.5M * $0.24/1M
   });
 
+  it('uses the decision price of a model that has one, and the chat price when emulated (#194)', async () => {
+    const costs: CostCalculation[] = [];
+    const mw = createDecisionCostTrackingMiddleware({ onCost: (c) => void costs.push(c) });
+    const response = makeResponse({
+      model: 'gpt-6-luna',
+      usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    });
+    await mw(makeRequest(), terminal(response));
+    expect(costs[0]!.totalCost).toBeCloseTo(0.1, 9);
+
+    const warning: IRWarning = {
+      category: 'capability-emulated',
+      severity: 'info',
+      message: 'emulated',
+      field: 'decisions',
+    };
+    const metadata = { ...response.metadata, warnings: [warning] };
+    await mw(makeRequest(), terminal({ ...response, metadata }));
+    expect(costs[1]!.totalCost).toBeCloseTo(0.6, 9);
+  });
+
   it('prefers usage.cost over registry pricing', async () => {
     const costs: CostCalculation[] = [];
     const mw = createDecisionCostTrackingMiddleware({ onCost: (c) => void costs.push(c) });

@@ -502,7 +502,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Together AI
 - Perplexity
 - OpenRouter
-- Anyscale
+- Anyscale (deprecated: Anyscale removed its shared API on 2024-08-01; the adapter will be removed in the next major version)
 - DeepInfra
 - Cerebras
 - AI21 Labs

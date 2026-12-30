@@ -156,7 +156,19 @@ export function getModelPricingInfo(modelId: string): ModelPricingInfo | null {
 }
 
 /**
- * Override pricing for a model (USD per 1M tokens).
+ * Get pricing for typed decisions of a model in USD per 1M tokens: an override, else the
+ * `decisionPricing` of the entry, else its `pricing`.
+ */
+export function getDecisionPricingInfo(modelId: string): ModelPricingInfo | null {
+  return (
+    pricingOverrides.get(modelId) ??
+    getModelEntry(modelId)?.decisionPricing ??
+    getModelPricingInfo(modelId)
+  );
+}
+
+/**
+ * Override pricing for a model (USD per 1M tokens), for chat and for decisions.
  */
 export function overrideModelPricing(modelId: string, pricing: ModelPricingInfo): void {
   pricingOverrides.set(modelId, pricing);

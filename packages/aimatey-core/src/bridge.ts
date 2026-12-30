@@ -283,9 +283,7 @@ export class Bridge<
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         // Step 3: Validate IR request
-        validateIRChatRequest(enrichedRequest, {
-          frontend: this.frontend.metadata.name,
-        });
+        enrichedRequest = this.checkRequest(enrichedRequest, options);
 
         // Step 4: Create middleware context
         const context = createMiddlewareContext(
@@ -487,9 +485,7 @@ export class Bridge<
 
     try {
       // Step 4: Validate IR request
-      validateIRChatRequest(enrichedRequest, {
-        frontend: this.frontend.metadata.name,
-      });
+      enrichedRequest = this.checkRequest(enrichedRequest, options);
 
       // Step 5: Create streaming middleware context
       const context = createStreamingMiddlewareContext(
@@ -1024,11 +1020,7 @@ export class Bridge<
       });
     }
 
-    const enrichedRequest = this.enrichRequest(request, options);
-
-    validateIRChatRequest(enrichedRequest, {
-      frontend: this.frontend.metadata.name,
-    });
+    const enrichedRequest = this.checkRequest(this.enrichRequest(request, options), options);
 
     const context = createMiddlewareContext(
       enrichedRequest,
@@ -1081,11 +1073,10 @@ export class Bridge<
     }
 
     const streamingRequest: IRChatRequest = { ...request, stream: true };
-    const enrichedRequest = this.enrichRequest(streamingRequest, options);
-
-    validateIRChatRequest(enrichedRequest, {
-      frontend: this.frontend.metadata.name,
-    });
+    const enrichedRequest = this.checkRequest(
+      this.enrichRequest(streamingRequest, options),
+      options
+    );
 
     const context = createStreamingMiddlewareContext(
       enrichedRequest,
@@ -1577,12 +1568,17 @@ export class Bridge<
   // Private Helper Methods
   // ==========================================================================
 
+  /** Validate a request, and leave out the tools that `options` does not allow. */
+  private checkRequest(request: IRChatRequest, options?: RequestOptions): IRChatRequest {
+    // First, as it says what is wrong with a request of any shape
+    validateIRChatRequest(request, { frontend: this.frontend.metadata.name });
+    return options?.providerTools === false ? withoutProviderTools(request) : request;
+  }
+
   /**
    * Enrich request with metadata (requestId, timestamp, provenance) and apply defaults.
    */
-  private enrichRequest(original: IRChatRequest, options?: RequestOptions): IRChatRequest {
-    const request = options?.providerTools === false ? withoutProviderTools(original) : original;
-
+  private enrichRequest(request: IRChatRequest, options?: RequestOptions): IRChatRequest {
     // Always generate requestId if missing (frontend adapters should provide it)
     const requestId = request.metadata?.requestId || this.generateRequestId();
 
