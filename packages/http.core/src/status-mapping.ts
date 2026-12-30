@@ -32,6 +32,7 @@
 
 import {
   AdapterError,
+  decisiveFailure,
   ValidationError,
   AuthenticationError,
   RateLimitError,
@@ -83,6 +84,13 @@ export function getHTTPStatusCode(error: Error): number {
   const explicit = explicitStatusCode(error);
   if (explicit !== undefined) {
     return explicit;
+  }
+
+  // When every backend failed, the status is that of one of the failures. It is retryable when
+  // the error is, so a client that goes by the status retries in the same cases (#440).
+  const failure = decisiveFailure(error);
+  if (failure !== error && failure instanceof Error) {
+    return getHTTPStatusCode(failure);
   }
 
   // Check for adapter errors

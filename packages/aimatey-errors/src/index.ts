@@ -361,6 +361,7 @@ export class MiddlewareError extends AdapterError {
 }
 
 export { maskIdentifiers } from './client-text.js';
+export { decisiveFailure } from './decisive-failure.js';
 export { toUserMessage, DEFAULT_USER_MESSAGES, GENERIC_USER_MESSAGE } from './user-messages.js';
 
 // ============================================================================

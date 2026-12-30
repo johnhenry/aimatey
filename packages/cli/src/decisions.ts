@@ -19,6 +19,7 @@
  */
 
 import { SYSTEMONE_DIALECTS, type SystemOneDialect } from '@johnhenry/aimatey-backend';
+import { decisiveFailure } from '@johnhenry/aimatey-errors';
 import { ErrorCategory, ErrorCode } from '@johnhenry/aimatey-types';
 import type {
   IRDecisionAnswer,
@@ -417,7 +418,10 @@ export function decisionErrorStatus(error: unknown): number {
   if (error instanceof DecisionWireError) {
     return error.status;
   }
-  const { code, category } = error as { code?: ErrorCode; category?: string };
+  const { code, category } = (decisiveFailure(error) ?? {}) as {
+    code?: ErrorCode;
+    category?: string;
+  };
   if (code === ErrorCode.UNSUPPORTED_MODEL) {
     return 404;
   }

@@ -32,6 +32,7 @@
  */
 
 import { ErrorCode, ErrorCategory, ERROR_CODE_CATEGORIES } from '@johnhenry/aimatey-types';
+import { decisiveFailure } from './decisive-failure.js';
 
 /** What {@link toUserMessage} returns for anything it cannot classify. */
 export const GENERIC_USER_MESSAGE = 'Something went wrong. Please try again.';
@@ -116,9 +117,10 @@ function lookup<T>(table: Readonly<Record<string, T>>, key: unknown): T | undefi
  * Resolution order:
  *
  * 1. a non-empty string `userMessage` on the error (the thrower vouched for it);
- * 2. the default sentence for the error's `code`;
- * 3. the sentence for its `category` (an unrecognised code from a newer copy);
- * 4. {@link GENERIC_USER_MESSAGE}.
+ * 2. for `ALL_BACKENDS_FAILED`, the text for its {@link decisiveFailure};
+ * 3. the default sentence for the error's `code`;
+ * 4. the sentence for its `category` (an unrecognised code from a newer copy);
+ * 5. {@link GENERIC_USER_MESSAGE}.
  *
  * It **never** returns `error.message`, never reads `details`, `cause` or
  * `provenance`, and never throws -- so it is safe to call on anything caught,
@@ -143,6 +145,7 @@ export function toUserMessage(error: unknown): string {
     return GENERIC_USER_MESSAGE;
   }
 
+  let failure: unknown;
   let explicit: unknown;
   let code: unknown;
   let category: unknown;
@@ -151,6 +154,7 @@ export function toUserMessage(error: unknown): string {
     explicit = candidate.userMessage;
     code = candidate.code;
     category = candidate.category;
+    failure = decisiveFailure(error);
   } catch {
     // A hostile getter. Nothing to read; say the generic thing.
     return GENERIC_USER_MESSAGE;
@@ -158,6 +162,11 @@ export function toUserMessage(error: unknown): string {
 
   if (typeof explicit === 'string' && explicit.trim().length > 0) {
     return explicit;
+  }
+
+  // When every backend failed, one of the failures says more than that
+  if (failure !== error) {
+    return toUserMessage(failure);
   }
 
   const byCode = lookup(DEFAULT_USER_MESSAGES, code);
