@@ -515,7 +515,7 @@ export function createHandler(
         const framer = createStreamFramer(framing);
         const events = bridge.chatStream(request, {
           signal,
-          providerTools: access.providerTools ?? false,
+          providerTools: access.providerTools === true,
           throwBeforeFirstChunk: true,
           describeError: (error) => {
             console.error('Stream error:', error);
@@ -535,7 +535,7 @@ export function createHandler(
       } else {
         const response = await bridge.chat(request, {
           signal,
-          providerTools: access.providerTools ?? false,
+          providerTools: access.providerTools === true,
         });
 
         if (verbose) {

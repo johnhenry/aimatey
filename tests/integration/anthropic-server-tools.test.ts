@@ -16,10 +16,11 @@ import {
   type AnthropicRequest,
   type AnthropicResponse,
   type AnthropicStreamEvent,
+  GenericFrontendAdapter,
   OpenAIFrontendAdapter,
 } from '@johnhenry/aimatey-frontend';
 import { createCachingMiddleware, createValidationMiddleware } from '@johnhenry/aimatey-middleware';
-import type { BackendAdapter, IRMessage, IRWarning } from '@johnhenry/aimatey-types';
+import type { BackendAdapter, IRChatRequest, IRMessage, IRWarning } from '@johnhenry/aimatey-types';
 import {
   foreignAnthropicBlock,
   foreignAnthropicBlockToIR,
@@ -765,5 +766,166 @@ describe('on a server', () => {
     const cleaned = withoutProviderTools(ir);
     expect(cleaned.parameters?.custom?.anthropic).toEqual({ tools: [{ index: 1, tool: memory }] });
     expect(withoutProviderTools(cleaned)).toEqual(cleaned);
+  });
+
+  describe('only what is known to be allowed stays', () => {
+    const upload = { type: 'container_upload', file_id: 'file_1' };
+    /** What `request` sends to Anthropic, through a frontend that takes the IR as it is. */
+    const sendIR = async (request: unknown, providerTools: unknown = undefined) => {
+      const fetch = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => Response.json(answerOf([cited])));
+      const bridge = new Bridge(new GenericFrontendAdapter(), new AnthropicBackendAdapter(key));
+      const handler = new CoreHTTPHandler({
+        bridge,
+        providerTools: providerTools as boolean | undefined,
+      });
+      await handler.handle(
+        {
+          method: 'POST',
+          url: '/v1/messages',
+          headers: {},
+          body: request,
+        } as unknown as GenericRequest,
+        {
+          status: () => {},
+          header: () => {},
+          send: () => {},
+          stream: async () => {},
+          isWritable: () => true,
+        } as unknown as GenericResponse
+      );
+      return JSON.parse(String(fetch.mock.lastCall![1]!.body));
+    };
+    const irWith = (anthropic: object, content: unknown = 'q') => ({
+      messages: [{ role: 'user', content }],
+      parameters: { model: 'claude-sonnet-4-6', custom: { anthropic } },
+      metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+    });
+    const listed = (...tools: unknown[]) => ({
+      tools: tools.map((tool, index) => ({ index, tool })),
+    });
+
+    it.each([
+      { ...search, input_schema: null },
+      { ...search, input_schema: { type: 'object' } },
+      { ...memory, input_schema: { type: 'object' } },
+      { ...search, type: `${search.type} ` },
+      { ...search, type: search.type.toUpperCase() },
+      { ...search, type: [search.type] },
+      { type: 'mcp_toolset', mcp_server_name: 'x' },
+      { type: 'advisor_20260301', name: 'advisor' },
+      { name: 'web_search' },
+      null,
+    ])('of the tools: not %j', async (tool) => {
+      const sent = await sendIR(irWith(listed(tool, memory)));
+      expect(sent.tools).toEqual([memory]);
+    });
+
+    it('of the fields', async () => {
+      const allowed = { service_tier: 'auto', output_config: { effort: 'low' } };
+      const sent = await sendIR(
+        irWith({ ...allowed, container: 'c', mcp_servers: [{ url: 'https://e.test' }], other: 1 })
+      );
+      expect(sent).toMatchObject(allowed);
+      for (const field of ['container', 'mcp_servers', 'other']) {
+        expect(sent).not.toHaveProperty(field);
+      }
+    });
+
+    it('of the settings of a tool that the client runs, with a warning', async () => {
+      const bash = { type: 'bash_20250124', name: 'bash' };
+      const set = { ...bash, allowed_callers: ['code_execution_20260120'], defer_loading: true };
+      const withSearch = irWith(listed(finder, set)) as unknown as IRChatRequest;
+      const cleaned = withoutProviderTools(withSearch);
+      expect(cleaned.parameters?.custom?.anthropic).toEqual(listed(bash));
+      expect(cleaned.metadata.warnings?.map(({ field }) => field)).toEqual([
+        'tools.tool_search_tool_regex',
+        'tools.bash.allowed_callers',
+        'tools.bash.defer_loading',
+      ]);
+      expect(withoutProviderTools(cleaned)).toEqual(cleaned);
+      // The client can have a search of its own
+      const own = withoutProviderTools(irWith(listed(set)) as unknown as IRChatRequest);
+      expect(own.parameters?.custom?.anthropic).toEqual(listed({ ...bash, defer_loading: true }));
+    });
+
+    it('of the blocks, at every level', async () => {
+      const text = { type: 'text', text: 'keep me' };
+      const inDocument = {
+        type: 'document',
+        title: 'T',
+        source: { type: 'content', content: [text, upload] },
+      };
+      const inResult = {
+        type: 'search_result',
+        title: 'S',
+        source: 's',
+        content: [text, upload, { ...inDocument, content: [call] }],
+      };
+      const content = [
+        inDocument,
+        inResult,
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: [
+            upload,
+            inDocument,
+            { type: 'tool_result', tool_use_id: 'toolu_2', content: [inResult] },
+          ],
+        },
+      ];
+      const { messages, metadata } = await new AnthropicFrontendAdapter().toIR({
+        ...request,
+        messages: [{ role: 'user', content }],
+      } as unknown as AnthropicRequest);
+      const other = { type: 'mcp_tool_use', id: 'm', name: 'n', server_name: 'x', input: {} };
+      const sent = await sendIR({
+        ...irWith({}),
+        metadata,
+        messages: [
+          ...messages,
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(other),
+                providerMetadata: { anthropic: { block: other } },
+              },
+            ],
+          },
+        ],
+      });
+      const types: unknown[] = [];
+      JSON.stringify(sent.messages, (key, value: unknown) => {
+        if (key === 'type') {
+          types.push(value);
+        }
+        return value;
+      });
+      expect(new Set(types)).toEqual(
+        new Set(['document', 'content', 'text', 'search_result', 'tool_result'])
+      );
+      expect(sent.messages[0].content[0]).toEqual({
+        ...inDocument,
+        source: {
+          type: 'content',
+          content: [text, { type: 'text', text: expect.stringContaining('container_upload') }],
+        },
+      });
+    });
+
+    it.each(['', null, 0, 1, 'yes'])('a server needs `true` for more: not %j', async (value) => {
+      const sent = await sendIR(irWith({ container: 'c', ...listed(search) }), value);
+      expect(sent).not.toHaveProperty('container');
+      expect(sent).not.toHaveProperty('tools');
+    });
+
+    it('all of it is sent with `true`', async () => {
+      const sent = await sendIR(irWith({ container: 'c', ...listed(search) }), true);
+      expect(sent).toMatchObject({ container: 'c', tools: [search] });
+    });
   });
 });

@@ -37,7 +37,7 @@ export async function handleStreamingRequest(
     // Get streaming response from bridge
     const stream = bridge.chatStream(request, {
       signal: createDisconnectSignal(res),
-      providerTools: options.providerTools ?? false,
+      providerTools: options.providerTools === true,
       describeError: (error) => {
         reported = true;
         console.error('Streaming error:', error);

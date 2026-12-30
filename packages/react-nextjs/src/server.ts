@@ -547,7 +547,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           signal,
           transformText,
           describeError,
-          providerTools,
+          providerTools: providerTools === true,
         });
 
         const response = sseResponse(
@@ -559,7 +559,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return response;
       } else {
         // Non-streaming response
-        const response = await bridge.chat(chatRequest, { signal, transformText, providerTools });
+        const response = await bridge.chat(chatRequest, {
+          signal,
+          transformText,
+          providerTools: providerTools === true,
+        });
 
         return new Response(JSON.stringify(response), {
           status: 200,

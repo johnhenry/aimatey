@@ -7,11 +7,19 @@
  */
 
 import type { IRChatRequest, IRMessage, IRWarning, MessageContent } from '@johnhenry/aimatey-types';
-import { isAnthropicServerToolBlock } from './anthropic-content.js';
-import { isAnthropicServerTool, keptAnthropicTools, nativeFields } from './native-fields.js';
+import { foreignAnthropicBlock, foreignAnthropicBlockToIR } from './anthropic-content.js';
+import {
+  anthropicToolField,
+  type AnthropicClientTool,
+  droppedFieldWarning,
+  isAnthropicClientTool,
+  keptAnthropicTools,
+  nativeFields,
+} from './native-fields.js';
 import { createWarning } from './warnings.js';
 
 type Fields = Record<string, unknown>;
+type ForeignBlock = Parameters<typeof foreignAnthropicBlockToIR>[0];
 
 /** `holder` with `key.anthropic` changed. */
 function withAnthropic<T extends object>(
@@ -32,26 +40,94 @@ const without =
     Object.fromEntries(Object.entries(fields).filter(([name]) => !names.includes(name)));
 
 /**
+ * The fields in `parameters.custom.anthropic` that stay. It is a list of those, as a client that
+ * sends the IR itself can put anything there, and the backend sends all of it.
+ */
+const FIELDS: ReadonlySet<string> = new Set([
+  'disable_parallel_tool_use',
+  'inference_geo',
+  'metadata',
+  'output_config',
+  'service_tier',
+  'tool_choice',
+]);
+
+/** The blocks without a type in the IR that stay. A `tool_reference` is from the client's search. */
+const BLOCKS: ReadonlySet<unknown> = new Set([
+  'document',
+  'image',
+  'search_result',
+  'tool_reference',
+]);
+
+const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
+
+/** The text that stands for a block of the API in the IR. */
+const textOf = (block: Fields): string =>
+  foreignAnthropicBlockToIR(block as unknown as ForeignBlock).text;
+
+/**
  * The request without the tools that the provider runs, their settings, the `container` and the
- * blocks for them. The warnings of the frontend for these fields stay; a block becomes its text,
- * with a warning.
+ * blocks for them, also in a document or a search result. Of the fields for Anthropic, only those
+ * stay that are known to do without them. A block becomes its text. Each has a warning, from the
+ * frontend or from here.
  */
 export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
   const blockTypes = new Set<string>();
+
+  /** What is in a document, a search result or an image, at every level. */
+  const cleanInside = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(cleanInside);
+    }
+    if (!isObject(value)) {
+      return value;
+    }
+    if (value.type !== 'text' && !BLOCKS.has(value.type)) {
+      blockTypes.add(String(value.type));
+      return { type: 'text', text: textOf(value) };
+    }
+    return cleanForeign(value);
+  };
+  const cleanForeign = (block: Fields): Fields => ({
+    ...block,
+    ...('content' in block && { content: cleanInside(block.content) }),
+    ...(isObject(block.source) &&
+      'content' in block.source && {
+        source: { ...block.source, content: cleanInside(block.source.content) },
+      }),
+  });
+
   const cleanBlock = (content: MessageContent): MessageContent => {
-    if (content.type === 'tool_result' && typeof content.content !== 'string') {
-      return { ...content, content: content.content.map(cleanBlock) } as MessageContent;
+    if (content.type === 'tool_result') {
+      return typeof content.content === 'object'
+        ? ({ ...content, content: content.content.map(cleanBlock) } as MessageContent)
+        : content;
     }
     if (content.type === 'tool_use') {
       return withAnthropic(content, 'providerMetadata', without('caller'));
     }
-    const { block } = ((content as { providerMetadata?: Fields }).providerMetadata?.anthropic ??
-      {}) as { block?: { type: string } };
-    if (content.type !== 'text' || !isAnthropicServerToolBlock(block)) {
+    if (content.type !== 'text') {
       return content;
     }
-    blockTypes.add(block.type);
-    return withAnthropic(content, 'providerMetadata', without('block'));
+    const { block } = (content.providerMetadata?.anthropic ?? {}) as { block?: unknown };
+    if (!isObject(block)) {
+      return content;
+    }
+    if (!BLOCKS.has(block.type)) {
+      blockTypes.add(String(block.type));
+      return withAnthropic(content, 'providerMetadata', without('block'));
+    }
+    // The text was changed since, so the block is not sent
+    if (!foreignAnthropicBlock(content)) {
+      return withAnthropic(content, 'providerMetadata', without('block'));
+    }
+    const cleaned = cleanForeign(block);
+    return {
+      ...withAnthropic(content, 'providerMetadata', (fields) => ({ ...fields, block: cleaned })),
+      // The backend compares the two
+      text: textOf(cleaned),
+    };
   };
   const messages = request.messages.map(
     (message): IRMessage => ({
@@ -61,54 +137,60 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     })
   );
 
-  const kept = keptAnthropicTools(request);
-  const removed = kept.filter(({ tool }) => isAnthropicServerTool(tool));
-  const left = kept
-    .filter(({ tool }) => !isAnthropicServerTool(tool))
+  const kept = keptAnthropicTools(request).filter((entry) => isObject(entry?.tool));
+  const removed = kept.filter(({ tool }) => !isAnthropicClientTool(tool));
+  const hadSearch = removed.some(({ tool }) => String(tool.type).startsWith('tool_search'));
+  // Without the search, Claude would never see a tool with `defer_loading`
+  const settings = ['allowed_callers', ...(hadSearch ? ['defer_loading'] : [])];
+  const clientTools = kept.filter(({ tool }) => isAnthropicClientTool(tool));
+  const left = clientTools.map(({ index, tool }) => ({
     // Each index counts the tools before it
-    .map(({ index, tool }) => ({
-      index: index - removed.filter((other) => other.index < index).length,
-      tool,
-    }));
-  const choice = nativeFields(request, 'anthropic').tool_choice as
-    | { type?: string; name?: string }
-    | undefined;
+    index: index - removed.filter((other) => other.index < index).length,
+    tool: without(...settings)(tool) as AnthropicClientTool,
+  }));
+  const fields = nativeFields(request, 'anthropic');
+  const choice = fields.tool_choice as { type?: string; name?: string } | null | undefined;
   const hasChoice =
     left.length > 0 &&
     (choice?.type !== 'tool' || left.some(({ tool }) => tool.name === choice.name));
-  const hadSearch = removed.some(({ tool }) => tool.type.startsWith('tool_search'));
 
-  const warnings: IRWarning[] = [...blockTypes].map((type) =>
-    createWarning(
-      'content-type-unsupported',
-      `'${type}' was sent as text: tools that the provider runs are not allowed here`,
-      { field: 'content', source: 'provider-tools' }
-    )
-  );
+  const known = request.metadata?.warnings ?? [];
+  const warned = new Set(known.map(({ field }) => field));
+  const dropped = [
+    ...Object.keys(fields).filter((name) => name !== 'tools' && !FIELDS.has(name)),
+    ...removed.map(({ tool }) => anthropicToolField(tool)),
+    ...clientTools.flatMap(({ tool }) =>
+      settings.filter((name) => name in tool).map((name) => `${anthropicToolField(tool)}.${name}`)
+    ),
+  ].filter((field) => !warned.has(field));
+  const warnings: IRWarning[] = [
+    ...dropped.map((field) => droppedFieldWarning(field, 'provider-tools')),
+    ...[...blockTypes].map((type) =>
+      createWarning(
+        'content-type-unsupported',
+        `'${type}' was sent as text: tools that the provider runs are not allowed here`,
+        { field: 'content', source: 'provider-tools' }
+      )
+    ),
+  ];
   return {
     ...request,
     messages,
     ...(request.parameters && {
-      parameters: withAnthropic(request.parameters, 'custom', (fields) => ({
-        ...without('container', 'tools', ...(hasChoice ? [] : ['tool_choice']))(fields),
+      parameters: withAnthropic(request.parameters, 'custom', (all) => ({
+        ...Object.fromEntries(
+          Object.entries(all).filter(
+            ([name]) => FIELDS.has(name) && (hasChoice || name !== 'tool_choice')
+          )
+        ),
         ...(left.length > 0 && { tools: left }),
       })),
     }),
     ...(request.tools && {
-      tools: request.tools.map((tool) =>
-        withAnthropic(
-          tool,
-          'metadata',
-          // Without the search, Claude would never see such a tool
-          without('allowed_callers', ...(hadSearch ? ['defer_loading'] : []))
-        )
-      ),
+      tools: request.tools.map((tool) => withAnthropic(tool, 'metadata', without(...settings))),
     }),
     ...(warnings.length > 0 && {
-      metadata: {
-        ...request.metadata,
-        warnings: [...(request.metadata.warnings ?? []), ...warnings],
-      },
+      metadata: { ...request.metadata, warnings: [...known, ...warnings] },
     }),
   };
 }

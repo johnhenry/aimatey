@@ -107,7 +107,7 @@ export class CoreHTTPHandler {
       log: options.log ?? (() => {}), // no-op by default
       maxBodySize: options.maxBodySize ?? 10 * 1024 * 1024, // 10MB
       streaming: options.streaming ?? true,
-      providerTools: options.providerTools ?? false,
+      providerTools: options.providerTools === true,
       health: options.health,
       metrics: options.metrics,
       embeddings: options.embeddings,

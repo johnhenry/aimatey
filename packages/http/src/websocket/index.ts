@@ -300,7 +300,7 @@ export function createWebSocketHandler(
       try {
         const stream = bridge.chatStream(request, {
           signal: controller.signal,
-          providerTools: options.providerTools ?? false,
+          providerTools: options.providerTools === true,
           describeError: describe,
         });
         for await (const chunk of stream) {
