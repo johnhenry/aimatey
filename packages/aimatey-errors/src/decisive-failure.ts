@@ -23,7 +23,7 @@ export function decisiveFailure(error: unknown): unknown {
       break;
     }
     const failures = backendErrors as Array<{ isRetryable?: unknown } | null | undefined>;
-    current = failures.findLast((failure) => failure?.isRetryable === true) ?? failures.at(-1);
+    current = failures.filter((failure) => failure?.isRetryable === true).at(-1) ?? failures.at(-1);
   }
   return current;
 }

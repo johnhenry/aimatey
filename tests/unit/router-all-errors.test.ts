@@ -220,7 +220,10 @@ describe('decisiveFailure()', () => {
     expect(getHTTPStatusCode(both)).toBe(502);
     expect(toUserMessage(both)).toBe(toUserMessage(network()));
     // Nothing of the other failures is in the text
-    const refused = all(new AdapterError({ code: ErrorCode.UNKNOWN_ERROR, message: 'x' }), invalid());
+    const refused = all(
+      new AdapterError({ code: ErrorCode.UNKNOWN_ERROR, message: 'x' }),
+      invalid()
+    );
     expect(getHTTPStatusCode(refused)).toBe(400);
     expect(sanitizeErrorMessage(refused, 400)).toBe('temperature too high');
     expect(getHTTPStatusCode(all(invalid(), limited()))).toBe(429);
