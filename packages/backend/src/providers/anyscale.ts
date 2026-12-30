@@ -272,6 +272,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = false;
@@ -282,7 +283,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -293,6 +294,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Anyscale', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -302,7 +305,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = true;
@@ -333,7 +336,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

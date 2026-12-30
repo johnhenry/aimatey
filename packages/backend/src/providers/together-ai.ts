@@ -489,6 +489,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
 
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const togetherRequest = this.fromIR(request);
       togetherRequest.stream = false;
@@ -499,7 +500,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(togetherRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -510,6 +511,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Together AI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -519,7 +522,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const togetherRequest = this.fromIR(request);
       togetherRequest.stream = true;
@@ -550,7 +553,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

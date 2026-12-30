@@ -1417,6 +1417,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = this.withMediaWarning(request);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -1427,7 +1428,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         method: 'POST',
         headers: await this.getHeaders('POST', path, JSON.stringify(bedrockRequest)),
         body: JSON.stringify(bedrockRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -1438,6 +1439,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'AWS Bedrock', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -1448,7 +1451,7 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = this.withMediaWarning(request);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const bedrockRequest = this.fromIR(request);
 
@@ -1510,6 +1513,12 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         return withPrefix(message, request, bedrockRequest.modelId);
       };
 
+      const reader = response.body.getReader();
+      let first: ReturnType<typeof reader.read> | undefined = reader.read();
+      await first.catch(() => undefined);
+      link.signal.throwIfAborted();
+      link.started();
+
       yield {
         type: 'start',
         sequence: sequence++,
@@ -1527,7 +1536,6 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
       };
 
       const redactor = redactorOf(response);
-      const reader = response.body.getReader();
       let decoder: EventStreamDecoder | JSONLines | undefined;
       /** The answer is complete, and only the usage should follow. */
       let finished: { reason: FinishReason; until: number } | undefined;
@@ -1555,7 +1563,8 @@ export class AWSBedrockBackendAdapter implements BackendAdapter<BedrockRequest, 
         while (true) {
           const read = finished
             ? await readWithin(reader, Math.max(0, finished.until - performance.now()))
-            : await reader.read();
+            : await (first ?? reader.read());
+          first = undefined;
           if (!read) {
             yield broken(interruption(`not ended within ${STREAM_FINISH_GRACE_MS} ms`));
             return;

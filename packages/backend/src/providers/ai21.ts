@@ -298,6 +298,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {});
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = false;
@@ -308,7 +309,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(ai21Request),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -319,6 +320,8 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'AI21 Labs', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -328,7 +331,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = true;
@@ -359,7 +362,8 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

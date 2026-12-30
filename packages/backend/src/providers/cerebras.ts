@@ -296,6 +296,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       image: true,
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cerebrasRequest = this.fromIR(request);
       cerebrasRequest.stream = false;
@@ -306,7 +307,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cerebrasRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -317,6 +318,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Cerebras', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -329,7 +332,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cerebrasRequest = this.fromIR(request);
       cerebrasRequest.stream = true;
@@ -363,7 +366,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         | { completion_time: number; prompt_time: number; total_time: number }
         | undefined;
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,

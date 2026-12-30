@@ -32,7 +32,13 @@ Flags: `--model` (repeatable), `--repeats N` (tasks 1-3), `--heavy-repeats N` (t
 `--tasks t1,t2`, `--protocols native,text,code`, `--arms D,A,B,C` (`code` ablation: A = no outputSchema + legacy prompt, B = outputSchema + legacy, C = no outputSchema + prompt v2, D = both; implies `--protocols code`), `--resume` (skip runs already in `--out`),
 `--markdown <file>` with `--report`, `--base-url`, `--hardware`, `--ollama-options <json>` (model options such as `num_ctx`), `--seed N` (repeat *n* sends
 seed N + n - 1, the same for every protocol; backends that ignore seeds ignore it).
-Arm H is arm D plus `codeProtocol({ retryHint: true })` (#252).
+Arm H is arm D plus `codeProtocol({ retryHint: true })`, and arm S is arm H plus `silentHint: true`
+(#252). S is not measured yet. To compare it with the recorded runs of `qwen2.5:3b`, use their settings:
+
+```bash
+npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --arms H,S --tasks t5-recovery \
+  --heavy-repeats 10 --seed 1 --timeout-s 900 --out examples/tools/bench/results/qwen2.5-3b-t5-silent-hint.json
+```
 
 `--resume` refuses a results file recorded with another provider, temperature, seed, timeout,
 iteration limit, Ollama options, tool count or (hosted) output limit.
