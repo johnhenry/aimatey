@@ -1671,7 +1671,6 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // Moonshot AI
   // ==========================================================================
   {
-    // The page says that Moonshot gives access to it on request only.
     id: 'kimi-k3.2-flash',
     provider: 'moonshot',
     family: 'moonshot',
@@ -1822,10 +1821,11 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'openai',
     family: 'gpt-6',
     kind: 'decision',
-    // No pricing: chat is billed $0.10 in / $0.50 out, and the Decisions API the
-    // same for input but nothing for output (OpenAI's pricing page and Decisions
-    // guide, read 2026-12-24). An entry holds one price, and decision cost
-    // tracking would charge the output rate, so cost lookups return null (#194).
+    // Chat is on OpenAI's pricing page (/api/docs/pricing). The Decisions API has the same
+    // rates for input and the cache, and no charge for output (/api/docs/guides/decisions).
+    // Both read 2026-12-30.
+    pricing: { inputPer1M: 0.1, outputPer1M: 0.5, cachedInputPer1M: 0.01 },
+    decisionPricing: { inputPer1M: 0.1, outputPer1M: 0, cachedInputPer1M: 0.01 },
   },
   {
     id: 'mercury-decide',

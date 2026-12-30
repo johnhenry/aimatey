@@ -147,6 +147,22 @@ describe('shipped catalog', () => {
 });
 
 describe('helpers', () => {
+  it('has the models of 2026-12 that the registry has (#400)', () => {
+    const models: Record<string, string[]> = {
+      openai: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra'],
+      gemini: ['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-helium'],
+      mistral: ['mistral-5-flash', 'mistral-5-nano'],
+      moonshot: ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3.2-flash'],
+    };
+    for (const [provider, ids] of Object.entries(models)) {
+      for (const id of ids) expect(getModel(provider, id)?.pricing, id).toBeDefined();
+    }
+    expect(successorOf('gpt-6-sol')).toBe('gpt-6.2-sol');
+    expect(successorOf('gpt-6-astra')).toBe('gpt-6.3-astra');
+    expect(successorOf('gemini-3.6-flash')).toBe('gemini-helium');
+    expect(successorOf('kimi-k2.6')).toBe('kimi-k3.1-pro');
+  });
+
   it('successorOf follows the chain to a current model', () => {
     expect(successorOf('claude-opus-4-1-20250805')).toBe('claude-opus-5-6');
     expect(successorOf('gpt-4o-mini')).toBe('gpt-6-luna');
@@ -177,6 +193,8 @@ describe('helpers', () => {
     expect(limitsFor('anthropic', 'claude-sonnet-5-5').maxTools).toBeUndefined();
     expect(limitsFor('openai', 'unknown-model')).toEqual({ maxTools: 128 });
     // The documented maximum of xAI (#203).
+    // OpenRouter names no maximum (#203)
+    expect(limitsFor('openrouter').maxTools).toBeUndefined();
     expect(limitsFor('xai', 'grok-4.7')).toMatchObject({ maxTools: 1000 });
   });
 });

@@ -26,7 +26,7 @@ import type {
 } from '@johnhenry/aimatey-types';
 import { ProviderError, ErrorCode } from '@johnhenry/aimatey-errors';
 import {
-  getModelPricingInfo,
+  getDecisionPricingInfo,
   validateDecisionResponse,
   rejectBlobRef,
 } from '@johnhenry/aimatey-utils';
@@ -594,7 +594,7 @@ export async function decideViaSystemOne(
  * counted. Returns `null` for a model the registry has no price for.
  */
 export function estimateSystemOneCost(ir: IRDecisionRequest, modelId: string): number | null {
-  const pricing = getModelPricingInfo(modelId);
+  const pricing = getDecisionPricingInfo(modelId);
   if (!pricing) {
     return null;
   }

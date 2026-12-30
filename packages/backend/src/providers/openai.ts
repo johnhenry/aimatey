@@ -411,8 +411,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   }
 
   /**
-   * Input-token cost from the model registry. OpenAI has published no
-   * Decisions price, so this is `null` until the registry carries one.
+   * Input-token cost from the model registry. OpenAI does not charge for the output of decisions.
    */
   estimateDecisionCost(request: IRDecisionRequest): Promise<number | null> {
     return Promise.resolve(

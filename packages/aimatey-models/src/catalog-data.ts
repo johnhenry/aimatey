@@ -758,19 +758,112 @@ export const CATALOG: ModelCatalog = {
       ],
       "notes": "maxTools 128 is the API's own rejection threshold (\"maximum 128\"), observed in clawser #411, not a documented table value.",
       "recommended": {
-        "default": "gpt-6.1-sol",
+        "default": "gpt-6.2-sol",
         "fast": "gpt-6-luna",
-        "best": "gpt-6-astra"
+        "best": "gpt-6.3-astra"
       },
       "limits": {
         "maxTools": 128
       },
       "models": {
+        "gpt-6.3-astra": {
+          "id": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "family": "gpt-6",
+          "status": "current",
+          "contextWindow": 1050000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.4
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
+          "notes": "Flagship for complex reasoning and coding.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true,
+            "maxTools": 128
+          }
+        },
+        "gpt-6.2-sol": {
+          "id": "gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "family": "gpt-6",
+          "status": "current",
+          "contextWindow": 1050000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.1
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
+          "notes": "Balances intelligence and cost.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true,
+            "maxTools": 128
+          }
+        },
+        "gpt-6.1-terra": {
+          "id": "gpt-6.1-terra",
+          "name": "GPT-6.1 Terra",
+          "family": "gpt-6",
+          "status": "current",
+          "contextWindow": 1050000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 1,
+            "outputPer1M": 5,
+            "cachedInputPer1M": 0.05
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
+          "notes": "For visual reasoning, computer use and writing.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true,
+            "maxTools": 128
+          }
+        },
+        "gpt-6.2-astra": {
+          "id": "gpt-6.2-astra",
+          "name": "GPT-6.2 Astra",
+          "family": "gpt-6",
+          "status": "legacy",
+          "successor": "gpt-6.3-astra",
+          "contextWindow": 1050000,
+          "maxOutputTokens": 128000,
+          "pricing": {
+            "inputPer1M": 8,
+            "outputPer1M": 40,
+            "cachedInputPer1M": 0.4
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true,
+            "maxTools": 128
+          }
+        },
         "gpt-6-astra": {
           "id": "gpt-6-astra",
           "name": "GPT-6 Astra",
           "family": "gpt-6",
-          "status": "current",
+          "status": "legacy",
+          "successor": "gpt-6.3-astra",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000,
           "pricing": {
@@ -779,7 +872,6 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 1
           },
           "pricingAsOf": "2026-12-06",
-          "notes": "Flagship for complex reasoning.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -792,7 +884,8 @@ export const CATALOG: ModelCatalog = {
           "id": "gpt-6.1-sol",
           "name": "GPT-6.1 Sol",
           "family": "gpt-6",
-          "status": "current",
+          "status": "legacy",
+          "successor": "gpt-6.2-sol",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000,
           "pricing": {
@@ -801,7 +894,6 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.1
           },
           "pricingAsOf": "2026-12-06",
-          "notes": "Near-Astra performance at lower cost.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1389,15 +1481,81 @@ export const CATALOG: ModelCatalog = {
         "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
         "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
         "https://ai.google.dev/gemini-api/docs/pricing",
-        "https://ai.google.dev/gemini-api/docs/deprecations"
+        "https://ai.google.dev/gemini-api/docs/deprecations",
+        "https://ai.google.dev/gemini-api/docs/choosing-a-model",
+        "https://ai.google.dev/gemini-api/docs/whats-new-gemini-helium"
       ],
       "notes": "Gemini's list endpoint returns ids as models/<id>; the catalog and mergeLiveModels use the bare id.",
       "recommended": {
-        "default": "gemini-3.8-flash",
+        "default": "gemini-helium",
         "fast": "gemini-3.5-flash-lite",
         "best": "gemini-4-carbon"
       },
       "models": {
+        "gemini-helium": {
+          "id": "gemini-helium",
+          "name": "Gemini Helium",
+          "family": "gemini-helium",
+          "status": "current",
+          "contextWindow": 1048576,
+          "maxOutputTokens": 65536,
+          "pricing": {
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.075
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Batch/Flex is half (0.75 / 3.75 / 0.0375). Implicit caching only. Output can reach 1,048,576 tokens.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "gemini-4-neon": {
+          "id": "gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "family": "gemini-4",
+          "status": "current",
+          "contextWindow": 1048576,
+          "maxOutputTokens": 65536,
+          "pricing": {
+            "inputPer1M": 3,
+            "outputPer1M": 15,
+            "cachedInputPer1M": 0.15
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Not on the free tier. Batch/Flex is half (1.50 / 7.50 / 0.075). Implicit caching only. Output can reach 1,048,576 tokens.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "gemini-4-hydrogen": {
+          "id": "gemini-4-hydrogen",
+          "name": "Gemini 4 Hydrogen",
+          "family": "gemini-4",
+          "status": "legacy",
+          "successor": "gemini-helium",
+          "contextWindow": 1048576,
+          "maxOutputTokens": 65536,
+          "pricing": {
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.075
+          },
+          "pricingAsOf": "2026-12-30",
+          "pricingNote": "Batch/Flex is half (0.75 / 3.75 / 0.0375). Implicit caching only. Output can reach 1,048,576 tokens.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
         "gemini-4-carbon": {
           "id": "gemini-4-carbon",
           "name": "Gemini 4 Carbon",
@@ -1447,7 +1605,8 @@ export const CATALOG: ModelCatalog = {
           "id": "gemini-3.8-flash",
           "name": "Gemini 3.8 Flash",
           "family": "gemini-3",
-          "status": "current",
+          "status": "legacy",
+          "successor": "gemini-helium",
           "pricing": {
             "inputPer1M": 0.75,
             "outputPer1M": 3.75,
@@ -1814,7 +1973,9 @@ export const CATALOG: ModelCatalog = {
         "https://docs.mistral.ai/inference/pricing",
         "https://docs.mistral.ai/models/mistral-large-4-0",
         "https://docs.mistral.ai/models/mistral-small-4-0-26-03",
-        "carried from packages/aimatey-utils model registry, first-party pass of 2026-09-03 (ids, context, prices)"
+        "carried from packages/aimatey-utils model registry, first-party pass of 2026-09-03 (ids, context, prices)",
+        "https://docs.mistral.ai/models/mistral-5-flash",
+        "https://docs.mistral.ai/models/mistral-5-nano"
       ],
       "notes": "Mistral's overview page did not expose API ids or prices in this pass; ids, context and prices are from the 2026-09-03 first-party registry pass (pricingAsOf reflects that). The -latest aliases are not pinned here because their targets are not documented.",
       "recommended": {
@@ -1823,6 +1984,48 @@ export const CATALOG: ModelCatalog = {
         "best": "mistral-medium-3-5"
       },
       "models": {
+        "mistral-5-flash": {
+          "id": "mistral-5-flash",
+          "name": "Mistral 5 Flash",
+          "family": "mistral-5",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 256000,
+          "pricing": {
+            "inputPer1M": 0.21,
+            "outputPer1M": 0.6,
+            "cachedInputPer1M": 0.025
+          },
+          "pricingAsOf": "2026-12-30",
+          "notes": "USD price for the global endpoint; regional inference costs 10% more.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "mistral-5-nano": {
+          "id": "mistral-5-nano",
+          "name": "Mistral 5 Nano",
+          "family": "mistral-5",
+          "status": "current",
+          "contextWindow": 1000000,
+          "maxOutputTokens": 256000,
+          "pricing": {
+            "inputPer1M": 0.105,
+            "outputPer1M": 0.3,
+            "cachedInputPer1M": 0.0125
+          },
+          "pricingAsOf": "2026-12-30",
+          "notes": "USD price for the global endpoint; regional inference costs 10% more.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
         "mistral-medium-3-5": {
           "id": "mistral-medium-3-5",
           "name": "Mistral Medium 3.5",
@@ -2086,21 +2289,84 @@ export const CATALOG: ModelCatalog = {
       "verifiedOn": "2026-10-20",
       "sources": [
         "https://platform.kimi.ai/docs/models",
-        "https://platform.kimi.ai/docs/pricing/chat"
+        "https://platform.kimi.ai/docs/pricing/chat",
+        "https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart",
+        "https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart"
       ],
       "notes": "Prices are from the data of the tables on Moonshot's pricing page, which are not in its Markdown version. OpenRouter prices are deliberately not used for this provider (its kimi-k3 rate looks inconsistent with first-party).",
       "openrouterPricing": false,
       "recommended": {
-        "default": "kimi-k3",
-        "fast": "kimi-k2.6",
-        "best": "kimi-k3"
+        "default": "kimi-k3.1-pro",
+        "fast": "kimi-k3.2-flash",
+        "best": "kimi-k3.1-pro"
       },
       "models": {
+        "kimi-k3.1-pro": {
+          "id": "kimi-k3.1-pro",
+          "name": "Kimi K3.1 Pro",
+          "family": "kimi-k3",
+          "status": "current",
+          "contextWindow": 1048576,
+          "pricing": {
+            "inputPer1M": 2,
+            "outputPer1M": 10,
+            "cachedInputPer1M": 0.2
+          },
+          "pricingAsOf": "2026-12-30",
+          "notes": "Most capable Kimi model. Needs a top-up of the account.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "kimi-k3.1-pro-highspeed": {
+          "id": "kimi-k3.1-pro-highspeed",
+          "name": "Kimi K3.1 Pro (high speed)",
+          "family": "kimi-k3",
+          "status": "current",
+          "contextWindow": 1048576,
+          "pricing": {
+            "inputPer1M": 4,
+            "outputPer1M": 20,
+            "cachedInputPer1M": 0.2
+          },
+          "pricingAsOf": "2026-12-30",
+          "notes": "The same model at 2 to 3 times the speed.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
+        "kimi-k3.2-flash": {
+          "id": "kimi-k3.2-flash",
+          "name": "Kimi K3.2 Flash",
+          "family": "kimi-k3",
+          "status": "current",
+          "contextWindow": 1048576,
+          "pricing": {
+            "inputPer1M": 0.3,
+            "outputPer1M": 1.2,
+            "cachedInputPer1M": 0.006
+          },
+          "pricingAsOf": "2026-12-30",
+          "notes": "For high-volume and latency-sensitive work.",
+          "capabilities": {
+            "tools": true,
+            "vision": true,
+            "json": true,
+            "streaming": true
+          }
+        },
         "kimi-k3": {
           "id": "kimi-k3",
           "name": "Kimi K3",
           "family": "kimi-k3",
-          "status": "current",
+          "status": "legacy",
+          "successor": "kimi-k3.1-pro",
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 3,
@@ -2120,7 +2386,9 @@ export const CATALOG: ModelCatalog = {
           "id": "kimi-k2.7-code",
           "name": "Kimi K2.7 Code",
           "family": "kimi-k2",
-          "status": "current",
+          "status": "deprecated",
+          "deprecatedOn": "2026-10-31",
+          "successor": "kimi-k3.1-pro",
           "contextWindow": 256000,
           "pricing": {
             "inputPer1M": 0.95,
@@ -2128,6 +2396,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.19
           },
           "pricingAsOf": "2026-12-25",
+          "notes": "Not for accounts registered since 2026-10-31. Moonshot plans to retire it by the end of December 2026.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2140,7 +2409,9 @@ export const CATALOG: ModelCatalog = {
           "id": "kimi-k2.7-code-highspeed",
           "name": "Kimi K2.7 Code (high speed)",
           "family": "kimi-k2",
-          "status": "current",
+          "status": "deprecated",
+          "deprecatedOn": "2026-10-31",
+          "successor": "kimi-k3.1-pro",
           "contextWindow": 256000,
           "pricing": {
             "inputPer1M": 1.9,
@@ -2148,6 +2419,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.38
           },
           "pricingAsOf": "2026-12-25",
+          "notes": "Not for accounts registered since 2026-10-31. Moonshot plans to retire it by the end of December 2026.",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -2159,7 +2431,9 @@ export const CATALOG: ModelCatalog = {
           "id": "kimi-k2.6",
           "name": "Kimi K2.6",
           "family": "kimi-k2",
-          "status": "current",
+          "status": "deprecated",
+          "deprecatedOn": "2026-10-31",
+          "successor": "kimi-k3.1-pro",
           "contextWindow": 256000,
           "pricing": {
             "inputPer1M": 0.95,
@@ -2167,6 +2441,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.16
           },
           "pricingAsOf": "2026-12-25",
+          "notes": "Not for accounts registered since 2026-10-31. Moonshot plans to retire it by the end of December 2026.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2319,14 +2594,11 @@ export const CATALOG: ModelCatalog = {
       "sources": [
         "https://openrouter.ai/api/v1/models (public, fetched 2026-12-24)"
       ],
-      "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. maxTools 128 carried over from clawser's #411 table.",
+      "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. No maximum of tools: the tool calling guide of OpenRouter names none (read 2026-12-30).",
       "recommended": {
         "default": "anthropic/claude-sonnet-5.5",
         "fast": "anthropic/claude-haiku-5.5",
         "best": "anthropic/claude-opus-5.5"
-      },
-      "limits": {
-        "maxTools": 128
       },
       "models": {
         "anthropic/claude-fable-5.2": {

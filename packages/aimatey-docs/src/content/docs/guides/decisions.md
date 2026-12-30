@@ -225,7 +225,7 @@ Decision requests have their own middleware chain, registered with `bridge.useDe
 | Factory | Does |
 |---|---|
 | `createDecisionCachingMiddleware` | Caches by hash of state, questions, images, model and caller scope. A request with no caller identity (`options.principal` or `scopeKey`) is **not** cached unless `unidentified: 'share'`, because a decision's state is usually the sensitive part. Emulated, malformed and capability-warned responses are never stored |
-| `createDecisionCostTrackingMiddleware` | Books `usage.cost` when the provider reports it, else input tokens at registry pricing |
+| `createDecisionCostTrackingMiddleware` | Books `usage.cost` when the provider reports it, else tokens at registry pricing (`decisionPricing` when the model has it) |
 | `createDecisionRetryMiddleware` | Retries with backoff, like the chat retry |
 | `createDecisionLoggingMiddleware` | Logs question names and answers |
 | `createDecisionOpenTelemetryMiddleware` | Spans with per-question confidence attributes |

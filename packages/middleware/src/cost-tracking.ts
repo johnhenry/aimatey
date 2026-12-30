@@ -9,7 +9,7 @@
 
 import type { Middleware, MiddlewareContext, StreamingMiddleware } from '@johnhenry/aimatey-types';
 import type { IRUsage } from '@johnhenry/aimatey-types';
-import { getModelPricingInfo } from '@johnhenry/aimatey-utils';
+import { getDecisionPricingInfo, getModelPricingInfo } from '@johnhenry/aimatey-utils';
 import { defaultLogger, type Logger } from './logging.js';
 
 /**
@@ -384,7 +384,8 @@ export function resolvePricing(
   provider: string,
   model: string,
   config: CostTrackingConfig,
-  providerDefault: boolean = true
+  providerDefault: boolean = true,
+  decision: boolean = false
 ): ProviderPricing | undefined {
   let pricing: ProviderPricing | undefined;
   // The adapters are named `groq-backend` and so on; prices can be set for either name.
@@ -422,7 +423,7 @@ export function resolvePricing(
   // Fall back to the shared model registry (single source of truth for
   // per-model pricing, including user-registered models)
   if (!pricing) {
-    const registryPricing = getModelPricingInfo(model);
+    const registryPricing = decision ? getDecisionPricingInfo(model) : getModelPricingInfo(model);
     if (registryPricing) {
       pricing = {
         inputCostPer1M: registryPricing.inputPer1M,

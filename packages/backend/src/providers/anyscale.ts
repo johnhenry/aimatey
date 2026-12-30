@@ -4,6 +4,12 @@
  * Adapts Universal IR to Anyscale Endpoints Chat Completions API.
  * Anyscale is OpenAI-compatible with platform-oriented features.
  *
+ * Anyscale removed the shared API on 2024-08-01, so requests to its default URL fail.
+ * This module (the `@johnhenry/aimatey-backend/anyscale` subpath) is deprecated and will be
+ * removed in the next major version.
+ *
+ * @deprecated For a model that you deployed at Anyscale, use `OpenAIBackendAdapter` with its
+ * `baseURL`.
  * @module
  */
 
@@ -107,8 +113,27 @@ export interface AnyscaleStreamChunk {
 // Anyscale Backend Adapter
 // ============================================================================
 
+const DEPRECATION_MESSAGE =
+  'AnyscaleBackendAdapter is deprecated: Anyscale removed its shared API on 2024-08-01. ' +
+  'The adapter will be removed in the next major version of @johnhenry/aimatey-backend. ' +
+  'For a model that you deployed at Anyscale, use OpenAIBackendAdapter with its baseURL.';
+
+let deprecationWarned = false;
+
+/** Print the deprecation once per process, on the first request. */
+function warnDeprecated(): void {
+  if (!deprecationWarned) {
+    deprecationWarned = true;
+    console.warn(DEPRECATION_MESSAGE);
+  }
+}
+
 /**
  * Backend adapter for Anyscale Endpoints Chat Completions API.
+ *
+ * @deprecated Anyscale removed the shared API on 2024-08-01, so requests to the default URL fail.
+ * The first request prints a warning. For a model that you deployed at Anyscale, use
+ * `OpenAIBackendAdapter` with its `baseURL`; this class will be removed in the next major version.
  *
  * Features:
  * - OpenAI-compatible API
@@ -271,6 +296,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Execute non-streaming request.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    warnDeprecated();
     request = withMediaWarning(request, this.metadata.name);
     const link = linkRequest(signal, this.config.timeout);
     try {
@@ -303,6 +329,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Execute streaming request.
    */
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    warnDeprecated();
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
     const link = linkRequest(signal, this.config.timeout);

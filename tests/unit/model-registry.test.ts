@@ -429,6 +429,7 @@ describe('prefix fallback and size variants (#194)', () => {
     'gpt-5.5-nano-2027-01-01',
     'claude-sonnet-4-5-mini',
     'gemini-3.6-flash-lite',
+    'gpt-4.1-literal',
   ])('%s has no entry and is not matched to a larger sibling', (id) => {
     expect(getModelEntry(id)).toBeNull();
     expect(getModelPricingInfo(id)).toBeNull();
@@ -438,7 +439,6 @@ describe('prefix fallback and size variants (#194)', () => {
     expect(getModelEntry('gpt-4o-2099-01-01')?.id).toBe('gpt-4o');
     expect(getModelEntry('gpt-4o-mini-2099-01-01')?.id).toBe('gpt-4o-mini');
     expect(getModelEntry('gpt-5.4-nano-2099-01-01')?.id).toBe('gpt-5.4-nano');
-    expect(getModelEntry('gpt-4.1-literal')?.id).toBe('gpt-4.1');
   });
 
   it('gpt-4o has the price it is billed at today', () => {
@@ -447,6 +447,53 @@ describe('prefix fallback and size variants (#194)', () => {
       outputPer1M: 10,
       cachedInputPer1M: 1.25,
     });
+  });
+});
+
+describe('only a snapshot inherits an entry (#400)', () => {
+  it.each([
+    'claude-opus-5-9',
+    'claude-opus-5.9',
+    'claude-opus-5-10',
+    'claude-opus-5-9-20270101',
+    'grok-4.95',
+    'gpt-5.2.1',
+    'gemini-4-carbon-2',
+    'claude-opus-5-fast',
+    'gpt-4o-20',
+    'gpt-4o-2099-13-01',
+    'gpt-4o-128k',
+  ])('%s has no entry, price or limit', (id) => {
+    expect(getModelEntry(id)).toBeNull();
+    expect(getModelPricingInfo(id)).toBeNull();
+    expect(getModelContextWindow(id)).toBeNull();
+  });
+
+  it.each([
+    '-20991231',
+    '-2099-12-31',
+    '-2099-12',
+    '-12-2099',
+    '-12-31',
+    '-1231',
+    '-9912',
+    '-2099',
+    '@20991231',
+    '-latest',
+    '-preview',
+    '-preview-05-20',
+    '-preview-2099-12-31',
+    '-2099-12-31-preview',
+  ])('claude-opus-5%s is a snapshot of claude-opus-5', (rest) => {
+    expect(getModelEntry(`claude-opus-5${rest}`)?.id).toBe('claude-opus-5');
+  });
+
+  it('a version that the application registers has its snapshots too', () => {
+    const pricing = { inputPer1M: 1, outputPer1M: 2 };
+    registerModels([
+      { id: 'claude-opus-5-9', provider: 'anthropic', family: 'claude-opus', pricing },
+    ]);
+    expect(getModelPricingInfo('claude-opus-5-9-20991231')).toEqual(pricing);
   });
 });
 
