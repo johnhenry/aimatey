@@ -1671,7 +1671,6 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // Moonshot AI
   // ==========================================================================
   {
-    // The page says that Moonshot gives access to it on request only.
     id: 'kimi-k3.2-flash',
     provider: 'moonshot',
     family: 'moonshot',
