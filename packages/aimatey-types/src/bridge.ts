@@ -165,11 +165,12 @@ export interface RequestOptions {
   readonly describeError?: (error: Error) => string;
 
   /**
-   * `false`: leave out what the provider runs on your key, with a warning. That is, from an
-   * Anthropic client, web search, web fetch, code execution and tool search, with `container` and
-   * `container_upload`. They can cost extra, and the files of a container belong to the whole
-   * workspace. Set it when the request comes from someone else; the HTTP servers of this library
-   * do that by default.
+   * `false`: leave out what is up to the owner of the key, with a warning. That is, tools that the
+   * provider runs, such as web search and code execution, files of the workspace by `file_id`, and
+   * every field in `parameters.custom` that is not known to do without them. So `service_tier`,
+   * `store: true` and `inference_geo` are left out too. Set it when the request comes from someone
+   * else; the HTTP servers of this library do that by default. Middleware runs after it, and can
+   * set these fields.
    *
    * @default true
    */

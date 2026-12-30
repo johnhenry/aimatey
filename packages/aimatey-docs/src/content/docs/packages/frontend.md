@@ -581,7 +581,13 @@ An Anthropic client gets the calls (`server_tool_use`), the results (such as `we
 - **Other providers** get the calls and results of earlier messages as JSON text, without what only Anthropic can read. This is for messages from an Anthropic client.
 - **Middleware for the request** finds them as a text with the original in `providerMetadata.anthropic.block`. Change both with `mapContentText()`. If only the text is changed, the original is not sent, and the API refuses a call without its result. The same happens when `mapContentText()` has to change something that the API needs as it is, such as an id. Middleware that looks at the text of an answer does not see results.
 - **Costs:** Anthropic bills some of these tools by use, for example each web search. Cost tracking counts only tokens.
-- **Servers** leave these tools out by default, with `container` and `container_upload`, as they run on your key, and the files of a container belong to your whole workspace. To allow them, set `providerTools: true` in the options of the HTTP handler, the WebSocket handler or `createChatHandler()`, or start the proxy with `--provider-tools`. If you call a bridge with requests of others yourself, use `bridge.chat(request, { providerTools: false })`.
+- **Servers** leave these tools out by default, with `container` and `container_upload`, as they run on your key, and the files of a container belong to your whole workspace. The same goes for:
+  - files by `file_id`
+  - `inference_geo` and `service_tier` of Anthropic
+  - `store: true`, `metadata`, `service_tier` and `prompt_cache_retention` of OpenAI
+  - every other field in `parameters.custom` that is not known to be harmless, such as `provider` of OpenRouter and `n` of AI21. That includes your own fields
+
+  To set such a field for all requests, use a middleware; it runs after this. To let your clients use all of it, set `providerTools: true` in the options of the HTTP handler, the WebSocket handler or `createChatHandler()`, or start the proxy with `--provider-tools`. If you call a bridge with requests of others yourself, use `bridge.chat(request, { providerTools: false })`.
 
 ## See Also
 

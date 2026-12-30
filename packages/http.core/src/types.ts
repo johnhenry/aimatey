@@ -435,10 +435,10 @@ export interface CoreHandlerOptions {
   streaming?: boolean;
 
   /**
-   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
-   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
-   * of a container belong to your whole workspace. Without it they are left out, with a warning in
-   * the IR. Default: `false`.
+   * Let clients use what is up to the owner of the key: tools that the provider runs, such as web
+   * search and code execution, files of the workspace, and fields that change the price or where
+   * the data goes, such as `service_tier`, `store` and `inference_geo`. Without it they are left
+   * out, with a warning in the IR; you can set them yourself in a middleware. Default: `false`.
    */
   providerTools?: boolean;
 }
@@ -605,10 +605,10 @@ export interface HTTPListenerOptions {
   streaming?: boolean;
 
   /**
-   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
-   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
-   * of a container belong to your whole workspace. Without it they are left out, with a warning in
-   * the IR. Default: `false`.
+   * Let clients use what is up to the owner of the key: tools that the provider runs, such as web
+   * search and code execution, files of the workspace, and fields that change the price or where
+   * the data goes, such as `service_tier`, `store` and `inference_geo`. Without it they are left
+   * out, with a warning in the IR; you can set them yourself in a middleware. Default: `false`.
    */
   providerTools?: boolean;
 }
