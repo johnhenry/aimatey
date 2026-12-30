@@ -263,6 +263,12 @@ export interface ModelRegistryEntry {
   /** Pricing in USD per 1M tokens. */
   readonly pricing?: ModelPricingInfo;
 
+  /**
+   * Pricing of typed decisions in USD per 1M tokens, for a model that charges them otherwise than
+   * chat. Without it, {@link ModelRegistryEntry.pricing} is for both.
+   */
+  readonly decisionPricing?: ModelPricingInfo;
+
   /** Coarse capability flags. */
   readonly capabilities?: {
     readonly streaming?: boolean;

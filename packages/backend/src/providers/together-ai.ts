@@ -55,7 +55,7 @@ import type {
 import { ProviderError, StreamError, ErrorCode, AdapterError } from '@johnhenry/aimatey-errors';
 import {
   normalizeSystemMessages,
-  getModelPricingInfo,
+  getDecisionPricingInfo,
   decisionConfidence,
 } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
@@ -468,7 +468,7 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
    */
   estimateDecisionCost(request: IRDecisionRequest): Promise<number | null> {
     const model = request.parameters?.model || TEV1_MODELS[0];
-    const pricing = getModelPricingInfo(model) ?? getModelPricingInfo('tev1');
+    const pricing = getDecisionPricingInfo(model) ?? getDecisionPricingInfo('tev1');
     if (!pricing) {
       return Promise.resolve(null);
     }
