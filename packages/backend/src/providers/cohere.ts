@@ -47,6 +47,7 @@ import {
   streamInterruptedFailure,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
@@ -286,7 +287,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
     }
 
     const cohereRequest: CohereRequest = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: wireMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -369,7 +370,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -386,10 +387,6 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
       },
       raw: response as unknown as Record<string, unknown>,
     };
-  }
-
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 
   /**
@@ -541,7 +538,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
             backend: this.metadata.name,
             locality: 'external',
             servedModel: undefined,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -680,7 +677,7 @@ export class CohereBackendAdapter implements BackendAdapter<CohereRequest, Coher
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('cohere', model, request);
   }
 

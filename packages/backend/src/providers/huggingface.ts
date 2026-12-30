@@ -46,9 +46,13 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'Qwen/Qwen3.5-9B';
 
 /** The Inference Providers router: OpenAI-compatible, one token for every provider behind it. */
 const DEFAULT_BASE_URL = 'https://router.huggingface.co/v1';
@@ -269,7 +273,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -407,7 +411,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
         // Meta's Llama repos require accepting a gated license on HF, which breaks a default
         // that's supposed to "just work". Qwen3.5-9B is ungated (Apache 2.0) and matches the
         // ~8B-class lite tier other aggregator adapters default to.
-        model: this.resolveModel(request),
+        model: modelOf(request, this.config, DEFAULT_MODEL),
         messages: hfMessages,
         temperature: request.parameters?.temperature,
         max_tokens: request.parameters?.maxTokens,
@@ -481,7 +485,7 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -559,11 +563,6 @@ export class HuggingFaceBackendAdapter implements BackendAdapter<
     }
 
     return Math.ceil(totalChars / 4);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'Qwen/Qwen3.5-9B';
   }
 }
 
