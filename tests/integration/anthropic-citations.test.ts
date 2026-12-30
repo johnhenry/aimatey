@@ -204,11 +204,15 @@ it('entries of a list that are no citations stay as they are', () => {
     text: 'green',
     providerMetadata: { anthropic: { citations } },
   };
-  expect(mapContentText(block, () => '***')).toEqual({
-    type: 'text',
-    text: '***',
-    providerMetadata: { anthropic: { citations: [null, 'green', [1], { cited_text: '***' }] } },
+  const change = (from: string) => (text: string) => text.replaceAll(from, '***');
+  expect(mapContentText(block, change('sky'))).toMatchObject({
+    providerMetadata: { anthropic: { citations } },
   });
+  // One of them has to change, and there is no place for that
+  expect(mapContentText(block, change('green'))).toMatchObject({
+    providerMetadata: { anthropic: {} },
+  });
+  expect(JSON.stringify(mapContentText(block, change('green')))).not.toContain('green');
 });
 
 it('transformText leaves them out, as they quote the text from before', async () => {

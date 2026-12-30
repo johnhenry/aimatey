@@ -94,6 +94,7 @@ Options:
 - `--format <format>` -- wire format to speak: `openai` (default), `anthropic`, `gemini`, `ollama`, `mistral`
 - `--cors-origin <origin>` -- let web pages of this origin use the proxy, for example `http://localhost:5173`; can be repeated. Default: none
 - `--allowed-host <name>` -- another host name under which the proxy is reached; can be repeated. Default: `localhost`, the value of `--host` and every IP address
+- `--provider-tools` -- let clients use the tools that Anthropic runs on your key, such as web search and code execution, with `container` and `container_upload`. They can cost extra, and the files of a container belong to your whole workspace. Default: left out
 - `--verbose`, `-v` -- log each request/response
 - `--help`, `-h`
 
@@ -135,8 +136,9 @@ Fields that an adapter does not know are left out without a warning. For
 `openai` these are among others `n`, `logprobs`, `parallel_tool_calls`,
 `reasoning_effort`, `metadata`, `store` and `strict` of a tool, for
 `anthropic` `metadata`, `service_tier`, `output_config`,
-`disable_parallel_tool_use` and `strict` of a tool. Tools that the
-provider runs itself, such as web search, do not work.
+`container`, `disable_parallel_tool_use` and `strict` of a tool, and the tools
+that Anthropic runs itself, such as web search, unless you start the proxy with
+`--provider-tools`. Those of other providers do not work.
 
 The proxy uses the key of its backend. The headers of the client, with its
 key, do not go to the provider.

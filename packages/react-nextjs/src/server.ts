@@ -309,6 +309,13 @@ export interface CreateChatHandlerOptions {
    * HTTP handlers in `@johnhenry/aimatey-http`. Not checked by default.
    */
   allowedHosts?: readonly string[];
+  /**
+   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
+   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
+   * of a container belong to your whole workspace. Without it they are left out, with a warning in
+   * the IR. Default: `false`.
+   */
+  providerTools?: boolean;
 }
 
 /**
@@ -428,6 +435,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
     onlyUserMessages = false,
     allowedOrigins,
     allowedHosts,
+    providerTools = false,
   } = options;
   if (transformRequest && toRequest) {
     throw new ChatHandlerOptionsError(
@@ -541,7 +549,12 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
           reportStreamError(error instanceof Error ? error : new Error(String(error)));
           return transformFailure && !onlyUserMessages ? 'Internal server error' : textFor(caught);
         };
-        const stream = bridge.chatStream(chatRequest, { signal, transformText, describeError });
+        const stream = bridge.chatStream(chatRequest, {
+          signal,
+          transformText,
+          describeError,
+          providerTools: providerTools === true,
+        });
 
         const response = sseResponse(
           stream,
@@ -552,7 +565,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
         return response;
       } else {
         // Non-streaming response
-        const response = await bridge.chat(chatRequest, { signal, transformText });
+        const response = await bridge.chat(chatRequest, {
+          signal,
+          transformText,
+          providerTools: providerTools === true,
+        });
 
         return new Response(JSON.stringify(response), {
           status: 200,
@@ -639,7 +656,7 @@ export function createChatAction(options: { bridge: Bridge | (() => Bridge | Pro
     let bridge: Bridge | undefined;
     try {
       bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
-      return await bridge.chat(requestOf(bridge, body));
+      return await bridge.chat(requestOf(bridge, body), { providerTools: false });
     } catch (error) {
       // Next.js has errors of its own with a `digest`, for example that of `redirect()`
       if (typeof error === 'object' && error !== null && 'digest' in error) {

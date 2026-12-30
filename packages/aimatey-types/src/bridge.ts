@@ -165,6 +165,17 @@ export interface RequestOptions {
   readonly describeError?: (error: Error) => string;
 
   /**
+   * `false`: leave out what the provider runs on your key, with a warning. That is, from an
+   * Anthropic client, web search, web fetch, code execution and tool search, with `container` and
+   * `container_upload`. They can cost extra, and the files of a container belong to the whole
+   * workspace. Set it when the request comes from someone else; the HTTP servers of this library
+   * do that by default.
+   *
+   * @default true
+   */
+  readonly providerTools?: boolean;
+
+  /**
    * Additional metadata to attach to request.
    */
   readonly metadata?: Record<string, unknown>;

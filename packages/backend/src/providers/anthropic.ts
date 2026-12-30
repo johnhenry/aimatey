@@ -42,7 +42,10 @@ import {
   requireResolvedContent,
   restoreAnthropicThinking,
   takeAnthropicThinking,
+  type AnthropicServerToolBlock,
   type AnthropicThinkingBlock,
+  isAnthropicOnlyBlock,
+  isAnthropicServerToolBlock,
 } from '@johnhenry/aimatey-utils';
 import {
   cacheMarkWarnings,
@@ -52,7 +55,7 @@ import {
   countRequestMarks,
   type AnthropicInputUsage,
 } from '../anthropic-cache.js';
-import { messageOfBlocks } from '../anthropic-message.js';
+import { messageOfBlocks, type StreamedServerTool } from '../anthropic-message.js';
 import {
   countThinking,
   droppedThinkingWarning,
@@ -62,12 +65,15 @@ import {
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
   acceptNativeFields,
+  anthropicToolSettings,
+  callDetailsFromIR,
+  callDetailsToIR,
   getModelCache,
   isStrictTool,
   keptAnthropicTools,
   type KeptAnthropicTool,
   toolsetFromIR,
-  toolsetToIR,
+  withAnswerDetails,
   withKeptAnthropicTools,
   type AnthropicClientTool,
   nativeFields,
@@ -202,6 +208,8 @@ export type AnthropicContentBlock = (
       input: Record<string, unknown>;
       /** For a tool of a toolset, such as `computer`. Its result has the same. */
       toolset_name?: string;
+      /** Who called it, when that can also be code that Anthropic runs. */
+      caller?: { type: string; tool_id?: string };
     }
   | {
       type: 'tool_result';
@@ -212,6 +220,8 @@ export type AnthropicContentBlock = (
     }
   | { type: 'thinking'; thinking: string; signature: string }
   | { type: 'redacted_thinking'; data: string }
+  // A call of a tool that Anthropic runs, such as web search, and its result
+  | AnthropicServerToolBlock
 ) & {
   /** The prompt is cached up to here. Not for thinking. */
   cache_control?: AnthropicCacheControl;
@@ -314,6 +324,8 @@ export interface AnthropicRequest {
         input_schema: Record<string, unknown>;
         cache_control?: AnthropicCacheControl;
         strict?: boolean;
+        defer_loading?: boolean;
+        allowed_callers?: readonly string[];
       }
   >;
   tool_choice?:
@@ -325,6 +337,8 @@ export interface AnthropicRequest {
     format?: { type: 'json_schema'; schema: Record<string, unknown> };
     [field: string]: unknown;
   };
+  /** Where code runs, from an earlier answer. */
+  container?: string | { id?: string | null; [field: string]: unknown } | null;
 }
 
 /**
@@ -338,6 +352,8 @@ export interface AnthropicResponse {
   model: string;
   stop_reason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | (string & {}) | null;
   stop_sequence?: string | null;
+  /** Where Anthropic ran code, when it did. */
+  container?: { id: string; expires_at?: string; [field: string]: unknown } | null;
   usage?: AnthropicInputUsage & { output_tokens: number };
 }
 
@@ -370,7 +386,11 @@ export type AnthropicStreamEvent =
   | { type: 'content_block_stop'; index: number }
   | {
       type: 'message_delta';
-      delta: { stop_reason: string; stop_sequence?: string | null };
+      delta: {
+        stop_reason: string;
+        stop_sequence?: string | null;
+        container?: AnthropicResponse['container'];
+      };
       usage?: Partial<AnthropicInputUsage> & { output_tokens: number };
     }
   | { type: 'message_stop' }
@@ -596,6 +616,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       let model = '';
       let stopReason: string | null = null;
       let usage: IRUsage | undefined;
+      let inputUsage: Partial<AnthropicInputUsage> = {};
 
       // Tool calls accumulated by Anthropic content-block index
       const toolCallsByBlockIndex = new Map<number, StreamedToolCall>();
@@ -604,6 +625,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       const textByBlockIndex = new Map<number, string>();
       const thinkingByBlockIndex = new Map<number, AnthropicThinkingBlock>();
       const citationsByBlockIndex = new Map<number, AnthropicCitation[]>();
+      const serverToolByBlockIndex = new Map<number, StreamedServerTool>();
+      let container: AnthropicResponse['container'];
       /** The text block that a client has open. */
       let openText: number | undefined;
       /** An event that only an Anthropic client understands. */
@@ -673,6 +696,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Extract message ID and model
                     messageId = event.message.id;
                     model = redactorOf(response).text(event.message.model);
+                    inputUsage = event.message.usage ?? {};
                     usage = event.message.usage && cacheUsageToIR(event.message.usage, 0);
 
                     // Yield start chunk
@@ -714,7 +738,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         name: event.content_block.name,
                         args: '',
                         index: toolCallsByBlockIndex.size,
-                        ...toolsetToIR(event.content_block),
+                        ...callDetailsToIR(event.content_block),
                       };
                       toolCallsByBlockIndex.set(event.index, toolCall);
                       openText = undefined;
@@ -726,10 +750,17 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                         name: toolCall.name,
                         inputDelta: '',
                         index: toolCall.index,
-                        ...toolsetToIR(event.content_block),
+                        ...callDetailsToIR(event.content_block),
                       };
                     } else if (isAnthropicThinking(event.content_block)) {
                       thinkingByBlockIndex.set(event.index, event.content_block);
+                      openText = undefined;
+                      yield eventChunk(event);
+                    } else if (isAnthropicServerToolBlock(event.content_block)) {
+                      serverToolByBlockIndex.set(event.index, {
+                        block: event.content_block,
+                        args: '',
+                      });
                       openText = undefined;
                       yield eventChunk(event);
                     }
@@ -773,6 +804,11 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                           index: toolCall.index,
                         };
                       }
+                      const serverTool = serverToolByBlockIndex.get(event.index);
+                      if (serverTool) {
+                        serverTool.args += event.delta.partial_json;
+                        yield eventChunk(event);
+                      }
                     } else if (event.delta.type === 'citations_delta') {
                       const citations = citationsByBlockIndex.get(event.index) ?? [];
                       citationsByBlockIndex.set(event.index, [...citations, event.delta.citation]);
@@ -788,7 +824,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
                   case 'content_block_stop':
                     // Content block completed
-                    if (thinkingByBlockIndex.has(event.index)) {
+                    if (
+                      thinkingByBlockIndex.has(event.index) ||
+                      serverToolByBlockIndex.has(event.index)
+                    ) {
                       yield eventChunk(event);
                     }
                     break;
@@ -798,20 +837,29 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     if (event.delta.stop_reason) {
                       stopReason = event.delta.stop_reason;
                     }
-                    if (usage && typeof event.usage?.output_tokens === 'number') {
-                      const completionTokens = event.usage.output_tokens;
-                      usage = {
-                        ...usage,
-                        completionTokens,
-                        totalTokens: usage.promptTokens + completionTokens,
+                    container = event.delta.container ?? container;
+                    if (typeof event.usage?.output_tokens === 'number') {
+                      // The counts are for the whole answer. The input grows with each result of a
+                      // tool that Anthropic runs; some compatible servers count it only here, and
+                      // others have a 0. One number for the input makes all of them valid.
+                      const { output_tokens, ...counts } = event.usage;
+                      const known = inputUsage as Record<string, unknown>;
+                      const hasInput =
+                        counts.input_tokens ||
+                        counts.cache_read_input_tokens ||
+                        counts.cache_creation_input_tokens;
+                      inputUsage = {
+                        ...inputUsage,
+                        ...Object.fromEntries(
+                          Object.entries(counts).filter(
+                            ([name, count]) => count || !known[name] || (hasInput && count === 0)
+                          )
+                        ),
                       };
-                    } else if (
-                      typeof event.usage?.input_tokens === 'number' &&
-                      typeof event.usage.output_tokens === 'number'
-                    ) {
-                      // Some compatible servers count only at the end
-                      const { input_tokens, output_tokens } = event.usage;
-                      usage = cacheUsageToIR({ ...event.usage, input_tokens }, output_tokens);
+                      const { input_tokens } = inputUsage;
+                      if (typeof input_tokens === 'number') {
+                        usage = cacheUsageToIR({ ...inputUsage, input_tokens }, output_tokens);
+                      }
                     }
                     break;
 
@@ -850,12 +898,15 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                     // Build final message (structured content when tools were streamed)
                     const hasThinking = thinkingByBlockIndex.size > 0;
                     const ofBlocks =
-                      hasThinking || citationsByBlockIndex.size > 0
+                      hasThinking ||
+                      citationsByBlockIndex.size > 0 ||
+                      serverToolByBlockIndex.size > 0
                         ? messageOfBlocks(
                             thinkingByBlockIndex,
                             textByBlockIndex,
                             citationsByBlockIndex,
-                            toolCallsByBlockIndex
+                            toolCallsByBlockIndex,
+                            serverToolByBlockIndex
                           )
                         : undefined;
                     const message: IRMessage = ofBlocks
@@ -870,7 +921,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
                       sequence: sequence++,
                       finishReason,
                       usage,
-                      message,
+                      message: withAnswerDetails(message, { stop_reason: stopReason, container }),
                     };
                     break;
                   }
@@ -1198,7 +1249,10 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             description: tool.description,
             input_schema: tool.parameters as unknown as Record<string, unknown>,
             cache_control: anthropicCacheControl(tool),
-            ...(this.sendsNativeFields && isStrictTool(tool, 'anthropic') && { strict: true }),
+            ...(this.sendsNativeFields && {
+              ...(isStrictTool(tool, 'anthropic') && { strict: true }),
+              ...anthropicToolSettings(tool.metadata?.anthropic as object | undefined),
+            }),
           })),
           keptTools
         ),
@@ -1267,7 +1321,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       // Extract text content from content blocks
       let textContent = '';
       const contentBlocks: MessageContent[] = [];
-      const { blocks, metadata } = takeAnthropicThinking(response.content);
+      const { blocks, metadata } = takeAnthropicThinking(response.content, { serverTools: true });
 
       for (const block of blocks) {
         if (block.type === 'text') {
@@ -1283,14 +1337,14 @@ export class AnthropicBackendAdapter implements BackendAdapter<
             id: block.id,
             name: block.name,
             input: block.input,
-            ...toolsetToIR(block),
+            ...callDetailsToIR(block),
           });
         }
       }
 
       // Build message (use simple string if only text, otherwise structured content)
       const firstBlock = contentBlocks[0];
-      const message: IRMessage = {
+      const answer: IRMessage = {
         role: 'assistant',
         content:
           contentBlocks.length === 1 && firstBlock?.type === 'text' && !firstBlock.providerMetadata
@@ -1300,6 +1354,7 @@ export class AnthropicBackendAdapter implements BackendAdapter<
               : contentBlocks,
         ...(metadata && { metadata }),
       };
+      const message = withAnswerDetails(answer, response);
 
       // Map stop reason
       const finishReason = this.mapStopReason(response.stop_reason || 'end_turn');
@@ -1363,14 +1418,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
 
     if (typeof message.content === 'string') {
       const text = message.content;
-      const blocks = restoreAnthropicThinking<AnthropicContentBlock>(message, [
-        { type: 'text', text },
-      ]) as AnthropicContentBlock[];
-      content = blocks.some(isAnthropicThinking) ? blocks : text;
+      const blocks = this.withOwnBlocks(message, [{ type: 'text', text }]);
+      content = blocks.some(({ type }) => type !== 'text') ? blocks : text;
     } else {
       // Convert content blocks
       const blocks = message.content.map((block) => this.convertBlockToAnthropic(block));
-      content = restoreAnthropicThinking(message, blocks) as AnthropicContentBlock[];
+      content = this.withOwnBlocks(message, blocks);
     }
 
     return {
@@ -1378,6 +1431,16 @@ export class AnthropicBackendAdapter implements BackendAdapter<
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content,
     };
+  }
+
+  /** `blocks` with the thinking of the message and the tools that Anthropic ran for it. */
+  private withOwnBlocks(
+    message: IRMessage,
+    blocks: AnthropicContentBlock[]
+  ): AnthropicContentBlock[] {
+    return restoreAnthropicThinking(message, blocks, {
+      serverTools: this.sendsNativeFields,
+    }) as AnthropicContentBlock[];
   }
 
   /** Convert an IR content block, or a part of the result of a tool. */
@@ -1392,14 +1455,12 @@ export class AnthropicBackendAdapter implements BackendAdapter<
   private convertUnmarkedBlock(rawBlock: MessageContent): AnthropicContentBlock {
     const block = requireResolvedContent(rawBlock, 'anthropic-backend');
     switch (block.type) {
-      case 'text':
-        return (
-          (foreignAnthropicBlock(block) as AnthropicContentBlock | undefined) ?? {
-            type: 'text',
-            text: block.text,
-            ...anthropicCitationsFromIR(block),
-          }
-        );
+      case 'text': {
+        const foreign = foreignAnthropicBlock(block);
+        return foreign && (this.sendsNativeFields || !isAnthropicOnlyBlock(foreign))
+          ? (foreign as AnthropicContentBlock)
+          : { type: 'text', text: block.text, ...anthropicCitationsFromIR(block) };
+      }
 
       case 'image':
         if (block.source.type === 'url') {
@@ -1447,8 +1508,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
           id: block.id,
           name: block.name,
           input: block.input,
-          ...(this.sendsNativeFields && toolsetFromIR(block)),
-        };
+          ...(this.sendsNativeFields && callDetailsFromIR(block)),
+        } as AnthropicContentBlock;
 
       case 'tool_result':
         return {
@@ -1490,7 +1551,8 @@ export class AnthropicBackendAdapter implements BackendAdapter<
         return 'length';
       case 'schema_enforcement_failed':
         return 'error';
-      // `pause_turn` too: a loop of server tools stopped, and what it has so far is valid.
+      // `pause_turn` too: a loop of server tools stopped, and what it has so far is valid. An
+      // Anthropic client still gets it, see `withAnswerDetails()`.
       default:
         return 'stop';
     }

@@ -55,6 +55,23 @@ export function nativeFields(
   return typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {};
 }
 
+/** Settings of a tool for the tools that Anthropic runs, which find it or call it from code. */
+export interface AnthropicToolSettings {
+  /** Claude does not see the tool until a search finds it. */
+  readonly defer_loading?: true;
+  /** Who can call it: Claude itself (`direct`), or code that Anthropic runs. */
+  readonly allowed_callers?: readonly string[];
+}
+
+/** The {@link AnthropicToolSettings} in a tool of the API, or in `metadata.anthropic` of the IR. */
+export function anthropicToolSettings(tool: object | null | undefined): AnthropicToolSettings {
+  const { defer_loading, allowed_callers } = (tool ?? {}) as Record<string, unknown>;
+  return {
+    ...(defer_loading === true && { defer_loading }),
+    ...(Array.isArray(allowed_callers) && { allowed_callers: allowed_callers as string[] }),
+  };
+}
+
 /** Whether the client asked that calls of `tool` follow its schema exactly, in this format. */
 export function isStrictTool(tool: IRTool, format: NativeFormat): boolean {
   return (tool.metadata?.[format] as { strict?: unknown } | undefined)?.strict === true;
@@ -74,8 +91,8 @@ export function hasImageDetail(messages: readonly IRMessage[]): boolean {
 }
 
 /**
- * A tool that Anthropic defines and the client runs, such as bash. Claude knows it by its `type`,
- * and everything else in the entry is passed on as it is.
+ * A tool that Anthropic defines. The client runs it, such as bash, or Anthropic does, such as web
+ * search. Claude knows it by its `type`, and everything else in the entry is passed on as it is.
  */
 export interface AnthropicClientTool {
   readonly type: string;
@@ -85,14 +102,26 @@ export interface AnthropicClientTool {
 }
 
 /**
- * The families of these tools. The date after them is the version, and any is passed on. The
- * tools that Anthropic runs are not here, as their answers have blocks that the IR has no place for.
+ * The families of these tools. The date after them is the version, and any is passed on. It has to
+ * be a list, as another tool can bring blocks that the IR has no place for, or need a beta header.
  */
 const CLIENT_TOOL = /^(?:bash|text_editor|memory|computer|computer_toolset|browser_toolset)_\d+$/;
+const SERVER_TOOL =
+  /^(?:(?:web_search|web_fetch|code_execution)_\d+|tool_search_tool_(?:regex|bm25)(?:_\d+)?)$/;
 
-export function isAnthropicClientTool(tool: object): tool is AnthropicClientTool {
+const isOfFamily = (tool: object, family: RegExp): boolean => {
   const { type } = tool as { type?: unknown };
-  return typeof type === 'string' && CLIENT_TOOL.test(type) && !('input_schema' in tool);
+  return typeof type === 'string' && family.test(type) && !('input_schema' in tool);
+};
+
+/** Whether the client runs it. */
+export function isAnthropicClientTool(tool: object): tool is AnthropicClientTool {
+  return isOfFamily(tool, CLIENT_TOOL);
+}
+
+/** Whether Anthropic runs it. Its calls and results are in the answer. */
+export function isAnthropicServerTool(tool: object): tool is AnthropicClientTool {
+  return isOfFamily(tool, SERVER_TOOL);
 }
 
 /** The field that a warning about this tool is for. */
@@ -147,6 +176,64 @@ export function toolsetFromIR(block: {
   return toolset_name ? { toolset_name } : {};
 }
 
+/**
+ * What a call has besides its input, for the block of the IR: its toolset, and its `caller` when
+ * code that Anthropic runs made it. A result names only the toolset.
+ */
+export function callDetailsToIR(block: object): {
+  providerMetadata?: { anthropic: { toolset_name?: string; caller?: object } };
+} {
+  const { caller } = block as { caller?: unknown };
+  const anthropic = {
+    ...toolsetToIR(block).providerMetadata?.anthropic,
+    ...(typeof caller === 'object' && caller && { caller }),
+  };
+  return Object.keys(anthropic).length > 0 ? { providerMetadata: { anthropic } } : {};
+}
+
+/** The reverse of {@link callDetailsToIR}. */
+export function callDetailsFromIR(block: {
+  readonly providerMetadata?: Readonly<Record<string, unknown>>;
+}): { toolset_name?: string; caller?: object } {
+  const { caller } = (block.providerMetadata?.anthropic ?? {}) as { caller?: object };
+  return { ...toolsetFromIR(block), ...(caller && { caller }) };
+}
+
+/** What an answer of Anthropic has besides its content and usage, for an Anthropic client. */
+export interface AnthropicAnswerDetails {
+  /** The turn goes on: the client sends the answer back as it is. In the IR it is `stop`. */
+  readonly stop_reason?: 'pause_turn';
+  /** Where the code ran. Its `id` in the next request keeps the files. */
+  readonly container?: object;
+}
+
+/** `message` with the {@link AnthropicAnswerDetails} in `answer`, in `metadata.anthropic`. */
+export function withAnswerDetails(
+  message: IRMessage,
+  answer: { readonly stop_reason?: string | null; readonly container?: unknown }
+): IRMessage {
+  const { stop_reason, container } = answer;
+  const details: AnthropicAnswerDetails = {
+    ...(stop_reason === 'pause_turn' && { stop_reason }),
+    ...(typeof container === 'object' && container && { container }),
+  };
+  return Object.keys(details).length > 0
+    ? {
+        ...message,
+        metadata: {
+          ...message.metadata,
+          anthropic: { ...(message.metadata?.anthropic as object), ...details },
+        },
+      }
+    : message;
+}
+
+/** The reverse of {@link withAnswerDetails}. */
+export function answerDetailsOf(message: IRMessage | undefined): AnthropicAnswerDetails {
+  const { stop_reason, container } = (message?.metadata?.anthropic ?? {}) as AnthropicAnswerDetails;
+  return { ...(stop_reason && { stop_reason }), ...(container && { container }) };
+}
+
 /** The request without the warnings for the fields that a backend of `format` does send. */
 export function acceptNativeFields(request: IRChatRequest, format: NativeFormat): IRChatRequest {
   const { warnings } = request.metadata;
@@ -159,7 +246,14 @@ export function acceptNativeFields(request: IRChatRequest, format: NativeFormat)
       isStrictTool(tool, format) ? [`tools.${tool.name}.strict`] : []
     ),
     ...(format === 'anthropic'
-      ? keptAnthropicTools(request).map(({ tool }) => anthropicToolField(tool))
+      ? [
+          ...keptAnthropicTools(request).map(({ tool }) => anthropicToolField(tool)),
+          ...(request.tools ?? []).flatMap((tool) =>
+            Object.keys(anthropicToolSettings(tool.metadata?.anthropic as object | undefined)).map(
+              (field) => `tools.${tool.name}.${field}`
+            )
+          ),
+        ]
       : []),
     ...(format === 'openai' && hasImageDetail(request.messages) ? ['image_url.detail'] : []),
   ]);

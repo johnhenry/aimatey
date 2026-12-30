@@ -107,6 +107,7 @@ export class CoreHTTPHandler {
       log: options.log ?? (() => {}), // no-op by default
       maxBodySize: options.maxBodySize ?? 10 * 1024 * 1024, // 10MB
       streaming: options.streaming ?? true,
+      providerTools: options.providerTools === true,
       health: options.health,
       metrics: options.metrics,
       embeddings: options.embeddings,
@@ -285,6 +286,7 @@ export class CoreHTTPHandler {
         const stream = activeBridge.chatStream(parsedRequest.body, {
           throwBeforeFirstChunk: true,
           signal: res.signal,
+          providerTools: this.options.providerTools,
           describeError: (error) => {
             // Not after `res.stream()`: some adapters return before the body is sent
             void this.reportStreamError(error, req);
@@ -321,6 +323,7 @@ export class CoreHTTPHandler {
         // Handle non-streaming request
         const response = await activeBridge.chat(parsedRequest.body, {
           signal: res.signal,
+          providerTools: this.options.providerTools,
         });
 
         // Send response
