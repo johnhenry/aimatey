@@ -163,7 +163,7 @@ describe.each(['embed', 'decide'] as const)('%s()', (method) => {
         ...request(),
         input: ['x'],
         state: 'x',
-        questions: { q: { type: 'noul', question: 'q?' } },
+        questions: { q: { type: 'noul', instructions: 'q?' } },
       } as never)
     );
 
