@@ -426,8 +426,10 @@ describe('OpenAIBackendAdapter decisions', () => {
     await expect(make().decide(request, new AbortController().signal)).rejects.toBe(err);
   });
 
-  it('returns null from estimateDecisionCost: OpenAI has not published a price', async () => {
-    await expect(make().estimateDecisionCost(request)).resolves.toBeNull();
+  it('estimates the cost from the input alone, as OpenAI does not charge for output (#194)', async () => {
+    const { state, questions } = request;
+    const tokens = Math.ceil(JSON.stringify({ state, questions }).length / 4);
+    expect(await make().estimateDecisionCost(request)).toBeCloseTo((tokens / 1e6) * 0.1, 12);
   });
 });
 

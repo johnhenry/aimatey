@@ -51,7 +51,8 @@ export type DecisionCostSource = 'provider' | 'pricing' | 'none';
  * `inputTokens` (and `outputTokens`, if any) x the price for
  * `response.model`, falling back to `request.parameters.model`; otherwise 0
  * with a warning-level log. Pricing is looked up in `models` / `providers`
- * (as for chat), then the model registry -- never the chat providers'
+ * (as for chat), then the model registry, with its `decisionPricing` unless a
+ * chat model emulated the decision -- never the chat providers'
  * representative rate, which would misprice a decision model.
  *
  * Place it inside the caching middleware: a cache hit never reaches it, so
@@ -99,11 +100,15 @@ export function createDecisionCostTrackingMiddleware(
       source = 'provider';
       inputCost = usage.cost;
     } else {
+      // `createEmulatedDecisionBackend` asks a chat model, which is billed as chat
+      const emulated = response.metadata.warnings?.some(
+        ({ category, field }) => category === 'capability-emulated' && field === 'decisions'
+      );
       // Try the model the backend says answered, then the one that was asked for.
       let pricing: ProviderPricing | undefined;
       for (const candidate of [model, request.parameters?.model]) {
         if (candidate) {
-          pricing = resolvePricing(provider, candidate, config, false);
+          pricing = resolvePricing(provider, candidate, config, false, !emulated);
           if (pricing) {
             break;
           }
