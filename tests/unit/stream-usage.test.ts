@@ -125,10 +125,20 @@ describe('reading usage from a stream (#341)', () => {
     [{ prompt_tokens: 5 }, 5, 0, 5],
     [{ prompt_tokens: 5, total_tokens: 8 }, 5, 3, 8],
     [{ completion_tokens: 3, total_tokens: 8 }, 5, 3, 8],
-  ])('keeps usage without all three counts: %j', async (sent, promptTokens, completionTokens, totalTokens) => {
-    const { chunks } = await runStream(xai(), [content('Hi'), finish, frame({ choices: [], usage: sent }), DONE]);
-    expect(chunks.at(-1)).toMatchObject({ usage: { promptTokens, completionTokens, totalTokens } });
-  });
+  ])(
+    'keeps usage without all three counts: %j',
+    async (sent, promptTokens, completionTokens, totalTokens) => {
+      const { chunks } = await runStream(xai(), [
+        content('Hi'),
+        finish,
+        frame({ choices: [], usage: sent }),
+        DONE,
+      ]);
+      expect(chunks.at(-1)).toMatchObject({
+        usage: { promptTokens, completionTokens, totalTokens },
+      });
+    }
+  );
 
   it('adds up the total when the provider leaves it out, and ignores null', async () => {
     const { chunks } = await runStream(xai(), [
@@ -159,7 +169,8 @@ describe('reading usage from a stream (#341)', () => {
   });
 
   it.each([
-    [undefined, false],
+    [undefined, true],
+    ['2024-02-15-preview', false],
     ['2024-06-01', false],
     ['2024-09-01-preview', true],
     ['2025-04-01-preview', true],
@@ -167,4 +178,14 @@ describe('reading usage from a stream (#341)', () => {
     await runStream(azure(version)(), [finish]);
     expect('stream_options' in sentBody()).toBe(asks);
   });
+});
+
+it.each([
+  [undefined, '2024-10-21'],
+  ['2024-02-15-preview', '2024-02-15-preview'],
+])('Azure OpenAI with apiVersion %s asks for %s (#508)', async (version, sent) => {
+  await runStream(azure(version)(), [finish]);
+  const [url] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+  expect(new URL(String(url)).searchParams.get('api-version')).toBe(sent);
+  vi.restoreAllMocks();
 });

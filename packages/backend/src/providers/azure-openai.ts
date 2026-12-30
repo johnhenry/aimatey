@@ -135,7 +135,7 @@ export interface AzureOpenAIStreamChunk {
 export interface AzureOpenAIConfig extends ApiKeyBackendAdapterConfig {
   resourceName?: string; // Azure resource name
   deploymentId?: string; // Azure deployment ID
-  apiVersion?: string; // Azure API version (default: '2024-02-15-preview')
+  apiVersion?: string; // Azure API version (default: '2024-10-21', the latest stable one)
 }
 
 // ============================================================================
@@ -171,7 +171,7 @@ export class AzureOpenAIBackendAdapter implements BackendAdapter<
     // Extract Azure-specific config
     this.resourceName = config.resourceName || '';
     this.deploymentId = config.deploymentId || config.defaultModel || 'gpt-4o';
-    this.apiVersion = config.apiVersion || '2024-02-15-preview';
+    this.apiVersion = config.apiVersion || '2024-10-21';
 
     // Construct base URL from resource name or use provided baseURL
     if (config.baseURL) {
