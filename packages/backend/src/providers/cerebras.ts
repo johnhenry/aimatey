@@ -42,6 +42,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -198,7 +199,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
     ) as CerebrasMessage[];
 
     const cerebrasRequest: CerebrasRequest = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: cerebrasMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -271,7 +272,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -295,6 +296,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       image: true,
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cerebrasRequest = this.fromIR(request);
       cerebrasRequest.stream = false;
@@ -305,7 +307,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cerebrasRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -316,6 +318,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Cerebras', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -328,7 +332,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
       parameters: ['seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cerebrasRequest = this.fromIR(request);
       cerebrasRequest.stream = true;
@@ -362,7 +366,8 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
         | { completion_time: number; prompt_time: number; total_time: number }
         | undefined;
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -373,7 +378,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -488,12 +493,7 @@ export class CerebrasBackendAdapter implements BackendAdapter<CerebrasRequest, C
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('cerebras', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

@@ -49,6 +49,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { decideViaSystemOne, estimateSystemOneCost } from '../decisions/systemone-client.js';
@@ -244,7 +245,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
     ) as CloudflareMessage[];
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: cloudflareMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -308,7 +309,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -328,6 +329,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cloudflareRequest = this.fromIR(request);
       cloudflareRequest.stream = false;
@@ -338,7 +340,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(cloudflareRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -349,6 +351,8 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Cloudflare Workers AI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -358,7 +362,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const cloudflareRequest = this.fromIR(request);
       cloudflareRequest.stream = true;
@@ -390,7 +394,8 @@ export class CloudflareBackendAdapter implements BackendAdapter<
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -401,7 +406,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -585,12 +590,7 @@ export class CloudflareBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('cloudflare', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

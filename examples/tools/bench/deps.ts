@@ -24,6 +24,7 @@ export function makeDeps(base: BackendAdapter, makeExecutor: () => CodeExecutor,
                       executor: instrumentExecutor(makeExecutor(), probe),
                       ...(arm?.prompt === 'legacy' && { systemPrompt: buildLegacyCodePrompt }),
                       ...(arm?.retryHint && { retryHint: true }),
+                      ...(arm?.silentHint && { silentHint: true }),
                       ...(arm?.onDemand && { onDemandThreshold: 0 }),
                     }),
             };

@@ -46,6 +46,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult } from '@johnhenry/aimatey-types';
@@ -198,7 +199,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       }));
 
     const ai21Request: AI21Request = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: ai21Messages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -274,7 +275,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -297,6 +298,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, {});
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = false;
@@ -307,7 +309,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(ai21Request),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -318,6 +320,8 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'AI21 Labs', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -327,7 +331,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name, {});
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const ai21Request = this.fromIR(request);
       ai21Request.stream = true;
@@ -358,7 +362,8 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       let contentBuffer = '';
       const toolAssembler = new ToolCallAssembler();
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -369,7 +374,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -497,12 +502,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('ai21', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

@@ -33,8 +33,12 @@ import {
   caughtErrorChunk,
   requestError,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { httpError, redactorOf, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
+
+/** The model without one in the request or the configuration. */
+const DEFAULT_MODEL = 'meta/meta-llama-3-8b-instruct';
 
 // ============================================================================
 // Replicate API Types (Predictions API)
@@ -214,7 +218,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
     }
 
     return {
-      version: this.resolveModel(request),
+      version: modelOf(request, this.config, DEFAULT_MODEL),
       input,
       stream: request.stream || false,
     };
@@ -275,7 +279,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           // stops an upstream hop's value, spread in above, from being
           // re-attributed to this backend — absent is acceptable, wrong is not.
           servedModel: undefined,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -292,22 +296,24 @@ export class ReplicateBackendAdapter implements BackendAdapter<
     };
   }
 
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || 'meta/meta-llama-3-8b-instruct';
-  }
-
   /**
    * Execute non-streaming request.
    * Uses polling to wait for async prediction.
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name, { parameters: ['topK'] });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const startTime = Date.now();
-      const prediction = await this.predict({ ...this.fromIR(request), stream: false }, signal);
+      const prediction = await this.predict(
+        { ...this.fromIR(request), stream: false },
+        link.signal
+      );
       return this.toIR(prediction, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Replicate', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -342,12 +348,12 @@ export class ReplicateBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: undefined,
-          requestedModel: this.resolveModel(request),
+          requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
         },
       },
     };
 
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const streamingConfig = mergeStreamingConfig(this.config.streaming);
       const effectiveMode = getEffectiveStreamMode(request.streamMode, undefined, streamingConfig);
@@ -357,6 +363,7 @@ export class ReplicateBackendAdapter implements BackendAdapter<
         { ...this.fromIR(request), stream: false },
         link.signal
       );
+      link.started();
       if (prediction.status !== 'succeeded') {
         throw new ProviderError({
           code: ErrorCode.PROVIDER_ERROR,

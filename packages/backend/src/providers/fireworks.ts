@@ -35,6 +35,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import type {
@@ -205,7 +206,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
     ) as FireworksAIMessage[];
 
     const fireworksRequest: FireworksAIRequest = {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: fireworksMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -284,7 +285,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -321,6 +322,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       image: true,
       parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = false;
@@ -331,7 +333,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(fireworksRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -342,6 +344,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Fireworks AI', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -354,7 +358,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       parameters: ['topK', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const fireworksRequest = this.fromIR(request);
       fireworksRequest.stream = true;
@@ -386,7 +390,8 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
       const toolAssembler = new ToolCallAssembler();
       let usage: IRUsage | undefined;
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -397,7 +402,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -516,12 +521,7 @@ export class FireworksAIBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('fireworks', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

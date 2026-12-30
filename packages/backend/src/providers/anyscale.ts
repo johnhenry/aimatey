@@ -37,6 +37,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { linkRequest } from '../stream-abort.js';
@@ -183,7 +184,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
     }));
 
     return {
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: anyscaleMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -251,7 +252,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
           backend: this.metadata.name,
           locality: 'external',
           servedModel: response.model,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -271,6 +272,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    */
   async execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
     request = withMediaWarning(request, this.metadata.name);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = false;
@@ -281,7 +283,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(anyscaleRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -292,6 +294,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'Anyscale', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -301,7 +305,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
   async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
     request = withMediaWarning(request, this.metadata.name);
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const anyscaleRequest = this.fromIR(request);
       anyscaleRequest.stream = true;
@@ -332,7 +336,8 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
       let contentBuffer = '';
       const toolWarnings = buildToolWarnings(request, this.metadata.name);
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -346,7 +351,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -445,12 +450,7 @@ export class AnyscaleBackendAdapter implements BackendAdapter<AnyscaleRequest, A
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('anyscale', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }

@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
-import { searchTools, type CodeExecutor } from '@johnhenry/aimatey-tool-protocols';
+import { DEFAULT_RETRY_HINT, searchTools, type CodeExecutor } from '@johnhenry/aimatey-tool-protocols';
 import type { BackendAdapter, IRChatRequest, IRChatResponse, RunToolsResult } from '@johnhenry/aimatey-types';
 import {
   TASKS,
@@ -281,14 +281,48 @@ describe('runOne with a scripted fake runTools', () => {
 });
 
 describe('arms', () => {
-  it('defines the four ablation arms and the retry-hint arm', () => {
-    expect(ARMS.filter((a) => !a.fillers).map((a) => [a.id, a.outputSchema, a.prompt, a.retryHint ?? false])).toEqual([
-      ['A', false, 'legacy', false],
-      ['B', true, 'legacy', false],
-      ['C', false, 'v2', false],
-      ['D', true, 'v2', false],
-      ['H', true, 'v2', true],
+  it('defines the four ablation arms and the arms with hints', () => {
+    expect(ARMS.filter((a) => !a.fillers).map((a) => [a.id, a.outputSchema, a.prompt, a.retryHint ?? false, a.silentHint ?? false])).toEqual([
+      ['A', false, 'legacy', false, false],
+      ['B', true, 'legacy', false, false],
+      ['C', false, 'v2', false, false],
+      ['D', true, 'v2', false, false],
+      ['H', true, 'v2', true, false],
+      ['S', true, 'v2', true, true],
     ]);
+  });
+  it.each([
+    ['D', false, false],
+    ['H', true, false],
+    ['S', true, true],
+  ])('arm %s: what the model reads after a failed call and after a silent one', async (id, retry, silent) => {
+    const calls = ['1042', 'ACC-1042'].map((account) => `await tools.get_balance({ accountId: '${account}' });`);
+    const seen: string[] = [];
+    const backend = fakeBackend();
+    backend.execute = (request) => {
+      seen.push(JSON.stringify(request.messages.at(-1)));
+      const code = calls.shift();
+      return Promise.resolve({
+        message: { role: 'assistant', content: code ? '```js\n' + code + '\n```' : 'no idea' },
+        finishReason: 'stop',
+        metadata: request.metadata,
+      } as IRChatResponse);
+    };
+    const executor: CodeExecutor = {
+      async run(code, { callTool }) {
+        try {
+          await callTool('get_balance', { accountId: /'(.*)'/.exec(code)![1] });
+          return { logs: [] };
+        } catch (e) {
+          return { logs: [], error: { name: 'Error', message: (e as Error).message } };
+        }
+      },
+    };
+    const arm = ARMS.find((a) => a.id === id);
+    await runOne(task('t5-recovery'), 'code', 'm', 1, makeDeps(backend, () => executor), { ...opts, arm });
+    expect(seen).toHaveLength(3);
+    expect(seen[1]!.includes(DEFAULT_RETRY_HINT)).toBe(retry);
+    expect(seen[2]!.includes('these calls gave a result: tools.get_balance')).toBe(silent);
   });
   it('runOne builds tools per arm and records the arm', async () => {
     let schema: unknown = 'unset';

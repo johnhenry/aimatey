@@ -46,8 +46,6 @@ export function watchResponse(
     const touched =
       raw === true ||
       answered() ||
-      // An answer without an error, such as a redirect, is one of its own
-      (status !== undefined && status < 400) ||
       (before !== undefined &&
         after !== undefined &&
         (after.listeners !== before.listeners ||

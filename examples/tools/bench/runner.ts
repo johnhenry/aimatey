@@ -13,14 +13,15 @@ import type { BenchTask } from './tasks.js';
 /**
  * Ablation arms for the `code` protocol (#251): whether the tools declare an
  * `outputSchema`, and which system prompt the model gets. H is D (the
- * defaults) plus `retryHint: true` (#252). L and O are D with a large tool set
+ * defaults) plus `retryHint: true`, and S is H plus `silentHint: true` (#252). L and O are D with a large tool set
  * (#246): L lists every tool in the prompt, O finds them with `tools.search`.
  */
 export interface Arm {
-  readonly id: 'A' | 'B' | 'C' | 'D' | 'H' | 'L' | 'O';
+  readonly id: 'A' | 'B' | 'C' | 'D' | 'H' | 'S' | 'L' | 'O';
   readonly outputSchema: boolean;
   readonly prompt: 'legacy' | 'v2';
   readonly retryHint?: boolean;
+  readonly silentHint?: boolean;
   /** Hide the task's tools among fillers, {@link RunOptions.toolCount} in total. */
   readonly fillers?: boolean;
   readonly onDemand?: boolean;
@@ -31,6 +32,7 @@ export const ARMS: readonly Arm[] = [
   { id: 'C', outputSchema: false, prompt: 'v2' },
   { id: 'D', outputSchema: true, prompt: 'v2' },
   { id: 'H', outputSchema: true, prompt: 'v2', retryHint: true },
+  { id: 'S', outputSchema: true, prompt: 'v2', retryHint: true, silentHint: true },
   { id: 'L', outputSchema: true, prompt: 'v2', fillers: true },
   { id: 'O', outputSchema: true, prompt: 'v2', fillers: true, onDemand: true },
 ];

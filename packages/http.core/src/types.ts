@@ -233,7 +233,7 @@ export interface ParsedGenericRequest extends GenericRequest {
 
 /** What `onError` did with a response, see {@link GenericResponse.watch}. */
 export interface ResponseUse {
-  /** An answer was sent or begun, or the response of the server was used. */
+  /** An answer was sent or begun, or the response of the server was used. A status alone is none. */
   readonly touched: boolean;
   /** The status that was set without an answer. */
   readonly status?: number;

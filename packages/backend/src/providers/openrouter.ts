@@ -45,6 +45,7 @@ import {
   requestError,
   promptCacheDetails,
 } from '../shared.js';
+import { modelOf } from '../model-of.js';
 import { peekModel } from '../stream-model.js';
 import { linkRequest } from '../stream-abort.js';
 import { buildImageDroppedWarning, decideViaSystemOne } from '../decisions/systemone-client.js';
@@ -245,7 +246,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       // on Bedrock Sept 2026; anthropic/claude-haiku-4.5 is the current
       // fast/cheap Claude tier (exact OpenRouter slug not independently
       // verified against their live catalog - confirm before relying on it).
-      model: this.resolveModel(request),
+      model: modelOf(request, this.config, DEFAULT_MODEL),
       messages: openrouterMessages,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
@@ -344,7 +345,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
           backend: this.metadata.name,
           locality: 'external',
           servedModel,
-          requestedModel: this.resolveModel(originalRequest),
+          requestedModel: modelOf(originalRequest, this.config, DEFAULT_MODEL),
         },
         custom: {
           ...originalRequest.metadata.custom,
@@ -375,6 +376,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       image: true,
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = false;
@@ -385,7 +387,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(openrouterRequest),
-        signal,
+        signal: link.signal,
       });
 
       if (!response.ok) {
@@ -396,6 +398,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       return this.toIR(data, request, Date.now() - startTime);
     } catch (error) {
       throw requestError(error, 'OpenRouter', this.metadata.name, signal);
+    } finally {
+      link.close();
     }
   }
 
@@ -408,7 +412,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
       parameters: ['topK', 'seed', 'frequencyPenalty', 'presencePenalty', 'stopSequences'],
     });
     let sequence = 0;
-    const link = linkRequest(signal);
+    const link = linkRequest(signal, this.config.timeout);
     try {
       const openrouterRequest = this.fromIR(request);
       openrouterRequest.stream = true;
@@ -452,7 +456,8 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         };
       };
 
-      const answer = await peekModel(response.body, signal);
+      const answer = await peekModel(response.body, link.signal);
+      link.started();
       yield {
         type: 'start',
         sequence: sequence++,
@@ -463,7 +468,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
             backend: this.metadata.name,
             locality: 'external',
             servedModel: answer.model,
-            requestedModel: this.resolveModel(request),
+            requestedModel: modelOf(request, this.config, DEFAULT_MODEL),
           },
         },
       };
@@ -622,12 +627,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
    * Estimate cost at the listed price of the model; null when none is known.
    */
   estimateCost(request: IRChatRequest): Promise<number | null> {
-    const model = this.resolveModel(request);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
     return estimateListedCost('openrouter', model, request);
-  }
-
-  /** The model that a chat request goes to. */
-  private resolveModel(request: IRChatRequest): string {
-    return request.parameters?.model || this.config.defaultModel || DEFAULT_MODEL;
   }
 }
