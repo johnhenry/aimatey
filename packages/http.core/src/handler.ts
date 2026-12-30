@@ -540,8 +540,14 @@ export class CoreHTTPHandler {
           return;
         }
         // It only logs, or only sets a status. Then it can be there to hide the text of the error.
-        status = use.status;
-        if (status !== undefined) {
+        if (use.status !== undefined) {
+          if (use.status >= 300 && use.status < 400 && res.getHeader?.('location')) {
+            // A redirect is complete without content
+            res.send('');
+            return;
+          }
+          // Any other status below 400 is none for an error
+          status = use.status >= 400 ? use.status : undefined;
           described = new Error('');
         }
       } catch (handlerError) {

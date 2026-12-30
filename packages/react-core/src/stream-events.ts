@@ -29,8 +29,8 @@ const FORMATS: ReadonlyArray<{
   ends: (event: StreamEvent) => boolean;
 }> = [
   {
-    // Anthropic
-    shows: (event) => event.type === 'message_start',
+    // Anthropic. Others can have an event of this name too, with another end.
+    shows: (event) => event.type === 'message_start' && event.message?.type === 'message',
     ends: (event) =>
       event.type === 'message_stop' ||
       (event.type === 'message_delta' && Boolean(event.delta?.stop_reason)),

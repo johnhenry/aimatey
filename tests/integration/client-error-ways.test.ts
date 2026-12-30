@@ -306,6 +306,11 @@ describe('`onError` for an error before the answer', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it.each(ways)('%s: an error when it only sets a status of success', async (_name, { stream }) => {
+    const text = await stream((_error, _req, res) => void res?.status(200));
+    expect(JSON.parse(text)).toHaveProperty('error');
+  });
+
   it.each(ways)('%s: the answer that it gives, also after a pause', async (_name, { stream }) => {
     const text = await stream(async (_error, _req, res) => {
       await new Promise((resolve) => setTimeout(resolve, 5));
