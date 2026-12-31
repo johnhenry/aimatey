@@ -23,7 +23,7 @@ import type {
   StreamContractViolation,
   StreamErrorChunk,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode, RateLimitError } from '@johnhenry/aimatey-errors';
+import { AdapterError, ErrorCode, parseRetryAfter, RateLimitError } from '@johnhenry/aimatey-errors';
 
 // ============================================================================
 // Errors
@@ -62,8 +62,9 @@ function isLasting(error: unknown): boolean {
 /** The HTTP status of an error of an SDK, in `status` or `statusCode`. */
 function statusOf(error: unknown): number | undefined {
   const { statusCode, status } = (error ?? {}) as { statusCode?: unknown; status?: unknown };
-  const value = statusCode ?? status;
-  return typeof value === 'number' && value >= 400 && value <= 599 ? value : undefined;
+  // Some SDKs have it as text
+  const value = Number(statusCode ?? status);
+  return value >= 400 && value <= 599 ? value : undefined;
 }
 
 export interface ErrorToStreamChunkOptions {
@@ -82,7 +83,8 @@ export interface ErrorToStreamChunkOptions {
  * - A deadline that passed (`AbortSignal.timeout()`) is a `PROVIDER_TIMEOUT`.
  * - A request that the caller cancelled is `STREAM_CANCELLED`, which is not retryable.
  * - Every other error gets `options.code`. It is retryable, except for a wrong address. An HTTP
- *   status in its `status` or `statusCode`, as errors of SDKs have it, goes into `details.statusCode`.
+ *   status in its `status` or `statusCode`, as errors of SDKs have it, goes into `details.statusCode`,
+ *   and the wait in its `headers` (`retry-after`), in milliseconds, into `details.retryAfter`.
  */
 export function errorToStreamChunk(
   error: unknown,
@@ -107,13 +109,19 @@ export function errorToStreamChunk(
       : code;
   const retryable = errorCode !== ErrorCode.STREAM_CANCELLED && !isLasting(error);
   const statusCode = statusOf(error);
+  const retryAfter = parseRetryAfter((error as { headers?: unknown } | null | undefined)?.headers);
   return {
     type: 'error',
     sequence,
     error: {
       code: errorCode,
       message,
-      details: { errorCode, retryable, ...(statusCode !== undefined && { statusCode }) },
+      details: {
+        errorCode,
+        retryable,
+        ...(statusCode !== undefined && { statusCode }),
+        ...(retryAfter !== undefined && { retryAfter }),
+      },
     },
   };
 }

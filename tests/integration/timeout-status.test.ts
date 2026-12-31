@@ -60,7 +60,7 @@ const other = () =>
 const bodyOf = (stream: boolean) =>
   JSON.stringify({ model: 'm', stream, messages: [{ role: 'user', content: 'q' }] });
 
-async function statusOf(listener: RequestListener, body: string): Promise<number> {
+async function answerOf(listener: RequestListener, body: string) {
   const server = createServer(listener);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
@@ -71,12 +71,14 @@ async function statusOf(listener: RequestListener, body: string): Promise<number
       body,
     });
     await answer.text();
-    return answer.status;
+    return { status: answer.status, retryAfter: answer.headers.get('retry-after') };
   } finally {
     server.closeAllConnections();
     server.close();
   }
 }
+const statusOf = async (listener: RequestListener, body: string) =>
+  (await answerOf(listener, body)).status;
 const overHTTP = (bridge: Bridge, stream: boolean) =>
   statusOf(NodeHTTPListener(bridge), bodyOf(stream));
 const overProxy = (backend: BackendAdapter, stream: boolean) =>
@@ -146,6 +148,31 @@ it('getHTTPStatusCode() for an error of an SDK', () => {
 it('the proxy passes on another status of an SDK, also for a stream', async () => {
   expect(await overProxy(backendOf(sdk(429)), false)).toBe(429);
   expect(await overProxy(backendOf(sdk(429)), true)).toBe(429);
+});
+
+it.each([false, true])('the proxy passes on the wait of an SDK, stream: %s', async (stream) => {
+  const limited = Object.assign(sdk(429), { headers: { 'retry-after': '7' } });
+  const listener = createHandler(backendOf(limited), 'openai', false);
+  expect(await answerOf(listener, bodyOf(stream))).toEqual({ status: 429, retryAfter: '7' });
+});
+
+it.each([false, true])('a status that is text, stream: %s', async (stream) => {
+  const text = (status: string) => backendOf(Object.assign(new Error('x'), { status }));
+  expect(await overProxy(text('401'), stream)).toBe(401);
+  expect(await overProxy(text('504'), stream)).toBe(504);
+  expect(await overHTTP(new Bridge(new OpenAIFrontendAdapter(), text('504')), stream)).toBe(504);
+});
+
+it('504 for an INTERNAL_ERROR with this status and another cause', () => {
+  const error = new ProviderError({
+    code: ErrorCode.INTERNAL_ERROR,
+    message: 'x',
+    httpContext: { statusCode: 504 },
+    cause: new Error('socket'),
+    provenance: {},
+  });
+  expect(error.statusCode).toBe(504);
+  expect(getHTTPStatusCode(error)).toBe(504);
 });
 
 // The status is that of the last failure that a retry can help with (#440)
