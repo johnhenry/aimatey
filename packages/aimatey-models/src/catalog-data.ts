@@ -1966,7 +1966,7 @@ export const CATALOG: ModelCatalog = {
     },
     "mistral": {
       "label": "Mistral AI",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2026-12-30",
       "sources": [
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/getting-started/changelog",
@@ -1977,11 +1977,11 @@ export const CATALOG: ModelCatalog = {
         "https://docs.mistral.ai/models/mistral-5-flash",
         "https://docs.mistral.ai/models/mistral-5-nano"
       ],
-      "notes": "Mistral's overview page did not expose API ids or prices in this pass; ids, context and prices are from the 2026-09-03 first-party registry pass (pricingAsOf reflects that). The -latest aliases are not pinned here because their targets are not documented.",
+      "notes": "Status and dates are from the models overview, read on 2026-12-30. Context windows, and prices without a date of their own, are from the first-party pass of 2026-09-03. The -latest aliases are not pinned here because their targets are not documented.",
       "recommended": {
-        "default": "mistral-medium-3-5",
+        "default": "mistral-large-4-0",
         "fast": "mistral-small-2603",
-        "best": "mistral-medium-3-5"
+        "best": "mistral-large-4-0"
       },
       "models": {
         "mistral-5-flash": {
@@ -2030,14 +2030,17 @@ export const CATALOG: ModelCatalog = {
           "id": "mistral-medium-3-5",
           "name": "Mistral Medium 3.5",
           "family": "mistral-medium",
-          "status": "current",
+          "status": "deprecated",
+          "deprecatedOn": "2026-10-31",
+          "retiresOn": "2027-04-30",
+          "successor": "mistral-large-4-0",
           "contextWindow": 262144,
           "pricing": {
             "inputPer1M": 1.5,
             "outputPer1M": 7.5
           },
           "pricingUnlistedOn": "2026-12-26",
-          "notes": "Mistral deprecated this model on 2026-10-31 (retires 2027-04-30, replacement Mistral Large 4). Neither its page nor the price list (docs.mistral.ai/inference/pricing) has a price any more. Status and recommendation are unchanged until a new default is chosen (#265).",
+          "notes": "Neither its page nor the price list (docs.mistral.ai/inference/pricing) has a price any more.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2057,7 +2060,7 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 0.15,
             "outputPer1M": 0.6
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2026-12-30",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2070,7 +2073,9 @@ export const CATALOG: ModelCatalog = {
           "id": "mistral-large-2512",
           "name": "Mistral Large 3",
           "family": "mistral-large",
-          "status": "legacy",
+          "status": "deprecated",
+          "deprecatedOn": "2026-10-31",
+          "retiresOn": "2027-04-30",
           "successor": "mistral-large-4-0",
           "contextWindow": 262144,
           "pricing": {
@@ -2098,7 +2103,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2.1,
             "cachedInputPer1M": 0.07
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2026-12-30",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -2596,9 +2601,9 @@ export const CATALOG: ModelCatalog = {
       ],
       "notes": "OpenRouter hosts hundreds of models; only recommended ones are curated here. Everything else comes from the live list (mergeLiveModels) and the generator's OpenRouter pass. No maximum of tools: the tool calling guide of OpenRouter names none (read 2026-12-30).",
       "recommended": {
-        "default": "anthropic/claude-sonnet-5.5",
+        "default": "anthropic/claude-sonnet-5.6",
         "fast": "anthropic/claude-haiku-5.5",
-        "best": "anthropic/claude-opus-5.5"
+        "best": "anthropic/claude-opus-5.6"
       },
       "models": {
         "anthropic/claude-fable-5.2": {
@@ -2626,6 +2631,8 @@ export const CATALOG: ModelCatalog = {
           "family": "claude-opus",
           "status": "current",
           "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricingAsOf": "2026-12-30",
           "pricing": {
             "inputPer1M": 4,
             "outputPer1M": 20,
@@ -2636,8 +2643,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "json": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-24"
+          }
         },
         "anthropic/claude-sonnet-5.6": {
           "id": "anthropic/claude-sonnet-5.6",
@@ -2645,6 +2651,8 @@ export const CATALOG: ModelCatalog = {
           "family": "claude-sonnet",
           "status": "current",
           "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "pricingAsOf": "2026-12-30",
           "pricing": {
             "inputPer1M": 2,
             "outputPer1M": 10,
@@ -2655,14 +2663,14 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "json": true,
             "streaming": true
-          },
-          "pricingAsOf": "2026-12-24"
+          }
         },
         "anthropic/claude-opus-5.5": {
           "id": "anthropic/claude-opus-5.5",
           "name": "Anthropic: Claude Opus 5.5",
           "family": "claude-opus",
-          "status": "current",
+          "status": "legacy",
+          "successor": "anthropic/claude-opus-5.6",
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 4,
@@ -2682,7 +2690,8 @@ export const CATALOG: ModelCatalog = {
           "id": "anthropic/claude-sonnet-5.5",
           "name": "Anthropic: Claude Sonnet 5.5",
           "family": "claude-sonnet",
-          "status": "current",
+          "status": "legacy",
+          "successor": "anthropic/claude-sonnet-5.6",
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 2,

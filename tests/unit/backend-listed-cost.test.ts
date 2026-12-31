@@ -167,7 +167,7 @@ describe('estimateCost of the backend adapters', () => {
   });
 
   it.each([
-    ['Mistral', 0.3],
+    ['Mistral', 2.1],
     ['XAI', 6],
     ['OpenAI', getModel('openai', 'gpt-5.6-luna')!.pricing!.outputPer1M],
     ['Anthropic', 5],
