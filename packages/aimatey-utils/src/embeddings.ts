@@ -36,6 +36,31 @@ export function supportsEmbeddings(
   return typeof adapter.embed === 'function' && capabilities.embeddings !== false;
 }
 
+const instances = new WeakMap<BackendAdapter, number>();
+let instanceCount = 0;
+
+/**
+ * Name the backend whose vectors a request should get. Two adapters have the same source if
+ * they have the same name and `baseURL` and the request names its model. Without a model, the
+ * default of each adapter may differ, so each instance is a source of its own; so is an adapter
+ * that has no `metadata.config.baseURL`.
+ */
+export async function embedSourceOf(
+  backend: BackendAdapter,
+  request: IREmbedRequest
+): Promise<string> {
+  if (backend.embedSource) {
+    return backend.embedSource(request);
+  }
+  const { name, config } = backend.metadata;
+  if (request.parameters?.model && typeof config?.baseURL === 'string') {
+    return JSON.stringify([name, config.baseURL]);
+  }
+  const instance = instances.get(backend) ?? ++instanceCount;
+  instances.set(backend, instance);
+  return JSON.stringify([name, instance]);
+}
+
 // ============================================================================
 // Batch Chunking
 // ============================================================================

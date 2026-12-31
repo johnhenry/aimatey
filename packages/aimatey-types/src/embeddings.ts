@@ -145,6 +145,17 @@ export interface EmbedOptions {
 }
 
 /**
+ * What `Bridge.embed()` tells its middleware next to the request.
+ */
+export interface EmbedContext {
+  /**
+   * Which backend a request belongs to; vectors of two sources must not be mixed. Behind a
+   * router it is the first backend that the router prefers, also while that one is down.
+   */
+  readonly source: (request: IREmbedRequest) => Promise<string>;
+}
+
+/**
  * Middleware for embedding requests.
  *
  * A lightweight functional chain, separate from the chat middleware stack
@@ -153,5 +164,7 @@ export interface EmbedOptions {
  */
 export type EmbedMiddleware = (
   request: IREmbedRequest,
-  next: (request: IREmbedRequest) => Promise<IREmbedResponse>
+  next: (request: IREmbedRequest) => Promise<IREmbedResponse>,
+  /** Missing if something other than `Bridge.embed()` calls the middleware. */
+  context?: EmbedContext
 ) => Promise<IREmbedResponse>;

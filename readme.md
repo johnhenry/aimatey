@@ -353,6 +353,10 @@ Supported backends: OpenAI, Mistral, Gemini, Cohere, Ollama, Together, Fireworks
 DashScope, NVIDIA, LM Studio, OmniRoute. Routers route embedding requests with the same fallback and circuit-breaker
 behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createEmbeddingCachingMiddleware())`.
 
+Vectors of two models do not fit together. If a router had to use another backend than the first one,
+the response has a `model-substituted` warning in `metadata.warnings`: check it before you store the
+vectors. The cache does not keep such answers, and has separate entries for each backend.
+
 Always name the model for these, also when the adapter has your own `baseURL`; without one you get a
 `ValidationError`:
 

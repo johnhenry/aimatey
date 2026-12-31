@@ -74,6 +74,7 @@ import { createRunTools } from './run-tools.js';
 import { mapWithConcurrency } from './concurrency.js';
 import {
   supportsEmbeddings,
+  embedSourceOf,
   chunkEmbedInputs,
   normalizeDimensions,
   createWarning,
@@ -86,6 +87,7 @@ import {
   supportsDecisions,
 } from '@johnhenry/aimatey-utils';
 import type {
+  EmbedContext,
   EmbedMiddleware,
   EmbedOptions,
   IREmbedRequest,
@@ -1260,15 +1262,18 @@ export class Bridge<
       },
     };
 
+    const context: EmbedContext = { source: (req) => embedSourceOf(backend, req) };
+
     // Compose the embed middleware chain around the core executor
     const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> =>
       this.executeEmbed(backend, finalRequest, options);
 
     const chain = this.embedMiddleware.reduceRight<
       (request: IREmbedRequest) => Promise<IREmbedResponse>
-    >((next, middleware) => (req) => middleware(req, next), execute);
+    >((next, middleware) => (req) => middleware(req, next, context), execute);
 
-    return chain(request);
+    // Outside the chain, so that a cache holds the vectors as the backend gave them
+    return this.fitDimensions(backend, await chain(request), options);
   }
 
   /**
@@ -1298,6 +1303,7 @@ export class Bridge<
       let model = '';
       let dimensions = 0;
       let lastMetadata = request.metadata;
+      const warnings: IRWarning[] = [];
       let offset = 0;
 
       for (const batch of batches) {
@@ -1313,6 +1319,11 @@ export class Bridge<
         model = batchResponse.model;
         dimensions = batchResponse.dimensions;
         lastMetadata = batchResponse.metadata;
+        for (const warning of batchResponse.metadata.warnings ?? []) {
+          if (!warnings.some(({ message }) => message === warning.message)) {
+            warnings.push(warning);
+          }
+        }
         offset += batch.length;
       }
 
@@ -1321,11 +1332,19 @@ export class Bridge<
         model,
         dimensions,
         usage: hasUsage ? { promptTokens, totalTokens } : undefined,
-        metadata: lastMetadata,
+        metadata: { ...lastMetadata, ...(warnings.length > 0 && { warnings }) },
       };
     }
 
-    // Client-side dimension normalization when not handled natively
+    return response;
+  }
+
+  /** Client-side dimension normalization when not handled natively. */
+  private fitDimensions(
+    backend: BackendAdapter,
+    response: IREmbedResponse,
+    options: EmbedOptions
+  ): IREmbedResponse {
     const wantsDimensions = options.dimensions;
     if (
       wantsDimensions !== undefined &&
@@ -1344,7 +1363,7 @@ export class Bridge<
         }
       );
 
-      response = {
+      return {
         ...response,
         embeddings: response.embeddings.map((embedding) => ({
           index: embedding.index,

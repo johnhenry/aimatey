@@ -560,6 +560,121 @@ describe('embedding middleware', () => {
     expect(backend.embedCalls).toHaveLength(3);
   });
 
+  it('caches the vectors of the backend, and shortens them for each request (#649)', async () => {
+    const backend = makeEmbedBackend({ dimensions: 4 });
+    const bridge = makeBridge(backend).useEmbed(
+      createEmbeddingCachingMiddleware({ unidentified: 'share' })
+    );
+    const lengths: number[] = [];
+    for (const options of [
+      { dimensions: 2 },
+      {},
+      { dimensions: 6, dimensionStrategy: 'pad' },
+      { dimensions: 2 },
+    ] as const) {
+      const response = await bridge.embed('same', options);
+      expect(response.dimensions).toBe(response.embeddings[0]!.vector.length);
+      lengths.push(response.dimensions);
+    }
+    expect(lengths).toEqual([2, 4, 6, 2]);
+    expect(backend.embedCalls).toHaveLength(1);
+  });
+
+  it('keeps the backends of bridges that share the cache apart (#649)', async () => {
+    const cache = createEmbeddingCachingMiddleware({ unidentified: 'share' });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(new URL(url).host);
+      return Promise.resolve(Response.json({ data: [{ index: 0, embedding: [1] }] }));
+    });
+    try {
+      const at = (host: string) =>
+        makeBridge(
+          new OpenAIBackendAdapter({ apiKey: 'k', baseURL: `https://${host}/v1` })
+        ).useEmbed(cache);
+      await at('a.test').embed('same', { model: 'm' });
+      await at('b.test').embed('same', { model: 'm' });
+      // Another adapter for the same server may use the entry, if the model is named
+      await at('a.test').embed('same', { model: 'm' });
+      expect(urls).toEqual(['a.test', 'b.test']);
+
+      await at('a.test').embed('same');
+      await at('a.test').embed('same');
+      expect(urls).toHaveLength(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    // Without a baseURL, only the instance tells them apart
+    const [one, two] = [makeEmbedBackend({ dimensions: 4 }), makeEmbedBackend({ dimensions: 8 })];
+    const first = makeBridge(one).useEmbed(cache);
+    const second = makeBridge(two).useEmbed(cache);
+    for (let i = 0; i < 2; i++) {
+      expect((await first.embed('same', { model: 'm' })).dimensions).toBe(4);
+      expect((await second.embed('same', { model: 'm' })).dimensions).toBe(8);
+    }
+    expect(one.embedCalls).toHaveLength(1);
+    expect(two.embedCalls).toHaveLength(1);
+  });
+
+  it('does not keep the vectors of a fallback (#649)', async () => {
+    const preferred = makeEmbedBackend({ name: 'preferred', dimensions: 4 });
+    const other = makeEmbedBackend({ name: 'other', dimensions: 8 });
+    const working = preferred.embed!;
+    const down = () => Promise.reject(new Error('down'));
+    const router = new Router({ enableCircuitBreaker: true, circuitBreakerThreshold: 1 });
+    router.register('other', other).register('preferred', preferred);
+    router.setFallbackChain(['preferred', 'other']);
+    const bridge = makeBridge(router).useEmbed(
+      createEmbeddingCachingMiddleware({ unidentified: 'share' })
+    );
+
+    preferred.embed = down;
+    // First a failure, then the circuit is open and the router does not ask it at all
+    for (let i = 0; i < 2; i++) {
+      const response = await bridge.embed('same', { model: 'm' });
+      expect(response.dimensions).toBe(8);
+      expect(response.metadata.warnings).toMatchObject([
+        { category: 'model-substituted', details: { from: 'preferred', to: 'other' } },
+      ]);
+    }
+
+    preferred.embed = working;
+    router.closeCircuitBreaker('preferred');
+    const response = await bridge.embed('same', { model: 'm' });
+    expect(response.dimensions).toBe(4);
+    expect(response.metadata.warnings ?? []).toEqual([]);
+
+    // The cached vector is one of the preferred backend, so it is right while that is down too
+    router.openCircuitBreaker('preferred');
+    expect((await bridge.embed('same', { model: 'm' })).dimensions).toBe(4);
+    expect(other.embedCalls).toHaveLength(2);
+
+    // Another order is another preferred backend
+    router.setFallbackChain(['other', 'preferred']);
+    expect((await bridge.embed('same', { model: 'm' })).dimensions).toBe(8);
+  });
+
+  it('keeps the warning of every batch, and does not cache a mixed answer (#649)', async () => {
+    const preferred = makeEmbedBackend({ name: 'preferred' });
+    const other = makeEmbedBackend({ name: 'other' });
+    const working = preferred.embed!;
+    preferred.embed = (request) => {
+      preferred.embed = working;
+      return Promise.reject(new Error(`down for ${String(request.input)}`));
+    };
+    const router = new Router().register('preferred', preferred).register('other', other);
+    const bridge = makeBridge(router).useEmbed(
+      createEmbeddingCachingMiddleware({ unidentified: 'share' })
+    );
+
+    const mixed = await bridge.embed(['a', 'b'], { model: 'm', maxBatchSize: 1 });
+    expect(mixed.metadata.warnings).toMatchObject([{ category: 'model-substituted' }]);
+    const next = await bridge.embed(['a', 'b'], { model: 'm', maxBatchSize: 1 });
+    expect(next.metadata.warnings ?? []).toEqual([]);
+    expect(preferred.embedCalls).toHaveLength(3);
+  });
+
   it('does not serve one caller the embedding cached for another (#44)', async () => {
     // A single shared middleware instance -- i.e. one process serving two
     // users. Identical input, different principal: the second caller must

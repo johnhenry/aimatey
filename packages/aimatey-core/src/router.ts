@@ -44,6 +44,7 @@ import type {
 import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
+  embedSourceOf,
   supportsEmbeddings,
   supportsDecisions,
   supportsChat,
@@ -2169,27 +2170,12 @@ export class Router implements IRouter {
    *
    * If a backend needs the request to name a model and it does not, no further backend is
    * tried: a local backend may come first so that the texts stay on the machine.
+   *
+   * If another backend than the first one answers, the response has a `model-substituted`
+   * warning, because its vectors do not fit those of the first one.
    */
   async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
-    const resolved = await this.capabilitiesFor(
-      this.getAvailableBackends('any'),
-      (adapter) => typeof adapter.embed === 'function',
-      signal
-    );
-    const candidates = this.getAvailableBackends('any').filter((name) => {
-      const adapter = this.backends.get(name)?.adapter;
-      const caps = resolved.get(name);
-      return adapter !== undefined && caps !== undefined && supportsEmbeddings(adapter, caps);
-    });
-
-    // Prefer fallback-chain order, then default backend, then registration order
-    const ordered = [
-      ...this.fallbackChain.filter((name) => candidates.includes(name)),
-      ...(this.config.defaultBackend && candidates.includes(this.config.defaultBackend)
-        ? [this.config.defaultBackend]
-        : []),
-      ...candidates,
-    ].filter((name, index, all) => all.indexOf(name) === index);
+    const { ordered, primary, resolved } = await this.embedOrder(signal);
 
     if (ordered.length === 0) {
       throw new AdapterError({
@@ -2245,7 +2231,7 @@ export class Router implements IRouter {
           state.failureTimes = [];
         }
 
-        return response;
+        return await this.markSubstitute(name, primary, request, response);
       } catch (error) {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
@@ -2288,6 +2274,74 @@ export class Router implements IRouter {
       message: 'All embedding-capable backends failed',
       provenance: { router: this.metadata.name },
     });
+  }
+
+  /** See {@link BackendAdapter.embedSource}: the source of the backend that is preferred. */
+  async embedSource(request: IREmbedRequest): Promise<string> {
+    const { primary } = await this.embedOrder();
+    const adapter = primary && this.backends.get(primary)?.adapter;
+    return adapter ? embedSourceOf(adapter, request) : this.metadata.name;
+  }
+
+  /**
+   * Backends for embeddings: fallback-chain order, then default backend, then registration
+   * order. `primary` is the first one even if it is down, `ordered` has those to ask now.
+   */
+  private async embedOrder(signal?: AbortSignal): Promise<{
+    ordered: string[];
+    primary: string | undefined;
+    resolved: Map<string, IRCapabilities>;
+  }> {
+    const available = this.getAvailableBackends('any');
+    const resolved = await this.capabilitiesFor(
+      available,
+      (adapter) => typeof adapter.embed === 'function',
+      signal
+    );
+    const { defaultBackend } = this.config;
+    const all = [
+      ...this.fallbackChain,
+      ...(defaultBackend ? [defaultBackend] : []),
+      ...this.backends.keys(),
+    ].filter((name, index, names) => {
+      const adapter = this.backends.get(name)?.adapter;
+      if (!adapter || names.indexOf(name) !== index) {
+        return false;
+      }
+      // One that is down is not asked what it can do now
+      const caps = resolved.get(name) ?? this.capabilityCache.get(adapter)?.caps;
+      return supportsEmbeddings(adapter, caps);
+    });
+    return { ordered: all.filter((name) => available.includes(name)), primary: all[0], resolved };
+  }
+
+  /** Vectors of two models do not fit together, so say when another backend answered. */
+  private async markSubstitute(
+    name: string,
+    primary: string | undefined,
+    request: IREmbedRequest,
+    response: IREmbedResponse
+  ): Promise<IREmbedResponse> {
+    const used = this.backends.get(name)?.adapter;
+    const preferred = primary && this.backends.get(primary)?.adapter;
+    if (name === primary || !used || !preferred) {
+      return response;
+    }
+    if ((await embedSourceOf(used, request)) === (await embedSourceOf(preferred, request))) {
+      return response;
+    }
+    const warning = createWarning(
+      'model-substituted',
+      `Backend '${name}' made these embeddings instead of '${primary}'. Do not compare them with those of another model`,
+      { source: this.metadata.name, details: { from: primary, to: name } }
+    );
+    return {
+      ...response,
+      metadata: {
+        ...response.metadata,
+        warnings: [...(response.metadata.warnings ?? []), warning],
+      },
+    };
   }
 
   /**
