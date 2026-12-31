@@ -597,9 +597,15 @@ describe('Router.embed', () => {
   describe('a part that the provider has no time for (#655)', () => {
     const input = ['0', '1', '2', '3', '4'];
     const answer = (status: number, retryAfter?: number) =>
-      createErrorFromHttpResponse(status, '', undefined, {}, {
-        ...(retryAfter !== undefined && { 'retry-after': String(retryAfter) }),
-      });
+      createErrorFromHttpResponse(
+        status,
+        '',
+        undefined,
+        {},
+        {
+          ...(retryAfter !== undefined && { 'retry-after': String(retryAfter) }),
+        }
+      );
 
     /** Takes 2 texts at once. `errors` has what it answers to its first requests, if not vectors. */
     function busy(name: string, errors: (Error | undefined)[]) {
