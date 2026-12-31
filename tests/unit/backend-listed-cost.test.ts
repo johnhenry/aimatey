@@ -125,9 +125,10 @@ describe('estimateCost of every backend adapter', () => {
 
 describe('defaults and fallback lists have no retired model (#629)', () => {
   it.each(Object.keys(PROVIDERS))('the default of %s', async (name) => {
-    const sent = (await (
-      adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }
-    ).fromIR({ ...request(''), parameters: {} })) as Record<string, string | undefined>;
+    const sent = (await (adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }).fromIR({
+      ...request(''),
+      parameters: {},
+    })) as Record<string, string | undefined>;
     // Gemini and Azure have it only in the URL
     const model = sent.model ?? sent.modelId ?? sent.version;
     expect(typeof model === 'string' || name === 'Gemini' || name === 'AzureOpenAI').toBe(true);
