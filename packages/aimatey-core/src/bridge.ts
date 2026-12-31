@@ -75,7 +75,7 @@ import { mapWithConcurrency } from './concurrency.js';
 import {
   supportsEmbeddings,
   embedSourceOf,
-  chunkEmbedInputs,
+  embedInBatches,
   normalizeDimensions,
   createWarning,
   supportsChat,
@@ -1227,6 +1227,23 @@ export class Bridge<
       });
     }
 
+    const { dimensions } = options;
+    if (dimensions !== undefined && !(Number.isInteger(dimensions) && dimensions > 0)) {
+      throw new ValidationError({
+        code: ErrorCode.INVALID_REQUEST,
+        message: `dimensions must be a whole number above 0, got ${dimensions}`,
+        validationDetails: [
+          {
+            field: 'dimensions',
+            value: dimensions,
+            reason: 'not a whole number above 0',
+            expected: 'a whole number above 0',
+          },
+        ],
+        provenance: { frontend: this.frontend.metadata.name },
+      });
+    }
+
     const capabilities = backend.metadata.capabilities;
     const nativeDimensions =
       options.dimensions !== undefined && capabilities.supportsEmbeddingDimensions === true;
@@ -1250,6 +1267,8 @@ export class Bridge<
         model: options.model,
         // Only pass dimensions through when natively supported
         ...(nativeDimensions && { dimensions: options.dimensions }),
+        ...(capabilities.splitsEmbeddings &&
+          options.maxBatchSize !== undefined && { maxBatchSize: options.maxBatchSize }),
         inputType: options.inputType,
         custom: options.custom,
       },
@@ -1268,7 +1287,14 @@ export class Bridge<
 
     // Compose the embed middleware chain around the core executor
     const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> =>
-      this.executeEmbed(backend, finalRequest, options);
+      capabilities.splitsEmbeddings
+        ? backend.embed(finalRequest, options.signal)
+        : embedInBatches(
+            finalRequest,
+            options.maxBatchSize ?? capabilities.maxEmbeddingBatchSize,
+            (part) => backend.embed(part, options.signal),
+            options.signal
+          );
 
     const chain = this.embedMiddleware.reduceRight<
       (request: IREmbedRequest) => Promise<IREmbedResponse>
@@ -1276,69 +1302,6 @@ export class Bridge<
 
     // Outside the chain, so that a cache holds the vectors as the backend gave them
     return this.fitDimensions(backend, await chain(request), options);
-  }
-
-  /**
-   * Execute an embedding request with batch chunking and dimension
-   * normalization.
-   */
-  private async executeEmbed(
-    backend: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
-    request: IREmbedRequest,
-    options: EmbedOptions
-  ): Promise<IREmbedResponse> {
-    const inputs = typeof request.input === 'string' ? [request.input] : [...request.input];
-    const maxBatchSize =
-      options.maxBatchSize ?? backend.metadata.capabilities.maxEmbeddingBatchSize ?? inputs.length;
-
-    let response: IREmbedResponse;
-
-    if (inputs.length <= maxBatchSize) {
-      response = await backend.embed(request, options.signal);
-    } else {
-      // Sequential batch execution (rate-limit friendly), merged in order
-      const batches = chunkEmbedInputs(inputs, { maxBatchSize });
-      const merged: { index: number; vector: readonly number[] }[] = [];
-      let promptTokens = 0;
-      let totalTokens = 0;
-      let hasUsage = false;
-      let model = '';
-      let dimensions = 0;
-      let lastMetadata = request.metadata;
-      const warnings: IRWarning[] = [];
-      let offset = 0;
-
-      for (const batch of batches) {
-        const batchResponse = await backend.embed({ ...request, input: batch }, options.signal);
-        for (const embedding of batchResponse.embeddings) {
-          merged.push({ index: offset + embedding.index, vector: embedding.vector });
-        }
-        if (batchResponse.usage) {
-          hasUsage = true;
-          promptTokens += batchResponse.usage.promptTokens;
-          totalTokens += batchResponse.usage.totalTokens;
-        }
-        model = batchResponse.model;
-        dimensions = batchResponse.dimensions;
-        lastMetadata = batchResponse.metadata;
-        for (const warning of batchResponse.metadata.warnings ?? []) {
-          if (!warnings.some(({ message }) => message === warning.message)) {
-            warnings.push(warning);
-          }
-        }
-        offset += batch.length;
-      }
-
-      response = {
-        embeddings: merged.sort((a, b) => a.index - b.index),
-        model,
-        dimensions,
-        usage: hasUsage ? { promptTokens, totalTokens } : undefined,
-        metadata: { ...lastMetadata, ...(warnings.length > 0 && { warnings }) },
-      };
-    }
-
-    return response;
   }
 
   /** Client-side dimension normalization when not handled natively. */
@@ -1354,6 +1317,26 @@ export class Bridge<
       backend.metadata.capabilities.supportsEmbeddingDimensions !== true
     ) {
       const strategy = options.dimensionStrategy === 'pad' ? 'pad' : 'truncate';
+      // Only `pad` may add numbers. The length is told as it is, not as it was wished.
+      if (strategy === 'truncate' && response.dimensions < wantsDimensions) {
+        const warning = createWarning(
+          'parameter-unsupported',
+          `The vectors have ${response.dimensions} dimensions, fewer than the wished ${wantsDimensions}. Set dimensionStrategy: 'pad' to fill them with zeros`,
+          {
+            field: 'dimensions',
+            originalValue: wantsDimensions,
+            transformedValue: response.dimensions,
+            source: backend.metadata.name,
+          }
+        );
+        return {
+          ...response,
+          metadata: {
+            ...response.metadata,
+            warnings: [...(response.metadata.warnings ?? []), warning],
+          },
+        };
+      }
       const warning = createWarning(
         'parameter-normalized',
         `Embedding dimensions normalized from ${response.dimensions} to ${wantsDimensions} via '${strategy}' (provider has no native dimensions support)`,

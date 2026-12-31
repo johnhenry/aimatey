@@ -34,6 +34,12 @@ export interface IREmbedParameters {
   /** Truncate over-long inputs provider-side when supported. */
   readonly truncate?: boolean;
 
+  /**
+   * Most inputs that one request to a provider may have. Only for a backend that splits long
+   * inputs itself (`splitsEmbeddings`); it also keeps the limit of each provider.
+   */
+  readonly maxBatchSize?: number;
+
   /** End-user identifier for abuse monitoring (providers that accept it). */
   readonly user?: string;
 
@@ -107,13 +113,14 @@ export interface EmbedOptions {
   /** Embedding model id. */
   readonly model?: string;
 
-  /** Target output dimensions. */
+  /** Target output dimensions, a whole number above 0. */
   readonly dimensions?: number;
 
   /**
    * How to reach the target dimensions when the provider lacks native
    * support:
-   * - 'truncate' (default): drop trailing components + L2 re-normalize
+   * - 'truncate' (default): drop trailing components + L2 re-normalize; shorter vectors stay
+   *   as they are, with a warning, and `dimensions` of the response is their real length
    * - 'pad': zero-pad shorter vectors
    * - 'native-only': error if the provider cannot do it natively
    */
@@ -122,7 +129,10 @@ export interface EmbedOptions {
   /** Intended downstream use (mapped to provider hints when supported). */
   readonly inputType?: IREmbedParameters['inputType'];
 
-  /** Override the per-request batch size (defaults to the backend's limit). */
+  /**
+   * Override the per-request batch size (defaults to the backend's limit). Behind a router, it
+   * can only lower the limit of each backend.
+   */
   readonly maxBatchSize?: number;
 
   /** Abort signal. */

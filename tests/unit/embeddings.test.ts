@@ -9,6 +9,7 @@
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
+import * as backends from '@johnhenry/aimatey-backend';
 import {
   OpenAIBackendAdapter,
   GroqBackendAdapter,
@@ -204,6 +205,30 @@ describe('Bridge.embed', () => {
     expect(response.metadata.warnings?.[0]?.category).toBe('parameter-normalized');
   });
 
+  it.each([0, -1, 1.5, NaN])('refuses %d dimensions (#652)', async (dimensions) => {
+    for (const nativeDimensions of [true, false]) {
+      const backend = makeEmbedBackend({ nativeDimensions });
+      await expect(makeBridge(backend).embed('a', { dimensions })).rejects.toMatchObject({
+        name: 'ValidationError',
+        validationDetails: [{ field: 'dimensions' }],
+      });
+      expect(backend.embedCalls).toEqual([]);
+    }
+  });
+
+  it('tells the real length if the vectors are shorter than wished (#652)', async () => {
+    const bridge = makeBridge(makeEmbedBackend({ dimensions: 4 }));
+    const short = await bridge.embed('a', { dimensions: 6 });
+    expect(short.dimensions).toBe(4);
+    expect(short.embeddings[0]!.vector).toHaveLength(4);
+    expect(short.metadata.warnings).toMatchObject([
+      { category: 'parameter-unsupported', field: 'dimensions' },
+    ]);
+    const padded = await bridge.embed('a', { dimensions: 6, dimensionStrategy: 'pad' });
+    expect(padded.dimensions).toBe(6);
+    expect(padded.embeddings[0]!.vector).toHaveLength(6);
+  });
+
   it('throws native-only when the provider lacks dimensions support', async () => {
     const backend = makeEmbedBackend({ nativeDimensions: false });
     await expect(
@@ -338,6 +363,153 @@ describe('Router.embed', () => {
       metadata: { requestId: 'r', timestamp: 0, provenance: {} },
     });
     expect(working.embedCalls).toHaveLength(1);
+  });
+
+  describe('long inputs (#651)', () => {
+    const texts = (count: number) => Array.from({ length: count }, (_, i) => String(i));
+
+    /** Vectors that name their text, in reverse order. The limit is `maxBatch`. */
+    function numbered(name: string, maxBatch: number, failAt?: number) {
+      const backend = makeEmbedBackend({ name, maxBatch });
+      const sizes: number[] = [];
+      backend.embed = (request) => {
+        const input = request.input as string[];
+        sizes.push(input.length);
+        if (sizes.length === failAt) {
+          return Promise.reject(new Error(`${name} failed`));
+        }
+        return Promise.resolve({
+          embeddings: input.map((text, index) => ({ index, vector: [Number(text)] })).reverse(),
+          model: name,
+          dimensions: 1,
+          usage: { promptTokens: input.length, totalTokens: input.length * 2 },
+          metadata: request.metadata,
+        });
+      };
+      return { backend, sizes };
+    }
+
+    it('splits by the limit of the backend, in order, with the usage of all parts', async () => {
+      const { backend, sizes } = numbered('one', 2);
+      const router = new Router().register('one', backend);
+      const response = await makeBridge(router).embed(texts(5));
+      expect(sizes).toEqual([2, 2, 1]);
+      expect(response.embeddings).toEqual(texts(5).map((t, index) => ({ index, vector: [+t] })));
+      expect(response.usage).toEqual({ promptTokens: 5, totalTokens: 10 });
+      expect(router.getBackendStats('one')).toMatchObject({
+        totalRequests: 1,
+        successfulRequests: 1,
+      });
+    });
+
+    it('maxBatchSize lowers the limit, but does not raise it', async () => {
+      const { backend, sizes } = numbered('one', 3);
+      const bridge = makeBridge(new Router().register('one', backend));
+      await bridge.embed(texts(4), { maxBatchSize: 2 });
+      await bridge.embed(texts(4), { maxBatchSize: 100 });
+      expect(sizes).toEqual([2, 2, 3, 1]);
+    });
+
+    it('gives the whole input to the next backend if a part fails', async () => {
+      const first = numbered('first', 2, 2);
+      const second = numbered('second', 3);
+      const router = new Router({ enableCircuitBreaker: true, circuitBreakerThreshold: 2 })
+        .register('first', first.backend)
+        .register('second', second.backend);
+      const bridge = makeBridge(router);
+      const response = await bridge.embed(texts(5));
+      expect(first.sizes).toEqual([2, 2]);
+      expect(second.sizes).toEqual([3, 2]);
+      expect(response.model).toBe('second');
+      expect(response.embeddings.map(({ vector }) => vector[0])).toEqual([0, 1, 2, 3, 4]);
+      expect(response.usage?.promptTokens).toBe(5);
+      expect(response.metadata.warnings).toMatchObject([{ category: 'model-substituted' }]);
+
+      // One failure for the breaker, and the part that worked before does not reset it
+      expect(router.getBackendStats('first')).toMatchObject({
+        totalRequests: 1,
+        successfulRequests: 0,
+        failedRequests: 1,
+      });
+      expect(router.getBackendInfo('first')?.circuitBreakerState).toBe('closed');
+    });
+
+    it("fails with fallbackStrategy 'none'", async () => {
+      const first = numbered('first', 2, 2);
+      const second = numbered('second', 2);
+      const router = new Router({ fallbackStrategy: 'none' })
+        .register('first', first.backend)
+        .register('second', second.backend);
+      await expect(makeBridge(router).embed(texts(5))).rejects.toThrow('first failed');
+      expect(second.sizes).toEqual([]);
+    });
+
+    it('an abort between two parts ends the request, and is no failure of the backend', async () => {
+      const controller = new AbortController();
+      const first = numbered('first', 2);
+      const second = numbered('second', 2);
+      const embed = first.backend.embed!;
+      first.backend.embed = async (request) => {
+        const response = await embed(request);
+        controller.abort();
+        return response;
+      };
+      const router = new Router({ enableCircuitBreaker: true, circuitBreakerThreshold: 1 })
+        .register('first', first.backend)
+        .register('second', second.backend);
+      const { signal } = controller;
+      await expect(makeBridge(router).embed(texts(5), { signal })).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      expect(first.sizes).toEqual([2]);
+      expect(second.sizes).toEqual([]);
+      expect(router.getBackendStats('first')).toMatchObject({ failedRequests: 0 });
+      expect(router.getBackendInfo('first')?.circuitBreakerState).toBe('closed');
+    });
+
+    it('the bridge refuses parts of two backends from a router of someone else', async () => {
+      const [one, two] = [numbered('one', 2), numbered('two', 2)];
+      const foreign = makeEmbedBackend({ name: 'foreign', maxBatch: 2 });
+      let calls = 0;
+      foreign.embed = (request) => (calls++ ? two : one).backend.embed!(request);
+      await expect(makeBridge(foreign).embed(texts(4))).rejects.toThrow(/do not fit together/);
+    });
+
+    it.each(
+      Object.entries(backends)
+        .filter(([name]) => name.endsWith('BackendAdapter'))
+        .flatMap(([name, value]) => {
+          try {
+            const Adapter = value as unknown as new (config: object) => BackendAdapter;
+            const adapter = new Adapter({ apiKey: 'k' });
+            const limit = adapter.metadata.capabilities.maxEmbeddingBatchSize;
+            return limit && supportsEmbeddings(adapter) ? [[name, limit, adapter] as const] : [];
+          } catch {
+            return []; // needs another config, and has no embeddings
+          }
+        })
+    )('%s gets at most %i texts in one request', async (_name, limit, adapter) => {
+      const sizes: number[] = [];
+      vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body) as Record<string, unknown[]>;
+        const { length } = body.input ?? body.requests ?? body.texts!;
+        sizes.push(length);
+        const all = Array.from({ length }, (_, index) => ({ index, embedding: [1], values: [1] }));
+        const float = all.map(() => [1]);
+        return Promise.resolve(
+          Response.json({ data: all, embeddings: body.texts ? { float } : all })
+        );
+      });
+      try {
+        const router = new Router().register('one', adapter);
+        const input = texts(limit * 2 + 1);
+        const response = await makeBridge(router).embed(input, { model: 'm' });
+        expect(sizes).toEqual([limit, limit, 1]);
+        expect(response.embeddings.map(({ index }) => index)).toEqual(input.map(Number));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 
   it('throws when no backend supports embeddings', async () => {
@@ -691,26 +863,6 @@ describe('embedding middleware', () => {
     expect(backend.embedSource).not.toHaveBeenCalled();
     await bridge.embed('t', { principal: 'user' });
     expect(backend.embedSource).toHaveBeenCalled();
-  });
-
-  it('keeps the warning of every batch, and does not cache a mixed answer (#649)', async () => {
-    const preferred = makeEmbedBackend({ name: 'preferred' });
-    const other = makeEmbedBackend({ name: 'other' });
-    const working = preferred.embed!;
-    preferred.embed = (request) => {
-      preferred.embed = working;
-      return Promise.reject(new Error(`down for ${String(request.input)}`));
-    };
-    const router = new Router().register('preferred', preferred).register('other', other);
-    const bridge = makeBridge(router).useEmbed(
-      createEmbeddingCachingMiddleware({ unidentified: 'share' })
-    );
-
-    const mixed = await bridge.embed(['a', 'b'], { model: 'm', maxBatchSize: 1 });
-    expect(mixed.metadata.warnings).toMatchObject([{ category: 'model-substituted' }]);
-    const next = await bridge.embed(['a', 'b'], { model: 'm', maxBatchSize: 1 });
-    expect(next.metadata.warnings ?? []).toEqual([]);
-    expect(preferred.embedCalls).toHaveLength(3);
   });
 
   it('does not serve one caller the embedding cached for another (#44)', async () => {

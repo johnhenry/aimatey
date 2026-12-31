@@ -44,6 +44,7 @@ import type {
 import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
+  embedInBatches,
   embedSourceOf,
   supportsEmbeddings,
   supportsDecisions,
@@ -391,6 +392,7 @@ export class Router implements IRouter {
         tools: true,
         systemMessageStrategy: 'in-messages',
         supportsMultipleSystemMessages: true,
+        splitsEmbeddings: true,
       },
       config: this.config as Record<string, unknown>,
     };
@@ -2171,6 +2173,10 @@ export class Router implements IRouter {
    * If a backend needs the request to name a model and it does not, no further backend is
    * tried: a local backend may come first so that the texts stay on the machine.
    *
+   * A long input is split by the limit of the backend that is asked. If a part fails, the next
+   * backend gets the whole input, so a response never has vectors of two backends. For the
+   * statistics and the circuit breaker, all parts together are one request.
+   *
    * If another backend than the first one answers, the response has a `model-substituted`
    * warning, because its vectors do not fit those of the first one.
    */
@@ -2213,7 +2219,10 @@ export class Router implements IRouter {
         if (!supportsEmbeddings(adapter, resolved.get(name))) {
           continue;
         }
-        const response = await this.raceRevocation(call, adapter.embed(request, call.signal));
+        const response = await this.raceRevocation(
+          call,
+          this.embedParts(adapter, resolved.get(name), request, call.signal)
+        );
 
         state.successfulRequests++;
         state.consecutiveFailures = 0;
@@ -2274,6 +2283,28 @@ export class Router implements IRouter {
       message: 'All embedding-capable backends failed',
       provenance: { router: this.metadata.name },
     });
+  }
+
+  /** Ask one backend for the whole input, in parts that fit its limit. */
+  private embedParts(
+    adapter: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
+    capabilities: IRCapabilities | undefined,
+    request: IREmbedRequest,
+    signal: AbortSignal
+  ): Promise<IREmbedResponse> {
+    const { splitsEmbeddings, maxEmbeddingBatchSize } =
+      capabilities ?? adapter.metadata.capabilities;
+    if (splitsEmbeddings) {
+      return adapter.embed(request, signal);
+    }
+    const { maxBatchSize, ...parameters } = request.parameters ?? {};
+    const limit = Math.min(maxBatchSize ?? Infinity, maxEmbeddingBatchSize ?? Infinity);
+    return embedInBatches(
+      maxBatchSize === undefined ? request : { ...request, parameters },
+      limit,
+      (part) => adapter.embed(part, signal),
+      signal
+    );
   }
 
   /** See {@link BackendAdapter.embedSource}: the source of the backend that is preferred. */

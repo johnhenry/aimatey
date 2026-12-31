@@ -268,6 +268,21 @@ describe('CoreHTTPHandler built-in endpoints', () => {
     }
   });
 
+  it.each([
+    [0, 400],
+    [null, 200],
+  ])('dimensions %s in an embeddings request give the status %i (#652)', async (value, status) => {
+    const handler = new CoreHTTPHandler({
+      bridge: makeBridge(embedBackend()),
+      embeddings: { enabled: true },
+    });
+    const body = { model: 'm', input: 'q', dimensions: value };
+    const res = makeResponse();
+    await handler.handle(makeRequest({ method: 'POST', url: '/v1/embeddings', body }), res);
+    expect(res.statusCode).toBe(status);
+    handler.dispose();
+  });
+
   it('rejects embeddings requests missing model/input', async () => {
     const handler = new CoreHTTPHandler({
       bridge: makeBridge(embedBackend()),

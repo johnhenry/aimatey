@@ -8,11 +8,15 @@
  * @module
  */
 
+import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 import type {
   BackendAdapter,
   IRCapabilities,
+  IREmbedding,
   IREmbedRequest,
   IREmbedResponse,
+  IREmbedUsage,
+  IRWarning,
 } from '@johnhenry/aimatey-types';
 
 // ============================================================================
@@ -115,6 +119,76 @@ export function chunkEmbedInputs(
   }
 
   return batches;
+}
+
+/** What tells the vectors of two parts apart, as far as the responses say it. */
+function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
+  const substitute = metadata.warnings?.find(({ category }) => category === 'model-substituted');
+  const { backend, servedBy } = metadata.provenance ?? {};
+  return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
+}
+
+/**
+ * Embed a long input in parts, one after the other, and put the answers together.
+ *
+ * @param maxBatchSize - Most inputs of one part. Without it, nothing is split.
+ * @param embed - Embeds one part. An error of it ends the whole.
+ * @throws AdapterError if two parts were answered by different backends or models
+ */
+export async function embedInBatches(
+  request: IREmbedRequest,
+  maxBatchSize: number | undefined,
+  embed: (part: IREmbedRequest) => Promise<IREmbedResponse>,
+  signal?: AbortSignal
+): Promise<IREmbedResponse> {
+  const inputs = typeof request.input === 'string' ? [request.input] : request.input;
+  if (maxBatchSize === undefined || inputs.length <= maxBatchSize) {
+    return embed(request);
+  }
+
+  const embeddings: IREmbedding[] = [];
+  const warnings: IRWarning[] = [];
+  let usage: IREmbedUsage | undefined;
+  let first: IREmbedResponse | undefined;
+  let offset = 0;
+
+  for (const input of chunkEmbedInputs(inputs, { maxBatchSize })) {
+    signal?.throwIfAborted();
+    const response = await embed({ ...request, input });
+    first ??= response;
+    if (originOf(response) !== originOf(first)) {
+      throw new AdapterError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message:
+          'Two backends or models answered parts of one input, and their vectors do not fit together',
+        isRetryable: true,
+        provenance: response.metadata.provenance ?? {},
+      });
+    }
+    for (const { index, vector } of response.embeddings) {
+      embeddings.push({ index: offset + index, vector });
+    }
+    if (response.usage) {
+      usage = {
+        promptTokens: (usage?.promptTokens ?? 0) + response.usage.promptTokens,
+        totalTokens: (usage?.totalTokens ?? 0) + response.usage.totalTokens,
+      };
+    }
+    for (const warning of response.metadata.warnings ?? []) {
+      if (!warnings.some(({ message }) => message === warning.message)) {
+        warnings.push(warning);
+      }
+    }
+    offset += input.length;
+  }
+
+  return {
+    embeddings: embeddings.sort((a, b) => a.index - b.index),
+    model: first?.model ?? '',
+    dimensions: first?.dimensions ?? 0,
+    usage,
+    metadata: { ...(first?.metadata ?? request.metadata), ...(warnings.length > 0 && { warnings }) },
+  };
 }
 
 // ============================================================================
@@ -222,7 +296,8 @@ export function openaiEmbedRequestToIR(body: OpenAIEmbedWireRequest): IREmbedReq
     input: body.input,
     parameters: {
       model: body.model,
-      dimensions: body.dimensions,
+      // `null` stands for the default, as the SDKs of some languages send it
+      dimensions: body.dimensions ?? undefined,
       user: body.user,
       ...(body.input_type === 'query' && { inputType: 'query' as const }),
       ...(body.input_type === 'passage' && { inputType: 'document' as const }),
