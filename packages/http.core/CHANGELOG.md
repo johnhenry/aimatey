@@ -1,5 +1,68 @@
 # @johnhenry/aimatey-http-core
 
+## 0.10.0
+
+### Minor Changes
+
+- b182427: Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
+  - The client gets the calls and results as the API sends them, in streams too, and they go back unchanged with the next request. The same goes for `container`, `stop_reason: "pause_turn"`, `usage.server_tool_use` and the `caller` of a call.
+  - `defer_loading` and `allowed_callers` of a tool are sent. With other backends there is a warning for them.
+  - Clients of other formats get only the text of the answer.
+  - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
+
+  **Servers leave them out by default.** These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. Of the fields for Anthropic in `parameters.custom.anthropic`, a server sends those that it knows. To allow all of it for your clients, set `providerTools: true` (any other value counts as off), or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
+  In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
+
+  **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+  In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.
+
+- fc870ed: **Breaking:** when every backend of a `Router` fails, the error has all failures, also with `fallbackStrategy: 'sequential'`, the default (#440).
+
+  `chat()` and `execute()` throw a `RouterError` with the code `ALL_BACKENDS_FAILED`, as `'parallel'` does. `backendErrors` has the error of each backend, the first one first. Before, they threw the error of the last backend, so a retry was skipped when only an earlier backend could have answered it. Now `isRetryable` is `true` if it is for one of them. The same goes for `'custom'`, and for `embed()` and `decide()` when more than one backend was tried. With `fallbackStrategy: 'none'` nothing changes.
+
+  **How to adapt:** code that checks the class, the `code` or a field such as `retryAfter` of the error finds them in `backendErrors`:
+
+  ```ts
+  import { decisiveFailure, RateLimitError } from '@johnhenry/aimatey-errors';
+
+  try {
+    await bridge.chat(request);
+  } catch (error) {
+    // The last failure that a retry can help with, or else the last one. Other errors as they are.
+    if (decisiveFailure(error) instanceof RateLimitError) {
+      // ...
+    }
+  }
+  ```
+
+  - `decisiveFailure()` is new in `aimatey-errors`. `toUserMessage()` uses it.
+  - The HTTP handlers and `ai-matey proxy` answer with the status and the text of that failure, so clients still get a 429 or a 400 and not a 500. This is new for `'parallel'` and for a router with one backend, where it was a 500 or 502.
+  - The last `error` chunk of a stream is still that of the last backend. Its `details.retryable` is `true` if a retry can help with one of the backends.
+  - `isRateLimitError()`, `isNetworkError()`, `isServerError()` and `createRetryPredicate()` of the retry middleware look at that failure too. `createEmulatedDecisionBackend()` over a router still asks again without a parameter that the model refuses.
+  - `createChatHandler()` gives the client the text of that failure. `createChatAction()` now throws a plain `Error` with that text, masked like that of `createChatHandler()`, and logs the error itself with `console.error`. **If you catch its errors** to read a `code` or another field, call `bridge.chat()` yourself.
+
+- 49a7b78: A provider that takes too long is now answered with 504 by all handlers, as long as the status can still be set (#619).
+  - `CoreHTTPHandler` and the handlers of `@johnhenry/aimatey-http` answer an error with the code `PROVIDER_TIMEOUT` with 504, also for a stream that has sent nothing yet. Before, it was 504, 503 or 500, depending on where the time ran out.
+  - `createChatHandler()` answers such an error with 504 for a request with `stream: false`. Before, it was 500.
+  - A stream of `createChatHandler()` or `handleStreamingRequest()` has status 200 from the start, so the error comes in the stream, as before.
+
+### Patch Changes
+
+- 59e2d23: An `onError` that only sets a status below 400, such as `res.status(200)`, and sends nothing no longer leaves the request without an answer in Node.js and Express. With every server, the client gets the built-in answer with the status of the error and a general text. A status of 300 to 399 with a `Location` header is still sent as a redirect. An `onError` that sets the status 200 and answers later must return a promise that waits for its answer.
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [fc870ed]
+- Updated dependencies [6854b74]
+- Updated dependencies [d62956d]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-core@0.16.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.9.0
 
 ### Minor Changes

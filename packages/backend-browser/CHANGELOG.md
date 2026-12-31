@@ -1,5 +1,19 @@
 # @johnhenry/aimatey-backend-browser
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [fc870ed]
+- Updated dependencies [d62956d]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.3.4
 
 ### Patch Changes

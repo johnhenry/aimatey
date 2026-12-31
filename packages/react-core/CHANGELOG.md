@@ -1,5 +1,22 @@
 # @johnhenry/aimatey-react-core
 
+## 0.3.1
+
+### Patch Changes
+
+- 59e2d23: The hooks take `{ "type": "message_start" }` for Anthropic's format only if its `message` has the type `message`, as it always has there. A complete answer of a server that uses the same name with another end is no longer reported as cut off.
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [fc870ed]
+- Updated dependencies [6854b74]
+- Updated dependencies [d62956d]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-wrapper@0.5.4
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-core@0.16.0
+
 ## 0.3.0
 
 ### Minor Changes

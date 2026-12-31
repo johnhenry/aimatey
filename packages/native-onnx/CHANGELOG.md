@@ -1,5 +1,12 @@
 # @johnhenry/aimatey-native-onnx
 
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [fc870ed]
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.1.4
 
 ### Patch Changes

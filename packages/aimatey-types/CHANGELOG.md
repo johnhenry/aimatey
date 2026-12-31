@@ -1,5 +1,42 @@
 # @johnhenry/aimatey-types
 
+## 0.18.0
+
+### Minor Changes
+
+- b182427: Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
+  - The client gets the calls and results as the API sends them, in streams too, and they go back unchanged with the next request. The same goes for `container`, `stop_reason: "pause_turn"`, `usage.server_tool_use` and the `caller` of a call.
+  - `defer_loading` and `allowed_callers` of a tool are sent. With other backends there is a warning for them.
+  - Clients of other formats get only the text of the answer.
+  - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
+
+  **Servers leave them out by default.** These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. Of the fields for Anthropic in `parameters.custom.anthropic`, a server sends those that it knows. To allow all of it for your clients, set `providerTools: true` (any other value counts as off), or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
+  In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
+
+  **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+  In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.
+
+- 4a965fa: `timeout` of a backend now limits chat requests (#437). It was documented for them, but only the list of models used it.
+
+  It limits the whole answer of `execute()`, and a stream until its first event. The request ends with a retryable `PROVIDER_TIMEOUT`, so a `Router` goes to the next backend. Without `timeout`, or with `0`, there is no limit, as before. `embed()` and `decide()` do not use it.
+
+  **If you set `timeout` today**, requests that take longer now fail. Raise it or remove it if you have long answers.
+  - `maxRetries` is deprecated. No backend ever used it. Use `createRetryMiddleware()` of `aimatey-middleware`.
+  - Cohere and AWS Bedrock send the `start` chunk of a stream when the first data has come, as the other backends do. So a router also goes to the next backend when the connection breaks before that.
+
+- f6fd492: The `timeout` of a `Bridge`, and that of a single call, now work (#613). They were documented, but had no effect.
+
+  It limits the whole call of `chat()` and `executeIR()`: all retries, all backends of a router, and the middleware. For `chatStream()` and `executeIRStream()` it is the time until the first chunk. The call then fails with a retryable `PROVIDER_TIMEOUT`, also when the backend ignores the signal, or when the time passes between two retries: the error of the last try is then its `cause`. The HTTP handlers answer it with 504. The `timeout` of a call replaces that of the bridge, and `0` is no limit. `embed()` and `decide()` do not use it.
+
+  **If you set `timeout` today**, calls that take longer now fail. Raise it or remove it if you have long answers. Without it there is no limit, as before: the documented default of 30 seconds never worked and is gone, so `getConfig().timeout` is `undefined`.
+
+- 2818071: A model can have a second price for typed decisions, and `gpt-6-luna` has both (#194).
+  - `ModelRegistryEntry` has the optional field `decisionPricing`. `estimateDecisionCost()` and `createDecisionCostTrackingMiddleware()` use it; without it, `pricing` is for both. `getDecisionPricingInfo(id)` reads it.
+  - `gpt-6-luna` had no price. Chat costs $0.10 for input, $0.50 for output and $0.01 for cached input per 1M tokens; decisions cost the same without a charge for output.
+  - A decision that a chat model emulated is booked at the chat price.
+
 ## 0.17.0
 
 ### Minor Changes
