@@ -592,7 +592,7 @@ competitors can speak Anthropic's or Gemini's wire format into the same core).
    - **API**: GET `/v1/models`
    - **Fallback**: `packages/backend/src/shared.ts` lines 551-612
    - **Models**: 4 models (Small, Medium, Large, Codestral)
-   - **Default**: mistral-small-2501 (cheapest)
+   - **Default**: mistral-large-4-0
 
 5. **OpenAI** - ✅ Already Complete
    - **Location**: `packages/backend/src/providers/openai.ts`

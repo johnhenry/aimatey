@@ -395,7 +395,9 @@ const backend = new MistralBackendAdapter({
 });
 ```
 
-**Models:** `mistral-large-latest`, `mistral-medium-latest`, `mistral-small-latest`
+**Models:** `mistral-large-4-0`, `mistral-small-2603`, `mistral-5-flash`, `mistral-5-nano`
+
+When a request names no model and the adapter has no `defaultModel`, the adapter uses `mistral-large-4-0`.
 
 ### Replicate
 

@@ -66,6 +66,20 @@ describe('shipped catalog', () => {
     expect(recommendedModel('anthropic', 'fast')?.id).toBe('claude-haiku-5-5');
   });
 
+  it('recommends Mistral Large 4, and the Claude 5.6 models for OpenRouter (#265)', () => {
+    expect(recommendedModel('mistral', 'default')?.id).toBe('mistral-large-4-0');
+    expect(recommendedModel('mistral', 'best')?.id).toBe('mistral-large-4-0');
+    expect(getModel('mistral', 'mistral-medium-3-5')).toMatchObject({
+      status: 'deprecated',
+      retiresOn: '2027-04-30',
+      successor: 'mistral-large-4-0',
+    });
+    expect(recommendedModel('openrouter', 'default')?.id).toBe('anthropic/claude-sonnet-5.6');
+    expect(recommendedModel('openrouter', 'best')?.id).toBe('anthropic/claude-opus-5.6');
+    // Bedrock has no regional profiles for 5.6 yet
+    expect(recommendedModel('aws-bedrock', 'default')?.id).toBe('anthropic.claude-sonnet-5-5');
+  });
+
   it('marks the models Anthropic lists as legacy, with their successors (#265)', () => {
     // Read from each model's page under https://platform.claude.com/docs/en/models/ on 2026-12-23.
     const successors = {

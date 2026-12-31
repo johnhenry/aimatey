@@ -58,7 +58,7 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
-const DEFAULT_MODEL = 'mistral-small-2501';
+const DEFAULT_MODEL = 'mistral-large-4-0';
 
 // ============================================================================
 // Mistral API Types (OpenAI-compatible)
