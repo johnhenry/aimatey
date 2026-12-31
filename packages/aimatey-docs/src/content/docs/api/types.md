@@ -516,6 +516,7 @@ interface IRCapabilities {
   embeddings?: boolean;
   embeddingModels?: readonly string[];
   maxEmbeddingBatchSize?: number;
+  maxEmbeddingTokens?: number;
   splitsEmbeddings?: boolean;
   supportsEmbeddingDimensions?: boolean;
 

@@ -2309,7 +2309,7 @@ export class Router implements IRouter {
     request: IREmbedRequest,
     signal: AbortSignal
   ): Promise<IREmbedResponse> {
-    const { splitsEmbeddings, maxEmbeddingBatchSize } =
+    const { splitsEmbeddings, maxEmbeddingBatchSize, maxEmbeddingTokens } =
       capabilities ?? adapter.metadata.capabilities;
     if (splitsEmbeddings) {
       return adapter.embed(request, signal);
@@ -2320,7 +2320,8 @@ export class Router implements IRouter {
       maxBatchSize === undefined ? request : { ...request, parameters },
       limit,
       (part) => adapter.embed(part, signal),
-      signal
+      signal,
+      maxEmbeddingTokens
     );
   }
 

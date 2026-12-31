@@ -1285,7 +1285,8 @@ export class Bridge<
             withRetries,
             options.maxBatchSize ?? capabilities.maxEmbeddingBatchSize,
             (part) => backend.embed(part, options.signal),
-            options.signal
+            options.signal,
+            capabilities.maxEmbeddingTokens
           );
     };
 

@@ -147,6 +147,17 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
+const encoder = new TextEncoder();
+
+/**
+ * About how many tokens a text has, for the token limit of a provider: one for two bytes of UTF-8.
+ * Measured with OpenAI's cl100k_base: English and code have more than 4 bytes in one token, Chinese,
+ * Japanese and Arabic about 2.5. Too low for lists of numbers and Base64, with about 1.4.
+ */
+function highTokenEstimate(text: string): number {
+  return Math.ceil(encoder.encode(text).length / 2);
+}
+
 /** Most milliseconds that one long input waits for its provider, all retries together. */
 const MAX_RETRY_WAIT = 60_000;
 
@@ -172,8 +183,9 @@ function overloadWait(error: unknown): number | undefined {
  * retry, or longer if the provider asks for it, and at most 60 seconds for the whole input. The
  * first part is not tried again, because nothing is lost when it fails.
  *
- * @param maxBatchSize - Most inputs of one part. Without it, nothing is split.
+ * @param maxBatchSize - Most inputs of one part. Without it, the number does not matter.
  * @param embed - Embeds one part. Any other error of it ends the whole.
+ * @param maxTokens - Most tokens of one part. They are estimated, on the high side for most texts.
  * @throws ValidationError if `maxBatchSize` is not a whole number above 0, nor `Infinity`
  * @throws AdapterError if two parts were answered by different backends or models
  */
@@ -181,14 +193,20 @@ export async function embedInBatches(
   { parameters: { retries = 0, ...parameters } = {}, ...rest }: IREmbedRequest,
   maxBatchSize: number | undefined,
   embed: (part: IREmbedRequest) => Promise<IREmbedResponse>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  maxTokens?: number
 ): Promise<IREmbedResponse> {
   if (maxBatchSize !== Infinity) {
     assertPositiveInteger('maxBatchSize', maxBatchSize);
   }
   const request: IREmbedRequest = { ...rest, parameters };
   const inputs = typeof request.input === 'string' ? [request.input] : request.input;
-  if (maxBatchSize === undefined || inputs.length <= maxBatchSize) {
+  const parts = chunkEmbedInputs(inputs, {
+    maxBatchSize: maxBatchSize ?? Infinity,
+    maxTokensPerBatch: maxTokens,
+    estimateTokens: highTokenEstimate,
+  });
+  if (parts.length <= 1) {
     return embed(request);
   }
 
@@ -222,7 +240,7 @@ export async function embedInBatches(
     }
   };
 
-  for (const input of chunkEmbedInputs(inputs, { maxBatchSize })) {
+  for (const input of parts) {
     signal?.throwIfAborted();
     const response = await embedPart({ ...request, input });
     first ??= response;

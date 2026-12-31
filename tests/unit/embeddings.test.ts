@@ -724,6 +724,54 @@ describe('Router.embed', () => {
     });
   });
 
+  describe('the token limit of a provider (#654)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** How many texts each request had. */
+    async function sizes(target: (adapter: BackendAdapter) => BackendAdapter, baseURL?: string) {
+      const requests: number[] = [];
+      vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+        const { input } = JSON.parse(init.body as string) as { input: string[] };
+        requests.push(input.length);
+        return Promise.resolve(
+          Response.json({
+            model: 'm',
+            data: input.map((text, index) => ({ index, embedding: [text.length] })),
+          })
+        );
+      });
+      const bridge = makeBridge(target(new OpenAIBackendAdapter({ apiKey: 'k', baseURL })));
+      // 600,000 bytes are about 300,000 tokens
+      const latin = await bridge.embed(Array(100).fill('a'.repeat(10_000)), { model: 'm' });
+      expect(latin.embeddings).toHaveLength(100);
+      const chinese = await bridge.embed(Array(100).fill('\u4e2d'.repeat(5_000)), { model: 'm' });
+      expect(chinese.embeddings.map(({ index }) => index)).toEqual([...Array(100).keys()]);
+      await bridge.embed(['a', 'b'.repeat(700_000), 'c'], { model: 'm' });
+      return requests;
+    }
+
+    it('splits by it, with a margin, for OpenAI', async () => {
+      const expected = [60, 40, 40, 40, 20, 1, 1, 1];
+      expect(await sizes((adapter) => adapter)).toEqual(expected);
+      expect(await sizes((adapter) => new Router().register('one', adapter))).toEqual(expected);
+    });
+
+    it('is only for OpenAI itself', async () => {
+      expect(await sizes((adapter) => adapter, 'http://localhost:8000/v1')).toEqual([100, 100, 3]);
+      for (const Adapter of [
+        NVIDIABackendAdapter,
+        LMStudioBackendAdapter,
+        OmniRouteBackendAdapter,
+        TogetherAIBackendAdapter,
+      ]) {
+        const { capabilities } = new Adapter({ apiKey: 'k' }).metadata;
+        expect(capabilities.maxEmbeddingTokens).toBeUndefined();
+      }
+    });
+  });
+
   it('throws when no backend supports embeddings', async () => {
     const router = new Router();
     router.register('chat-only', new GroqBackendAdapter({ apiKey: 'k' }));
