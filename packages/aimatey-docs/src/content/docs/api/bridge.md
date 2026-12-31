@@ -606,7 +606,7 @@ of the backend adapter.
 `embed()` uses the `retries` of the bridge only for a long input that is sent in parts. If the
 provider answers a part after the first with a 429, or with a 503 and `retry-after`, this part is
 tried again. The wait is as for `chat()`, or longer if `retry-after` says so, and 60 seconds at most
-for the whole input. To end it earlier, give it a `signal`, such as `AbortSignal.timeout(30_000)`.
+for each backend. To end it earlier, give it a `signal`, such as `AbortSignal.timeout(30_000)`.
 
 ```typescript
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';

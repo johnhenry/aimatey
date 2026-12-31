@@ -687,6 +687,16 @@ describe('Router.embed', () => {
       expect(two.parts).toEqual(['0,1', '2,3', '4']);
     });
 
+    it('waits as usual if an adapter gives a broken retryAfter', async () => {
+      const broken = Object.assign(new Error('busy'), {
+        isRetryable: true,
+        statusCode: 429,
+        details: { retryAfter: NaN },
+      });
+      const one = busy('one', [undefined, broken, broken]);
+      expect(await run(one.backend, 2)).toMatchObject({ ms: 3000, response: { model: 'one' } });
+    });
+
     it('stops to wait when the caller aborts', async () => {
       for (const routed of [false, true]) {
         const one = busy('one', [undefined, answer(429, 30)]);

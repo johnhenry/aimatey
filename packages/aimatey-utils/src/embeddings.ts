@@ -147,13 +147,13 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
-/** Most milliseconds that one long input waits for its provider, all retries together. */
+/** Most milliseconds that one long input waits for one backend, all retries together. */
 const MAX_RETRY_WAIT = 60_000;
 
 /** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
 function overloadWait(error: unknown): number | undefined {
   const { isRetryable, statusCode, code, details } = (error ?? {}) as Partial<AdapterError>;
-  const wait = typeof details?.retryAfter === 'number' ? details.retryAfter : undefined;
+  const wait = Number.isFinite(details?.retryAfter) ? (details?.retryAfter as number) : undefined;
   if (isRetryable !== true) {
     return undefined;
   }
@@ -169,7 +169,7 @@ function overloadWait(error: unknown): number | undefined {
  *
  * `parameters.retries` says how often a part after the first is tried again when the provider has
  * too much to do: a 429, or a 503 with `retry-after`. It waits as long as a `Bridge` before a
- * retry, or longer if the provider asks for it, and at most 60 seconds for the whole input. The
+ * retry, or longer if the provider asks for it, and at most 60 seconds in all. The
  * first part is not tried again, because nothing is lost when it fails.
  *
  * @param maxBatchSize - Most inputs of one part. Without it, nothing is split.

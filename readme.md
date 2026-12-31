@@ -364,7 +364,7 @@ before are paid twice then, and the costs of the router (`trackCost`) do not hav
 
 To make that rare, set `retries` of the bridge. A later part that gets a 429, or a 503 with `retry-after`,
 is then tried again at the same backend first. The wait is as long as the provider asks for, but 60
-seconds at most for the whole input. The first part goes to the next backend at once.
+seconds at most for each backend. The first part goes to the next backend at once.
 
 Only the number of texts is kept, not the tokens. OpenAI, for example, also takes at most 300,000 tokens
 in one request. If your texts are long, set a lower `maxBatchSize`.
