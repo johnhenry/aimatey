@@ -63,7 +63,7 @@ import type {
   IRWarning,
 } from '@johnhenry/aimatey-types';
 import type { TranslationResult } from './model-translation.js';
-import { isCancelled } from './chunk-error.js';
+import { classifyTimeout, isCancelled } from './chunk-error.js';
 import type { AIModel } from '@johnhenry/aimatey-types';
 import type { CapabilityRequirements, BackendModel } from './capability-matcher.js';
 import { findBestModel } from './capability-matcher.js';
@@ -250,6 +250,13 @@ function failureCode(errors: readonly unknown[]): ErrorCode {
   }
   return ErrorCode.UNKNOWN_ERROR;
 }
+
+/**
+ * A retryable `PROVIDER_TIMEOUT` for a plain `TimeoutError` of a backend, as `Bridge` makes it
+ * (#626). At the end of the caller's own signal, the error stays as it is.
+ */
+const timeoutOf = (error: unknown, signal: AbortSignal | undefined): unknown =>
+  signal?.aborted ? error : classifyTimeout(error, undefined);
 
 /** See {@link BackendCallOptions.onBackendEvent}. */
 function attemptReporter(request: IRChatRequest, options?: BackendCallOptions): AttemptReporter {
@@ -1493,14 +1500,15 @@ export class Router implements IRouter {
           this.stats.successfulRequests++;
         }
         return;
-      } catch (error) {
+      } catch (thrown) {
         // A revoked stream is cut, not failed: it ends with the abort error and
         // no other backend takes over.
-        if (this.isRevocation(error)) {
+        if (this.isRevocation(thrown)) {
           this.stats.failedRequests++;
-          throw error;
+          throw thrown;
         }
 
+        const error = timeoutOf(thrown, signal);
         lastError = error;
         lastErrorChunk = attemptErrorChunk;
         failover = { from: backendName, errors: [attemptErrorChunk?.error, error] };
@@ -2221,11 +2229,11 @@ export class Router implements IRouter {
       } catch (error) {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
-        const failure = call.revocation ?? error;
+        const failure = call.revocation ?? timeoutOf(error, signal);
         failures.push(asError(failure));
         attempted.push(name);
         lastThrown = failure;
-        this.recordOutcome(name, state, failure, signal);
+        this.recordOutcome(name, state, call.revocation ?? error, signal);
         // Fall through to the next candidate (sequential fallback)
         if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
           throw failure;
@@ -2395,11 +2403,11 @@ export class Router implements IRouter {
       } catch (error) {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
-        const failure = call.revocation ?? error;
+        const failure = call.revocation ?? timeoutOf(error, signal);
         failures.push(asError(failure));
         attempted.push(name);
         lastThrown = failure;
-        this.recordOutcome(name, state, failure, signal);
+        this.recordOutcome(name, state, call.revocation ?? error, signal);
         // Fall through to the next candidate (sequential fallback)
         if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {
           throw failure;
@@ -2487,9 +2495,8 @@ export class Router implements IRouter {
       return response;
     } catch (error) {
       // A revoked call fails with the abort error, whatever the adapter threw.
-      const failure = call.revocation ?? error;
-      this.recordOutcome(name, state, failure, signal);
-      throw failure;
+      this.recordOutcome(name, state, call.revocation ?? error, signal);
+      throw call.revocation ?? timeoutOf(error, signal);
     } finally {
       this.endCall(state, call);
     }
