@@ -155,7 +155,7 @@ const encoder = new TextEncoder();
  * Telugu, Kannada, Malayalam, Sinhala, Lao, Tibetan, Burmese, Georgian, Amharic, Khmer and others.
  */
 const LIGHT =
-  /[^0-9\u0530-\u05ff\u0670-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
+  /[^0-9\u0530-\u05ff\u0671-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
 
 /**
  * About how many tokens a text has, on the high side, for the token limit of a provider: one for
