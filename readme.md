@@ -526,7 +526,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - OpenRouter -- `decide()` via `/api/alpha/decisions` (Jev, Kev, Mercury Decide), with `provider` routing, `trace` and `usage.cost`
 - OpenAI -- `decide()` via the Decisions API (`/v1/decisions`, `gpt-6-luna`, preview), with images as `data:` URLs
 - Perplexity -- `decide()` with `pplx-decider-v1-27b` via `/v1/decisions`
-- Inception -- `decide()` for Mercury Decide (native endpoint unverified; works through OpenRouter today)
+- Inception -- `decide()` for Mercury Decide (native endpoint unverified; should work through OpenRouter, which is untested too)
 - Together AI (Tev1) -- `decide()` over chat-completions with a one-letter answer protocol (choice native, 2 to 24 options; `noul`/`score` emulated with a warning); probabilities from logprobs
 - SystemOne (generic) -- `SystemOneBackendAdapter` for any System One-compatible server (Kev, Strands Decider, `laya[serve]`, Nimble, Vercel AI Gateway, OpenRouter), with a selectable wire dialect
 - Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime, or via laya-js on MLX/WebGPU/CPU (`@johnhenry/aimatey-native-laya/js`); lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)

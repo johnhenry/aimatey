@@ -40,7 +40,7 @@ import { estimateListedCost } from '../pricing.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
  *   parameters: {
- *     model: 'llama-3.3-70b-versatile', // Fast and capable
+ *     model: 'openai/gpt-oss-120b', // Fast and capable
  *   },
  * });
  * ```
@@ -50,7 +50,7 @@ import { estimateListedCost } from '../pricing.js';
  * const stream = adapter.executeStream({
  *   messages: [{ role: 'user', content: 'Tell me a story' }],
  *   parameters: {
- *     model: 'llama-3.1-8b-instant', // Optimized for speed
+ *     model: 'openai/gpt-oss-20b', // Optimized for speed
  *   },
  * });
  *
@@ -70,7 +70,7 @@ export class GroqBackendAdapter
     const groqConfig: ApiKeyBackendAdapterConfig = {
       ...config,
       baseURL: config.baseURL || 'https://api.groq.com/openai/v1',
-      defaultModel: config.defaultModel || 'llama-3.1-8b-instant',
+      defaultModel: config.defaultModel || 'openai/gpt-oss-20b',
     };
 
     // Pass Groq-specific metadata to parent constructor

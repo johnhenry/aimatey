@@ -75,12 +75,7 @@ the [retry middleware](/packages/middleware/).
 
 ### Available Models
 
-`DEFAULT_OPENAI_MODELS` ships this catalog (`@johnhenry/aimatey-backend`'s `shared.ts`, refreshed 2026-09-11):
-
-- **GPT-6 Astra**: `gpt-6-astra` (flagship, supersedes the GPT-5.6 family)
-- **GPT-5.6 Sol**: `gpt-5.6-sol`
-- **GPT-5.6 Terra**: `gpt-5.6-terra`
-- **GPT-5.6 Luna**: `gpt-5.6-luna` (fast, low-cost tier)
+`DEFAULT_OPENAI_MODELS` has the OpenAI models of the model catalog (`@johnhenry/aimatey-models`), without the retired ones. The lists that Gemini, Mistral, Cohere and AI21 fall back to when `listModels()` cannot reach the provider come from the catalog too.
 
 ### Features
 

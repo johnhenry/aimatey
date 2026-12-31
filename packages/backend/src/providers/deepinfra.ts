@@ -51,7 +51,7 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
-const DEFAULT_MODEL = 'meta-llama/Meta-Llama-3.1-8B-Instruct';
+const DEFAULT_MODEL = 'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo';
 
 // ============================================================================
 // DeepInfra API Types (OpenAI-compatible)

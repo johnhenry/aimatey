@@ -527,21 +527,24 @@ export function extractRequestId(headers: unknown): string | undefined {
   return undefined;
 }
 
+const finite = (value: number): number | undefined => (Number.isFinite(value) ? value : undefined);
+
 /**
  * Parse a rate-limit wait out of response headers, in milliseconds.
  * Honors `retry-after-ms`, then `Retry-After` as delta-seconds or an HTTP-date.
+ * Undefined for a number too large to be one.
  */
 export function parseRetryAfter(headers: unknown): number | undefined {
   const ms = readHeader(headers, 'retry-after-ms');
   if (ms !== undefined && /^\d+(\.\d+)?$/.test(ms.trim())) {
-    return Math.round(Number(ms));
+    return finite(Math.round(Number(ms)));
   }
   const raw = readHeader(headers, 'retry-after')?.trim();
   if (!raw) {
     return undefined;
   }
   if (/^\d+(\.\d+)?$/.test(raw)) {
-    return Math.round(Number(raw) * 1000);
+    return finite(Math.round(Number(raw) * 1000));
   }
   const when = Date.parse(raw);
   return Number.isNaN(when) ? undefined : Math.max(0, when - Date.now());

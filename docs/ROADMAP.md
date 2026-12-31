@@ -575,8 +575,8 @@ competitors can speak Anthropic's or Gemini's wire format into the same core).
 2. **AI21** - ✅ COMPLETE
    - **Location**: `packages/backend/src/shared.ts` lines 375-409
    - **Type**: Fallback only (no public API)
-   - **Models**: 2 models (jamba-1.5-mini, jamba-1.5-large)
-   - **Default**: jamba-1.5-mini (cheapest)
+   - **Models**: 2 models (jamba-mini, jamba-large)
+   - **Default**: jamba-mini (cheapest)
 
 3. **Gemini** - ✅ COMPLETE
    - **Location**: `packages/backend/src/providers/gemini.ts` lines 287-394

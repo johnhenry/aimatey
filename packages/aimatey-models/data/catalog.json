@@ -1449,14 +1449,15 @@
           "id": "gpt-4.1-nano",
           "name": "GPT-4.1 nano",
           "family": "gpt-4",
-          "status": "legacy",
+          "status": "retired",
+          "maxOutputTokens": 32768,
           "successor": "gpt-6-luna",
           "pricing": {
             "inputPer1M": 0.1,
             "outputPer1M": 0.4,
             "cachedInputPer1M": 0.025
           },
-          "notes": "Not on the deprecations page as of 2026-10-20; the sibling 4.1 models were deprecated 2026-10-14.",
+          "notes": "Its model page says that it is shut down (read 2026-12-30), without a date.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1465,8 +1466,7 @@
             "maxTools": 128
           },
           "pricingAsOf": "2026-10-20",
-          "contextWindow": 1047576,
-          "maxOutputTokens": 942818
+          "contextWindow": 1047576
         }
       }
     },
@@ -2112,7 +2112,9 @@
           "id": "mistral-large-2411",
           "name": "Mistral Large 2.1",
           "family": "mistral-large",
-          "status": "deprecated",
+          "status": "retired",
+          "deprecatedOn": "2026-02-27",
+          "retiresOn": "2026-05-31",
           "successor": "mistral-large-2512",
           "contextWindow": 128000,
           "pricing": {
@@ -2131,7 +2133,9 @@
           "id": "mistral-medium-2505",
           "name": "Mistral Medium 3",
           "family": "mistral-medium",
-          "status": "deprecated",
+          "status": "retired",
+          "deprecatedOn": "2026-05-22",
+          "retiresOn": "2026-08-31",
           "successor": "mistral-medium-3-5",
           "contextWindow": 128000,
           "pricing": {
@@ -2150,7 +2154,9 @@
           "id": "mistral-small-2501",
           "name": "Mistral Small 3",
           "family": "mistral-small",
-          "status": "deprecated",
+          "status": "retired",
+          "deprecatedOn": "2025-11-06",
+          "retiresOn": "2025-11-30",
           "successor": "mistral-small-2603",
           "contextWindow": 32000,
           "pricing": {
@@ -2884,12 +2890,12 @@
     },
     "cohere": {
       "label": "Cohere",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-30",
       "sources": [
         "https://docs.cohere.com/docs/models",
         "https://docs.cohere.com/docs/tool-use-overview"
       ],
-      "notes": "Only the models used for recommendations are curated; others come from the live list. command-a-plus-05-2026 is the model Cohere's v2 tool-use docs use in their examples. Pricing is not published on the docs pages, so none is recorded.",
+      "notes": "The general Command models that the models page lists as live are curated; others come from the live list. command-a-plus-05-2026 is the model Cohere's v2 tool-use docs use in their examples. Pricing is not published on the docs pages, so none is recorded.",
       "recommended": {
         "default": "command-a-plus-05-2026",
         "fast": "command-r7b-12-2024"
@@ -2922,18 +2928,60 @@
             "vision": false,
             "json": true
           }
+        },
+        "command-a-03-2025": {
+          "id": "command-a-03-2025",
+          "name": "Command A",
+          "family": "command-a",
+          "status": "current",
+          "contextWindow": 256000,
+          "maxOutputTokens": 8000,
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": false,
+            "json": true
+          }
+        },
+        "command-r-plus-08-2024": {
+          "id": "command-r-plus-08-2024",
+          "name": "Command R+ (08-2024)",
+          "family": "command-r",
+          "status": "current",
+          "contextWindow": 128000,
+          "maxOutputTokens": 4000,
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": false,
+            "json": true
+          }
+        },
+        "command-r-08-2024": {
+          "id": "command-r-08-2024",
+          "name": "Command R (08-2024)",
+          "family": "command-r",
+          "status": "current",
+          "contextWindow": 128000,
+          "maxOutputTokens": 4000,
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": false,
+            "json": true
+          }
         }
       }
     },
     "ai21": {
       "label": "AI21 Labs",
-      "verifiedOn": "2026-12-24",
+      "verifiedOn": "2026-12-30",
       "sources": [
         "https://docs.ai21.com/docs/jamba-foundation-models",
         "https://docs.ai21.com/reference/jamba-1-6-api-ref",
         "https://www.ai21.com/pricing/"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page also states a maximum of 4096 output tokens for Jamba models. It is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing.",
+      "notes": "These are the two models of the API; the names jamba-1.5-mini and jamba-1.5-large are gone (Jamba 1.5 was deprecated on 2025-05-06). Tool support is documented on AI21's chat completions API reference (a `tools` parameter, function type only; `stream` must be false when tools are sent). That reference page also states a maximum of 4096 output tokens for Jamba models. It is titled for Jamba 1.6, while the current models page lists the same jamba-mini endpoint. Prices from ai21.com/pricing.",
       "recommended": {
         "default": "jamba-mini"
       },
@@ -2951,9 +2999,23 @@
           "maxOutputTokens": 4096,
           "capabilities": {
             "tools": true,
+            "json": true,
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "jamba-large": {
+          "id": "jamba-large",
+          "name": "Jamba Large",
+          "family": "jamba",
+          "status": "current",
+          "contextWindow": 256000,
+          "maxOutputTokens": 4096,
+          "capabilities": {
+            "tools": true,
+            "json": true,
+            "streaming": true
+          }
         }
       }
     },
@@ -2997,6 +3059,19 @@
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "llama3.1-8b": {
+          "id": "llama3.1-8b",
+          "name": "Llama 3.1 8B",
+          "family": "llama-3",
+          "status": "retired",
+          "deprecatedOn": "2026-05-27",
+          "successor": "gpt-oss-120b",
+          "notes": "On Cerebras's deprecation page, and no longer in the list of models for Shared Inference (read 2026-12-30).",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
         }
       }
     },
@@ -3088,6 +3163,34 @@
             "outputPer1M": 0.89
           },
           "pricingAsOf": "2026-12-25",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
+        "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo": {
+          "id": "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+          "name": "Llama 3.1 8B Instruct Turbo",
+          "family": "llama-3",
+          "status": "legacy",
+          "contextWindow": 131072,
+          "pricing": {
+            "inputPer1M": 0.02,
+            "outputPer1M": 0.04
+          },
+          "pricingAsOf": "2026-12-30",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
+        "meta-llama/Meta-Llama-3.1-8B-Instruct": {
+          "id": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+          "name": "Llama 3.1 8B Instruct",
+          "family": "llama-3",
+          "status": "retired",
+          "successor": "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+          "notes": "No longer in DeepInfra's public model list (read 2026-12-30).",
           "capabilities": {
             "tools": true,
             "streaming": true
@@ -3216,7 +3319,7 @@
         "https://docs.sambanova.ai/docs/en/features/function-calling",
         "https://cloud.sambanova.ai/plans/pricing"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. SambaNova's function-calling page lists gpt-oss-120b (a Production model, 128k context). The adapter's built-in fallback, Meta-Llama-3.1-8B-Instruct, is no longer in the current model list.",
+      "notes": "Only the recommended model is curated; others come from the live list. SambaNova's function-calling page lists gpt-oss-120b (a Production model, 128k context).",
       "recommended": {
         "default": "gpt-oss-120b"
       },
@@ -3236,6 +3339,20 @@
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "Meta-Llama-3.1-8B-Instruct": {
+          "id": "Meta-Llama-3.1-8B-Instruct",
+          "name": "Llama 3.1 8B Instruct",
+          "family": "llama-3",
+          "status": "retired",
+          "deprecatedOn": "2026-03-31",
+          "retiresOn": "2026-04-14",
+          "successor": "gpt-oss-120b",
+          "notes": "SambaNova named Meta-Llama-3.3-70B-Instruct as the replacement, which is gone since 2026-11-17.",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
         }
       }
     },

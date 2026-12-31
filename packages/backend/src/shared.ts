@@ -7,6 +7,7 @@
  * @module
  */
 
+import { getProvider } from '@johnhenry/aimatey-models';
 import {
   errorToStreamChunk,
   foreignAnthropicBlock,
@@ -1149,67 +1150,32 @@ export function toolBlocksToText(messages: readonly IRMessage[]): IRMessage[] {
 // ============================================================================
 
 /**
- * Default OpenAI models with capabilities.
- * Updated: 2026-09-11
+ * The models of `provider` in the catalog of `@johnhenry/aimatey-models` that it still serves, so
+ * that a fallback list never has a retired one (#629).
  */
-export const DEFAULT_OPENAI_MODELS: readonly AIModel[] = [
-  {
-    id: 'gpt-5.6-sol',
-    name: 'GPT-5.6 Sol',
-    description: 'Flagship reasoning tier of the GPT-5.6 family',
-    ownedBy: 'openai',
-    capabilities: {
-      maxTokens: 128000,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gpt-5.6-terra',
-    name: 'GPT-5.6 Terra',
-    description: 'Balanced default tier of the GPT-5.6 family',
-    ownedBy: 'openai',
-    capabilities: {
-      maxTokens: 128000,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gpt-5.6-luna',
-    name: 'GPT-5.6 Luna',
-    description: 'Fast, low-cost tier of the GPT-5.6 family',
-    ownedBy: 'openai',
-    capabilities: {
-      maxTokens: 128000,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gpt-6-astra',
-    name: 'GPT-6 Astra',
-    description: "OpenAI's flagship model, superseding the GPT-5.6 family",
-    ownedBy: 'openai',
-    capabilities: {
-      maxTokens: 128000,
-      contextWindow: 1050000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-] as const;
+function servedModels(provider: string, ownedBy: string): readonly AIModel[] {
+  return Object.values(getProvider(provider)?.models ?? {})
+    .filter(
+      ({ status, retiresOn }) =>
+        status !== 'retired' && !(retiresOn && Date.parse(retiresOn) <= Date.now())
+    )
+    .map(({ id, name, capabilities, contextWindow, maxOutputTokens }) => ({
+      id,
+      name,
+      ownedBy,
+      capabilities: {
+        ...(maxOutputTokens !== undefined && { maxTokens: maxOutputTokens }),
+        ...(contextWindow !== undefined && { contextWindow }),
+        supportsStreaming: capabilities?.streaming,
+        supportsVision: capabilities?.vision,
+        supportsTools: capabilities?.tools,
+        supportsJSON: capabilities?.json,
+      },
+    }));
+}
+
+/** The models of OpenAI in the model catalog, without the retired ones. */
+export const DEFAULT_OPENAI_MODELS: readonly AIModel[] = servedModels('openai', 'openai');
 
 /**
  * Default Anthropic Claude models with capabilities, newest generation first.
@@ -1400,258 +1366,17 @@ export const DEFAULT_ANTHROPIC_MODELS: readonly AIModel[] = [
   },
 ] as const;
 
-/**
- * Default AI21 models with capabilities.
- * Updated: 2025-11-30
- * Note: AI21 does not provide a models listing API
- */
-export const DEFAULT_AI21_MODELS: readonly AIModel[] = [
-  {
-    id: 'jamba-1.5-mini',
-    name: 'Jamba 1.5 Mini',
-    description: 'Most lightweight and efficient model (12B active params)',
-    ownedBy: 'ai21',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 256000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'jamba-1.5-large',
-    name: 'Jamba 1.5 Large',
-    description: 'Most powerful model (94B active params)',
-    ownedBy: 'ai21',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 256000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-] as const;
+/** The models of AI21 in the model catalog. AI21 has no API that lists its models. */
+export const DEFAULT_AI21_MODELS: readonly AIModel[] = servedModels('ai21', 'ai21');
 
-/**
- * Default Gemini models with capabilities.
- * Updated: 2026-09-11
- */
-export const DEFAULT_GEMINI_MODELS: readonly AIModel[] = [
-  {
-    id: 'gemini-3.6-flash',
-    name: 'Gemini 3.6 Flash',
-    description: 'Fast multimodal model, successor to 3.5 Flash (priced lower)',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 65536,
-      contextWindow: 1048576,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gemini-3.5-flash-lite',
-    name: 'Gemini 3.5 Flash-Lite',
-    description: 'Optimized for speed and cost in the 3.5 generation',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 65536,
-      contextWindow: 1048576,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gemini-3.5-flash',
-    name: 'Gemini 3.5 Flash',
-    description: 'Fast multimodal model with 1M context (GA)',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 65536,
-      contextWindow: 1048576,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gemini-2.5-flash',
-    name: 'Gemini 2.5 Flash',
-    description: 'Best price-performance for large scale tasks',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gemini-2.5-pro',
-    name: 'Gemini 2.5 Pro',
-    description: 'High-capability model for complex reasoning',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'gemini-3.1-pro',
-    name: 'Gemini 3.1 Pro',
-    description: 'Most powerful model for agentic workflows and coding',
-    ownedBy: 'google',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 1000000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-] as const;
+/** The models of Gemini in the model catalog, without the retired ones. */
+export const DEFAULT_GEMINI_MODELS: readonly AIModel[] = servedModels('gemini', 'google');
 
-/**
- * Default Cohere models with capabilities.
- * Updated: 2025-11-30
- */
-export const DEFAULT_COHERE_MODELS: readonly AIModel[] = [
-  {
-    id: 'command-r7b',
-    name: 'Command R7B',
-    description: 'Most cost-effective model (7B params)',
-    ownedBy: 'cohere',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 128000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'command-r-08-2024',
-    name: 'Command R (Aug 2024)',
-    description: 'Optimized for conversational interaction and long context',
-    ownedBy: 'cohere',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 128000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'command-r-plus-08-2024',
-    name: 'Command R+ (Aug 2024)',
-    description: 'Advanced model with enhanced capabilities',
-    ownedBy: 'cohere',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 128000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'command-a-03-2025',
-    name: 'Command A (Mar 2025)',
-    description: 'Most performant model (111B params) with vision support',
-    ownedBy: 'cohere',
-    capabilities: {
-      maxTokens: 4096,
-      contextWindow: 256000,
-      supportsStreaming: true,
-      supportsVision: true,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-] as const;
+/** The models of Cohere in the model catalog, without the retired ones. */
+export const DEFAULT_COHERE_MODELS: readonly AIModel[] = servedModels('cohere', 'cohere');
 
-/**
- * Default Mistral models with capabilities.
- * Updated: 2025-11-30
- */
-export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = [
-  {
-    id: 'mistral-small-2501',
-    name: 'Mistral Small (Jan 2025)',
-    description: 'Most affordable for simpler tasks',
-    ownedBy: 'mistralai',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 32000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'mistral-medium-2505',
-    name: 'Mistral Medium (May 2025)',
-    description: 'Balanced performance and cost',
-    ownedBy: 'mistralai',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 128000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'mistral-large-2411',
-    name: 'Mistral Large 24.11',
-    description: 'Advanced dense LLM (123B params) with strong reasoning',
-    ownedBy: 'mistralai',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 128000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-  {
-    id: 'codestral-2501',
-    name: 'Codestral (Jan 2025)',
-    description: 'Specialized for code generation and completion',
-    ownedBy: 'mistralai',
-    capabilities: {
-      maxTokens: 8192,
-      contextWindow: 32000,
-      supportsStreaming: true,
-      supportsVision: false,
-      supportsTools: true,
-      supportsJSON: true,
-    },
-  },
-] as const;
+/** The models of Mistral in the model catalog, without the retired ones. */
+export const DEFAULT_MISTRAL_MODELS: readonly AIModel[] = servedModels('mistral', 'mistralai');
 
 /**
  * The error to throw for one that `execute()` caught, with the codes that streams have too (see

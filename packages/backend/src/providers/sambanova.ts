@@ -41,7 +41,7 @@ import { estimateListedCost } from '../pricing.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
  *   parameters: {
- *     model: 'Meta-Llama-3.1-70B-Instruct',
+ *     model: 'gpt-oss-120b',
  *   },
  * });
  * ```
@@ -51,7 +51,7 @@ import { estimateListedCost } from '../pricing.js';
  * const stream = adapter.executeStream({
  *   messages: [{ role: 'user', content: 'Tell me a story.' }],
  *   parameters: {
- *     model: 'Meta-Llama-3.1-8B-Instruct',
+ *     model: 'gpt-oss-120b',
  *   },
  * });
  *
@@ -70,7 +70,7 @@ export class SambaNovaBackendAdapter
     const sambaNovaConfig: ApiKeyBackendAdapterConfig = {
       ...config,
       baseURL: config.baseURL || 'https://api.sambanova.ai/v1',
-      defaultModel: config.defaultModel || 'Meta-Llama-3.1-8B-Instruct',
+      defaultModel: config.defaultModel || 'gpt-oss-120b',
     };
 
     super(sambaNovaConfig, {
