@@ -127,6 +127,8 @@ function defaultCacheKey(request: IREmbedRequest, scope: string | undefined): st
     model: request.parameters?.model,
     dimensions: request.parameters?.dimensions,
     inputType: request.parameters?.inputType,
+    truncate: request.parameters?.truncate,
+    custom: request.parameters?.custom,
   });
   // Cache index only -- see `./hash.ts` for why this is not Node crypto.
   return stableHash(payload);
