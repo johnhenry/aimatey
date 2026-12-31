@@ -167,7 +167,7 @@ it('504 for an INTERNAL_ERROR with this status and another cause', () => {
   const error = new ProviderError({
     code: ErrorCode.INTERNAL_ERROR,
     message: 'x',
-    httpContext: { statusCode: 504 },
+    statusCode: 504,
     cause: new Error('socket'),
     provenance: {},
   });
