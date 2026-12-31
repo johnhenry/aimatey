@@ -1,7 +1,8 @@
 /**
- * Tools that the provider runs for the owner of the key, such as Anthropic's web search and code
- * execution. They can cost extra, and the files of a `container` belong to a whole workspace. So a
- * server that others can reach leaves them out, unless its operator allows them.
+ * What is up to the owner of the key: tools that the provider runs, such as Anthropic's web search
+ * and code execution, the files of a workspace, and settings that change the price or where and
+ * how long the data is kept. A server that others can reach leaves them out, unless its operator
+ * allows them. The operator can still set them in a middleware, which runs after this.
  *
  * @module
  */
@@ -47,15 +48,40 @@ const without =
 
 /**
  * The fields in `parameters.custom.anthropic` that stay. It is a list of those, as a client that
- * sends the IR itself can put anything there, and the backend sends all of it.
+ * sends the IR itself can put anything there, and the backend sends all of it. Not `inference_geo`,
+ * which overrides the default region of the workspace, and not `service_tier`.
  */
 const FIELDS: ReadonlySet<string> = new Set([
   'disable_parallel_tool_use',
-  'inference_geo',
   'metadata',
   'output_config',
-  'service_tier',
   'tool_choice',
+]);
+
+/**
+ * The same for `parameters.custom.openai`. Not `metadata`, which is for stored answers, and not
+ * `prompt_cache_retention`, which keeps the data longer.
+ */
+const OPENAI_FIELDS: ReadonlySet<string> = new Set([
+  'parallel_tool_calls',
+  'prompt_cache_key',
+  'reasoning_effort',
+  'safety_identifier',
+  'verbosity',
+]);
+
+/** The other entries of `parameters.custom` that stay, for any provider. */
+const CUSTOM: ReadonlySet<string> = new Set([
+  'cache_control',
+  'documents',
+  'reasoning_effort',
+  'repeatPenalty',
+  'return_citations',
+  'return_images',
+  'search_domain_filter',
+  'search_recency_filter',
+  'thinking',
+  'transforms',
 ]);
 
 /** The blocks without a type in the IR that stay. A `tool_reference` is from the client's search. */
@@ -68,18 +94,65 @@ const BLOCKS: ReadonlySet<unknown> = new Set([
 
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
 
+/** Whether it is a file that was uploaded to the workspace. A client cannot have one of its own. */
+const isWorkspaceFile = ({ source }: Fields): boolean => isObject(source) && source.type === 'file';
+
 /** The text that stands for a block of the API in the IR. */
 const textOf = (block: Fields): string =>
   foreignAnthropicBlockToIR(block as unknown as ForeignBlock).text;
 
 /**
- * The request without the tools that the provider runs, their settings, the `container` and the
- * blocks for them, also in a document or a search result. Of the fields for Anthropic, only those
- * stay that are known to do without them. A block becomes its text. Each has a warning, from the
- * frontend or from here.
+ * The entries of `parameters.custom` that stay, except `anthropic`, and the names of the others.
+ * `store: false` of OpenAI stays too, as a client can only ask for less with it.
+ */
+function cleanCustom(custom: Fields): { kept: Fields; dropped: string[] } {
+  const dropped: string[] = [];
+  const kept = Object.entries(custom).flatMap(([name, value]): Array<[string, unknown]> => {
+    if (name === 'anthropic' && isObject(value)) {
+      return [[name, value]];
+    }
+    if (name === 'openai' && isObject(value)) {
+      const fields = Object.entries(value).filter(([field, setting]) => {
+        const stays = OPENAI_FIELDS.has(field) || (field === 'store' && setting === false);
+        if (!stays) {
+          dropped.push(field);
+        }
+        return stays;
+      });
+      return [[name, Object.fromEntries(fields)]];
+    }
+    if (CUSTOM.has(name)) {
+      return [[name, value]];
+    }
+    dropped.push(`custom.${name}`);
+    return [];
+  });
+  return { kept: Object.fromEntries(kept), dropped };
+}
+
+/**
+ * The request without what is up to the owner of the key: the tools that the provider runs, their
+ * settings, the `container`, files of the workspace and the blocks for them, also in a document or
+ * a search result. Of the fields for a provider in `parameters.custom`, only those stay that are
+ * known to do without them. A block becomes its text. Each has a warning, from the frontend or
+ * from here.
  */
 export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
   const blockTypes = new Set<string>();
+  const files = new Set<Fields>();
+
+  /** Whether the block can stay. What is in it is checked apart. */
+  const stays = (block: Fields): boolean => {
+    if (!BLOCKS.has(block.type)) {
+      blockTypes.add(String(block.type));
+      return false;
+    }
+    if (isWorkspaceFile(block)) {
+      files.add(block);
+      return false;
+    }
+    return true;
+  };
 
   /** What is in a document, a search result or an image, at every level. */
   const cleanInside = (value: unknown): unknown => {
@@ -89,8 +162,7 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     if (!isObject(value)) {
       return value;
     }
-    if (value.type !== 'text' && !BLOCKS.has(value.type)) {
-      blockTypes.add(String(value.type));
+    if (value.type !== 'text' && !stays(value)) {
       return { type: 'text', text: textOf(value) };
     }
     return cleanForeign(value);
@@ -127,8 +199,7 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     if (!isObject(block)) {
       return content;
     }
-    if (!BLOCKS.has(block.type)) {
-      blockTypes.add(String(block.type));
+    if (!stays(block)) {
       return withAnthropic(content, 'providerMetadata', without('block'));
     }
     // The text was changed since, so the block is not sent
@@ -167,10 +238,14 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     left.length > 0 &&
     (choice?.type !== 'tool' || left.some(({ tool }) => tool.name === choice.name));
 
+  const custom = request.parameters?.custom as unknown;
+  const others = isObject(custom) ? cleanCustom(custom) : undefined;
+
   const { warnings: list } = request.metadata ?? {};
   const known = Array.isArray(list) ? (list as IRWarning[]) : [];
   const warned = new Set(known.map((warning) => warning?.field));
   const dropped = [
+    ...(others?.dropped ?? []),
     ...Object.keys(fields).filter((name) => name !== 'tools' && !FIELDS.has(name)),
     ...removed.map(({ tool }) => anthropicToolField(tool)),
     ...clientTools.flatMap(({ tool }) =>
@@ -186,19 +261,32 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
         { field: 'content', source: 'provider-tools' }
       )
     ),
+    ...(files.size > 0
+      ? [
+          createWarning(
+            'content-type-unsupported',
+            'A file by `file_id` was not sent: files of the workspace are not allowed here',
+            { field: 'content', source: 'provider-tools' }
+          ),
+        ]
+      : []),
   ];
   return {
     ...request,
     messages,
     ...(request.parameters && {
-      parameters: withAnthropic(request.parameters, 'custom', (all) => ({
-        ...Object.fromEntries(
-          Object.entries(all).filter(
-            ([name]) => FIELDS.has(name) && (hasChoice || name !== 'tool_choice')
-          )
-        ),
-        ...(left.length > 0 && { tools: left }),
-      })),
+      parameters: withAnthropic(
+        { ...request.parameters, ...(custom !== undefined && { custom: others?.kept }) },
+        'custom',
+        (all) => ({
+          ...Object.fromEntries(
+            Object.entries(all).filter(
+              ([name]) => FIELDS.has(name) && (hasChoice || name !== 'tool_choice')
+            )
+          ),
+          ...(left.length > 0 && { tools: left }),
+        })
+      ),
     }),
     ...(Array.isArray(request.tools) && {
       tools: (request.tools as IRTool[]).map((tool) =>
@@ -210,5 +298,40 @@ export function withoutProviderTools(request: IRChatRequest): IRChatRequest {
     ...(warnings.length > 0 && {
       metadata: { ...request.metadata, warnings: [...known, ...warnings] },
     }),
+  };
+}
+
+/** The entries of `metadata.custom` by which a router picks the backend. */
+const ROUTING: ReadonlySet<string> = new Set(['backend', 'capabilityRequirements']);
+
+/**
+ * The request without a choice of the backend by the client, with a warning. The options of the
+ * operator go into the same place, so this has to run before they are added. The request can have
+ * any shape, as it was not validated yet.
+ */
+export function withoutBackendChoice(request: IRChatRequest): IRChatRequest {
+  const metadata = request.metadata as unknown;
+  const custom = isObject(metadata) ? metadata.custom : undefined;
+  const chosen = isObject(custom) ? Object.keys(custom).filter((name) => ROUTING.has(name)) : [];
+  if (chosen.length === 0) {
+    return request;
+  }
+  const { warnings } = request.metadata;
+  return {
+    ...request,
+    metadata: {
+      ...request.metadata,
+      custom: without(...chosen)(custom as Fields),
+      warnings: [
+        ...(Array.isArray(warnings) ? (warnings as IRWarning[]) : []),
+        ...chosen.map((name) =>
+          createWarning(
+            'parameter-unsupported',
+            `'${name}' was left out: the server picks the backend`,
+            { field: `metadata.custom.${name}`, source: 'provider-tools' }
+          )
+        ),
+      ],
+    },
   };
 }

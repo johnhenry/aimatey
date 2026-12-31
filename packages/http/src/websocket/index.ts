@@ -18,11 +18,13 @@
 import { maskIdentifiers } from '@johnhenry/aimatey-errors';
 import type { Bridge } from '@johnhenry/aimatey-core';
 import {
+  checkServerBridge,
   createRequestGuard,
   checkRequestOrigin,
   isAllowedHost,
   normalizeHosts,
   normalizeOrigins,
+  withoutPrincipal,
   type AllowedOrigins,
   type OriginRequest,
 } from '@johnhenry/aimatey-utils';
@@ -88,10 +90,10 @@ export interface WebSocketHandlerOptions {
   allowedHosts?: readonly string[];
 
   /**
-   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
-   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
-   * of a container belong to your whole workspace. Without it they are left out, with a warning in
-   * the IR. Default: `false`.
+   * Let clients use what is up to the owner of the key: tools that the provider runs, such as web
+   * search and code execution, files of the workspace, and fields that change the price or where
+   * the data goes, such as `service_tier`, `store` and `inference_geo`. Without it they are left
+   * out, with a warning in the IR; you can set them yourself in a middleware. Default: `false`.
    */
   providerTools?: boolean;
 
@@ -147,6 +149,7 @@ export function createWebSocketHandler(
   bridge: Bridge,
   options: WebSocketHandlerOptions = {}
 ): (socket: WebSocketLike, request?: OriginRequest) => void {
+  checkServerBridge(bridge, options.providerTools === true);
   const maxConcurrentStreams = options.maxConcurrentStreams ?? 5;
   const heartbeatMs = options.heartbeatMs ?? 30000;
 
@@ -298,7 +301,7 @@ export function createWebSocketHandler(
       };
 
       try {
-        const stream = bridge.chatStream(request, {
+        const stream = bridge.chatStream(withoutPrincipal(request), {
           signal: controller.signal,
           providerTools: options.providerTools === true,
           describeError: describe,

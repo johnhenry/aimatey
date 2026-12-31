@@ -1,5 +1,20 @@
 # @johnhenry/aimatey-native-node-llamacpp
 
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [a090c4b]
+- Updated dependencies [fc870ed]
+- Updated dependencies [d62956d]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.1.21
 
 ### Patch Changes

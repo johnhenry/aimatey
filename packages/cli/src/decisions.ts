@@ -21,6 +21,7 @@
 import { SYSTEMONE_DIALECTS, type SystemOneDialect } from '@johnhenry/aimatey-backend';
 import { decisiveFailure } from '@johnhenry/aimatey-errors';
 import { ErrorCategory, ErrorCode } from '@johnhenry/aimatey-types';
+import { droppedFieldWarning } from '@johnhenry/aimatey-utils';
 import type {
   IRDecisionAnswer,
   IRDecisionQuestion,
@@ -179,8 +180,16 @@ function parseImage(raw: unknown, index: number): ImageContent {
  *
  * Only shape errors are caught here (`DecisionWireError`, HTTP 400); limits
  * such as option counts are checked by `Bridge.decide()`'s request validation.
+ *
+ * With `providerTools: false`, `provider`, `trace`, `session_id` and `keep_alive` are left out with
+ * a warning, as they are up to the owner of the key: where the data goes, what is in the logs of
+ * the account, and how long a model stays in memory. Set it when the body comes from someone else.
  */
-export function wireToDecisionRequest(body: unknown, dialect: DecisionDialect): IRDecisionRequest {
+export function wireToDecisionRequest(
+  body: unknown,
+  dialect: DecisionDialect,
+  options: { readonly providerTools?: boolean } = {}
+): IRDecisionRequest {
   if (!isRecord(body)) {
     throw new DecisionWireError('Request body must be a JSON object');
   }
@@ -205,19 +214,23 @@ export function wireToDecisionRequest(body: unknown, dialect: DecisionDialect): 
   }
 
   const custom: Record<string, unknown> = {};
-  if (body.keep_alive !== undefined) {
-    custom.keepAlive = body.keep_alive;
-  }
+  const dropped: string[] = [];
+  /** Keep a field that is up to the owner of the key, or note that it is left out. */
+  const keepOwn = (field: string, name: string) => {
+    if (body[field] === undefined) {
+      return;
+    }
+    if (options.providerTools === false) {
+      dropped.push(field);
+    } else {
+      custom[name] = body[field];
+    }
+  };
+  keepOwn('keep_alive', 'keepAlive');
   if (SYSTEMONE_DIALECTS[dialect].routingExtras) {
-    if (body.provider !== undefined) {
-      custom.provider = body.provider;
-    }
-    if (body.trace !== undefined) {
-      custom.trace = body.trace;
-    }
-    if (body.session_id !== undefined) {
-      custom.sessionId = body.session_id;
-    }
+    keepOwn('provider', 'provider');
+    keepOwn('trace', 'trace');
+    keepOwn('session_id', 'sessionId');
     if (body.user !== undefined) {
       custom.user = body.user;
     }
@@ -238,6 +251,9 @@ export function wireToDecisionRequest(body: unknown, dialect: DecisionDialect): 
       requestId: crypto.randomUUID(),
       timestamp: Date.now(),
       provenance: { frontend: `${dialect}-wire` },
+      ...(dropped.length > 0 && {
+        warnings: dropped.map((field) => droppedFieldWarning(field, `${dialect}-wire`)),
+      }),
     },
   };
 }

@@ -823,7 +823,7 @@ describe('on a server', () => {
     });
 
     it('of the fields', async () => {
-      const allowed = { service_tier: 'auto', output_config: { effort: 'low' } };
+      const allowed = { metadata: { user_id: 'u' }, output_config: { effort: 'low' } };
       const sent = await sendIR(
         irWith({ ...allowed, container: 'c', mcp_servers: [{ url: 'https://e.test' }], other: 1 })
       );

@@ -417,7 +417,9 @@ export function createHandler(
           JSON.stringify(body)
         );
       }
-      const request = wireToDecisionRequest(body, dialect);
+      const request = wireToDecisionRequest(body, dialect, {
+        providerTools: access.providerTools === true,
+      });
       const response = await backend.decide(request, signal);
       const answer = JSON.stringify(decisionResponseToWire(response, request, dialect));
       res.writeHead(200, {
@@ -601,9 +603,10 @@ Options:
   --allowed-host <name>    Another name under which the proxy is reached, for example
                            in a Docker network. Can be repeated. (default: localhost,
                            the value of --host and every IP address)
-  --provider-tools         Let clients use the tools that Anthropic runs on your key, such
-                           as web search and code execution, with the files of your
-                           workspace. They can cost extra. (default: left out)
+  --provider-tools         Let clients use the tools that the provider runs on your key,
+                           such as web search and code execution, the files of your
+                           workspace, and fields that change the price or where the data
+                           goes, such as service_tier and store. (default: left out)
   --verbose, -v            Verbose logging
   --help, -h               Show this help
 

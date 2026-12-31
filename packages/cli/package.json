@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-cli",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "CLI tools for Aimatey - proxy server, format converters, Ollama emulation",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -39,13 +39,13 @@
     "lint:fix": "eslint src --ext .ts,.tsx --fix"
   },
   "dependencies": {
-    "@johnhenry/aimatey-types": "^0.17.0",
-    "@johnhenry/aimatey-core": "^0.15.0",
-    "@johnhenry/aimatey-errors": "^0.6.0",
-    "@johnhenry/aimatey-utils": "^0.14.1",
-    "@johnhenry/aimatey-backend": "^0.20.1",
-    "@johnhenry/aimatey-frontend": "^0.13.0",
-    "@johnhenry/aimatey-http-core": "^0.9.0"
+    "@johnhenry/aimatey-types": "^0.18.0",
+    "@johnhenry/aimatey-core": "^0.16.0",
+    "@johnhenry/aimatey-errors": "^0.7.0",
+    "@johnhenry/aimatey-utils": "^0.15.0",
+    "@johnhenry/aimatey-backend": "^0.21.0",
+    "@johnhenry/aimatey-frontend": "^0.14.0",
+    "@johnhenry/aimatey-http-core": "^0.10.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

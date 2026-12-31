@@ -279,6 +279,11 @@ A request with neither is **not cached at all** - it is passed through with a
 `cache-bypassed` warning on `metadata.warnings`. That is the safe default: a
 cache with nothing to scope on is a cache that answers whoever asks next.
 
+The HTTP and WebSocket handlers leave out the `metadata.principal` of the
+request body, also if your own code has put it there, because a client could
+name somebody else. Behind them, use `scopeKey`, or call the bridge yourself with
+`principal`.
+
 When identity lives somewhere the request does not reach, `scopeKey` supplies it
 from the middleware side and wins over `metadata.principal`:
 

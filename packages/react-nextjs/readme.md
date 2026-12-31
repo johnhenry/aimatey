@@ -97,7 +97,8 @@ export const POST = createChatHandler({
 ```
 
 Pick the fields one by one, as here: `...body` passes everything that the browser sends, `metadata` and `tools`
-included. `transformRequest` and `toRequest` do not work together.
+included. Never return the client's `metadata` as it is, but set `principal` yourself, from the session: the caching
+middleware gives the answers for that name to whoever claims it. `transformRequest` and `toRequest` do not work together.
 
 When one of your functions throws, for example because the session is unknown, the browser gets a 500 with a general
 text. The error itself goes to the log, or to `onError(error)`, which can return another answer, such as a 401.

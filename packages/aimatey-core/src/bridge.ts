@@ -67,6 +67,7 @@ import {
   withCancellation,
   withStreamCancellation,
   linkSignals,
+  withoutBackendChoice,
   withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
 import { createRunTools } from './run-tools.js';
@@ -225,6 +226,15 @@ export class Bridge<
       custom: config.custom,
     };
     this.middlewareStack = new MiddlewareStack();
+  }
+
+  /**
+   * For `checkServerBridge()`: `providerTools: false` covers the fields of every provider. On the
+   * prototype, so that mocks of the class have it too.
+   * @internal
+   */
+  get checksClientFields(): boolean {
+    return true;
   }
 
   // ==========================================================================
@@ -1654,7 +1664,10 @@ export class Bridge<
   /**
    * Enrich request with metadata (requestId, timestamp, provenance) and apply defaults.
    */
-  private enrichRequest(request: IRChatRequest, options?: RequestOptions): IRChatRequest {
+  private enrichRequest(original: IRChatRequest, options?: RequestOptions): IRChatRequest {
+    // Before the options are added, as those are of the operator
+    const request = options?.providerTools === false ? withoutBackendChoice(original) : original;
+
     // Always generate requestId if missing (frontend adapters should provide it)
     const requestId = request.metadata?.requestId || this.generateRequestId();
 

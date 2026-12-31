@@ -389,7 +389,8 @@ export interface IRMessage {
    * a model sees, and it is not a defence against prompt injection by itself.
    * Middleware and application code can read it.
    *
-   * Absent means "not stated". Do not read it as "trusted".
+   * Absent means "not stated". Do not read it as "trusted". With `GenericFrontendAdapter`, the
+   * client of a server can send any label, so a server must not rely on it.
    *
    * The `text` and `code` tool protocols set `'tool'` on the messages they
    * send back with `role: 'user'`.
@@ -1299,6 +1300,9 @@ export interface IRMetadata {
    * rather than risk serving one caller's completion to another (#44); a
    * genuinely single-tenant deployment opts out of that with the
    * middleware's own `unidentified: 'share'`.
+   *
+   * The HTTP and WebSocket handlers leave out the one that a client sends. If you call a bridge
+   * yourself with a request from others, always set `options.principal`; `''` stands for none.
    *
    * This is deliberately a first-class field rather than a convention inside
    * {@link IRMetadata.custom}: `custom` is an unstructured bag whose keys

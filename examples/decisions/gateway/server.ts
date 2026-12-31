@@ -62,7 +62,10 @@ import {
   createDecisionLoggingMiddleware,
   createDecisionValidationMiddleware,
 } from '@johnhenry/aimatey-middleware';
-import { createDecisionEscalation, createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
+import {
+  createDecisionEscalation,
+  createEmulatedDecisionBackend,
+} from '@johnhenry/aimatey-patterns';
 import { createGenericFrontend } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http';
 import { checkRequestOrigin, isAllowedHost } from '@johnhenry/aimatey-utils';
@@ -170,15 +173,22 @@ export function createGateway(deps: GatewayDeps): Gateway {
   const log = deps.log ?? ((line: string) => console.log(line));
   const logger = {
     debug: () => {},
-    info: (message: string, data?: unknown) => log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
-    warn: (message: string, data?: unknown) => log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
-    error: (message: string, data?: unknown) => log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
+    info: (message: string, data?: unknown) =>
+      log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
+    warn: (message: string, data?: unknown) =>
+      log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
+    error: (message: string, data?: unknown) =>
+      log(data === undefined ? message : `${message} ${JSON.stringify(data)}`),
   };
 
   // One Router over the configured backends, in order; a failing or
   // incapable backend falls through to the next.
   const names = Object.keys(deps.backends);
-  const router = new Router({ routingStrategy: 'explicit', fallbackStrategy: 'sequential', defaultBackend: names[0] });
+  const router = new Router({
+    routingStrategy: 'explicit',
+    fallbackStrategy: 'sequential',
+    defaultBackend: names[0],
+  });
   for (const name of names) {
     router.register(name, deps.backends[name]!);
   }
@@ -196,7 +206,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
       capabilities: {
         ...router.metadata.capabilities,
         decisions: true,
-        decisionImages: names.some((n) => deps.backends[n]!.metadata.capabilities.decisionImages === true),
+        decisionImages: names.some(
+          (n) => deps.backends[n]!.metadata.capabilities.decisionImages === true
+        ),
       },
     },
     decide: async (request, signal) => {
@@ -255,7 +267,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
     if (!expectedAuth) {
       return true;
     }
-    const given = createHash('sha256').update(req.headers.authorization ?? '').digest();
+    const given = createHash('sha256')
+      .update(req.headers.authorization ?? '')
+      .digest();
     return timingSafeEqual(given, expectedAuth);
   }
 
@@ -269,7 +283,12 @@ export function createGateway(deps: GatewayDeps): Gateway {
     res.end(JSON.stringify(body));
   }
 
-  function sendError(res: http.ServerResponse, dialect: DecisionDialect, status: number, message: string): void {
+  function sendError(
+    res: http.ServerResponse,
+    dialect: DecisionDialect,
+    status: number,
+    message: string
+  ): void {
     sendJSON(res, status, decisionErrorToWire(dialect, status, message));
   }
 
@@ -316,17 +335,23 @@ export function createGateway(deps: GatewayDeps): Gateway {
       } catch {
         throw new DecisionWireError('Request body is not valid JSON');
       }
-      const request = wireToDecisionRequest(body, dialect);
+      const request = wireToDecisionRequest(body, dialect, { providerTools: false });
       const answered = await bridge.decideFrom(request, { signal: controller.signal });
 
       // Cost tracking left the call's cost on the response; surface it as `usage.cost`.
-      const cost = (answered.metadata.custom?.cost as { totalCost?: number } | undefined)?.totalCost;
+      const cost = (answered.metadata.custom?.cost as { totalCost?: number } | undefined)
+        ?.totalCost;
       const response: IRDecisionResponse =
         answered.usage && answered.usage.cost === undefined && cost !== undefined
           ? { ...answered, usage: { ...answered.usage, cost } }
           : answered;
 
-      sendJSON(res, 200, decisionResponseToWire(response, request, dialect), decisionEscalationHeaders(response));
+      sendJSON(
+        res,
+        200,
+        decisionResponseToWire(response, request, dialect),
+        decisionEscalationHeaders(response)
+      );
     } catch (error) {
       const status = decisionErrorStatus(error);
       if (status >= 500) {
@@ -458,7 +483,9 @@ function main(): void {
   server.listen(port, () => {
     console.log(`Decision gateway (demo) on http://localhost:${port}`);
     console.log(`  backends: ${Object.keys(deps.backends).join(', ')}`);
-    console.log(`  escalation: confidence < ${deps.escalateBelow} -> ${deps.fallback?.metadata.name}`);
+    console.log(
+      `  escalation: confidence < ${deps.escalateBelow} -> ${deps.fallback?.metadata.name}`
+    );
     console.log(`  auth: ${deps.apiKey ? 'bearer key required' : 'off (set GATEWAY_API_KEY)'}`);
   });
   const shutdown = () => server.close(() => process.exit(0));

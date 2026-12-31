@@ -94,7 +94,7 @@ Options:
 - `--format <format>` -- wire format to speak: `openai` (default), `anthropic`, `gemini`, `ollama`, `mistral`
 - `--cors-origin <origin>` -- let web pages of this origin use the proxy, for example `http://localhost:5173`; can be repeated. Default: none
 - `--allowed-host <name>` -- another host name under which the proxy is reached; can be repeated. Default: `localhost`, the value of `--host` and every IP address
-- `--provider-tools` -- let clients use the tools that Anthropic runs on your key, such as web search and code execution, with `container` and `container_upload`. They can cost extra, and the files of a container belong to your whole workspace. Default: left out
+- `--provider-tools` -- let clients use tools that the provider runs on your key, such as web search and code execution, files of your workspace, and fields that change the price or where the data goes, such as `service_tier`, `store` and `inference_geo`. Default: left out
 - `--verbose`, `-v` -- log each request/response
 - `--help`, `-h`
 
@@ -132,13 +132,15 @@ messages, a value of the wrong type (`"0.5"`, `stream: "true"`), the old role
 `function`, tools of the type `custom`, a file by `file_id`, and content that
 the adapter does not know.
 
-Fields that an adapter does not know are left out without a warning. For
-`openai` these are among others `n`, `logprobs`, `parallel_tool_calls`,
-`reasoning_effort`, `metadata`, `store` and `strict` of a tool, for
-`anthropic` `metadata`, `service_tier`, `output_config`,
-`container`, `disable_parallel_tool_use` and `strict` of a tool, and the tools
-that Anthropic runs itself, such as web search, unless you start the proxy with
-`--provider-tools`. Those of other providers do not work.
+Fields that an adapter does not know, such as `n` and `logprobs` for `openai`,
+are left out without a warning in the answer. So are these, unless you start the
+proxy with `--provider-tools`: for `openai` `service_tier`, `store: true`,
+`metadata` and `prompt_cache_retention`; for `anthropic` `service_tier`,
+`inference_geo`, `container`, files by `file_id`, and the tools that Anthropic
+runs itself, such as web search; on the decision routes `provider`, `trace`,
+`session_id` and `keep_alive`. Other fields for one provider, such as
+`parallel_tool_calls` and `output_config`, are sent to that provider only. The
+tools that other providers run do not work.
 
 The proxy uses the key of its backend. The headers of the client, with its
 key, do not go to the provider.
@@ -152,8 +154,8 @@ other POST is the chat proxy described above.
 
 | Path | Dialect | Notes |
 | --- | --- | --- |
-| `/v1/systemone`, `/typesafe/v1/systemone` | TypeSafe / Ollama | `images`, `keep_alive` accepted |
-| `/v1/decisions`, `/api/alpha/decisions` | OpenRouter alpha | `provider`, `trace`, `session_id`, `user` accepted; response adds `id`, `provider`, `usage.cost` |
+| `/v1/systemone`, `/typesafe/v1/systemone` | TypeSafe / Ollama | `images` accepted; `keep_alive` with `--provider-tools` |
+| `/v1/decisions`, `/api/alpha/decisions` | OpenRouter alpha | `user` accepted; `provider`, `trace`, `session_id` with `--provider-tools`; response adds `id`, `provider`, `usage.cost` |
 | `/v1/evaluate` | Vercel AI Gateway | `boolean` for `noul`; `probability` answers; camelCase usage; `providerMetadata.gateway.routing` |
 
 ```bash
@@ -172,7 +174,9 @@ The dialects come from the same table the backend adapters use for
 their clients (`SYSTEMONE_DIALECTS` in `@johnhenry/aimatey-backend`),
 applied in reverse by `src/decisions.ts`, which this package exports
 (`wireToDecisionRequest`, `decisionResponseToWire`, `decisionErrorToWire`,
-...). Errors use each dialect's envelope (`{ error: string }`,
+...). Pass `{ providerTools: false }` as the third argument of
+`wireToDecisionRequest` when the body comes from someone else. Errors use
+each dialect's envelope (`{ error: string }`,
 `{ error: { code, message } }`, `{ error: { type, message } }`) with
 400 for a malformed or invalid request, 404 for an unknown model or
 route, 429, 502 for an upstream failure and 500 otherwise. When the

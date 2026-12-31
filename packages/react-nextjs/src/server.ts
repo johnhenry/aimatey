@@ -9,6 +9,7 @@
 import type { Bridge } from '@johnhenry/aimatey-core';
 import { decisiveFailure, maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
 import {
+  checkServerBridge,
   createRequestGuard,
   escapeControlCharacters,
   linkSignals,
@@ -250,6 +251,8 @@ export interface CreateChatHandlerOptions {
    * The result is used as it is, so pick the fields one by one: `...body` passes everything
    * that the browser sends, `metadata` and `tools` included. Take the user from the session,
    * with the headers of `request`, and not from `body`. The body of `request` is already read.
+   * Never return the client's `metadata` as it is, but set `principal` yourself: a cache gives
+   * the answers for that name to whoever claims it.
    *
    * The answer is a stream unless `stream` is `false` in the result, or in `body` if the
    * result does not have it.
@@ -310,10 +313,10 @@ export interface CreateChatHandlerOptions {
    */
   allowedHosts?: readonly string[];
   /**
-   * Let clients use the tools that the provider runs on your key, such as Anthropic's web search
-   * and code execution, with `container` and `container_upload`. They can cost extra, and the files
-   * of a container belong to your whole workspace. Without it they are left out, with a warning in
-   * the IR. Default: `false`.
+   * Let clients use what is up to the owner of the key: tools that the provider runs, such as web
+   * search and code execution, files of the workspace, and fields that change the price or where
+   * the data goes, such as `service_tier`, `store` and `inference_geo`. Without it they are left
+   * out, with a warning in the IR; you can set them yourself in a middleware. Default: `false`.
    */
   providerTools?: boolean;
 }
@@ -442,8 +445,11 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       'createChatHandler() takes `transformRequest` or `toRequest`, not both'
     );
   }
-  if (!toRequest && typeof bridgeOrFactory !== 'function') {
-    checkFrontend(bridgeOrFactory);
+  if (typeof bridgeOrFactory !== 'function') {
+    checkServerBridge(bridgeOrFactory, providerTools === true);
+    if (!toRequest) {
+      checkFrontend(bridgeOrFactory);
+    }
   }
   const guard = createRequestGuard({
     allowedOrigins,
@@ -506,6 +512,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       // Get bridge instance
       const bridge =
         typeof bridgeOrFactory === 'function' ? await bridgeOrFactory() : bridgeOrFactory;
+      checkServerBridge(bridge, providerTools === true);
 
       let chatRequest: object;
       let { stream: wantsStream } = body;
@@ -657,7 +664,9 @@ export function createChatAction(options: { bridge: Bridge | (() => Bridge | Pro
   return async function chatAction(body: ChatRequestBody) {
     let bridge: Bridge | undefined;
     try {
-      bridge = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
+      const given = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
+      checkServerBridge(given, false, false);
+      bridge = given;
       return await bridge.chat(requestOf(bridge, body), { providerTools: false });
     } catch (error) {
       // Next.js has errors of its own with a `digest`, for example that of `redirect()`
