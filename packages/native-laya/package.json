@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-native-laya",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "Laya (ConvAI) typed-decision backends for Aimatey: ONNX via @receptron/laya, or MLX/WebGPU/CPU via @johnhenry/laya",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -48,8 +48,8 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.18.0",
-    "@johnhenry/aimatey-errors": "^0.7.0",
-    "@johnhenry/aimatey-native-onnx": "^0.1.5"
+    "@johnhenry/aimatey-errors": "^0.8.0",
+    "@johnhenry/aimatey-native-onnx": "^0.1.6"
   },
   "peerDependencies": {
     "@johnhenry/laya": "^0.3.2",
@@ -64,7 +64,7 @@
     }
   },
   "devDependencies": {
-    "@johnhenry/aimatey-testing": "^0.4.3",
+    "@johnhenry/aimatey-testing": "^0.4.4",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
