@@ -1,12 +1,3 @@
-/** The half price of Gemini 3.6 to 3.8 Flash ends on this day (Google's pricing page, 2026-12-26). */
-const GEMINI_FLASH_CHANGE = Date.UTC(2027, 0, 1);
-const GEMINI_FLASH_BEFORE = { inputPer1M: 0.75, outputPer1M: 3.75, cachedInputPer1M: 0.075 };
-const GEMINI_FLASH_AFTER = { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.15 };
-
-// The same object each time, because callers compare prices by identity.
-const geminiFlashPricing = (): ModelPricingInfo =>
-  Date.now() < GEMINI_FLASH_CHANGE ? GEMINI_FLASH_BEFORE : GEMINI_FLASH_AFTER;
-
 /**
  * Model Registry Seed Data
  *
@@ -46,7 +37,7 @@ const geminiFlashPricing = (): ModelPricingInfo =>
  * @module
  */
 
-import type { ModelPricingInfo, ModelRegistryEntry } from '@johnhenry/aimatey-types';
+import type { ModelRegistryEntry } from '@johnhenry/aimatey-types';
 
 export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // ==========================================================================
@@ -888,8 +879,8 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
   // ==========================================================================
   // Google Gemini
   // ==========================================================================
-  // gemini-3.8-flash, 3.7-flash and 3.6-flash double their price on 2027-01-01, see
-  // geminiFlashPricing().
+  // gemini-3.8-flash, 3.7-flash and 3.6-flash have the price that Google's page announced for
+  // 2027-01-01. Before, it was half of it.
   // Context windows below are written as 1048576 for Google's "up to 1M" -
   // a unit interpretation of a sourced string, matching this section's
   // existing entries, not a figure Google states as an integer.
@@ -937,9 +928,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-09-02',
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    get pricing() {
-      return geminiFlashPricing();
-    },
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.15 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
@@ -949,9 +938,7 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-08-13',
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    get pricing() {
-      return geminiFlashPricing();
-    },
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.15 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
   },
   {
@@ -961,12 +948,10 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     releaseDate: '2026-07-21',
     // Was $1.20/$7.50/$0.12, which the entry's own comment admitted were
     // unconfirmed estimates. They were wrong. Now read off Google's pricing
-    // page. It changes with 3.7/3.8 above.
+    // page.
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    get pricing() {
-      return geminiFlashPricing();
-    },
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.15 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 850, p95: 1900 },
     qualityScore: 94,

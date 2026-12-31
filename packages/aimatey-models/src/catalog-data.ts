@@ -1608,19 +1608,11 @@ export const CATALOG: ModelCatalog = {
           "status": "legacy",
           "successor": "gemini-helium",
           "pricing": {
-            "inputPer1M": 0.75,
-            "outputPer1M": 3.75,
-            "cachedInputPer1M": 0.075
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-26",
-          "priceChange": {
-            "from": "2027-01-01",
-            "pricing": {
-              "inputPer1M": 1.5,
-              "outputPer1M": 7.5,
-              "cachedInputPer1M": 0.15
-            }
-          },
+          "pricingAsOf": "2026-12-31",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1637,19 +1629,11 @@ export const CATALOG: ModelCatalog = {
           "status": "legacy",
           "successor": "gemini-3.8-flash",
           "pricing": {
-            "inputPer1M": 0.75,
-            "outputPer1M": 3.75,
-            "cachedInputPer1M": 0.075
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-26",
-          "priceChange": {
-            "from": "2027-01-01",
-            "pricing": {
-              "inputPer1M": 1.5,
-              "outputPer1M": 7.5,
-              "cachedInputPer1M": 0.15
-            }
-          },
+          "pricingAsOf": "2026-12-31",
           "capabilities": {
             "tools": true,
             "json": true,
