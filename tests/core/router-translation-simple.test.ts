@@ -64,8 +64,9 @@ describe('Router Model Translation - Core Functionality', () => {
       },
     });
     const primary = createErrorBackend({ errorCode: 'PROVIDER_ERROR', errorMessage: 'failed' });
-    const fallback = Object.assign(new MockBackendAdapter({ defaultResponse: 'Success' }), {
-      config: { defaultModel: 'its-default' },
+    const fallback = new MockBackendAdapter({
+      defaultModel: 'its-default',
+      defaultResponse: 'Success',
     });
     router.register('primary', primary).register('fallback', fallback);
     router.setFallbackChain(['primary', 'fallback']);

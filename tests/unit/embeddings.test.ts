@@ -483,27 +483,30 @@ describe('Router.embed', () => {
       ['some-new-model', undefined, [10, 10, 5]],
       ['qwen3.7-text-embedding', 15, [15, 10]],
       ['text-embedding-v4', 15, [10, 10, 5]],
-    ])('DashScope: %s with maxBatchSize %s gets %j texts', async (model, maxBatchSize, expected) => {
-      const sizes: number[] = [];
-      vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
-        const { input } = JSON.parse(init.body) as { input: string[] };
-        sizes.push(input.length);
-        const data = input.map((_, index) => ({ index, embedding: [1] }));
-        return Promise.resolve(Response.json({ data }));
-      });
-      try {
-        const adapter = new DashScopeBackendAdapter({ apiKey: 'k' });
-        const response = await makeBridge(adapter).embed(texts(25), { model, maxBatchSize });
-        expect(response.embeddings).toHaveLength(25);
-        await makeBridge(new Router().register('one', adapter)).embed(texts(25), {
-          model,
-          maxBatchSize,
+    ])(
+      'DashScope: %s with maxBatchSize %s gets %j texts',
+      async (model, maxBatchSize, expected) => {
+        const sizes: number[] = [];
+        vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+          const { input } = JSON.parse(init.body) as { input: string[] };
+          sizes.push(input.length);
+          const data = input.map((_, index) => ({ index, embedding: [1] }));
+          return Promise.resolve(Response.json({ data }));
         });
-        expect(sizes).toEqual([...expected, ...expected]);
-      } finally {
-        vi.unstubAllGlobals();
+        try {
+          const adapter = new DashScopeBackendAdapter({ apiKey: 'k' });
+          const response = await makeBridge(adapter).embed(texts(25), { model, maxBatchSize });
+          expect(response.embeddings).toHaveLength(25);
+          await makeBridge(new Router().register('one', adapter)).embed(texts(25), {
+            model,
+            maxBatchSize,
+          });
+          expect(sizes).toEqual([...expected, ...expected]);
+        } finally {
+          vi.unstubAllGlobals();
+        }
       }
-    });
+    );
 
     it.each([0, -1, 1.5, NaN])('refuses a maxBatchSize of %d', async (maxBatchSize) => {
       const { backend, sizes } = numbered('one', 2);
