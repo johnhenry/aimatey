@@ -655,7 +655,7 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
       dashscope: 'qwen3.7-flash',
       deepinfra: 'deepseek-ai/DeepSeek-V4-Flash-0731',
       fireworks: 'accounts/fireworks/models/deepseek-v4p1-flash',
-      nvidia: 'meta/llama-3.1-8b-instruct',
+      nvidia: 'nvidia/nemotron-3.5-lightning-30b-a3b',
       sambanova: 'gpt-oss-120b',
       together: 'deepseek-ai/DeepSeek-V4-Pro',
     };

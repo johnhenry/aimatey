@@ -36,7 +36,7 @@ describe('NVIDIA default model', () => {
   it('does not inherit OpenAIBackendAdapter default (gpt-5.6-terra is not a NIM model)', () => {
     const adapter = new NVIDIABackendAdapter({ apiKey: 'test-key' });
     const req = adapter.fromIR(makeRequest());
-    expect(req.model).toBe('meta/llama-3.1-8b-instruct');
+    expect(req.model).toBe('nvidia/nemotron-3.5-lightning-30b-a3b');
   });
 });
 

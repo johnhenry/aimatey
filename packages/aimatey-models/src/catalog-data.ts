@@ -3329,20 +3329,35 @@ export const CATALOG: ModelCatalog = {
     },
     "nvidia": {
       "label": "NVIDIA NIM",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-31",
       "sources": [
+        "https://integrate.api.nvidia.com/v1/models",
+        "https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b",
         "https://build.nvidia.com/meta/llama-3_1-8b-instruct"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. The NVIDIA API Catalog page for this model lists Function Calling as supported (context 131,072); it is the adapter's default on https://integrate.api.nvidia.com/v1. The catalog publishes no per-token pricing, so none is recorded. Self-hosted NIM endpoints differ per deployment.",
+      "notes": "Only the recommended model and the one before it are curated; others come from the live list. The recommended model is the adapter's default on https://integrate.api.nvidia.com/v1; its page lists Function Calling, Structured Output and Reasoning. The catalog publishes no per-token pricing, so none is recorded. Self-hosted NIM endpoints differ per deployment.",
       "recommended": {
-        "default": "meta/llama-3.1-8b-instruct"
+        "default": "nvidia/nemotron-3.5-lightning-30b-a3b"
       },
       "models": {
+        "nvidia/nemotron-3.5-lightning-30b-a3b": {
+          "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "name": "Nemotron 3.5 Lightning 30B A3B",
+          "family": "nemotron-3.5",
+          "status": "current",
+          "contextWindow": 1048576,
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
         "meta/llama-3.1-8b-instruct": {
           "id": "meta/llama-3.1-8b-instruct",
           "name": "Llama 3.1 8B Instruct",
           "family": "llama-3.1",
-          "status": "current",
+          "status": "retired",
+          "retiresOn": "2026-08-25",
+          "successor": "nvidia/nemotron-3.5-lightning-30b-a3b",
           "contextWindow": 131072,
           "capabilities": {
             "tools": true,

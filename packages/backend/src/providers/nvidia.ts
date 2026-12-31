@@ -40,7 +40,7 @@ import { safeFetch } from '../safe-fetch.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
  *   parameters: {
- *     model: 'meta/llama-3.1-405b-instruct',
+ *     model: 'qwen/qwen4-35b-a3b',
  *   },
  * });
  * ```
@@ -50,6 +50,7 @@ import { safeFetch } from '../safe-fetch.js';
  * const adapter = new NVIDIABackendAdapter({
  *   apiKey: process.env.NVIDIA_API_KEY,
  *   baseURL: 'https://your-nim-endpoint.nvidia.com/v1',
+ *   defaultModel: 'the-model-that-it-serves',
  * });
  * ```
  *
@@ -58,7 +59,7 @@ import { safeFetch } from '../safe-fetch.js';
  * const stream = adapter.executeStream({
  *   messages: [{ role: 'user', content: 'Tell me a story' }],
  *   parameters: {
- *     model: 'nvidia/llama-3.1-nemotron-70b-instruct',
+ *     model: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
  *   },
  * });
  *
@@ -80,7 +81,7 @@ export class NVIDIABackendAdapter
       baseURL: config.baseURL || 'https://integrate.api.nvidia.com/v1',
       // Without this, the adapter silently inherits OpenAIBackendAdapter's
       // 'gpt-5.6-terra' fallback, which NVIDIA NIM does not serve.
-      defaultModel: config.defaultModel || 'meta/llama-3.1-8b-instruct',
+      defaultModel: config.defaultModel || 'nvidia/nemotron-3.5-lightning-30b-a3b',
     };
 
     // Pass NVIDIA-specific metadata to parent constructor
