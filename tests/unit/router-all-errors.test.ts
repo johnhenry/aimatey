@@ -116,9 +116,11 @@ describe('a plain TimeoutError of a backend is a retryable PROVIDER_TIMEOUT (#62
   it('with one backend, and for decide() and embed()', async () => {
     const made = router({ fallbackStrategy: 'none' }, backend('a', late(), late(), late()));
     expect(await failure(made.execute(request()))).toMatchObject(expected);
-    const decision = { ...request(), state: 's', questions: {} } as never;
+    const questions = { q: { type: 'noul', instructions: 'yes?' } };
+    const decision = { ...request(), state: 's', questions } as never;
     expect(await failure(made.decide(decision))).toMatchObject(expected);
-    expect(await failure(made.embed({ ...request(), input: 'x' } as never))).toMatchObject(expected);
+    const embedding = { ...request(), input: 'x' } as never;
+    expect(await failure(made.embed(embedding))).toMatchObject(expected);
   });
 
   it('in a stream', async () => {
