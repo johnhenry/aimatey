@@ -84,6 +84,8 @@ export interface MistralRequest extends OpenAICompatToolFields {
   stream?: boolean;
   safe_mode?: boolean;
   random_seed?: number;
+  /** How much a model thinks, such as `low`, `medium` or `high`. Each model has its own values. */
+  reasoning_effort?: string;
   stop?: string[];
 }
 
@@ -465,6 +467,9 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       stream: request.stream,
       random_seed: request.parameters?.seed,
       stop: request.parameters?.stopSequences ? [...request.parameters.stopSequences] : undefined,
+      ...(typeof request.parameters?.custom?.reasoning_effort === 'string' && {
+        reasoning_effort: request.parameters.custom.reasoning_effort,
+      }),
       ...buildOpenAICompatToolFields(request),
     };
   }
