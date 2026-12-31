@@ -75,7 +75,7 @@ the [retry middleware](/packages/middleware/).
 
 ### Available Models
 
-`DEFAULT_OPENAI_MODELS` has the OpenAI models of the [model catalog](/packages/aimatey-models/), without the retired ones. The lists that Gemini, Mistral, Cohere and AI21 fall back to when `listModels()` cannot reach the provider come from the catalog too.
+`DEFAULT_OPENAI_MODELS` has the OpenAI models of the model catalog (`@johnhenry/aimatey-models`), without the retired ones. The lists that Gemini, Mistral, Cohere and AI21 fall back to when `listModels()` cannot reach the provider come from the catalog too.
 
 ### Features
 
