@@ -38,7 +38,7 @@ import type {
  *
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
- *   parameters: { model: 'deepseek-v4-flash' },
+ *   parameters: { model: 'deepseek-flash' },
  * });
  * ```
  *
@@ -64,7 +64,7 @@ export class DeepSeekBackendAdapter
     const deepseekConfig: ApiKeyBackendAdapterConfig = {
       ...config,
       baseURL: config.baseURL ?? 'https://api.deepseek.com/v1',
-      defaultModel: config.defaultModel ?? 'deepseek-v4-flash',
+      defaultModel: config.defaultModel ?? 'deepseek-flash',
     };
 
     // Pass DeepSeek-specific metadata to parent constructor

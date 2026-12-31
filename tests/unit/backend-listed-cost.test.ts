@@ -9,7 +9,15 @@ import * as backends from '@johnhenry/aimatey-backend';
 import { getModel, getProvider } from '@johnhenry/aimatey-models';
 import { clearModelPricingOverrides, overrideModelPricing } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
-import { estimateTokens } from '../../packages/backend/src/shared.js';
+import {
+  DEFAULT_AI21_MODELS,
+  DEFAULT_ANTHROPIC_MODELS,
+  DEFAULT_COHERE_MODELS,
+  DEFAULT_GEMINI_MODELS,
+  DEFAULT_MISTRAL_MODELS,
+  DEFAULT_OPENAI_MODELS,
+  estimateTokens,
+} from '../../packages/backend/src/shared.js';
 
 const config = {
   apiKey: 'test-key',
@@ -112,6 +120,37 @@ describe('estimateCost of every backend adapter', () => {
     const opus = await cost('Anthropic', 'claude-opus-5-6');
     expect(opus).toBeGreaterThan(await cost('Gemini', 'gemini-3.8-flash'));
     expect(opus).toBeCloseTo(0.024, 3);
+  });
+});
+
+describe('defaults and fallback lists have no retired model (#629)', () => {
+  it.each(Object.keys(PROVIDERS))('the default of %s', async (name) => {
+    const sent = (await (
+      adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }
+    ).fromIR({ ...request(''), parameters: {} })) as Record<string, string | undefined>;
+    // Gemini and Azure have it only in the URL
+    const model = sent.model ?? sent.modelId ?? sent.version;
+    expect(typeof model === 'string' || name === 'Gemini' || name === 'AzureOpenAI').toBe(true);
+    const id = (model ?? 'gemini-3.6-flash').replace(/^global\./, '');
+    const provider = { DashScope: 'dashscope', HuggingFace: 'huggingface', NVIDIA: 'nvidia' }[name];
+    const listed = getModel(provider ?? (PROVIDERS[name] || name.toLowerCase()), id);
+    expect(listed?.status, id).not.toBe('retired');
+  });
+
+  it.each([
+    ['ai21', DEFAULT_AI21_MODELS],
+    ['anthropic', DEFAULT_ANTHROPIC_MODELS],
+    ['cohere', DEFAULT_COHERE_MODELS],
+    ['gemini', DEFAULT_GEMINI_MODELS],
+    ['mistral', DEFAULT_MISTRAL_MODELS],
+    ['openai', DEFAULT_OPENAI_MODELS],
+  ])('the list of %s', (provider, list) => {
+    const ids = list.map(({ id }) => id);
+    expect(ids.map((id) => getModel(provider, id)?.status)).not.toContain('retired');
+    // And each is known, else nothing would tell that it was retired
+    expect(ids.filter((id) => !getModel(provider, id))).toEqual([]);
+    const recommended = Object.values(getProvider(provider)!.recommended);
+    expect(ids).toEqual(expect.arrayContaining(recommended));
   });
 });
 

@@ -98,10 +98,10 @@ describe('Replicate default model', () => {
 });
 
 describe('Groq default model', () => {
-  it('defaults to the cheap/fast Llama 3.1 8B Instant tier, not the 70B versatile tier', () => {
+  it('defaults to the cheap and fast tier', () => {
     const adapter = new GroqBackendAdapter({ apiKey: 'test-key' });
     const req = adapter.fromIR(makeRequest());
-    expect(req.model).toBe('llama-3.1-8b-instant');
+    expect(req.model).toBe('openai/gpt-oss-20b');
   });
 });
 

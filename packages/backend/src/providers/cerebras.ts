@@ -49,7 +49,7 @@ import { linkRequest } from '../stream-abort.js';
 import { estimateListedCost } from '../pricing.js';
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
-const DEFAULT_MODEL = 'llama3.1-8b';
+const DEFAULT_MODEL = 'gpt-oss-120b';
 
 // ============================================================================
 // Cerebras API Types (OpenAI-compatible)

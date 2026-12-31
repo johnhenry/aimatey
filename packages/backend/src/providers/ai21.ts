@@ -54,7 +54,7 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
-const DEFAULT_MODEL = 'jamba-1.5-mini';
+const DEFAULT_MODEL = 'jamba-mini';
 
 // ============================================================================
 // AI21 Labs API Types (OpenAI-compatible)
