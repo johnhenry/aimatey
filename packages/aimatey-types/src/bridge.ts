@@ -46,8 +46,8 @@ export interface BridgeConfig {
   /**
    * Maximum retries for transient failures. `embed()` uses it for a long input that is sent in
    * parts: a part after the first is tried again after a 429, or a 503 with `retry-after`, before
-   * a router gives the whole input to the next backend. All waits of one input are 60 seconds at
-   * most. Not for `decide()`.
+   * a router gives the whole input to the next backend. All waits together are 60
+   * seconds at most for each backend. Not for `decide()`.
    * @default 0
    */
   readonly retries?: number;

@@ -687,6 +687,16 @@ describe('Router.embed', () => {
       expect(two.parts).toEqual(['0,1', '2,3', '4']);
     });
 
+    it('waits as usual if an adapter gives a broken retryAfter', async () => {
+      const broken = Object.assign(new Error('busy'), {
+        isRetryable: true,
+        statusCode: 429,
+        details: { retryAfter: NaN },
+      });
+      const one = busy('one', [undefined, broken, broken]);
+      expect(await run(one.backend, 2)).toMatchObject({ ms: 3000, response: { model: 'one' } });
+    });
+
     it('stops to wait when the caller aborts', async () => {
       for (const routed of [false, true]) {
         const one = busy('one', [undefined, answer(429, 30)]);
@@ -762,6 +772,26 @@ describe('Router.embed', () => {
       const expected = [60, 40, 40, 40, 20, 1, 1, 1];
       expect(await sizes((adapter) => adapter)).toEqual(expected);
       expect(await sizes((adapter) => new Router().register('one', adapter))).toEqual(expected);
+    });
+
+    it.each([
+      ['Armenian', '\u0561'.repeat(5000)],
+      ['Georgian', '\u10d0'.repeat(3334)],
+      ['Telugu', '\u0c05'.repeat(3334)],
+      ['digits', '7'.repeat(10_000)],
+      ['emoji', '\u{1f600}'.repeat(2500)],
+    ])('counts about one token for each byte of %s', async (_, text) => {
+      const requests: number[] = [];
+      const backend = makeEmbedBackend({ dimensions: 1 });
+      Object.assign(backend.metadata.capabilities, { maxEmbeddingTokens: 300_000 });
+      const { embed } = backend;
+      backend.embed = (request) => {
+        requests.push(request.input.length);
+        return embed!.call(backend, request);
+      };
+      await makeBridge(backend).embed(Array(60).fill(text));
+      // 10,000 bytes and a margin of 10%
+      expect(requests).toEqual([27, 27, 6]);
     });
 
     it('is only for OpenAI itself', async () => {

@@ -147,24 +147,40 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
+<<<<<<< HEAD
 const encoder = new TextEncoder();
 
 /**
- * About how many tokens a text has, for the token limit of a provider: one for two bytes of UTF-8.
- * Measured with OpenAI's cl100k_base: English and code have more than 4 bytes in one token, Chinese,
- * Japanese and Arabic about 2.5. Too low for lists of numbers and Base64, with about 1.4.
+ * All but the characters that have up to one token for each byte: digits, emoji, symbols, rare
+ * Chinese ones, and the scripts for Armenian, Hebrew, Urdu, Bengali, Punjabi, Gujarati, Tamil,
+ * Telugu, Kannada, Malayalam, Sinhala, Lao, Tibetan, Burmese, Georgian, Amharic, Khmer and others.
+ */
+const LIGHT =
+  /[^0-9\u0530-\u05ff\u0670-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
+
+/**
+ * About how many tokens a text has, on the high side, for the token limit of a provider: one for
+ * two bytes of UTF-8, and about one for each byte of the characters that are not {@link LIGHT}.
+ *
+ * Measured with OpenAI's cl100k_base, English and code have more than 4 bytes in one token, Chinese,
+ * Japanese and Arabic about 2.5, Armenian 1. Too low for old Chinese texts with rare characters,
+ * Base64, and single letters, digits or punctuation marks in a row or with spaces between them.
  */
 function highTokenEstimate(text: string): number {
-  return Math.ceil(encoder.encode(text).length / 2);
+  const heavy = text.replace(LIGHT, '');
+  return Math.ceil(encoder.encode(text).length / 2 + encoder.encode(heavy).length * 0.6);
 }
 
 /** Most milliseconds that one long input waits for its provider, all retries together. */
+=======
+/** Most milliseconds that one long input waits for one backend, all retries together. */
+>>>>>>> fix/embed-retry-part
 const MAX_RETRY_WAIT = 60_000;
 
 /** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
 function overloadWait(error: unknown): number | undefined {
   const { isRetryable, statusCode, code, details } = (error ?? {}) as Partial<AdapterError>;
-  const wait = typeof details?.retryAfter === 'number' ? details.retryAfter : undefined;
+  const wait = Number.isFinite(details?.retryAfter) ? (details?.retryAfter as number) : undefined;
   if (isRetryable !== true) {
     return undefined;
   }
@@ -180,7 +196,7 @@ function overloadWait(error: unknown): number | undefined {
  *
  * `parameters.retries` says how often a part after the first is tried again when the provider has
  * too much to do: a 429, or a 503 with `retry-after`. It waits as long as a `Bridge` before a
- * retry, or longer if the provider asks for it, and at most 60 seconds for the whole input. The
+ * retry, or longer if the provider asks for it, and at most 60 seconds in all. The
  * first part is not tried again, because nothing is lost when it fails.
  *
  * @param maxBatchSize - Most inputs of one part. Without it, the number does not matter.

@@ -364,12 +364,13 @@ before are paid twice then, and the costs of the router (`trackCost`) do not hav
 
 To make that rare, set `retries` of the bridge. A later part that gets a 429, or a 503 with `retry-after`,
 is then tried again at the same backend first. The wait is as long as the provider asks for, but 60
-seconds at most for the whole input. The first part goes to the next backend at once.
+seconds at most for each backend. The first part goes to the next backend at once.
 
 OpenAI also takes at most 300,000 tokens in one request, so long texts are split by that too. The tokens
-are estimated: one for two bytes of UTF-8. That leaves a margin for normal text and code, a large one
-for English and about 20% for Chinese. Long lists of numbers, emoji and encoded data such as Base64 have
-more tokens than that: set a lower `maxBatchSize` for them. Do that also for long texts at other
+are estimated from the bytes and the script of the text. That leaves a margin for normal text in most
+languages and for code, a large one for English and a small one for Chinese and Greek. Old Chinese texts
+with rare characters, Base64, and single characters with spaces between them have more tokens than
+estimated: set a lower `maxBatchSize` for them. Do that also for long texts at other
 providers, and at OpenAI behind your own `baseURL`: only the number of texts is kept there.
 
 Two adapters with the same `baseURL` and model count as one backend, also if they have another key or
