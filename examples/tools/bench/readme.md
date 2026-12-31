@@ -33,7 +33,7 @@ Flags: `--model` (repeatable), `--repeats N` (tasks 1-3), `--heavy-repeats N` (t
 `--markdown <file>` with `--report`, `--base-url`, `--hardware`, `--ollama-options <json>` (model options such as `num_ctx`), `--seed N` (repeat *n* sends
 seed N + n - 1, the same for every protocol; backends that ignore seeds ignore it).
 Arm H is arm D plus `codeProtocol({ retryHint: true })`, and arm S is arm H plus `silentHint: true`
-(#252). S is not measured yet. To compare it with the recorded runs of `qwen2.5:3b`, use their settings:
+(#252). The recorded comparison is in `results/qwen2.5-3b-t5-silent-hint.md`. It was made with:
 
 ```bash
 npx tsx examples/tools/bench/run.ts --model qwen2.5:3b --arms H,S --tasks t5-recovery \
