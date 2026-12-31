@@ -381,7 +381,6 @@ describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
     MoonshotBackendAdapter,
     SambaNovaBackendAdapter,
   ] as const;
-  const unnamed = [LMStudioBackendAdapter, OmniRouteBackendAdapter] as const;
 
   beforeEach(() => {
     fetchMock.mockClear();
@@ -408,22 +407,27 @@ describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
     }
   );
 
-  it.each(unnamed.map((Adapter) => [Adapter.name, Adapter] as const))(
-    '%s: the request has to name a model',
-    async (_name, Adapter) => {
-      const backend = new Adapter({ apiKey: 'k' });
-      expect(backend.metadata.capabilities.embeddings).toBe(true);
-      await expect(backend.embed(request)).rejects.toMatchObject({
-        name: 'ValidationError',
-        message: expect.stringContaining('set parameters.model') as string,
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(await backend.estimateEmbedCost(request)).toBeNull();
-    }
-  );
+  it('LM Studio: the request has to name a model', async () => {
+    const backend = new LMStudioBackendAdapter({});
+    expect(backend.metadata.capabilities.embeddings).toBe(true);
+    await expect(backend.embed(request)).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: expect.stringContaining('set parameters.model') as string,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await backend.estimateEmbedCost(request)).toBeNull();
+  });
+
+  // OmniRoute finds the provider of this name itself.
+  it('OmniRoute keeps the model of OpenAI', async () => {
+    await new OmniRouteBackendAdapter({}).embed(request);
+    expect(sent()).toMatchObject({ model: 'text-embedding-3-small' });
+  });
 
   it.each(
-    [...none, ...unnamed, NVIDIABackendAdapter].map((Adapter) => [Adapter.name, Adapter] as const)
+    [...none, LMStudioBackendAdapter, OmniRouteBackendAdapter, NVIDIABackendAdapter].map(
+      (Adapter) => [Adapter.name, Adapter] as const
+    )
   )('%s: a request that names its model is sent as it is', async (_name, Adapter) => {
     const backend = new Adapter({ apiKey: 'k', baseURL: 'https://my-server.example/v1' });
     const parameters = { model: 'mine', custom: { extra: 1 } };

@@ -59,7 +59,8 @@ export class OmniRouteBackendAdapter
       version: '1.0.0',
       provider: 'OmniRoute',
       capabilities: {
-        embeddings: true, // proxies OpenAI's /v1/embeddings too
+        // Its default, OpenAI's text-embedding-3-small, needs a provider in OmniRoute that has it
+        embeddings: true,
         maxEmbeddingBatchSize: 100,
         streaming: true,
         multiModal: true, // depends on the routed provider/model
@@ -80,11 +81,6 @@ export class OmniRouteBackendAdapter
         baseURL: omnirouteConfig.baseURL,
       },
     });
-  }
-
-  /** The models depend on the providers that you connected, so the request names one. */
-  protected override get defaultEmbedModel(): undefined {
-    return undefined;
   }
 
   /**

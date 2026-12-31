@@ -357,7 +357,10 @@ Always name the model for these, also when the adapter has your own `baseURL`; w
 `ValidationError`:
 
 - Together lists no serverless embedding model any more.
-- LM Studio and OmniRoute have the models that you loaded or connected.
+- LM Studio has the models that you loaded.
+
+The default of OmniRoute is OpenAI's `text-embedding-3-small`. If you did not connect OpenAI to it, name
+another model.
 
 DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. `embed()` says so before it sends
 anything, unless the request names a model that your own server at `baseURL` has.

@@ -67,7 +67,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 query from a passage, so set `inputType: 'query'` for a search query. Anything else is sent as a passage.
 If you name another model and no `inputType`, NVIDIA's `input_type` is not sent.
 
-LM Studio, OmniRoute and Together need `parameters.model`. DeepSeek, Groq, Inception, Moonshot and
+LM Studio and Together need `parameters.model`. DeepSeek, Groq, Inception, Moonshot and
 SambaCloud have no embeddings; with a server of your own at `baseURL`, name its model.
 
 ### Typed-Decision Models
