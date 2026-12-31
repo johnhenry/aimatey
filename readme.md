@@ -359,11 +359,15 @@ Always name the model for these, also when the adapter has your own `baseURL`; w
 - Together lists no serverless embedding model any more.
 - LM Studio has the models that you loaded.
 
+Without a model, a router does not go on to the next backend when it comes to one of these. So texts
+meant for a local model do not reach a cloud because of a missing setting.
+
 The default of OmniRoute is OpenAI's `text-embedding-3-small`. If you did not connect OpenAI to it, name
 another model.
 
-DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. `embed()` says so before it sends
-anything, unless the request names a model that your own server at `baseURL` has.
+DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. The bridge and the router do not
+use them, also not with a server of your own at `baseURL`. For that, call `embed()` of the adapter itself
+and name the model of your server.
 
 ### Agentic Tool Loop
 

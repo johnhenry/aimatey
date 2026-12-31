@@ -68,8 +68,13 @@ does not list as a free endpoint. NVIDIA's models tell a
 query from a passage, so set `inputType: 'query'` for a search query. Anything else is sent as a passage.
 If you name another model and no `inputType`, NVIDIA's `input_type` is not sent.
 
-LM Studio and Together need `parameters.model`. DeepSeek, Groq, Inception, Moonshot and
-SambaCloud have no embeddings; with a server of your own at `baseURL`, name its model.
+If nothing says what a text is for, the response has a warning in `metadata.warnings`.
+
+LM Studio and Together need `parameters.model`. A router that comes to one of them without it throws
+the `ValidationError` and does not ask the next backend.
+
+DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings, so the bridge and the router do
+not use them. If a server of your own at `baseURL` has some, call `adapter.embed()` and name its model.
 
 ### Typed-Decision Models
 

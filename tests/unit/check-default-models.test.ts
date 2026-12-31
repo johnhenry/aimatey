@@ -8,12 +8,14 @@ import { getProvider } from '@johnhenry/aimatey-models';
 import { checkDefaultModels, PROVIDERS } from '../../scripts/check-default-models.mjs';
 
 const nvidia = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const embed = 'nvidia/nemotron-3.5-embed-1b';
 
 /** Each list has the recommended models and the defaults that differ from them. */
 function serve(answer: (url: string, ids: string[]) => Response): void {
   vi.stubGlobal('fetch', async (url: string) => {
     const [provider] = PROVIDERS.find((row: string[]) => row[2] === url);
     const ids = Object.values(getProvider(provider)!.recommended) as string[];
+    if (provider === 'nvidia') ids.push(embed);
     if (provider === 'openrouter') ids.push('anthropic/claude-haiku-4.5');
     if (provider === 'deepinfra') ids.push('meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo');
     return answer(url, ids);
@@ -37,6 +39,14 @@ it('names the default of an adapter and the recommendation that are gone', async
   expect(errors).toEqual([
     expect.stringContaining(`"${nvidia}" (recommended as default)`),
     expect.stringContaining(`"${nvidia}" (the default of NVIDIABackendAdapter)`),
+  ]);
+});
+
+it('names an embedding default that is gone', async () => {
+  serve((_url, ids) => list(ids.filter((id) => id !== embed)));
+  const { errors } = await checkDefaultModels();
+  expect(errors).toEqual([
+    expect.stringContaining(`"${embed}" (the embedding default of NVIDIABackendAdapter)`),
   ]);
 });
 

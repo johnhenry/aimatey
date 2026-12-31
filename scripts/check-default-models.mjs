@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Compare default models with what the providers serve: the default of each backend
- * adapter and the models that the catalog recommends. Only providers with a public
- * model list, so it needs no API key.
+ * adapter, NVIDIA's one for embeddings, and the models that the catalog recommends.
+ * Only providers with a public model list, so it needs no API key.
  *
  *   npm run build && npm run check:defaults
  *
@@ -24,14 +24,20 @@ export const PROVIDERS = [
   ['sambanova', 'SambaNovaBackendAdapter', 'https://api.sambanova.ai/v1/models'],
 ];
 
-/** The model that the adapter sends when a request names none. */
-function defaultOf(name) {
+/** The models that the adapter sends when a request names none. */
+function defaultsOf(name) {
   const adapter = new backends[name]({ apiKey: 'not-used' });
-  return adapter.fromIR({
+  const { model } = adapter.fromIR({
     messages: [{ role: 'user', content: 'Hi' }],
     parameters: {},
     metadata: { requestId: 'default', timestamp: 0, provenance: {} },
-  }).model;
+  });
+  const used = [[`the default of ${name}`, model]];
+  // Of the other providers, only DeepInfra has embeddings, with a default inside its embed().
+  if (name === 'NVIDIABackendAdapter') {
+    used.push([`the embedding default of ${name}`, adapter.defaultEmbedModel]);
+  }
+  return used;
 }
 
 async function idsOf(url) {
@@ -55,7 +61,7 @@ export async function checkDefaultModels() {
         warnings.push(`${provider}: not checked, ${url}: ${error.message}`);
         return;
       }
-      const used = [[`the default of ${adapter}`, defaultOf(adapter)]];
+      const used = defaultsOf(adapter);
       for (const [role, id] of Object.entries(getProvider(provider).recommended)) {
         used.push([`recommended as ${role}`, id]);
       }

@@ -276,6 +276,52 @@ describe('Router.embed', () => {
     expect(working.embedCalls).toHaveLength(1);
   });
 
+  it('keeps the texts from the next backend if the first one needs a model (#643)', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(url);
+      return Promise.resolve(Response.json({ data: [{ index: 0, embedding: [1] }] }));
+    });
+    try {
+      const router = new Router({
+        fallbackStrategy: 'sequential',
+        enableCircuitBreaker: true,
+        circuitBreakerThreshold: 2,
+      });
+      router.register('local', new LMStudioBackendAdapter({}));
+      router.register('cloud', new OpenAIBackendAdapter({ apiKey: 'k' }));
+      router.setFallbackChain(['local', 'cloud']);
+      const metadata = { requestId: 'r', timestamp: 0, provenance: {} };
+
+      // More often than the circuit breaker allows failures
+      for (let i = 0; i < 5; i++) {
+        await expect(router.embed({ input: 'private', metadata })).rejects.toMatchObject({
+          name: 'ValidationError',
+          message: expect.stringContaining('set parameters.model') as string,
+        });
+      }
+      expect(urls).toEqual([]);
+
+      await router.embed({ input: 'private', metadata, parameters: { model: 'mine' } });
+      expect(urls).toEqual(['http://localhost:1234/v1/embeddings']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reports the earlier failures too when a later backend needs a model', async () => {
+    const router = new Router({ fallbackStrategy: 'sequential' });
+    const last = makeEmbedBackend({ name: 'last' });
+    router.register('failing', makeEmbedBackend({ name: 'failing', fail: true }));
+    router.register('local', new LMStudioBackendAdapter({})).register('last', last);
+    router.setFallbackChain(['failing', 'local', 'last']);
+    const error = await router
+      .embed({ input: 'a', metadata: { requestId: 'r', timestamp: 0, provenance: {} } })
+      .catch((e: Error) => e);
+    expect((error as Error).message).toMatch(/^All backends failed: .*set parameters\.model/);
+    expect(last.embedCalls).toEqual([]);
+  });
+
   it('throws when no backend supports embeddings', async () => {
     const router = new Router();
     router.register('chat-only', new GroqBackendAdapter({ apiKey: 'k' }));
@@ -440,12 +486,14 @@ describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
     const backend = new NVIDIABackendAdapter({ apiKey: 'k' });
     const model = 'nvidia/nemotron-3.5-embed-1b';
     const bridge = new Bridge(new OpenAIFrontendAdapter(), backend);
-    await bridge.embed(['a']);
+    const assumed = await bridge.embed(['a']);
     expect(sent()).toEqual({ model, input: ['a'], input_type: 'passage' });
+    expect(assumed.metadata.warnings).toMatchObject([{ field: 'inputType' }]);
     expect(await backend.estimateEmbedCost(request)).toBeNull();
 
-    await bridge.embed(['a'], { model, inputType: 'query' });
+    const query = await bridge.embed(['a'], { model, inputType: 'query' });
     expect(sent()).toEqual({ model, input: ['a'], input_type: 'query' });
+    expect(query.metadata.warnings ?? []).toEqual([]);
 
     const parameters = { model: 'other', inputType: 'document', truncate: false } as const;
     await backend.embed({ ...request, parameters });

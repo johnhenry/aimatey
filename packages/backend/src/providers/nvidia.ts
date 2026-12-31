@@ -15,6 +15,7 @@ import type {
   IREmbedRequest,
   IREmbedResponse,
 } from '@johnhenry/aimatey-types';
+import { createWarning } from '@johnhenry/aimatey-utils';
 import { safeFetch } from '../safe-fetch.js';
 
 const DEFAULT_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
@@ -129,9 +130,24 @@ export class NVIDIABackendAdapter
   override embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
     const { model, inputType, truncate, custom } = request.parameters ?? {};
     const typed = inputType !== undefined || !model || model === DEFAULT_EMBED_MODEL;
+    const assumed = typed && inputType === undefined && custom?.input_type === undefined;
+    const metadata = assumed
+      ? {
+          ...request.metadata,
+          warnings: [
+            ...(request.metadata.warnings ?? []),
+            createWarning(
+              'parameter-normalized',
+              "The request does not say what the text is for, so it was embedded as a passage. For a search query, set inputType: 'query'",
+              { field: 'inputType', transformedValue: 'passage', source: this.metadata.name }
+            ),
+          ],
+        }
+      : request.metadata;
     return super.embed(
       {
         ...request,
+        metadata,
         parameters: {
           ...request.parameters,
           custom: {
