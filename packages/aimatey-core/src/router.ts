@@ -42,7 +42,6 @@ import type {
   UnregisterResult,
 } from '@johnhenry/aimatey-types';
 import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
-import type { ValidationError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
   supportsEmbeddings,
@@ -84,12 +83,15 @@ function isRetryableError(error: unknown): boolean {
  * meant for this backend alone, such as a local one, so the next one must not get them.
  */
 function isMissingModel(error: unknown, request: IREmbedRequest): boolean {
-  const { name, validationDetails } = (error ?? {}) as Partial<ValidationError>;
+  const { name, validationDetails } = (error ?? {}) as {
+    name?: unknown;
+    validationDetails?: ({ field?: unknown } | null | undefined)[];
+  };
   return (
     !request.parameters?.model &&
     name === 'ValidationError' &&
     Array.isArray(validationDetails) &&
-    validationDetails.some(({ field }) => field === 'parameters.model')
+    validationDetails.some((detail) => detail?.field === 'parameters.model')
   );
 }
 

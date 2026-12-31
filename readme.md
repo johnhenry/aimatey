@@ -360,7 +360,9 @@ Always name the model for these, also when the adapter has your own `baseURL`; w
 - LM Studio has the models that you loaded.
 
 Without a model, a router does not go on to the next backend when it comes to one of these. So texts
-meant for a local model do not reach a cloud because of a missing setting.
+meant for a local model do not reach a cloud because of a missing setting. If the local backend is down
+or its circuit is open, the router still uses the next one. To keep texts local, do not add a cloud
+backend.
 
 The default of OmniRoute is OpenAI's `text-embedding-3-small`. If you did not connect OpenAI to it, name
 another model.

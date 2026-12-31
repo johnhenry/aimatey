@@ -322,6 +322,24 @@ describe('Router.embed', () => {
     expect(last.embedCalls).toEqual([]);
   });
 
+  it('goes on after a ValidationError of a custom adapter with null in its details', async () => {
+    const broken = makeEmbedBackend({ name: 'broken' });
+    broken.embed = () =>
+      Promise.reject(
+        Object.assign(new Error('bad'), { name: 'ValidationError', validationDetails: [null] })
+      );
+    const working = makeEmbedBackend({ name: 'working' });
+    const router = new Router({ fallbackStrategy: 'sequential' });
+    router.register('broken', broken).register('working', working);
+    router.setFallbackChain(['broken', 'working']);
+
+    await router.embed({
+      input: 'a',
+      metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+    });
+    expect(working.embedCalls).toHaveLength(1);
+  });
+
   it('throws when no backend supports embeddings', async () => {
     const router = new Router();
     router.register('chat-only', new GroqBackendAdapter({ apiKey: 'k' }));
