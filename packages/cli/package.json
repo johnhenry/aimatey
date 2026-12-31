@@ -44,6 +44,7 @@
     "@johnhenry/aimatey-errors": "^0.7.0",
     "@johnhenry/aimatey-utils": "^0.15.0",
     "@johnhenry/aimatey-backend": "^0.21.0",
+    "@johnhenry/aimatey-models": "^0.6.0",
     "@johnhenry/aimatey-frontend": "^0.14.0",
     "@johnhenry/aimatey-http-core": "^0.10.0"
   },

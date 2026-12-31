@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
-import { getModel, getProvider } from '@johnhenry/aimatey-models';
+import { getModel, getProvider, recommendedModel } from '@johnhenry/aimatey-models';
 import { clearModelPricingOverrides, overrideModelPricing } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 import {
@@ -18,6 +18,7 @@ import {
   DEFAULT_OPENAI_MODELS,
   estimateTokens,
 } from '../../packages/backend/src/shared.js';
+import { BACKEND_PRESETS } from '../../packages/cli/src/create-backend.js';
 
 const config = {
   apiKey: 'test-key',
@@ -136,6 +137,27 @@ describe('defaults and fallback lists have no retired model (#629)', () => {
     const provider = { DashScope: 'dashscope', HuggingFace: 'huggingface', NVIDIA: 'nvidia' }[name];
     const listed = getModel(provider ?? (PROVIDERS[name] || name.toLowerCase()), id);
     expect(listed?.status, id).not.toBe('retired');
+  });
+
+  it.each(Object.entries(BACKEND_PRESETS))(
+    'the default of `create-backend` for %s',
+    (provider, { defaultModel }) => {
+      const recommended = recommendedModel(provider);
+      if (recommended && defaultModel) {
+        expect(defaultModel).toBe(recommended.id);
+        expect(recommended.status).not.toBe('retired');
+      } else {
+        // These run what the user has installed
+        expect(['ollama', 'lmstudio', 'chrome-ai', 'node-llamacpp', 'apple']).toContain(provider);
+      }
+    }
+  );
+
+  it('the default of Inception is the recommended model', () => {
+    const { model } = adapter('Inception').fromIR({ ...request(''), parameters: {} }) as {
+      model: string;
+    };
+    expect(model).toBe(recommendedModel('inception')!.id);
   });
 
   it.each([

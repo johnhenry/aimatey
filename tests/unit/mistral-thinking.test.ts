@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  AI21BackendAdapter,
   CloudflareBackendAdapter,
   FireworksAIBackendAdapter,
   MistralBackendAdapter,
@@ -154,11 +155,14 @@ describe('a stream with thinking', () => {
   });
 });
 
-it('without a stream, the thinking is only in `raw`', async () => {
+it.each<[string, () => BackendAdapter]>([
+  ['Mistral', mistral],
+  ['AI21', () => new AI21BackendAdapter({ apiKey: 'k' })],
+])('%s: without a stream, the thinking is only in `raw`', async (_name, backend) => {
   const content = [thinking('Let me multiply.'), text(ANSWER)];
   const choices = [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }];
   answer(() => JSON.stringify({ id: 'x', model: 'm', choices }), 'application/json');
-  const response = await mistral().execute(request());
+  const response = await backend().execute(request());
   expect(response.message.content).toBe(ANSWER);
   expect(JSON.stringify(response.raw)).toContain('Let me multiply.');
 });

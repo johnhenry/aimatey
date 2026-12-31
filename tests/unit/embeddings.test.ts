@@ -9,7 +9,11 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
-import { OpenAIBackendAdapter, GroqBackendAdapter } from '@johnhenry/aimatey-backend';
+import {
+  OpenAIBackendAdapter,
+  GroqBackendAdapter,
+  TogetherAIBackendAdapter,
+} from '@johnhenry/aimatey-backend';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import {
   chunkEmbedInputs,
@@ -321,6 +325,36 @@ describe('OpenAI backend embed', () => {
     expect(response.embeddings.map((e) => e.index)).toEqual([0, 1]);
     expect(response.embeddings[0]?.vector).toEqual([0.1, 0.2]);
     expect(response.usage?.promptTokens).toBe(4);
+  });
+});
+
+describe('Together AI backend embed', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // Together removed its old default model, and lists no other for everyone.
+  it('asks for a model, and sends the one that the request names', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ data: [{ index: 0, embedding: [1] }] })))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const backend = new TogetherAIBackendAdapter({ apiKey: 'k' });
+    const request: IREmbedRequest = {
+      input: ['a'],
+      metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+    };
+    await expect(backend.embed(request)).rejects.toMatchObject({
+      name: 'ValidationError',
+      code: 'INVALID_REQUEST',
+      isRetryable: false,
+      message: expect.stringContaining('set parameters.model') as string,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await backend.embed({ ...request, parameters: { model: 'mine' } });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ model: 'mine', input: ['a'] });
   });
 });
 

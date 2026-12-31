@@ -41,6 +41,7 @@ import {
   ProviderError,
   NetworkError,
   StreamError,
+  ValidationError,
   ErrorCode,
 } from '@johnhenry/aimatey-errors';
 import { connectionErrorCode, httpError, redactorOf, safeFetch } from './safe-fetch.js';
@@ -726,7 +727,8 @@ export async function executeOpenAICompatibleEmbed(options: {
   headers: Record<string, string>;
   request: IREmbedRequest;
   backendName: string;
-  defaultModel: string;
+  /** Without it, a request must name its model. */
+  defaultModel?: string;
   /** Endpoint path relative to baseURL. @default '/embeddings' */
   path?: string;
   signal?: AbortSignal;
@@ -734,6 +736,15 @@ export async function executeOpenAICompatibleEmbed(options: {
   const { baseURL, headers, request, backendName, defaultModel, path, signal } = options;
 
   const model = request.parameters?.model || defaultModel;
+  if (!model) {
+    const reason = `${backendName} has no default embedding model: set parameters.model`;
+    throw new ValidationError({
+      code: ErrorCode.INVALID_REQUEST,
+      message: reason,
+      validationDetails: [{ field: 'parameters.model', value: model, reason }],
+      provenance: { backend: backendName },
+    });
+  }
   const body: Record<string, unknown> = {
     model,
     input: request.input,

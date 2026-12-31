@@ -317,6 +317,8 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
    */
   /**
    * Generate embeddings via the OpenAI-compatible /embeddings endpoint.
+   * The request must name a model: Together lists no serverless embedding model any more
+   * (https://docs.together.ai/docs/deprecations, read on 2026-12-31).
    */
   embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
     return executeOpenAICompatibleEmbed({
@@ -324,7 +326,6 @@ export class TogetherAIBackendAdapter implements BackendAdapter<
       headers: this.getHeaders(),
       request,
       backendName: this.metadata.name,
-      defaultModel: 'togethercomputer/m2-bert-80M-32k-retrieval',
       signal,
     });
   }

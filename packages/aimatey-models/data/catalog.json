@@ -3190,7 +3190,7 @@
           "family": "llama-3",
           "status": "retired",
           "successor": "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
-          "notes": "No longer in DeepInfra's public model list (read 2026-12-30).",
+          "notes": "Deprecated 2026-07-16. No longer in the list of DeepInfra's OpenAI-compatible API, but DeepInfra names the successor as its replacement, and the old name is still forwarded (read 2026-12-31).",
           "capabilities": {
             "tools": true,
             "streaming": true

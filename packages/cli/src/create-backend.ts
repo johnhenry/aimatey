@@ -10,6 +10,7 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import * as readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
+import { recommendedModel } from '@johnhenry/aimatey-models';
 import { error, success, info, warn } from './utils/output-formatter.js';
 
 // ============================================================================
@@ -47,15 +48,18 @@ interface ConfigOption {
   values?: string[];
 }
 
+/** The recommended model in the catalog, so that no preset keeps a retired one (#629). */
+const catalogModel = (provider: string): string | undefined => recommendedModel(provider)?.id;
+
 export const BACKEND_PRESETS: Record<string, BackendPreset> = {
   openai: {
     name: 'OpenAI',
-    description: 'OpenAI GPT models (GPT-4, GPT-3.5, etc.)',
+    description: 'OpenAI GPT models',
     adapterClass: 'OpenAIBackendAdapter',
     importPath: '@johnhenry/aimatey-backend/openai',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4',
+    defaultModel: catalogModel('openai'),
     envVarPrefix: 'OPENAI',
     configOptions: [
       {
@@ -80,7 +84,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/anthropic',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-3-5-sonnet-20241022',
+    defaultModel: catalogModel('anthropic'),
     envVarPrefix: 'ANTHROPIC',
     configOptions: [
       {
@@ -98,7 +102,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/gemini',
     requiresApiKey: true,
     defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.0-flash-exp',
+    defaultModel: catalogModel('gemini'),
     envVarPrefix: 'GEMINI',
     configOptions: [
       {
@@ -134,7 +138,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/mistral',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.mistral.ai/v1',
-    defaultModel: 'mistral-large-latest',
+    defaultModel: catalogModel('mistral'),
     envVarPrefix: 'MISTRAL',
     configOptions: [
       {
@@ -152,7 +156,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/deepseek',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.deepseek.com/v1',
-    defaultModel: 'deepseek-chat',
+    defaultModel: catalogModel('deepseek'),
     envVarPrefix: 'DEEPSEEK',
     configOptions: [
       {
@@ -170,7 +174,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/groq',
     requiresApiKey: true,
     defaultBaseURL: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: catalogModel('groq'),
     envVarPrefix: 'GROQ',
     configOptions: [
       {
@@ -188,7 +192,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/huggingface',
     requiresApiKey: true,
     defaultBaseURL: 'https://router.huggingface.co/v1',
-    defaultModel: 'meta-llama/Meta-Llama-3-8B-Instruct',
+    defaultModel: catalogModel('huggingface'),
     envVarPrefix: 'HUGGINGFACE',
   },
   lmstudio: {
@@ -216,7 +220,7 @@ export const BACKEND_PRESETS: Record<string, BackendPreset> = {
     importPath: '@johnhenry/aimatey-backend/nvidia',
     requiresApiKey: true,
     defaultBaseURL: 'https://integrate.api.nvidia.com/v1',
-    defaultModel: 'meta/llama-3.1-8b-instruct',
+    defaultModel: catalogModel('nvidia'),
     envVarPrefix: 'NVIDIA',
     configOptions: [
       {

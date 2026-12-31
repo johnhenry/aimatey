@@ -148,7 +148,7 @@ const backendConfigs = {
     groq: {
       adapter: GroqBackendAdapter,
       config: { apiKey: api_keys.groq },
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
     }
   } : {}),
 
