@@ -20,22 +20,29 @@ export function withoutPrincipal<T>(body: T): T {
   return { ...body, metadata: others };
 }
 
+/** Methods that the class `Bridge` has in every version. */
+const BRIDGE_METHODS = ['enrichRequest', 'enrichResponse', 'generateRequestId', 'clearMiddleware'];
+
 /**
  * Throw for a `Bridge` of an older `@johnhenry/aimatey-core`, which does not know everything that
  * `providerTools: false` leaves out. npm can install one beside a newer server package. Other
- * objects, such as a bridge for a test, are not checked.
+ * objects are not checked, such as a mock, a class of your own, or a wrapper around a `Bridge`.
+ *
+ * `hasOption` says whether the caller has an option `providerTools` that the error can name.
  */
-export function checkServerBridge(bridge: unknown, providerTools: boolean): void {
+export function checkServerBridge(bridge: unknown, providerTools: boolean, hasOption = true): void {
+  if (providerTools || !isObject(bridge) || 'checksClientFields' in bridge) {
+    return;
+  }
+  const prototype: unknown = Object.getPrototypeOf(bridge);
   if (
-    !providerTools &&
-    isObject(bridge) &&
-    typeof bridge.enrichRequest === 'function' &&
-    bridge.checksClientFields !== true
+    isObject(prototype) &&
+    BRIDGE_METHODS.every((name) => typeof prototype[name] === 'function')
   ) {
     throw new Error(
       'The bridge is from an older version of @johnhenry/aimatey-core, which sends fields of the ' +
-        'client that are up to you. Update @johnhenry/aimatey-core, or set `providerTools: true` ' +
-        'to send all fields.'
+        'client that are up to you. Update @johnhenry/aimatey-core' +
+        (hasOption ? ', or set `providerTools: true` to send all fields.' : '.')
     );
   }
 }

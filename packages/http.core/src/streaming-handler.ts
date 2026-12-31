@@ -27,7 +27,6 @@ export async function handleStreamingRequest(
   headers: Record<string, string> = {},
   options: Pick<CoreHandlerOptions, 'providerTools'> = {}
 ): Promise<void> {
-  checkServerBridge(bridge, options.providerTools === true);
   const framer = createStreamFramer(bridge.frontend?.yieldsFramedEvents ? 'framed' : format);
 
   let reported = false;
@@ -36,6 +35,8 @@ export async function handleStreamingRequest(
   sendSSEHeaders(res, headers);
 
   try {
+    checkServerBridge(bridge, options.providerTools === true);
+
     // Get streaming response from bridge
     const stream = bridge.chatStream(withoutPrincipal(request), {
       signal: createDisconnectSignal(res),

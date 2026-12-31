@@ -251,6 +251,8 @@ export interface CreateChatHandlerOptions {
    * The result is used as it is, so pick the fields one by one: `...body` passes everything
    * that the browser sends, `metadata` and `tools` included. Take the user from the session,
    * with the headers of `request`, and not from `body`. The body of `request` is already read.
+   * Never return the client's `metadata` as it is, but set `principal` yourself: a cache gives
+   * the answers for that name to whoever claims it.
    *
    * The answer is a stream unless `stream` is `false` in the result, or in `body` if the
    * result does not have it.
@@ -661,7 +663,7 @@ export function createChatAction(options: { bridge: Bridge | (() => Bridge | Pro
     let bridge: Bridge | undefined;
     try {
       const given = typeof options.bridge === 'function' ? await options.bridge() : options.bridge;
-      checkServerBridge(given, false);
+      checkServerBridge(given, false, false);
       bridge = given;
       return await bridge.chat(requestOf(bridge, body), { providerTools: false });
     } catch (error) {

@@ -165,8 +165,6 @@ export class Bridge<
   readonly frontend: TFrontend;
   readonly backend: BackendAdapter;
   readonly config: BridgeConfig;
-  /** For `checkServerBridge()`: `providerTools: false` covers the fields of every provider. @internal */
-  readonly checksClientFields = true;
   private middlewareStack: MiddlewareStack;
   private embedMiddleware: EmbedMiddleware[] = [];
   private decisionMiddleware: DecisionMiddleware[] = [];
@@ -228,6 +226,15 @@ export class Bridge<
       custom: config.custom,
     };
     this.middlewareStack = new MiddlewareStack();
+  }
+
+  /**
+   * For `checkServerBridge()`: `providerTools: false` covers the fields of every provider. On the
+   * prototype, so that mocks of the class have it too.
+   * @internal
+   */
+  get checksClientFields(): boolean {
+    return true;
   }
 
   // ==========================================================================

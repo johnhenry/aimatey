@@ -23,7 +23,7 @@ import {
   type GenericResponse,
 } from '@johnhenry/aimatey-http-core';
 import { createCachingMiddleware } from '@johnhenry/aimatey-middleware';
-import { createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
+import { createChatAction, createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 import type { BackendAdapter, FrontendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 import { withoutProviderTools } from '@johnhenry/aimatey-utils';
 import { createHandler } from '../../packages/cli/src/proxy.js';
@@ -443,7 +443,11 @@ describe('who the caller is', () => {
 
   it('a bridge of an older version is refused', async () => {
     const { bridge } = cachedBridge();
-    Object.defineProperty(bridge, 'checksClientFields', { value: undefined });
+    // The class of an older version: the same methods, without the getter
+    const { checksClientFields: _new, ...older } = Object.getOwnPropertyDescriptors(
+      Bridge.prototype
+    );
+    Object.setPrototypeOf(bridge, Object.create(Object.prototype, older));
     const text = /Update @johnhenry\/aimatey-core/;
     expect(() => new CoreHTTPHandler({ bridge })).toThrow(text);
     const { bridge: current } = cachedBridge();
@@ -451,7 +455,19 @@ describe('who the caller is', () => {
     expect(() => new CoreHTTPHandler({ bridge: current, routes } as never)).toThrow(text);
     expect(() => createWebSocketHandler(bridge)).toThrow(text);
     expect(() => createChatHandler({ bridge, toRequest: () => ({}) })).toThrow(text);
-    await expect(handleStreamingRequest(bridge, {}, {} as never)).rejects.toThrow(text);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let sent = '';
+    const response = { writable: true, setHeader() {}, writeHead() {}, on() {} };
+    const end = vi.fn();
+    const write = (data: string) => (sent += data);
+    await handleStreamingRequest(bridge, {}, { ...response, write, end } as never);
+    expect(sent).toContain('Internal Server Error');
+    expect(String(log.mock.calls[0]![1])).toMatch(text);
+    expect(end).toHaveBeenCalledOnce();
+    // The action has no such option, so its error does not name it
+    log.mockClear();
+    await expect(createChatAction({ bridge })({ messages: [] })).rejects.toThrow();
+    expect(String(log.mock.calls[0]![1])).toMatch(/Update @johnhenry\/aimatey-core\.$/);
     expect(() => new CoreHTTPHandler({ bridge, providerTools: true })).not.toThrow();
   });
 });
