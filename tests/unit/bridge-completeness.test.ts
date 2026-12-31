@@ -114,14 +114,19 @@ function createMockBackend(options?: {
     executeStream: vi.fn(async function* () {
       yield { type: 'start', sequence: 0 };
       yield { type: 'content', sequence: 1, delta: 'Hello', role: 'assistant' };
-      yield { type: 'done', sequence: 2, finishReason: 'stop', message: { role: 'assistant', content: 'Hello' } };
+      yield {
+        type: 'done',
+        sequence: 2,
+        finishReason: 'stop',
+        message: { role: 'assistant', content: 'Hello' },
+      };
     }),
     healthCheck: options?.healthCheck ?? (async () => true),
   } as unknown as BackendAdapter;
 }
 
 function createTestMiddleware(name: string): Middleware {
-  const middleware: Middleware = async function(context, next) {
+  const middleware: Middleware = async function (context, next) {
     context.state[`${name}-before`] = true;
     const result = await next();
     context.state[`${name}-after`] = true;
@@ -232,8 +237,9 @@ describe('Bridge Event Emission', () => {
       events.push(event);
     });
 
-    await expect(bridge.chat({ messages: [{ role: 'user', content: 'Hello' }] } as any))
-      .rejects.toThrow();
+    await expect(
+      bridge.chat({ messages: [{ role: 'user', content: 'Hello' }] } as any)
+    ).rejects.toThrow();
 
     expect(events.length).toBe(1);
     expect(events[0].type).toBe(BridgeEventType.REQUEST_ERROR);
@@ -401,7 +407,8 @@ describe('Bridge Retry Logic', () => {
 
     // Capture the error to prevent unhandled rejection warning
     let caughtError: Error | undefined;
-    const chatPromise = bridge.chat({ messages: [{ role: 'user', content: 'Hello' }] } as any)
+    const chatPromise = bridge
+      .chat({ messages: [{ role: 'user', content: 'Hello' }] } as any)
       .catch((e: Error) => {
         caughtError = e;
       });
