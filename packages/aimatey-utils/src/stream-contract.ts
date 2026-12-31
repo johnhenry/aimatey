@@ -23,7 +23,12 @@ import type {
   StreamContractViolation,
   StreamErrorChunk,
 } from '@johnhenry/aimatey-types';
-import { AdapterError, ErrorCode, parseRetryAfter, RateLimitError } from '@johnhenry/aimatey-errors';
+import {
+  AdapterError,
+  ErrorCode,
+  parseRetryAfter,
+  RateLimitError,
+} from '@johnhenry/aimatey-errors';
 
 // ============================================================================
 // Errors
@@ -83,8 +88,9 @@ export interface ErrorToStreamChunkOptions {
  * - A deadline that passed (`AbortSignal.timeout()`) is a `PROVIDER_TIMEOUT`.
  * - A request that the caller cancelled is `STREAM_CANCELLED`, which is not retryable.
  * - Every other error gets `options.code`. It is retryable, except for a wrong address. An HTTP
- *   status in its `status` or `statusCode`, as errors of SDKs have it, goes into `details.statusCode`,
- *   and the wait in its `headers` (`retry-after`), in milliseconds, into `details.retryAfter`.
+ *   status in its `status` or `statusCode`, as errors of SDKs have it, goes into
+ *   `details.statusCode`, and the wait in its `headers` (`retry-after`) into `details.retryAfter`, in
+ *   milliseconds.
  */
 export function errorToStreamChunk(
   error: unknown,
