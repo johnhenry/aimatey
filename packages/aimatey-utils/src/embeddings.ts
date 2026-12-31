@@ -147,7 +147,6 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
-<<<<<<< HEAD
 const encoder = new TextEncoder();
 
 /**
@@ -164,17 +163,14 @@ const LIGHT =
  *
  * Measured with OpenAI's cl100k_base, English and code have more than 4 bytes in one token, Chinese,
  * Japanese and Arabic about 2.5, Armenian 1. Too low for old Chinese texts with rare characters,
- * Base64, and single letters, digits or punctuation marks in a row or with spaces between them.
+ * Base64, rows of punctuation marks, and single letters or digits with spaces between them.
  */
 function highTokenEstimate(text: string): number {
   const heavy = text.replace(LIGHT, '');
   return Math.ceil(encoder.encode(text).length / 2 + encoder.encode(heavy).length * 0.6);
 }
 
-/** Most milliseconds that one long input waits for its provider, all retries together. */
-=======
 /** Most milliseconds that one long input waits for one backend, all retries together. */
->>>>>>> fix/embed-retry-part
 const MAX_RETRY_WAIT = 60_000;
 
 /** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
