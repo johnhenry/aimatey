@@ -108,8 +108,9 @@ describe('a stream with thinking', () => {
       messages,
       stream: true,
     })) {
-      openai += (event as { choices: Array<{ delta: { content?: string } }> }).choices[0]?.delta
-        .content ?? '';
+      openai +=
+        (event as { choices: Array<{ delta: { content?: string } }> }).choices[0]?.delta.content ??
+        '';
     }
     expect(openai).toBe(ANSWER);
 
@@ -134,7 +135,11 @@ describe('a stream with thinking', () => {
       const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: 'm', stream: true, messages: [{ role: 'user', content: 'q' }] }),
+        body: JSON.stringify({
+          model: 'm',
+          stream: true,
+          messages: [{ role: 'user', content: 'q' }],
+        }),
       });
       const deltas = [...(await response.text()).matchAll(/^data: (\{.*\})$/gm)].map(
         ([, json]) =>
