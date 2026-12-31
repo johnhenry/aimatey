@@ -1,5 +1,62 @@
 # @johnhenry/aimatey-utils
 
+## 0.15.0
+
+### Minor Changes
+
+- b182427: Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
+  - The client gets the calls and results as the API sends them, in streams too, and they go back unchanged with the next request. The same goes for `container`, `stop_reason: "pause_turn"`, `usage.server_tool_use` and the `caller` of a call.
+  - `defer_loading` and `allowed_callers` of a tool are sent. With other backends there is a warning for them.
+  - Clients of other formats get only the text of the answer.
+  - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
+
+  **Servers now check which fields for Anthropic a client may set.** Earlier versions passed on fields and blocks for Anthropic in a client's request as they were. Update if others can reach your server. These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. Of the fields for Anthropic in `parameters.custom.anthropic`, a server sends those that it knows. To allow all of it for your clients, set `providerTools: true` (any other value counts as off), or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
+  In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
+
+  **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+  In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.
+
+- 2818071: A model can have a second price for typed decisions, and `gpt-6-luna` has both (#194).
+  - `ModelRegistryEntry` has the optional field `decisionPricing`. `estimateDecisionCost()` and `createDecisionCostTrackingMiddleware()` use it; without it, `pricing` is for both. `getDecisionPricingInfo(id)` reads it.
+  - `gpt-6-luna` had no price. Chat costs $0.10 for input, $0.50 for output and $0.01 for cached input per 1M tokens; decisions cost the same without a charge for output.
+  - A decision that a chat model emulated is booked at the chat price.
+
+- a090c4b: **Breaking for servers:** the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` no longer send your own fields in `parameters.custom`, or files by `file_id`, when they come from a client. If your clients need them, set `providerTools: true` or start the proxy with `--provider-tools`. This lets clients use everything below but `metadata.principal`, so for a few fields it is better to add them in a middleware.
+
+  Servers send only fields that are up to the client, for every provider. `providerTools: false`, the default of the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy`, now covers more than the tools of Anthropic. These are left out with a warning:
+  - `inference_geo` and `service_tier` of Anthropic, and documents and images by `file_id`
+  - `service_tier`, `store: true`, `metadata`, `prompt_cache_retention` and every field of OpenAI that the library does not know, such as `web_search_options`
+  - everything else in `parameters.custom` that the library does not know to be harmless, such as `provider` and `route` of OpenRouter and `n` of AI21
+  - `backend` and `capabilityRequirements` in `metadata.custom`, by which a client could pick the backend of a router
+  - on the decision routes of `ai-matey proxy`: `provider`, `trace`, `session_id` and `keep_alive`
+
+  **Breaking for a cache behind a handler:** the HTTP and WebSocket handlers also leave out `metadata.principal`, which says who the caller is, with every setting. If your code writes it into the body in front of the handler, these requests are no longer cached. Give the caching middleware a `scopeKey`, for example from an `AsyncLocalStorage`, or call `bridge.chat(request, { principal })` yourself. In `toRequest` of `createChatHandler()` you can still set it. Never return the client's `metadata` there as it is, as with `toRequest: (body) => body`: a client could then name itself as another caller.
+
+  **Update `@johnhenry/aimatey-core` too.** With a `Bridge` of an older version, the handlers throw an error that says so.
+
+  If you pick the backend in `toRequest`, use a middleware, or `bridge.chat(request, { backend })`.
+
+  If your clients send fields for a backend or middleware of your own in `parameters.custom`, these are left out too. Read them in `toRequest` or in the server and add them with a middleware, which runs after this, or set `providerTools: true` to send everything. The same goes for these fields if you want to set them for all requests. A `Bridge` that you call yourself is not affected, unless you pass `providerTools: false`.
+
+- d62956d: A new version of a known model no longer takes the price of the old one (#400).
+  - `getModelEntry()` takes an unknown id for a known model only when it is a snapshot of it: the known id with a date, `-latest` or `-preview` after it. Before, every longer id matched, so a new `claude-opus-5-9` would have had the price of `claude-opus-5`. Now it has no entry, price, context window or capabilities until you add it with `registerModels()`. The same goes for ids such as `gemini-2.0-flash-001`.
+  - `createCostTrackingMiddleware()` still uses its rate for the provider when a model has no price.
+  - The catalog has GPT-6.3 Astra, GPT-6.2 Astra and Sol, GPT-6.1 Terra, Gemini Helium, Gemini 4 Neon and Hydrogen, Mistral 5 Flash and Nano, Kimi K3.1 Pro (also high speed) and Kimi K3.2 Flash.
+  - `recommendedModel()` follows the pages of the providers. OpenAI: `default` is `gpt-6.2-sol`, `best` is `gpt-6.3-astra`. Gemini: `default` is `gemini-helium`. Moonshot: `default` and `best` are `kimi-k3.1-pro`, `fast` is `kimi-k3.2-flash`. The models they replace are `legacy`, and Kimi K2.6 and K2.7 Code are `deprecated`. The default models of the backends do not change.
+
+### Patch Changes
+
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [a090c4b]
+- Updated dependencies [fc870ed]
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.14.1
 
 ### Patch Changes

@@ -1,5 +1,59 @@
 # @johnhenry/aimatey-http
 
+## 0.8.0
+
+### Minor Changes
+
+- b182427: Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
+  - The client gets the calls and results as the API sends them, in streams too, and they go back unchanged with the next request. The same goes for `container`, `stop_reason: "pause_turn"`, `usage.server_tool_use` and the `caller` of a call.
+  - `defer_loading` and `allowed_callers` of a tool are sent. With other backends there is a warning for them.
+  - Clients of other formats get only the text of the answer.
+  - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
+
+  **Servers now check which fields for Anthropic a client may set.** Earlier versions passed on fields and blocks for Anthropic in a client's request as they were. Update if others can reach your server. These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. Of the fields for Anthropic in `parameters.custom.anthropic`, a server sends those that it knows. To allow all of it for your clients, set `providerTools: true` (any other value counts as off), or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
+  In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
+
+  **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+  In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.
+
+- a090c4b: **Breaking for servers:** the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` no longer send your own fields in `parameters.custom`, or files by `file_id`, when they come from a client. If your clients need them, set `providerTools: true` or start the proxy with `--provider-tools`. This lets clients use everything below but `metadata.principal`, so for a few fields it is better to add them in a middleware.
+
+  Servers send only fields that are up to the client, for every provider. `providerTools: false`, the default of the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy`, now covers more than the tools of Anthropic. These are left out with a warning:
+  - `inference_geo` and `service_tier` of Anthropic, and documents and images by `file_id`
+  - `service_tier`, `store: true`, `metadata`, `prompt_cache_retention` and every field of OpenAI that the library does not know, such as `web_search_options`
+  - everything else in `parameters.custom` that the library does not know to be harmless, such as `provider` and `route` of OpenRouter and `n` of AI21
+  - `backend` and `capabilityRequirements` in `metadata.custom`, by which a client could pick the backend of a router
+  - on the decision routes of `ai-matey proxy`: `provider`, `trace`, `session_id` and `keep_alive`
+
+  **Breaking for a cache behind a handler:** the HTTP and WebSocket handlers also leave out `metadata.principal`, which says who the caller is, with every setting. If your code writes it into the body in front of the handler, these requests are no longer cached. Give the caching middleware a `scopeKey`, for example from an `AsyncLocalStorage`, or call `bridge.chat(request, { principal })` yourself. In `toRequest` of `createChatHandler()` you can still set it. Never return the client's `metadata` there as it is, as with `toRequest: (body) => body`: a client could then name itself as another caller.
+
+  **Update `@johnhenry/aimatey-core` too.** With a `Bridge` of an older version, the handlers throw an error that says so.
+
+  If you pick the backend in `toRequest`, use a middleware, or `bridge.chat(request, { backend })`.
+
+  If your clients send fields for a backend or middleware of your own in `parameters.custom`, these are left out too. Read them in `toRequest` or in the server and add them with a middleware, which runs after this, or set `providerTools: true` to send everything. The same goes for these fields if you want to set them for all requests. A `Bridge` that you call yourself is not affected, unless you pass `providerTools: false`.
+
+### Patch Changes
+
+- 59e2d23: An `onError` that only sets a status below 400, such as `res.status(200)`, and sends nothing no longer leaves the request without an answer in Node.js and Express. With every server, the client gets the built-in answer with the status of the error and a general text. A status of 300 to 399 with a `Location` header is still sent as a redirect. An `onError` that sets the status 200 and answers later must return a promise that waits for its answer.
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [59e2d23]
+- Updated dependencies [a090c4b]
+- Updated dependencies [fc870ed]
+- Updated dependencies [6854b74]
+- Updated dependencies [d62956d]
+- Updated dependencies [49a7b78]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-core@0.16.0
+  - @johnhenry/aimatey-http-core@0.10.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.7.0
 
 ### Minor Changes

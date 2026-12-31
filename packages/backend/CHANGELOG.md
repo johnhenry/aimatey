@@ -1,5 +1,66 @@
 # @johnhenry/aimatey-backend
 
+## 0.21.0
+
+### Minor Changes
+
+- b182427: Tools that Anthropic runs work for an Anthropic client with the Anthropic backend (#554): web search, web fetch, code execution and tool search, in any dated version and with all their settings.
+  - The client gets the calls and results as the API sends them, in streams too, and they go back unchanged with the next request. The same goes for `container`, `stop_reason: "pause_turn"`, `usage.server_tool_use` and the `caller` of a call.
+  - `defer_loading` and `allowed_callers` of a tool are sent. With other backends there is a warning for them.
+  - Clients of other formats get only the text of the answer.
+  - As with other fields of Anthropic, all this is sent only to Anthropic's own address, or with `clientFields: true`. Other backends leave the tools out with a warning, and get earlier calls and results as text, now without what only Anthropic can read.
+
+  **Servers now check which fields for Anthropic a client may set.** Earlier versions passed on fields and blocks for Anthropic in a client's request as they were. Update if others can reach your server. These tools run on the key of the server and can cost extra, and the files of a `container` belong to the whole workspace. So the HTTP and WebSocket handlers, `createChatHandler()`, `createChatAction()` and `ai-matey proxy` do not send these tools, `container` or `container_upload`, and turn earlier calls and results into text, with a warning. Of the fields for Anthropic in `parameters.custom.anthropic`, a server sends those that it knows. To allow all of it for your clients, set `providerTools: true` (any other value counts as off), or start the proxy with `--provider-tools`. If you call a `Bridge` yourself, they are sent; for requests from others, use `bridge.chat(request, { providerTools: false })`.
+
+  In a stream of the Anthropic backend, the input tokens are now those at the end of the answer. Anthropic counts the results of its tools only there, so the usage was too low.
+
+  **Types:** `AnthropicContentBlock` has the blocks of these tools too, and `stop_reason` can be `pause_turn`. Code that lists all cases may have to add them.
+
+  In `mapContentText()`, which middleware uses to redact text, the rewriting of text covers all fields of these blocks. When a place has to change that the API needs as it is, such as an id, only the changed text of the block is sent.
+
+- aed1e92: `AzureOpenAIBackendAdapter` uses the API version `2024-10-21` when you set none, and no longer `2024-02-15-preview` (#508).
+
+  `2024-10-21` is the generally available version that Azure's reference documents. The old preview probably refuses `toolChoice: 'required'`. A stream now also reports its token usage, because the adapter asks for it from version `2024-09-01-preview` on. This was not tested against Azure, only with simulated answers.
+
+  To keep the old version, set it:
+
+  ```ts
+  new AzureOpenAIBackendAdapter({ ...config, apiVersion: '2024-02-15-preview' });
+  ```
+
+- 4a965fa: `timeout` of a backend now limits chat requests (#437). It was documented for them, but only the list of models used it.
+
+  It limits the whole answer of `execute()`, and a stream until its first event. The request ends with a retryable `PROVIDER_TIMEOUT`, so a `Router` goes to the next backend. Without `timeout`, or with `0`, there is no limit, as before. `embed()` and `decide()` do not use it.
+
+  **If you set `timeout` today**, requests that take longer now fail. Raise it or remove it if you have long answers.
+  - `maxRetries` is deprecated. No backend ever used it. Use `createRetryMiddleware()` of `aimatey-middleware`.
+  - Cohere and AWS Bedrock send the `start` chunk of a stream when the first data has come, as the other backends do. So a router also goes to the next backend when the connection breaks before that.
+
+- 2818071: A model can have a second price for typed decisions, and `gpt-6-luna` has both (#194).
+  - `ModelRegistryEntry` has the optional field `decisionPricing`. `estimateDecisionCost()` and `createDecisionCostTrackingMiddleware()` use it; without it, `pricing` is for both. `getDecisionPricingInfo(id)` reads it.
+  - `gpt-6-luna` had no price. Chat costs $0.10 for input, $0.50 for output and $0.01 for cached input per 1M tokens; decisions cost the same without a charge for output.
+  - A decision that a chat model emulated is booked at the chat price.
+
+- a7a96c5: `AnyscaleBackendAdapter` is deprecated, and the catalog has no tool limit for OpenRouter any more (#203).
+  - Anyscale removed its shared API on 2024-08-01, so requests to the default URL fail. The adapter prints a warning on the first request and will be removed in the next major version. For a model that you deployed at Anyscale, use `OpenAIBackendAdapter` with its `baseURL`.
+  - `limitsFor('openrouter')` had a `maxTools` of 128 without a source. The tool calling guide of OpenRouter names no maximum. If you relied on it, set your own limit.
+
+### Patch Changes
+
+- 59e2d23: The backends have no private method `resolveModel()` any more, so a subclass of `OpenAIBackendAdapter` or another backend can have a method of its own with that name. Since 0.20.1, that was a type error in TypeScript, and in JavaScript it replaced the one of the backend.
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [a7a96c5]
+- Updated dependencies [a090c4b]
+- Updated dependencies [fc870ed]
+- Updated dependencies [d62956d]
+  - @johnhenry/aimatey-utils@0.15.0
+  - @johnhenry/aimatey-types@0.18.0
+  - @johnhenry/aimatey-models@0.6.0
+  - @johnhenry/aimatey-errors@0.7.0
+
 ## 0.20.1
 
 ### Patch Changes

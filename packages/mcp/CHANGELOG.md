@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-mcp
 
+## 0.4.7
+
+### Patch Changes
+
+- Updated dependencies [b182427]
+- Updated dependencies [4a965fa]
+- Updated dependencies [f6fd492]
+- Updated dependencies [2818071]
+- Updated dependencies [a090c4b]
+  - @johnhenry/aimatey-types@0.18.0
+
 ## 0.4.6
 
 ### Patch Changes
