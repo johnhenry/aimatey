@@ -69,6 +69,9 @@ const retry = createRetryMiddleware({
 });
 ```
 
+If the provider sends `retry-after`, the retry waits that long, if it is more than the usual delay. A
+`retry-after` above `maxDelay` (30 seconds by default) is ignored.
+
 ### Caching Middleware
 
 ```typescript

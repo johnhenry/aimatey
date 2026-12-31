@@ -254,7 +254,7 @@ interface RetryConfig {
   /** Initial delay in ms (default: 1000) */
   initialDelay?: number;
 
-  /** Maximum delay in ms (default: 30000) */
+  /** Maximum delay in ms, also for a `retry-after` of the provider (default: 30000) */
   maxDelay?: number;
 
   /** Backoff multiplier (default: 2) */
@@ -270,6 +270,9 @@ interface RetryConfig {
   onRetry?: (error: unknown, attempt: number, delay: number) => void;
 }
 ```
+
+If the provider sends `retry-after`, the retry waits that long, if it is more than the usual delay. A
+`retry-after` above `maxDelay` is ignored. When all backends of a router failed, the shortest one counts.
 
 Retryability is decided by `shouldRetry`, not by lists of error names or status
 codes. `createRetryPredicate(['rate_limit', 'network', 'server'])` builds one

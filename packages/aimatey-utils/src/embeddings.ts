@@ -18,7 +18,7 @@ import type {
   IREmbedUsage,
   IRWarning,
 } from '@johnhenry/aimatey-types';
-import { retryDelay, waitFor } from './retry.js';
+import { MAX_RETRY_AFTER, retryAfterOf, retryDelay, waitFor } from './retry.js';
 
 // ============================================================================
 // Capability Detection
@@ -147,13 +147,10 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
-/** Most milliseconds that one long input waits for one backend, all retries together. */
-const MAX_RETRY_WAIT = 60_000;
-
 /** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
 function overloadWait(error: unknown): number | undefined {
-  const { isRetryable, statusCode, code, details } = (error ?? {}) as Partial<AdapterError>;
-  const wait = Number.isFinite(details?.retryAfter) ? (details?.retryAfter as number) : undefined;
+  const { isRetryable, statusCode, code } = (error ?? {}) as Partial<AdapterError>;
+  const wait = retryAfterOf(error);
   if (isRetryable !== true) {
     return undefined;
   }
@@ -210,7 +207,7 @@ export async function embedInBatches(
           !first ||
           asked === undefined ||
           !(retry <= retries) ||
-          waited + wait > MAX_RETRY_WAIT ||
+          waited + wait > MAX_RETRY_AFTER ||
           signal?.aborted
         ) {
           throw error;

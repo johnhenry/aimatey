@@ -67,8 +67,10 @@ import {
   withCancellation,
   withStreamCancellation,
   linkSignals,
+  MAX_RETRY_AFTER,
   retryDelay,
   waitFor,
+  withRetryAfter,
   withoutBackendChoice,
   withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
@@ -413,8 +415,8 @@ export class Bridge<
           break;
         }
 
-        // Wait before retrying (simple exponential backoff)
-        await waitFor(retryDelay(attempt), options.signal);
+        // Wait before retrying: exponential backoff, or longer if the provider asks for it
+        await waitFor(withRetryAfter(retryDelay(attempt), error, MAX_RETRY_AFTER), options.signal);
         if (options.signal?.aborted) {
           break;
         }
