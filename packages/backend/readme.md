@@ -80,6 +80,8 @@ precisely so it isn't forced to fake a chat capability it doesn't have.
 - **Inception (Mercury Decide)** - `InceptionBackendAdapter.decide()`; the native endpoint is unverified, so it assumes `<baseURL>/systemone`; works through OpenRouter today
 - **Together AI (Tev1)** - `TogetherAIBackendAdapter.decide()` for `together/Tev1-4B-experimental` and `together/Tev1-0.8B-experimental`. Not System One: each question is one chat-completions call and the model answers a single letter A-X, so a request makes one call per question (4 at a time by default; `parameters.custom.concurrency`). Native for `choice` only, with **2 to 24 options** (more throws), no images, $0.042 per 1M input tokens. `noul` and `score` are emulated on the same protocol with neutral option keys and each such answer carries a warning (`decisionsEmulatedTypes: ['noul', 'score']`). `probabilities` come from the first token's `top_logprobs` (softmax over the valid letters; letters outside the top 24 get 0) and `confidence` is `1 - H(p) / ln(n)`; if Together returns no logprobs the answer has neither, plus a warning.
 
+**Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity, Inception and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
+
 | Backend | Endpoint | Types | Images | Limits |
 |---------|----------|-------|--------|--------|
 | Cloudflare | `/ai/run/@cf/cloudflare/{clef,clef-flash}` | choice, score, noul | yes, 4 max (data URLs) | 64 questions, 255 options, 10 levels, 64k state tokens |

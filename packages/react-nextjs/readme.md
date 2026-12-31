@@ -27,6 +27,9 @@ npm install @johnhenry/aimatey-react-nextjs@latest \
   @johnhenry/aimatey-frontend@latest
 ```
 
+Add every other aimatey package of your application to the same command, for example
+`@johnhenry/aimatey-middleware`. If one stays old, a second `@johnhenry/aimatey-core` can stay too.
+
 Do not update only this package. npm then installs a second `@johnhenry/aimatey-core` beside your
 old one, without a warning, and your `Bridge` is still the old one. TypeScript then says that your
 `Bridge` "is missing the following properties", such as `checksClientFields`, and

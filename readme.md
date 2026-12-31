@@ -531,6 +531,8 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - SystemOne (generic) -- `SystemOneBackendAdapter` for any System One-compatible server (Kev, Strands Decider, `laya[serve]`, Nimble, Vercel AI Gateway, OpenRouter), with a selectable wire dialect
 - Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime, or via laya-js on MLX/WebGPU/CPU (`@johnhenry/aimatey-native-laya/js`); lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)
 
+**Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity, Inception and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
+
 Decision backends declare `decisionModels`, `decisionTypes`, `decisionImages` and `decisionLimits` in their capabilities. On a decision answer, `probabilities` and `confidence` are optional (a provider, or an LLM, may not report them) and `reasoning` is optional free text.
 
 **Browser-Compatible Package:** [`@johnhenry/aimatey-backend-browser`](./packages/backend-browser)

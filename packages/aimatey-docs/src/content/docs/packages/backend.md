@@ -394,6 +394,10 @@ const backend = new MistralBackendAdapter({
 
 When a request names no model and the adapter has no `defaultModel`, the adapter uses `mistral-large-4-0`.
 
+Mistral Large 4 [always thinks](https://docs.mistral.ai/inference/conversations/reasoning) before it answers, and the thinking counts as output tokens. So a short answer costs more and takes longer than with a small model, and a low `maxTokens` can end it before the text starts. To make it think less, send `parameters.custom.reasoning_effort`: `low`, `medium` or `high`, which is what Mistral uses without it. For a model that does not have to think, set `defaultModel: 'mistral-small-2603'`.
+
+The thinking is not part of the answer, also not in a stream. Without a stream, it is in `raw` of the response.
+
 ### Replicate
 
 ```typescript

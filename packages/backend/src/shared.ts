@@ -1589,7 +1589,7 @@ class StreamCompletion {
       }
       if (payload) {
         const { content, tool_calls: calls } = choice.delta ?? {};
-        this.textLength += typeof content === 'string' ? content.length : 0;
+        this.textLength += openAICompatContentToText(content).length;
         if (Array.isArray(calls)) {
           this.tools.get(index)?.ingest(calls as ToolCallDelta[], () => 0);
         }
@@ -1648,6 +1648,26 @@ class StreamCompletion {
     }
     return true;
   }
+}
+
+/**
+ * `value` with the text of each delta as a string. A Mistral model that thinks sends a list of
+ * chunks first, and the last one can have both thinking and the start of the answer. The thinking
+ * is left out, like `reasoning_content` of other providers.
+ */
+function withPlainContent(value: unknown): unknown {
+  const choices = (value as { choices?: unknown } | null)?.choices;
+  if (!Array.isArray(choices) || !choices.some((c) => Array.isArray(c?.delta?.content))) {
+    return value;
+  }
+  return {
+    ...(value as object),
+    choices: (choices as StreamChoice[]).map((c) =>
+      Array.isArray(c?.delta?.content)
+        ? { ...c, delta: { ...c.delta, content: openAICompatContentToText(c.delta.content) } }
+        : c
+    ),
+  };
 }
 
 /** `value` without the finish reasons that say that the answer failed, and one of them. */
@@ -1888,7 +1908,7 @@ export async function* readOpenAICompatSSE(
           yield interruption('another response started in the same stream');
           return;
         }
-        yield { type: 'data', value: chunk, raw: data };
+        yield { type: 'data', value: withPlainContent(chunk), raw: data };
       }
 
       if (done) {
