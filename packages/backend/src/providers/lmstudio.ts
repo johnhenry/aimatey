@@ -86,6 +86,7 @@ export class LMStudioBackendAdapter
       version: '1.0.0',
       provider: 'LM Studio',
       capabilities: {
+        embeddings: true, // Needs an embedding model that is loaded
         streaming: true,
         multiModal: false, // Depends on loaded model
         tools: true, // Depends on loaded model
@@ -105,6 +106,11 @@ export class LMStudioBackendAdapter
         baseURL: lmstudioConfig.baseURL,
       },
     });
+  }
+
+  /** The models are those that you downloaded, so the request names one. */
+  protected override get defaultEmbedModel(): undefined {
+    return undefined;
   }
 
   /**

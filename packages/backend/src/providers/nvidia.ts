@@ -12,8 +12,12 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
+  IREmbedRequest,
+  IREmbedResponse,
 } from '@johnhenry/aimatey-types';
 import { safeFetch } from '../safe-fetch.js';
+
+const DEFAULT_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
 
 /**
  * Backend adapter for NVIDIA NIM API.
@@ -90,6 +94,7 @@ export class NVIDIABackendAdapter
       version: '1.0.0',
       provider: 'NVIDIA',
       capabilities: {
+        embeddings: true,
         streaming: true,
         multiModal: false, // Most NIM models are text-only
         tools: true,
@@ -109,6 +114,34 @@ export class NVIDIABackendAdapter
         baseURL: nvidiaConfig.baseURL,
       },
     });
+  }
+
+  protected override get defaultEmbedModel(): string {
+    return DEFAULT_EMBED_MODEL;
+  }
+
+  /**
+   * Generate embeddings. NVIDIA's models tell a query from a passage: `inputType: 'query'` is
+   * sent as `input_type: 'query'`, every other one as `'passage'`. Without an `inputType`, only
+   * the default model gets one (`'passage'`), because a server of your own may not know the field.
+   */
+  override embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    const { model, inputType, truncate, custom } = request.parameters ?? {};
+    const typed = inputType !== undefined || !model || model === DEFAULT_EMBED_MODEL;
+    return super.embed(
+      {
+        ...request,
+        parameters: {
+          ...request.parameters,
+          custom: {
+            ...(typed && { input_type: inputType === 'query' ? 'query' : 'passage' }),
+            ...(truncate !== undefined && { truncate: truncate ? 'END' : 'NONE' }),
+            ...custom,
+          },
+        },
+      },
+      signal
+    );
   }
 
   /**

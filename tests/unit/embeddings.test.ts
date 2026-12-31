@@ -7,12 +7,19 @@
  * path, and the embedding middleware.
  */
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import {
   OpenAIBackendAdapter,
   GroqBackendAdapter,
   TogetherAIBackendAdapter,
+  NVIDIABackendAdapter,
+  LMStudioBackendAdapter,
+  OmniRouteBackendAdapter,
+  DeepSeekBackendAdapter,
+  InceptionBackendAdapter,
+  MoonshotBackendAdapter,
+  SambaNovaBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import {
@@ -355,6 +362,98 @@ describe('Together AI backend embed', () => {
     await backend.embed({ ...request, parameters: { model: 'mine' } });
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ model: 'mine', input: ['a'] });
+  });
+});
+
+describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
+  const fetchMock = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(new Response(JSON.stringify({ data: [{ index: 0, embedding: [1] }] })))
+  );
+  const sent = () => JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string) as object;
+  const request: IREmbedRequest = {
+    input: ['a'],
+    metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+  };
+  const none = [
+    DeepSeekBackendAdapter,
+    GroqBackendAdapter,
+    InceptionBackendAdapter,
+    MoonshotBackendAdapter,
+    SambaNovaBackendAdapter,
+  ] as const;
+  const unnamed = [LMStudioBackendAdapter, OmniRouteBackendAdapter] as const;
+
+  beforeEach(() => {
+    fetchMock.mockClear();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(none.map((Adapter) => [Adapter.name, Adapter] as const))(
+    '%s: the provider has no embeddings',
+    async (_name, Adapter) => {
+      const backend = new Adapter({ apiKey: 'k' });
+      expect(supportsEmbeddings(backend)).toBe(false);
+      await expect(backend.embed(request)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_FEATURE',
+        isRetryable: false,
+        message: expect.stringContaining('has no embeddings') as string,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await backend.estimateEmbedCost(request)).toBeNull();
+    }
+  );
+
+  it.each(unnamed.map((Adapter) => [Adapter.name, Adapter] as const))(
+    '%s: the request has to name a model',
+    async (_name, Adapter) => {
+      const backend = new Adapter({ apiKey: 'k' });
+      expect(backend.metadata.capabilities.embeddings).toBe(true);
+      await expect(backend.embed(request)).rejects.toMatchObject({
+        name: 'ValidationError',
+        message: expect.stringContaining('set parameters.model') as string,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await backend.estimateEmbedCost(request)).toBeNull();
+    }
+  );
+
+  it.each(
+    [...none, ...unnamed, NVIDIABackendAdapter].map((Adapter) => [Adapter.name, Adapter] as const)
+  )('%s: a request that names its model is sent as it is', async (_name, Adapter) => {
+    const backend = new Adapter({ apiKey: 'k', baseURL: 'https://my-server.example/v1' });
+    const parameters = { model: 'mine', custom: { extra: 1 } };
+    await backend.embed({ ...request, parameters });
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://my-server.example/v1/embeddings');
+    expect(sent()).toEqual({ model: 'mine', input: ['a'], extra: 1 });
+  });
+
+  it('NVIDIA has a default model, which needs an input_type', async () => {
+    const backend = new NVIDIABackendAdapter({ apiKey: 'k' });
+    const model = 'nvidia/nemotron-3.5-embed-1b';
+    const bridge = new Bridge(new OpenAIFrontendAdapter(), backend);
+    await bridge.embed(['a']);
+    expect(sent()).toEqual({ model, input: ['a'], input_type: 'passage' });
+    expect(await backend.estimateEmbedCost(request)).toBeNull();
+
+    await bridge.embed(['a'], { model, inputType: 'query' });
+    expect(sent()).toEqual({ model, input: ['a'], input_type: 'query' });
+
+    const parameters = { model: 'other', inputType: 'document', truncate: false } as const;
+    await backend.embed({ ...request, parameters });
+    expect(sent()).toEqual({
+      model: 'other',
+      input: ['a'],
+      input_type: 'passage',
+      truncate: 'NONE',
+    });
+
+    await backend.embed({ ...request, parameters: { custom: { input_type: 'query' } } });
+    expect(sent()).toMatchObject({ input_type: 'query' });
   });
 });
 

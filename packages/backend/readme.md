@@ -61,6 +61,15 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 - **LM Studio** - Local desktop inference
 - **OmniRoute** - Self-hosted gateway fronting 290+ providers (90+ free), no API key required by default
 
+### Embeddings
+
+`embed()` of `NVIDIABackendAdapter` uses `nvidia/nemotron-3.5-embed-1b` by default. NVIDIA's models tell a
+query from a passage, so set `inputType: 'query'` for a search query. Anything else is sent as a passage.
+If you name another model and no `inputType`, NVIDIA's `input_type` is not sent.
+
+LM Studio, OmniRoute and Together need `parameters.model`. DeepSeek, Groq, Inception, Moonshot and
+SambaCloud have no embeddings; with a server of your own at `baseURL`, name its model.
+
 ### Typed-Decision Models
 
 Not chat: given a state and typed questions (`choice`/`score`/`noul`), these

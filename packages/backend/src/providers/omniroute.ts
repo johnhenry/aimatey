@@ -82,6 +82,11 @@ export class OmniRouteBackendAdapter
     });
   }
 
+  /** The models depend on the providers that you connected, so the request names one. */
+  protected override get defaultEmbedModel(): undefined {
+    return undefined;
+  }
+
   /**
    * Health check for OmniRoute. No auth required for local requests.
    */

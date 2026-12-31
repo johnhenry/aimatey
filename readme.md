@@ -350,11 +350,17 @@ console.log(response.embeddings[0].vector.length); // 512
 ```
 
 Supported backends: OpenAI, Mistral, Gemini, Cohere, Ollama, Together, Fireworks, DeepInfra,
-NVIDIA, LM Studio. Routers route embedding requests with the same fallback and circuit-breaker
+DashScope, NVIDIA, LM Studio, OmniRoute. Routers route embedding requests with the same fallback and circuit-breaker
 behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createEmbeddingCachingMiddleware())`.
 
-Together has no default embedding model, because it lists no serverless one any more. Always name the
-model in `embed()`, also when the adapter has your own `baseURL`; without one you get a `ValidationError`.
+Always name the model for these, also when the adapter has your own `baseURL`; without one you get a
+`ValidationError`:
+
+- Together lists no serverless embedding model any more.
+- LM Studio and OmniRoute have the models that you loaded or connected.
+
+DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. `embed()` says so before it sends
+anything, unless the request names a model that your own server at `baseURL` has.
 
 ### Agentic Tool Loop
 

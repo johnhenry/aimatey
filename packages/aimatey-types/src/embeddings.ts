@@ -27,7 +27,7 @@ export interface IREmbedParameters {
 
   /**
    * Intended downstream use of the embeddings. Mapped to provider-specific
-   * hints (Cohere `input_type`, Gemini `taskType`) when supported.
+   * hints (Cohere and NVIDIA `input_type`, Gemini `taskType`) when supported.
    */
   readonly inputType?: 'query' | 'document' | 'classification' | 'clustering';
 

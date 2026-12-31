@@ -692,15 +692,34 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
   }
 
   /**
-   * Generate embeddings via the /embeddings endpoint.
+   * The model of `embed()` when the request names none, `undefined` if it has to name one.
+   * An adapter for another provider that extends this one needs its own.
    */
-  embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+  protected get defaultEmbedModel(): string | undefined {
+    return 'text-embedding-3-small';
+  }
+
+  /**
+   * Generate embeddings via the /embeddings endpoint.
+   *
+   * An adapter whose provider has no embeddings (`capabilities.embeddings: false`) sends only
+   * a request that names its model, which may be for a server of your own.
+   */
+  async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    if (!request.parameters?.model && this.metadata.capabilities.embeddings === false) {
+      throw new AdapterError({
+        code: ErrorCode.UNSUPPORTED_FEATURE,
+        message: `${this.metadata.provider} has no embeddings. If your baseURL has them, set parameters.model`,
+        isRetryable: false,
+        provenance: { backend: this.metadata.name },
+      });
+    }
     return executeOpenAICompatibleEmbed({
       baseURL: this.baseURL,
       headers: this.getHeaders(),
       request,
       backendName: this.metadata.name,
-      defaultModel: 'text-embedding-3-small',
+      defaultModel: this.defaultEmbedModel,
       signal,
     });
   }
@@ -709,8 +728,10 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
    * Estimate embedding cost in USD via the model registry.
    */
   estimateEmbedCost(request: IREmbedRequest): Promise<number | null> {
-    const model = request.parameters?.model || 'text-embedding-3-small';
-    const inputPer1M = getModelPricingInfo(model)?.inputPer1M;
+    const fallback =
+      this.metadata.capabilities.embeddings === false ? undefined : this.defaultEmbedModel;
+    const model = request.parameters?.model || fallback;
+    const inputPer1M = model ? getModelPricingInfo(model)?.inputPer1M : undefined;
     if (inputPer1M === undefined) {
       return Promise.resolve(null);
     }

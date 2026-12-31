@@ -73,6 +73,7 @@ export class DeepSeekBackendAdapter
       version: '1.0.0',
       provider: 'DeepSeek',
       capabilities: {
+        // The provider's API has no embeddings endpoint (docs read on 2026-12-31)
         embeddings: false,
         streaming: true,
         // V4 accepts OpenAI-style image_url content (vision rolled out to
