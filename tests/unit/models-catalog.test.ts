@@ -652,7 +652,7 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
       cerebras: 'gpt-oss-120b',
       dashscope: 'qwen3.7-flash',
       deepinfra: 'deepseek-ai/DeepSeek-V4-Flash-0731',
-      fireworks: 'accounts/fireworks/models/kimi-k2-instruct-0905',
+      fireworks: 'accounts/fireworks/models/deepseek-v4p1-flash',
       inception: 'mercury-3',
       nvidia: 'meta/llama-3.1-8b-instruct',
       sambanova: 'gpt-oss-120b',
