@@ -32,14 +32,23 @@ export function decisiveFailure(error: unknown): unknown {
  * Whether the provider took too long, so that a server answers with 504: the code is
  * `PROVIDER_TIMEOUT`, or the provider itself answered with 504.
  *
- * Also for an error made from a chunk of a stream, which has the status of the provider in
+ * Also for the `status` of the errors of SDKs, also inside the `INTERNAL_ERROR` that `Bridge` and
+ * `Router` make of them, and for an error made from a chunk of a stream, which has the status in
  * `details`. Reads the fields and not the class, as `decisiveFailure()` does.
  */
 export function isProviderTimeout(error: unknown): boolean {
-  const { code, statusCode, details } = (error ?? {}) as {
+  const { code, statusCode, status, details, cause } = (error ?? {}) as {
     code?: unknown;
     statusCode?: unknown;
+    status?: unknown;
     details?: { statusCode?: unknown } | null;
+    cause?: unknown;
   };
-  return code === ErrorCode.PROVIDER_TIMEOUT || (statusCode ?? details?.statusCode) === 504;
+  if (code === ErrorCode.INTERNAL_ERROR && cause && cause !== error) {
+    const { code: inner, statusCode: a, status: b } = cause as Record<string, unknown>;
+    return inner === ErrorCode.PROVIDER_TIMEOUT || (a ?? b) === 504;
+  }
+  return (
+    code === ErrorCode.PROVIDER_TIMEOUT || (statusCode ?? status ?? details?.statusCode) === 504
+  );
 }

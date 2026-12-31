@@ -134,6 +134,30 @@ npm install @johnhenry/aimatey-cli
 npm install @johnhenry/aimatey-testing
 ```
 
+## Updating
+
+`npm update` keeps the old versions: before 1.0, `^0.15.0` does not include 0.16.0. Install the new
+ones by name, all that you use in one command:
+
+```bash
+npm install @johnhenry/aimatey-core@latest \
+  @johnhenry/aimatey-backend@latest \
+  @johnhenry/aimatey-frontend@latest \
+  @johnhenry/aimatey-http@latest
+```
+
+Leave out what you do not use, and add the others that are in your `package.json`, such as
+`@johnhenry/aimatey-middleware`, `@johnhenry/aimatey-react-nextjs` or `@johnhenry/aimatey-cli`.
+`npm outdated` lists them.
+
+Do not update only a server package. npm then installs a second `@johnhenry/aimatey-core` beside your
+old one, without a warning, and your `Bridge` is still the old one. TypeScript reports error TS2740
+for the bridge, and the HTTP handlers and `createChatHandler()` refuse it, unless you set
+`providerTools: true`. `npm ls @johnhenry/aimatey-core` shows which versions you have; there should
+be one.
+
+The changelog of each package says what changed. Read the entries marked **Breaking**.
+
 ## Verify Installation
 
 Create a simple test file to verify installation:

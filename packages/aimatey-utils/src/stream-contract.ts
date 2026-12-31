@@ -59,6 +59,13 @@ function isLasting(error: unknown): boolean {
   return false;
 }
 
+/** The HTTP status of an error of an SDK, in `status` or `statusCode`. */
+function statusOf(error: unknown): number | undefined {
+  const { statusCode, status } = (error ?? {}) as { statusCode?: unknown; status?: unknown };
+  const value = statusCode ?? status;
+  return typeof value === 'number' && value >= 400 && value <= 599 ? value : undefined;
+}
+
 export interface ErrorToStreamChunkOptions {
   /** The signal of the caller, to know a cancelled request from a failed one. */
   readonly signal?: AbortSignal;
@@ -74,7 +81,8 @@ export interface ErrorToStreamChunkOptions {
  * - An `AdapterError` keeps its code.
  * - A deadline that passed (`AbortSignal.timeout()`) is a `PROVIDER_TIMEOUT`.
  * - A request that the caller cancelled is `STREAM_CANCELLED`, which is not retryable.
- * - Every other error gets `options.code`. It is retryable, except for a wrong address.
+ * - Every other error gets `options.code`. It is retryable, except for a wrong address. An HTTP
+ *   status in its `status` or `statusCode`, as errors of SDKs have it, goes into `details.statusCode`.
  */
 export function errorToStreamChunk(
   error: unknown,
@@ -98,10 +106,15 @@ export function errorToStreamChunk(
       ? ErrorCode.STREAM_CANCELLED
       : code;
   const retryable = errorCode !== ErrorCode.STREAM_CANCELLED && !isLasting(error);
+  const statusCode = statusOf(error);
   return {
     type: 'error',
     sequence,
-    error: { code: errorCode, message, details: { errorCode, retryable } },
+    error: {
+      code: errorCode,
+      message,
+      details: { errorCode, retryable, ...(statusCode !== undefined && { statusCode }) },
+    },
   };
 }
 
