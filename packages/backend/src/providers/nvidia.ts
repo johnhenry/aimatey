@@ -24,7 +24,8 @@ const DEFAULT_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
  *
  * NVIDIA NIM (NVIDIA Inference Microservices) provides optimized inference
  * with OpenAI-compatible API. Supports various models including Llama,
- * Mistral, and other popular open-source models.
+ * Mistral, and other popular open-source models. The hosted API is for development and
+ * tests; production needs an NVIDIA AI Enterprise licence.
  *
  * @example Basic Usage
  * ```typescript
@@ -44,7 +45,7 @@ const DEFAULT_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
  *   parameters: {
- *     model: 'qwen/qwen4-35b-a3b',
+ *     model: 'nvidia/nemotron-3-ultra-550b-a55b',
  *   },
  * });
  * ```

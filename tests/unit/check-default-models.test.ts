@@ -49,3 +49,10 @@ it.each([
   expect(errors).toEqual([]);
   expect(warnings).toEqual([expect.stringContaining('sambanova: not checked')]);
 });
+
+it('fails if no provider could be checked', async () => {
+  serve(() => new Response('', { status: 503 }));
+  const { errors, warnings } = await checkDefaultModels();
+  expect(errors).toEqual(['no provider could be checked']);
+  expect(warnings).toHaveLength(PROVIDERS.length);
+});

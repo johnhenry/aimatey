@@ -6,7 +6,8 @@
  *
  *   npm run build && npm run check:defaults
  *
- * Fails if a provider does not list a model. A list that cannot be read is a warning.
+ * Fails if a provider does not list a model. A list that cannot be read is a warning, but
+ * if none can be read, nothing was checked and that fails too.
  */
 
 import { pathToFileURL } from 'node:url';
@@ -63,6 +64,7 @@ export async function checkDefaultModels() {
       }
     })
   );
+  if (warnings.length === PROVIDERS.length) errors.push('no provider could be checked');
   return { errors: errors.sort(), warnings: warnings.sort() };
 }
 

@@ -52,7 +52,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 
 ### Specialized
 - **Replicate** - ML model deployment
-- **NVIDIA NIM** - NVIDIA inference microservices
+- **NVIDIA NIM** - NVIDIA inference microservices. The hosted API is for development and tests; production needs an [NVIDIA AI Enterprise](https://docs.api.nvidia.com/nim/docs/product) licence
 - **Hugging Face** - Open model inference
 - **DeepSeek** - Research models
 
@@ -63,7 +63,8 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 
 ### Embeddings
 
-`embed()` of `NVIDIABackendAdapter` uses `nvidia/nemotron-3.5-embed-1b` by default. NVIDIA's models tell a
+`embed()` of `NVIDIABackendAdapter` uses `nvidia/nemotron-3.5-embed-1b` by default, which NVIDIA
+does not list as a free endpoint. NVIDIA's models tell a
 query from a passage, so set `inputType: 'query'` for a search query. Anything else is sent as a passage.
 If you name another model and no `inputType`, NVIDIA's `input_type` is not sent.
 
