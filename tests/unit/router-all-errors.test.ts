@@ -101,6 +101,48 @@ const failure = (promise: Promise<unknown>) =>
 
 afterEach(() => vi.useRealTimers());
 
+describe('a plain TimeoutError of a backend is a retryable PROVIDER_TIMEOUT (#626)', () => {
+  const late = () => new DOMException('too late', 'TimeoutError');
+  const expected = { code: ErrorCode.PROVIDER_TIMEOUT, isRetryable: true };
+
+  it.each(['sequential', 'parallel'] as const)('%s', async (fallbackStrategy) => {
+    const made = router({ fallbackStrategy }, backend('a', invalid()), backend('b', late()));
+    const error = await failure(made.execute(request()));
+    expect(error.isRetryable).toBe(true);
+    expect(error.backendErrors?.[1]).toMatchObject(expected);
+    expect(getHTTPStatusCode(error)).toBe(504);
+  });
+
+  it('with one backend, and for decide() and embed()', async () => {
+    const made = router({ fallbackStrategy: 'none' }, backend('a', late(), late(), late()));
+    expect(await failure(made.execute(request()))).toMatchObject(expected);
+    const questions = { q: { type: 'noul', instructions: 'yes?' } };
+    const decision = { ...request(), state: 's', questions } as never;
+    expect(await failure(made.decide(decision))).toMatchObject(expected);
+    const embedding = { ...request(), input: 'x' } as never;
+    expect(await failure(made.embed(embedding))).toMatchObject(expected);
+  });
+
+  it('in a stream', async () => {
+    const made = router({ fallbackStrategy: 'none' }, backend('a', late()));
+    const chunks = [];
+    for await (const chunk of made.executeStream(request())) chunks.push(chunk);
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'error',
+      error: { code: ErrorCode.PROVIDER_TIMEOUT, details: { retryable: true } },
+    });
+  });
+
+  it('countAsFailure still gets the error of the backend', async () => {
+    const countAsFailure = vi.fn(() => false);
+    const { adapter } = backend('a', late());
+    const made = new Router({ fallbackStrategy: 'none' });
+    made.register('a', adapter, { circuitBreaker: { countAsFailure } });
+    await failure(made.execute(request()));
+    expect(countAsFailure.mock.calls[0]).toMatchObject([{ name: 'TimeoutError' }]);
+  });
+});
+
 describe.each(['sequential', 'parallel', 'custom'] as const)('%s', (fallbackStrategy) => {
   const config: Partial<RouterConfig> = {
     fallbackStrategy,

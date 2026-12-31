@@ -44,11 +44,16 @@ export function isProviderTimeout(error: unknown): boolean {
     details?: { statusCode?: unknown } | null;
     cause?: unknown;
   };
-  if (code === ErrorCode.INTERNAL_ERROR && cause && cause !== error) {
-    const { code: inner, statusCode: a, status: b } = cause as Record<string, unknown>;
-    return inner === ErrorCode.PROVIDER_TIMEOUT || (a ?? b) === 504;
+  // Some SDKs have the status as text
+  if (
+    code === ErrorCode.PROVIDER_TIMEOUT ||
+    Number(statusCode ?? status ?? details?.statusCode) === 504
+  ) {
+    return true;
   }
-  return (
-    code === ErrorCode.PROVIDER_TIMEOUT || (statusCode ?? status ?? details?.statusCode) === 504
-  );
+  if (code !== ErrorCode.INTERNAL_ERROR || !cause || cause === error) {
+    return false;
+  }
+  const { code: inner, statusCode: a, status: b } = cause as Record<string, unknown>;
+  return inner === ErrorCode.PROVIDER_TIMEOUT || Number(a ?? b) === 504;
 }
