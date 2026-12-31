@@ -281,12 +281,12 @@ export interface CreateChatHandlerOptions {
    */
   transformChunk?: (text: string) => string;
   /**
-   * Makes the answer to an error. Without it, the browser gets a 500 with `error`, the message of
-   * the error, and `userMessage`, a fixed sentence for its code, or a 400 for a request without
-   * messages. In the message, accounts, users, projects, addresses in a private network and rests
-   * of keys are masked. The log or this function gets the full error. For an error thrown by
-   * `toRequest`, `transformRequest`, `validate`, `transformChunk` or the function that gives the
-   * bridge, `error` is a general text.
+   * Makes the answer to an error. Without it, the browser gets a 500, or a 504 for a provider that
+   * takes too long, with `error`, the message of the error, and `userMessage`, a fixed sentence for
+   * its code, or a 400 for a request without messages. In the message, accounts, users, projects,
+   * addresses in a private network and rests of keys are masked. The log or this function gets the
+   * full error. For an error thrown by `toRequest`, `transformRequest`, `validate`,
+   * `transformChunk` or the function that gives the bridge, `error` is a general text.
    *
    * If it returns nothing, for example because it only logs, the browser gets that answer too.
    *
@@ -622,8 +622,10 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       } else {
         console.error('Chat handler error:', error);
       }
+      const { code } = (inOption ? {} : (decisiveFailure(error) ?? {})) as { code?: unknown };
+      const failed = code === 'PROVIDER_TIMEOUT' ? 504 : 500;
       return new Response(JSON.stringify({ error: message, userMessage }), {
-        status: error instanceof NoMessagesError ? 400 : 500,
+        status: error instanceof NoMessagesError ? 400 : failed,
         headers: { 'Content-Type': 'application/json' },
       });
     } finally {

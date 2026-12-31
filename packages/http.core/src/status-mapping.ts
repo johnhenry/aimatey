@@ -33,6 +33,7 @@
 import {
   AdapterError,
   decisiveFailure,
+  ErrorCode,
   ValidationError,
   AuthenticationError,
   RateLimitError,
@@ -91,6 +92,11 @@ export function getHTTPStatusCode(error: Error): number {
   const failure = decisiveFailure(error);
   if (failure !== error && failure instanceof Error) {
     return getHTTPStatusCode(failure);
+  }
+
+  // Also for the first error of a stream, which is made anew from its chunk (#619)
+  if (error instanceof AdapterError && error.code === ErrorCode.PROVIDER_TIMEOUT) {
+    return 504;
   }
 
   // Check for adapter errors
