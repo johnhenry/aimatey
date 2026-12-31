@@ -2182,6 +2182,7 @@ export class Router implements IRouter {
    * warning, because its vectors do not fit those of the first one.
    */
   async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    // Here too, so that no backend gets the blame
     const maxBatchSize = request.parameters?.maxBatchSize;
     if (maxBatchSize !== Infinity) {
       assertPositiveInteger('maxBatchSize', maxBatchSize);

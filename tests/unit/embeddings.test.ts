@@ -522,6 +522,18 @@ describe('Router.embed', () => {
         router.embed({ input: texts(3), parameters: { maxBatchSize }, metadata })
       ).rejects.toMatchObject(refused);
       expect(sizes).toEqual([]);
+
+      const fetch = vi.fn();
+      vi.stubGlobal('fetch', fetch);
+      try {
+        const dashScope = new DashScopeBackendAdapter({ apiKey: 'k' });
+        await expect(
+          dashScope.embed({ input: texts(3), parameters: { maxBatchSize }, metadata })
+        ).rejects.toMatchObject(refused);
+        expect(fetch).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
       expect(router.getBackendStats('one')).toMatchObject({ failedRequests: 0 });
     });
 

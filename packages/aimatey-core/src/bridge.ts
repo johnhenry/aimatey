@@ -1229,9 +1229,6 @@ export class Bridge<
     }
 
     assertPositiveInteger('dimensions', options.dimensions);
-    if (options.maxBatchSize !== Infinity) {
-      assertPositiveInteger('maxBatchSize', options.maxBatchSize);
-    }
 
     const capabilities = backend.metadata.capabilities;
     const nativeDimensions =

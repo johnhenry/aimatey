@@ -151,6 +151,7 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
  *
  * @param maxBatchSize - Most inputs of one part. Without it, nothing is split.
  * @param embed - Embeds one part. An error of it ends the whole.
+ * @throws ValidationError if `maxBatchSize` is not a whole number above 0, nor `Infinity`
  * @throws AdapterError if two parts were answered by different backends or models
  */
 export async function embedInBatches(
@@ -159,6 +160,9 @@ export async function embedInBatches(
   embed: (part: IREmbedRequest) => Promise<IREmbedResponse>,
   signal?: AbortSignal
 ): Promise<IREmbedResponse> {
+  if (maxBatchSize !== Infinity) {
+    assertPositiveInteger('maxBatchSize', maxBatchSize);
+  }
   const inputs = typeof request.input === 'string' ? [request.input] : request.input;
   if (maxBatchSize === undefined || inputs.length <= maxBatchSize) {
     return embed(request);
