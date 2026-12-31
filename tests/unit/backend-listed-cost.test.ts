@@ -125,7 +125,10 @@ describe('estimateCost of every backend adapter', () => {
 });
 
 describe('defaults and fallback lists have no retired model (#629)', () => {
-  it.each(Object.keys(PROVIDERS))('the default of %s', async (name) => {
+  // The API of Inception ends as a whole (#637): no model of it could be a better default.
+  const ended = ['Inception'];
+
+  it.each(Object.keys(PROVIDERS).filter((name) => !ended.includes(name)))('the default of %s', async (name) => {
     const sent = (await (adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }).fromIR({
       ...request(''),
       parameters: {},
@@ -153,14 +156,21 @@ describe('defaults and fallback lists have no retired model (#629)', () => {
     }
   );
 
-  it.each([
-    ['Inception', 'inception'],
-    ['FireworksAI', 'fireworks'],
-  ])('the default of %s is the recommended model', (name, provider) => {
-    const { model } = adapter(name).fromIR({ ...request(''), parameters: {} }) as {
+  it('the default of FireworksAI is the recommended model', () => {
+    const { model } = adapter('FireworksAI').fromIR({ ...request(''), parameters: {} }) as {
       model: string;
     };
-    expect(model).toBe(recommendedModel(provider)!.id);
+    expect(model).toBe(recommendedModel('fireworks')!.id);
+  });
+
+  it('Inception: no model is recommended, and the default is still a named one', () => {
+    const models = Object.values(getProvider('inception')!.models);
+    expect(models.map(({ status, retiresOn }) => [status, retiresOn])).toEqual(
+      models.map(() => ['retired', '2026-12-28'])
+    );
+    expect(recommendedModel('inception')).toBeUndefined();
+    const sent = adapter('Inception').fromIR({ ...request(''), parameters: {} });
+    expect((sent as { model?: string }).model).toBe('mercury-3');
   });
 
   it.each([

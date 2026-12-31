@@ -1832,7 +1832,8 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'inception',
     family: 'mercury',
     kind: 'decision',
-    // Free on OpenRouter at launch.
+    // Free on OpenRouter at launch. Inception's API stops after 2026-12-28, and OpenRouter no
+    // longer lists the model (read 2026-12-31).
     pricing: { inputPer1M: 0, outputPer1M: 0 },
   },
 ];
