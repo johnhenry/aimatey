@@ -149,7 +149,7 @@ Almost every provider speaks the same System One request shape, so aimatey has o
 | `LayaJsBackendAdapter` (`@johnhenry/aimatey-native-laya/js`) | on-device MLX, WebGPU or CPU (`@johnhenry/laya`); runs in a browser | no network; one agent, so concurrency 1 | choice, score, noul | no | about 20 options, 10 levels, 512 state tokens (English) |
 | `createEmulatedDecisionBackend(chat)` (`@johnhenry/aimatey-patterns`) | any chat backend | one structured-output call; no probabilities; a `noul` value is the model's self-reported probability (`noul: 'boolean'` for a hard 0/1); `reasoning` optional; `decisionsEmulated: true` | choice, score, noul | if the chat backend is multimodal | the chat model's |
 
-The generic adapter covers self-hosted Kev, Strands Decider, `laya[serve]` and Nimble servers, Vercel AI Gateway (`baseURL: 'https://ai-gateway.vercel.sh/typesafe/v1'`), and OpenAI Decisions once its schema is public. OpenAI's Decisions API (invite-only as of 2026-09-29) has a dialect slot only; there is no OpenAI decision frontend or adapter yet.
+The generic adapter covers self-hosted Kev, Strands Decider, `laya[serve]` and Nimble servers, and Vercel AI Gateway (`baseURL: 'https://ai-gateway.vercel.sh/typesafe/v1'`). They were not tested, except for a local Ollama. For OpenAI's Decisions API, use `OpenAIBackendAdapter`.
 
 ```typescript
 import { SystemOneBackendAdapter } from '@johnhenry/aimatey-backend';
@@ -161,7 +161,20 @@ const backend = new SystemOneBackendAdapter({
 });
 ```
 
-Provider numbers above (limits, prices, latencies) come from the providers' announcements; the hosted adapters have not been verified live with real API keys.
+### Tested against the real service
+
+| Adapter | `decide()` tested against the real service |
+|---|---|
+| `CloudflareBackendAdapter` | yes, `clef` and `clef-flash` (2026-10-06) |
+| `OpenAIBackendAdapter` | yes, `gpt-6-luna` (2026-10-06) |
+| `OllamaBackendAdapter` | yes, `tev1:0.8b` on Ollama 0.35.1 |
+| `TypeSafeBackendAdapter` | **no** |
+| `OpenRouterBackendAdapter` | **no** |
+| `PerplexityBackendAdapter` | **no**; the field name for images is a guess |
+| `InceptionBackendAdapter` | **no**; the address is a guess |
+| `TogetherAIBackendAdapter` | **no** |
+
+An adapter with **no** was written from the provider's documentation and announcements, and its tests use made-up answers. The provider may answer differently, so try it with your own key before you depend on it. The limits in the table above come from the providers' announcements. [Issue #166](https://github.com/johnhenry/aimatey/issues/166) follows this; a report of what you saw helps.
 
 ## Local setup with Ollama
 
