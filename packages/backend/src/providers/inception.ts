@@ -4,7 +4,8 @@
  * Adapts Universal IR to Inception Labs API (OpenAI-compatible).
  * Inception Labs offers Mercury, a text diffusion language model with fast generation speeds.
  *
- * Inception's API stops serving requests after 2026-12-28 (https://docs.inceptionlabs.ai/support/wind-down).
+ * Inception's API stops serving requests after 2026-12-28:
+ * https://docs.inceptionlabs.ai/support/wind-down
  * This module (the `@johnhenry/aimatey-backend/inception` subpath) is deprecated and will be
  * removed in the next major version.
  *

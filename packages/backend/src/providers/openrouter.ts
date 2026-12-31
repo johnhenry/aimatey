@@ -207,11 +207,7 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         // Typed decisions routed to Jev, Kev, ... The ids are in OpenRouter's
         // list of models (read 2026-12-31); no Mercury model is any more.
         decisions: true,
-        decisionModels: [
-          'typesafe/jev-1.13',
-          '~typesafe/jev-latest',
-          'jaredpalmer/kev-4b',
-        ],
+        decisionModels: ['typesafe/jev-1.13', '~typesafe/jev-latest', 'jaredpalmer/kev-4b'],
         decisionTypes: ['choice', 'score', 'noul'],
         decisionImages: false,
         // Limits are Jev's (the default route); other models may differ.

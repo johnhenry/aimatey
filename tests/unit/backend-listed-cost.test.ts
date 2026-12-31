@@ -126,9 +126,9 @@ describe('estimateCost of every backend adapter', () => {
 
 describe('defaults and fallback lists have no retired model (#629)', () => {
   // The API of Inception ends as a whole (#637): no model of it could be a better default.
-  const ended = ['Inception'];
+  const served = Object.keys(PROVIDERS).filter((name) => name !== 'Inception');
 
-  it.each(Object.keys(PROVIDERS).filter((name) => !ended.includes(name)))('the default of %s', async (name) => {
+  it.each(served)('the default of %s', async (name) => {
     const sent = (await (adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }).fromIR({
       ...request(''),
       parameters: {},
