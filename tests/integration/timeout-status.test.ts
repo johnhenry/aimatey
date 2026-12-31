@@ -7,6 +7,7 @@ import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { createErrorFromHttpResponse, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http/node';
+import { getHTTPStatusCode } from '@johnhenry/aimatey-http-core';
 import { createChatHandler } from '@johnhenry/aimatey-react-nextjs/server';
 import type { BackendAdapter, BridgeConfig, IRChatRequest } from '@johnhenry/aimatey-types';
 import { errorToStreamChunk } from '@johnhenry/aimatey-utils';
@@ -41,16 +42,19 @@ function backendOf(error?: Error): BackendAdapter {
   } as unknown as BackendAdapter;
 }
 
-const timeout = () =>
+const slow = (isRetryable: boolean) =>
   new ProviderError({
     code: ErrorCode.PROVIDER_TIMEOUT,
     message: 'too slow',
-    isRetryable: true,
+    isRetryable,
     provenance: {},
   });
+const timeout = () => slow(true);
 /** What the provider itself answered. */
 const answered = (statusCode: number) =>
   createErrorFromHttpResponse(statusCode, 'x', '{}', { backend: 'b' });
+/** As the SDKs of providers have it: no `AdapterError`, the status in `status`. */
+const sdk = (status: number) => Object.assign(new Error('x'), { status });
 const other = () =>
   new ProviderError({ code: ErrorCode.PROVIDER_ERROR, message: 'broken', provenance: {} });
 const bodyOf = (stream: boolean) =>
@@ -86,6 +90,7 @@ const cases: Array<[string, () => BackendAdapter, Partial<BridgeConfig>]> = [
   ['the timeout of the bridge', () => backendOf(), { timeout: 30 }],
   ['the timeout of a backend', () => backendOf(timeout()), {}],
   ['a provider that answers with 504', () => backendOf(answered(504)), {}],
+  ['an error of an SDK with status 504', () => backendOf(sdk(504)), {}],
   [
     'a router whose backends all take too long',
     () =>
@@ -116,10 +121,45 @@ it.each(cases.slice(1))('504 of the proxy for %s', async (_name, backend) => {
 it('504 on the decision routes of the proxy', () => {
   expect(decisionErrorStatus(timeout())).toBe(504);
   expect(decisionErrorStatus(answered(504))).toBe(504);
+  expect(decisionErrorStatus(sdk(504))).toBe(504);
   expect(decisionErrorStatus(answered(503))).toBe(502);
   expect(decisionErrorToWire('vercel-evaluate', 504, 'x')).toEqual({
     error: { type: 'upstream_timeout', message: 'x' },
   });
+});
+
+it('504 for a stream whose backend throws an error of an SDK', async () => {
+  const backend = backendOf(sdk(504));
+  // eslint-disable-next-line require-yield
+  backend.executeStream = async function* () {
+    throw sdk(504);
+  };
+  expect(await overHTTP(new Bridge(new OpenAIFrontendAdapter(), backend), true)).toBe(504);
+  expect(await overProxy(backend, true)).toBe(504);
+});
+
+it('getHTTPStatusCode() for an error of an SDK', () => {
+  expect(getHTTPStatusCode(sdk(504))).toBe(504);
+  expect(getHTTPStatusCode(sdk(503))).toBe(500);
+});
+
+it('the proxy passes on another status of an SDK, also for a stream', async () => {
+  expect(await overProxy(backendOf(sdk(429)), false)).toBe(429);
+  expect(await overProxy(backendOf(sdk(429)), true)).toBe(429);
+});
+
+// The status is that of the last failure that a retry can help with (#440)
+it.each([
+  ['a timeout that a retry can help with', timeout, 504],
+  ['a timeout that is not retryable', () => slow(false), 503],
+])('a router whose backends answer 503 and %s', async (_name, second, expected) => {
+  const router = new Router({ fallbackStrategy: 'sequential' })
+    .register('a', backendOf(answered(503)))
+    .register('b', backendOf(second())) as unknown as BackendAdapter;
+  const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
+  expect(await overHTTP(bridge, false)).toBe(expected);
+  // The chunk of a stream is that of the last backend
+  expect(await overHTTP(bridge, true)).toBe(504);
 });
 
 it('other errors keep their status', async () => {
