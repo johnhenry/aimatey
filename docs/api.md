@@ -66,7 +66,7 @@ new Bridge(frontend: FrontendAdapter, backend: BackendAdapter, config?: Partial<
 ```typescript
 interface BridgeConfig {
   readonly debug?: boolean;                        // default false
-  readonly timeout?: number;                       // ms, default 30000
+  readonly timeout?: number;                       // ms for a whole call, no limit by default
   readonly retries?: number;                       // default 0
   readonly defaultModel?: string;
   readonly routerConfig?: Partial<RouterConfig>;
