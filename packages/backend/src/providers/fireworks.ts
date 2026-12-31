@@ -54,7 +54,7 @@ import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
-const DEFAULT_MODEL = 'accounts/fireworks/models/deepseek-v4p1-flash';
+const DEFAULT_MODEL = 'accounts/fireworks/models/deepseek-v4p1-flash-1214';
 
 // ============================================================================
 // Fireworks AI API Types (OpenAI-compatible with extensions)

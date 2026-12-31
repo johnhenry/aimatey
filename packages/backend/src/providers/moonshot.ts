@@ -77,7 +77,7 @@ export class MoonshotBackendAdapter
       version: '1.0.0',
       provider: 'Moonshot AI',
       capabilities: {
-        // No verified embeddings endpoint; opt out of the inherited embed()
+        // The provider's API has no embeddings endpoint (docs read on 2026-12-31)
         embeddings: false,
         streaming: true,
         multiModal: true, // Kimi K3 supports native multimodal input

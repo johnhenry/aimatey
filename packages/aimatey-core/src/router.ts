@@ -79,6 +79,23 @@ function isRetryableError(error: unknown): boolean {
 }
 
 /**
+ * Whether a backend refused an embedding request because it names no model. The texts may be
+ * meant for this backend alone, such as a local one, so the next one must not get them.
+ */
+function isMissingModel(error: unknown, request: IREmbedRequest): boolean {
+  const { name, validationDetails } = (error ?? {}) as {
+    name?: unknown;
+    validationDetails?: ({ field?: unknown } | null | undefined)[];
+  };
+  return (
+    !request.parameters?.model &&
+    name === 'ValidationError' &&
+    Array.isArray(validationDetails) &&
+    validationDetails.some((detail) => detail?.field === 'parameters.model')
+  );
+}
+
+/**
  * The default `countAsFailure`: every failure counts toward the breaker except a
  * backend saying it is warming up (`MODEL_LOADING`). Works for a thrown error
  * and for the `{ code, message }` payload of an in-band stream error chunk.
@@ -2149,6 +2166,9 @@ export class Router implements IRouter {
    * Candidates are registered backends that implement embeddings and whose
    * circuit is not open, tried in fallback-chain order (default backend
    * first). Success/failure and cost are tracked like chat requests.
+   *
+   * If a backend needs the request to name a model and it does not, no further backend is
+   * tried: a local backend may come first so that the texts stay on the machine.
    */
   async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
     const resolved = await this.capabilitiesFor(
@@ -2233,6 +2253,14 @@ export class Router implements IRouter {
         failures.push(asError(failure));
         attempted.push(name);
         lastThrown = failure;
+        if (!call.revocation && isMissingModel(error, request)) {
+          // A mistake of the caller, which says nothing about the backend: it must not open
+          // the circuit either, or the next such request would skip this backend.
+          if (!state.detached) {
+            state.failedRequests++;
+          }
+          break;
+        }
         this.recordOutcome(name, state, call.revocation ?? error, signal);
         // Fall through to the next candidate (sequential fallback)
         if (call.revocation || signal?.aborted || this.config.fallbackStrategy === 'none') {

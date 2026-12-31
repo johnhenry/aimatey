@@ -350,8 +350,26 @@ console.log(response.embeddings[0].vector.length); // 512
 ```
 
 Supported backends: OpenAI, Mistral, Gemini, Cohere, Ollama, Together, Fireworks, DeepInfra,
-NVIDIA, LM Studio. Routers route embedding requests with the same fallback and circuit-breaker
+DashScope, NVIDIA, LM Studio, OmniRoute. Routers route embedding requests with the same fallback and circuit-breaker
 behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createEmbeddingCachingMiddleware())`.
+
+Always name the model for these, also when the adapter has your own `baseURL`; without one you get a
+`ValidationError`:
+
+- Together lists no serverless embedding model any more.
+- LM Studio has the models that you loaded.
+
+Without a model, a router does not go on to the next backend when it comes to one of these. So texts
+meant for a local model do not reach a cloud because of a missing setting. If the local backend is down
+or its circuit is open, the router still uses the next one. To keep texts local, do not add a cloud
+backend.
+
+The default of OmniRoute is OpenAI's `text-embedding-3-small`. If you did not connect OpenAI to it, name
+another model.
+
+DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. The bridge and the router do not
+use them, also not with a server of your own at `baseURL`. For that, call `embed()` of the adapter itself
+and name the model of your server.
 
 ### Agentic Tool Loop
 

@@ -111,7 +111,7 @@ export class InceptionBackendAdapter
       version: '1.0.0',
       provider: 'Inception Labs',
       capabilities: {
-        // No verified embeddings endpoint; opt out of the inherited embed()
+        // The provider's API has no embeddings endpoint (docs read on 2026-12-31)
         embeddings: false,
         streaming: true,
         multiModal: false,

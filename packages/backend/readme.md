@@ -52,7 +52,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 
 ### Specialized
 - **Replicate** - ML model deployment
-- **NVIDIA NIM** - NVIDIA inference microservices
+- **NVIDIA NIM** - NVIDIA inference microservices. The hosted API is for development and tests; production needs an [NVIDIA AI Enterprise](https://docs.api.nvidia.com/nim/docs/product) licence
 - **Hugging Face** - Open model inference
 - **DeepSeek** - Research models
 
@@ -60,6 +60,21 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 - **Ollama** - Local model hosting; tool calling via `/api/chat` `tools` / `tool_calls` (needs a tool-capable model; `toolChoice: 'none'` withholds tools, `'required'`/forced names warn `parameter-unsupported`; streamed tool calls arrive whole, not as fragments)
 - **LM Studio** - Local desktop inference
 - **OmniRoute** - Self-hosted gateway fronting 290+ providers (90+ free), no API key required by default
+
+### Embeddings
+
+`embed()` of `NVIDIABackendAdapter` uses `nvidia/nemotron-3.5-embed-1b` by default, which NVIDIA
+does not list as a free endpoint. NVIDIA's models tell a
+query from a passage, so set `inputType: 'query'` for a search query. Anything else is sent as a passage.
+If you name another model and no `inputType`, NVIDIA's `input_type` is not sent.
+
+If nothing says what a text is for, the response has a warning in `metadata.warnings`.
+
+LM Studio and Together need `parameters.model`. A router that comes to one of them without it throws
+the `ValidationError` and does not ask the next backend.
+
+DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings, so the bridge and the router do
+not use them. If a server of your own at `baseURL` has some, call `adapter.embed()` and name its model.
 
 ### Typed-Decision Models
 

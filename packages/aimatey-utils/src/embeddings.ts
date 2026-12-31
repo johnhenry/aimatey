@@ -165,6 +165,8 @@ export interface OpenAIEmbedWireRequest {
   dimensions?: number;
   encoding_format?: 'float' | 'base64';
   user?: string;
+  /** Not OpenAI's: NVIDIA's field for what the text is for. Other values are ignored. */
+  input_type?: 'query' | 'passage';
 }
 
 /**
@@ -194,6 +196,8 @@ export function openaiEmbedRequestToIR(body: OpenAIEmbedWireRequest): IREmbedReq
       model: body.model,
       dimensions: body.dimensions,
       user: body.user,
+      ...(body.input_type === 'query' && { inputType: 'query' as const }),
+      ...(body.input_type === 'passage' && { inputType: 'document' as const }),
     },
     metadata: {
       requestId: crypto.randomUUID(),

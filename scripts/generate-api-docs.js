@@ -152,7 +152,7 @@ const packageInfo = {
     description: 'Backend adapter for NVIDIA NIM endpoints',
     exports: ['NVIDIABackendAdapter'],
     config: ['apiKey'],
-    models: ['meta/llama3-8b-instruct', 'meta/llama3-70b-instruct'],
+    models: ['nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b'],
   },
   'backend-lmstudio': {
     category: 'backend',

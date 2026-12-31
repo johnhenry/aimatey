@@ -8,6 +8,7 @@
 
 import { EventEmitter } from 'node:events';
 import { describe, it, expect, vi } from 'vitest';
+import { NVIDIABackendAdapter } from '@johnhenry/aimatey-backend';
 import {
   CoreHTTPHandler,
   formatPrometheus,
@@ -216,6 +217,34 @@ describe('CoreHTTPHandler built-in endpoints', () => {
     expect(body.data).toHaveLength(2);
 
     handler.dispose();
+  });
+
+  it.each([
+    ['query', 'nvidia/nemotron-3.5-embed-1b', 'query'],
+    ['passage', 'nvidia/nemotron-3.5-embed-1b', 'passage'],
+    [undefined, 'nvidia/nemotron-3.5-embed-1b', 'passage'],
+    ['query', 'my-model', 'query'],
+    ['something else', 'my-model', undefined],
+  ])('sends input_type %s for %s to NVIDIA as %s (#643)', async (input_type, model, expected) => {
+    const bodies: { input_type?: string }[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as { input_type?: string });
+      return Promise.resolve(Response.json({ data: [{ index: 0, embedding: [1] }] }));
+    });
+    const handler = new CoreHTTPHandler({
+      bridge: makeBridge(new NVIDIABackendAdapter({ apiKey: 'k' })),
+      embeddings: { enabled: true },
+    });
+    try {
+      const body = { model, input: 'q', input_type };
+      const res = makeResponse();
+      await handler.handle(makeRequest({ method: 'POST', url: '/v1/embeddings', body }), res);
+      expect(res.statusCode).toBe(200);
+      expect(bodies.map((sent) => sent.input_type)).toEqual([expected]);
+    } finally {
+      handler.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('rejects embeddings requests missing model/input', async () => {

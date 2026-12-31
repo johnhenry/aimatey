@@ -7,12 +7,19 @@
  * path, and the embedding middleware.
  */
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
 import {
   OpenAIBackendAdapter,
   GroqBackendAdapter,
   TogetherAIBackendAdapter,
+  NVIDIABackendAdapter,
+  LMStudioBackendAdapter,
+  OmniRouteBackendAdapter,
+  DeepSeekBackendAdapter,
+  InceptionBackendAdapter,
+  MoonshotBackendAdapter,
+  SambaNovaBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import {
@@ -269,6 +276,70 @@ describe('Router.embed', () => {
     expect(working.embedCalls).toHaveLength(1);
   });
 
+  it('keeps the texts from the next backend if the first one needs a model (#643)', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(url);
+      return Promise.resolve(Response.json({ data: [{ index: 0, embedding: [1] }] }));
+    });
+    try {
+      const router = new Router({
+        fallbackStrategy: 'sequential',
+        enableCircuitBreaker: true,
+        circuitBreakerThreshold: 2,
+      });
+      router.register('local', new LMStudioBackendAdapter({}));
+      router.register('cloud', new OpenAIBackendAdapter({ apiKey: 'k' }));
+      router.setFallbackChain(['local', 'cloud']);
+      const metadata = { requestId: 'r', timestamp: 0, provenance: {} };
+
+      // More often than the circuit breaker allows failures
+      for (let i = 0; i < 5; i++) {
+        await expect(router.embed({ input: 'private', metadata })).rejects.toMatchObject({
+          name: 'ValidationError',
+          message: expect.stringContaining('set parameters.model') as string,
+        });
+      }
+      expect(urls).toEqual([]);
+
+      await router.embed({ input: 'private', metadata, parameters: { model: 'mine' } });
+      expect(urls).toEqual(['http://localhost:1234/v1/embeddings']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reports the earlier failures too when a later backend needs a model', async () => {
+    const router = new Router({ fallbackStrategy: 'sequential' });
+    const last = makeEmbedBackend({ name: 'last' });
+    router.register('failing', makeEmbedBackend({ name: 'failing', fail: true }));
+    router.register('local', new LMStudioBackendAdapter({})).register('last', last);
+    router.setFallbackChain(['failing', 'local', 'last']);
+    const error = await router
+      .embed({ input: 'a', metadata: { requestId: 'r', timestamp: 0, provenance: {} } })
+      .catch((e: Error) => e);
+    expect((error as Error).message).toMatch(/^All backends failed: .*set parameters\.model/);
+    expect(last.embedCalls).toEqual([]);
+  });
+
+  it('goes on after a ValidationError of a custom adapter with null in its details', async () => {
+    const broken = makeEmbedBackend({ name: 'broken' });
+    broken.embed = () =>
+      Promise.reject(
+        Object.assign(new Error('bad'), { name: 'ValidationError', validationDetails: [null] })
+      );
+    const working = makeEmbedBackend({ name: 'working' });
+    const router = new Router({ fallbackStrategy: 'sequential' });
+    router.register('broken', broken).register('working', working);
+    router.setFallbackChain(['broken', 'working']);
+
+    await router.embed({
+      input: 'a',
+      metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+    });
+    expect(working.embedCalls).toHaveLength(1);
+  });
+
   it('throws when no backend supports embeddings', async () => {
     const router = new Router();
     router.register('chat-only', new GroqBackendAdapter({ apiKey: 'k' }));
@@ -355,6 +426,104 @@ describe('Together AI backend embed', () => {
     await backend.embed({ ...request, parameters: { model: 'mine' } });
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ model: 'mine', input: ['a'] });
+  });
+});
+
+describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
+  const fetchMock = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(new Response(JSON.stringify({ data: [{ index: 0, embedding: [1] }] })))
+  );
+  const sent = () => JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string) as object;
+  const request: IREmbedRequest = {
+    input: ['a'],
+    metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+  };
+  const none = [
+    DeepSeekBackendAdapter,
+    GroqBackendAdapter,
+    InceptionBackendAdapter,
+    MoonshotBackendAdapter,
+    SambaNovaBackendAdapter,
+  ] as const;
+
+  beforeEach(() => {
+    fetchMock.mockClear();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(none.map((Adapter) => [Adapter.name, Adapter] as const))(
+    '%s: the provider has no embeddings',
+    async (_name, Adapter) => {
+      const backend = new Adapter({ apiKey: 'k' });
+      expect(supportsEmbeddings(backend)).toBe(false);
+      await expect(backend.embed(request)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_FEATURE',
+        isRetryable: false,
+        message: expect.stringContaining('has no embeddings') as string,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await backend.estimateEmbedCost(request)).toBeNull();
+    }
+  );
+
+  it('LM Studio: the request has to name a model', async () => {
+    const backend = new LMStudioBackendAdapter({});
+    expect(backend.metadata.capabilities.embeddings).toBe(true);
+    await expect(backend.embed(request)).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: expect.stringContaining('set parameters.model') as string,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await backend.estimateEmbedCost(request)).toBeNull();
+  });
+
+  // OmniRoute finds the provider of this name itself.
+  it('OmniRoute keeps the model of OpenAI', async () => {
+    await new OmniRouteBackendAdapter({}).embed(request);
+    expect(sent()).toMatchObject({ model: 'text-embedding-3-small' });
+  });
+
+  it.each(
+    [...none, LMStudioBackendAdapter, OmniRouteBackendAdapter, NVIDIABackendAdapter].map(
+      (Adapter) => [Adapter.name, Adapter] as const
+    )
+  )('%s: a request that names its model is sent as it is', async (_name, Adapter) => {
+    const backend = new Adapter({ apiKey: 'k', baseURL: 'https://my-server.example/v1' });
+    const parameters = { model: 'mine', custom: { extra: 1 } };
+    await backend.embed({ ...request, parameters });
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://my-server.example/v1/embeddings');
+    expect(sent()).toEqual({ model: 'mine', input: ['a'], extra: 1 });
+  });
+
+  it('NVIDIA has a default model, which needs an input_type', async () => {
+    const backend = new NVIDIABackendAdapter({ apiKey: 'k' });
+    const model = 'nvidia/nemotron-3.5-embed-1b';
+    const bridge = new Bridge(new OpenAIFrontendAdapter(), backend);
+    const assumed = await bridge.embed(['a']);
+    expect(sent()).toEqual({ model, input: ['a'], input_type: 'passage' });
+    expect(assumed.metadata.warnings).toMatchObject([{ field: 'inputType' }]);
+    expect(await backend.estimateEmbedCost(request)).toBeNull();
+
+    const query = await bridge.embed(['a'], { model, inputType: 'query' });
+    expect(sent()).toEqual({ model, input: ['a'], input_type: 'query' });
+    expect(query.metadata.warnings ?? []).toEqual([]);
+
+    const parameters = { model: 'other', inputType: 'document', truncate: false } as const;
+    await backend.embed({ ...request, parameters });
+    expect(sent()).toEqual({
+      model: 'other',
+      input: ['a'],
+      input_type: 'passage',
+      truncate: 'NONE',
+    });
+
+    await backend.embed({ ...request, parameters: { custom: { input_type: 'query' } } });
+    expect(sent()).toMatchObject({ input_type: 'query' });
   });
 });
 

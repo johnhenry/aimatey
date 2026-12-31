@@ -206,6 +206,12 @@ describe('estimateCost of the backend adapters', () => {
       'fireworks',
       'accounts/fireworks/models/deepseek-v4p1-flash',
     ],
+    [
+      'FireworksAI',
+      'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+      'fireworks',
+      'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+    ],
     ['Gemini', 'gemini-3.8-flash', 'gemini', 'gemini-3.8-flash'],
     ['Gemini', 'gemini-4-carbon', 'gemini', 'gemini-4-carbon'],
     ['Groq', 'openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b'],
