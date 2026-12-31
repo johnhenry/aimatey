@@ -2859,9 +2859,9 @@ export const CATALOG: ModelCatalog = {
         "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash-1214",
         "https://fireworks.ai/models/fireworks/kimi-k2-instruct-0905"
       ],
-      "notes": "Only the recommended model, its newer release and the one before it are curated; others come from the live list. Prices are those of the standard serverless mode (priority, spot and US-only differ).",
+      "notes": "Only the recommended model and the ones before it are curated; others come from the live list. Prices are those of the standard serverless mode (priority, spot and US-only differ).",
       "recommended": {
-        "default": "accounts/fireworks/models/deepseek-v4p1-flash"
+        "default": "accounts/fireworks/models/deepseek-v4p1-flash-1214"
       },
       "models": {
         "accounts/fireworks/models/deepseek-v4p1-flash-1214": {
@@ -2886,7 +2886,8 @@ export const CATALOG: ModelCatalog = {
           "id": "accounts/fireworks/models/deepseek-v4p1-flash",
           "name": "DeepSeek V4.1 Flash",
           "family": "deepseek-v4",
-          "status": "current",
+          "status": "legacy",
+          "successor": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
           "contextWindow": 1048576,
           "pricing": {
             "inputPer1M": 0.3,
