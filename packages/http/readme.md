@@ -28,9 +28,10 @@ npm install @johnhenry/aimatey-http@latest \
 ```
 
 Do not update only this package. npm then installs a second `@johnhenry/aimatey-core` beside your
-old one, without a warning, and your `Bridge` is still the old one. TypeScript reports error TS2740
-for the bridge, and the handlers refuse it, unless you set `providerTools: true`.
-`npm ls @johnhenry/aimatey-core` shows which versions you have; there should be one.
+old one, without a warning, and your `Bridge` is still the old one. TypeScript then says that your
+`Bridge` "is missing the following properties", such as `checksClientFields`, and the handlers
+refuse it, unless you set `providerTools: true`. `npm ls @johnhenry/aimatey-core` shows which
+versions you have; there should be one.
 
 ## Overview
 

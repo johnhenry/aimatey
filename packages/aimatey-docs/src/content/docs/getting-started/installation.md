@@ -150,11 +150,11 @@ Leave out what you do not use, and add the others that are in your `package.json
 `@johnhenry/aimatey-middleware`, `@johnhenry/aimatey-react-nextjs` or `@johnhenry/aimatey-cli`.
 `npm outdated` lists them.
 
-Do not update only a server package. npm then installs a second `@johnhenry/aimatey-core` beside your
-old one, without a warning, and your `Bridge` is still the old one. TypeScript reports error TS2740
-for the bridge, and the HTTP handlers and `createChatHandler()` refuse it, unless you set
-`providerTools: true`. `npm ls @johnhenry/aimatey-core` shows which versions you have; there should
-be one.
+Do not update only a server package. npm then installs a second `@johnhenry/aimatey-core` beside
+your old one, without a warning, and your `Bridge` is still the old one. TypeScript then says that
+your `Bridge` "is missing the following properties", such as `checksClientFields`, and the HTTP
+handlers and `createChatHandler()` refuse it, unless you set `providerTools: true`.
+`npm ls @johnhenry/aimatey-core` shows which versions you have; there should be one.
 
 The changelog of each package says what changed. Read the entries marked **Breaking**.
 
