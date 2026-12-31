@@ -552,8 +552,21 @@ if (failure instanceof RateLimitError) {
 #### `isProviderTimeout(error)`
 
 Whether the provider took too long: the code is `PROVIDER_TIMEOUT`, or the provider itself answered
-with 504. The HTTP handlers and the proxy answer such an error with 504. For an error of several
+with 504. That status can also be in `status` of an error that is not from this library, as SDKs
+have it. The HTTP handlers and the proxy answer such an error with 504. For an error of several
 backends, pass `decisiveFailure(error)`.
+
+So when the first backend of a `Router` answers with 503 and the second one takes too long, the
+client gets:
+
+- **504** when the timeout is retryable. Those of the backends of this library and of the `timeout`
+  option are.
+- **503** when it is not, for example for a `ProviderError` of your own backend without
+  `isRetryable: true`. A client that goes by the status then still tries again, as a retry can help
+  with the first backend.
+
+A stream that fails before its first chunk has the error of the last backend, so it is 504 in both
+cases.
 
 ---
 
