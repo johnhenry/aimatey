@@ -187,7 +187,10 @@ export async function embedInBatches(
     model: first?.model ?? '',
     dimensions: first?.dimensions ?? 0,
     usage,
-    metadata: { ...(first?.metadata ?? request.metadata), ...(warnings.length > 0 && { warnings }) },
+    metadata: {
+      ...(first?.metadata ?? request.metadata),
+      ...(warnings.length > 0 && { warnings }),
+    },
   };
 }
 
