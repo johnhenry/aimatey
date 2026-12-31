@@ -19,12 +19,15 @@ export const isCancelled = (signal: AbortSignal | undefined): boolean =>
 /** A `PROVIDER_TIMEOUT` for an error that only says that the time is over, else the error itself. */
 export function classifyTimeout(error: unknown, signal: AbortSignal | undefined): unknown {
   return !(error instanceof AdapterError) && (isTimeout(error) || isExpired(signal))
-    ? errorFromChunk(errorToStreamChunk(error, 0, { signal }))
+    ? errorFromChunk(
+        errorToStreamChunk(error, 0, { signal }),
+        error instanceof Error ? error : undefined
+      )
     : error;
 }
 
 /** The error an IR `error` chunk stands for. */
-export function errorFromChunk(chunk: StreamErrorChunk): AdapterError {
+export function errorFromChunk(chunk: StreamErrorChunk, cause?: Error): AdapterError {
   const { code, message, details } = chunk.error;
   const known = Object.values(ErrorCode) as string[];
   const errorCode = [details?.errorCode, code].find(
@@ -36,6 +39,7 @@ export function errorFromChunk(chunk: StreamErrorChunk): AdapterError {
     isRetryable: details?.retryable === true,
     details,
     provenance: {},
+    cause,
   });
 }
 

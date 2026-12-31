@@ -4,7 +4,12 @@ import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Bridge, Router } from '@johnhenry/aimatey-core';
-import { createErrorFromHttpResponse, ErrorCode, ProviderError } from '@johnhenry/aimatey-errors';
+import {
+  createErrorFromHttpResponse,
+  ErrorCode,
+  parseRetryAfter,
+  ProviderError,
+} from '@johnhenry/aimatey-errors';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { NodeHTTPListener } from '@johnhenry/aimatey-http/node';
 import { getHTTPStatusCode } from '@johnhenry/aimatey-http-core';
@@ -154,6 +159,13 @@ it.each([false, true])('the proxy passes on the wait of an SDK, stream: %s', asy
   const limited = Object.assign(sdk(429), { headers: { 'retry-after': '7' } });
   const listener = createHandler(backendOf(limited), 'openai', false);
   expect(await answerOf(listener, bodyOf(stream))).toEqual({ status: 429, retryAfter: '7' });
+});
+
+it('parseRetryAfter() ignores a number that is too large', () => {
+  const digits = '9'.repeat(400);
+  expect(parseRetryAfter({ 'retry-after': digits })).toBeUndefined();
+  expect(parseRetryAfter({ 'retry-after-ms': digits })).toBeUndefined();
+  expect(parseRetryAfter({ 'retry-after': '7' })).toBe(7000);
 });
 
 it.each([false, true])('a status that is text, stream: %s', async (stream) => {
