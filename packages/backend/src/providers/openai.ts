@@ -709,7 +709,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
     if (!request.parameters?.model && this.metadata.capabilities.embeddings === false) {
       throw new AdapterError({
         code: ErrorCode.UNSUPPORTED_FEATURE,
-        message: `${this.metadata.provider} has no embeddings. If your baseURL has them, set parameters.model`,
+        message: `${this.metadata.name} has no embeddings. If your baseURL has them, set parameters.model`,
         isRetryable: false,
         provenance: { backend: this.metadata.name },
       });
