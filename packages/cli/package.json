@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-cli",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "CLI tools for Aimatey - proxy server, format converters, Ollama emulation",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -40,13 +40,13 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.18.0",
-    "@johnhenry/aimatey-core": "^0.16.0",
-    "@johnhenry/aimatey-errors": "^0.7.0",
-    "@johnhenry/aimatey-utils": "^0.15.0",
-    "@johnhenry/aimatey-backend": "^0.21.0",
-    "@johnhenry/aimatey-models": "^0.6.0",
-    "@johnhenry/aimatey-frontend": "^0.14.0",
-    "@johnhenry/aimatey-http-core": "^0.10.0"
+    "@johnhenry/aimatey-core": "^0.17.0",
+    "@johnhenry/aimatey-errors": "^0.8.0",
+    "@johnhenry/aimatey-utils": "^0.16.0",
+    "@johnhenry/aimatey-backend": "^0.22.0",
+    "@johnhenry/aimatey-models": "^0.7.0",
+    "@johnhenry/aimatey-frontend": "^0.14.1",
+    "@johnhenry/aimatey-http-core": "^0.11.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

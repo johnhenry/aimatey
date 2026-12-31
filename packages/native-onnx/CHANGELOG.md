@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-native-onnx
 
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [6edca15]
+- Updated dependencies [61353bf]
+- Updated dependencies [1d15a3c]
+  - @johnhenry/aimatey-errors@0.8.0
+
 ## 0.1.5
 
 ### Patch Changes
