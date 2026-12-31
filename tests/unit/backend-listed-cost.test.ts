@@ -190,7 +190,12 @@ describe('estimateCost of the backend adapters', () => {
     ['AzureOpenAI', 'gpt-6-luna', 'openai', 'gpt-6-luna'],
     ['Cerebras', 'gpt-oss-120b', 'cerebras', 'gpt-oss-120b'],
     ['DeepInfra', 'deepseek-ai/DeepSeek-V3', 'deepinfra', 'deepseek-ai/DeepSeek-V3'],
-    ['FireworksAI', 'accounts/fireworks/models/deepseek-v4p1-flash', 'fireworks', 'accounts/fireworks/models/deepseek-v4p1-flash'],
+    [
+      'FireworksAI',
+      'accounts/fireworks/models/deepseek-v4p1-flash',
+      'fireworks',
+      'accounts/fireworks/models/deepseek-v4p1-flash',
+    ],
     ['Gemini', 'gemini-3.8-flash', 'gemini', 'gemini-3.8-flash'],
     ['Gemini', 'gemini-4-carbon', 'gemini', 'gemini-4-carbon'],
     ['Groq', 'openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b'],
