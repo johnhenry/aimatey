@@ -25,6 +25,9 @@ npm install @johnhenry/aimatey-cli@latest \
   @johnhenry/aimatey-backend@latest
 ```
 
+Add every other aimatey package of your application to the same command, for example
+`@johnhenry/aimatey-middleware`. If one stays old, a second `@johnhenry/aimatey-core` can stay too.
+
 Add `-g` if you installed it globally. If you import `@johnhenry/aimatey-core` yourself, add it to the
 command too. Otherwise npm installs a second one beside your old one, without a warning.
 
