@@ -608,6 +608,8 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
     'azure-openai',
     // no model is curated: they come from the live list
     'cloudflare',
+    // its API stops after 2026-12-28 (#637)
+    'inception',
   ]);
 
   it('finds the tool-capable adapters', () => {
@@ -653,7 +655,6 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
       dashscope: 'qwen3.7-flash',
       deepinfra: 'deepseek-ai/DeepSeek-V4-Flash-0731',
       fireworks: 'accounts/fireworks/models/deepseek-v4p1-flash',
-      inception: 'mercury-3',
       nvidia: 'meta/llama-3.1-8b-instruct',
       sambanova: 'gpt-oss-120b',
       together: 'deepseek-ai/DeepSeek-V4-Pro',

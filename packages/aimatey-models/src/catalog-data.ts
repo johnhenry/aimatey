@@ -3260,20 +3260,20 @@ export const CATALOG: ModelCatalog = {
     },
     "inception": {
       "label": "Inception",
-      "verifiedOn": "2026-12-24",
+      "verifiedOn": "2026-12-31",
       "sources": [
+        "https://docs.inceptionlabs.ai/support/wind-down",
         "https://docs.inceptionlabs.ai/get-started/models"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. The models page marks mercury-3 chat as tool-calling capable (mercury-decide is not). Prices are the regular rates; a 50% launch discount ($0.10/$0.35) was still running on 2026-12-24. Context is 1M for chat.",
-      "recommended": {
-        "default": "mercury-3"
-      },
+      "notes": "Inception winds down its API: it is available through 2026-12-28, and requests stop being served after that. The page names no replacement, so nothing is recommended. Prices are the last regular rates.",
+      "recommended": {},
       "models": {
         "mercury-3": {
           "id": "mercury-3",
           "name": "Mercury 3",
           "family": "mercury",
-          "status": "current",
+          "status": "retired",
+          "retiresOn": "2026-12-28",
           "contextWindow": 1000000,
           "pricing": {
             "inputPer1M": 0.2,
@@ -3286,6 +3286,44 @@ export const CATALOG: ModelCatalog = {
             "streaming": true
           },
           "pricingAsOf": "2026-12-24"
+        },
+        "mercury-2.5": {
+          "id": "mercury-2.5",
+          "name": "Mercury 2.5",
+          "family": "mercury",
+          "status": "retired",
+          "retiresOn": "2026-12-28",
+          "contextWindow": 260000,
+          "pricing": {
+            "inputPer1M": 0.2,
+            "outputPer1M": 0.75,
+            "cachedInputPer1M": 0.02
+          },
+          "maxOutputTokens": 65536,
+          "pricingAsOf": "2026-12-31",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
+        "mercury-2": {
+          "id": "mercury-2",
+          "name": "Mercury 2",
+          "family": "mercury",
+          "status": "retired",
+          "retiresOn": "2026-12-28",
+          "contextWindow": 128000,
+          "pricing": {
+            "inputPer1M": 0.25,
+            "outputPer1M": 0.75,
+            "cachedInputPer1M": 0.025
+          },
+          "maxOutputTokens": 50000,
+          "pricingAsOf": "2026-12-31",
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
         }
       }
     },

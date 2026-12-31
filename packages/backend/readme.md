@@ -28,7 +28,7 @@ This package includes adapters for **30 chat providers**, plus 1 typed-decision 
 - **xAI** - Grok models
 - **AI21 Labs** - Jurassic models
 - **Moonshot AI** - Kimi models with long-context support (up to 128K)
-- **Inception Labs** - Mercury diffusion language models
+- **Inception Labs** - Deprecated. Inception's API stops serving requests after 2026-12-28 ([notice](https://docs.inceptionlabs.ai/support/wind-down)); the adapter prints a warning on its first request, and will be removed in the next major version. Use another provider
 - **Alibaba Cloud Model Studio (DashScope)** - Qwen model family, OpenAI-compatible mode
 
 ### Cloud Providers
@@ -74,10 +74,10 @@ precisely so it isn't forced to fake a chat capability it doesn't have.
 - **Ollama** - `decide()` on the same `OllamaBackendAdapter` that chats: `POST /v1/systemone` (Ollama 0.35+) against `nimble`, `tev1`, and other decision models; base64 `images`, `parameters.custom.keepAlive`; `listModels()` marks decision models with `metadata.kind: 'decision'`
 - **SystemOne (generic)** - `SystemOneBackendAdapter`, decision-only, for any server that speaks System One: self-hosted Kev, Strands Decider, `laya[serve]` and Nimble servers, Vercel AI Gateway (`baseURL: 'https://ai-gateway.vercel.sh/typesafe/v1'`), OpenRouter, Cloudflare Clef. Pick a wire `dialect` (`'systemone'` default, `'openrouter'`, `'vercel-evaluate'`, and `'cloudflare'`)
 - **Cloudflare (Clef)** - `CloudflareBackendAdapter.decide()` against Workers AI `POST .../accounts/<id>/ai/run/@cf/cloudflare/{clef,clef-flash}` (derived from `accountId` / an `/ai/v1` `baseURL`; default `clef-flash`; `@cf/cloudflare/clef` aliases accepted, other models rejected). Response is unwrapped from Workers AI's `result` envelope
-- **OpenRouter** - `OpenRouterBackendAdapter.decide()` against `/api/alpha/decisions` (derived from `baseURL`; `decisionsEndpoint: 'systemone'` falls back to `/api/v1/systemone`). Routes to Jev, Kev and Mercury Decide; `parameters.custom.provider` / `trace` / `session_id` / `user` pass through; the response carries `id`, `provider` and `usage.cost`
+- **OpenRouter** - `OpenRouterBackendAdapter.decide()` against `/api/alpha/decisions` (derived from `baseURL`; `decisionsEndpoint: 'systemone'` falls back to `/api/v1/systemone`). Routes to Jev, Kev and others; `parameters.custom.provider` / `trace` / `session_id` / `user` pass through; the response carries `id`, `provider` and `usage.cost`
 - **OpenAI** - `OpenAIBackendAdapter.decide()` against `<baseURL>/decisions` (OpenAI's Decisions API, preview; model `gpt-6-luna`). Not System One: `input` + a `questions` array of `choice` / `predicate` / `score`, answers matched by `name`, probabilities as `{ value, probability }` arrays. Active on api.openai.com or with `decisions: true`; the OpenAI-compatible adapters (Groq, LM Studio, OmniRoute, ...) leave it off. Images go as `data:` URLs (a `url` source throws); an object `state` is sent as JSON text. The API enforces 2 to 255 choices, 2 to 10 levels, 200 questions
 - **Perplexity** - `PerplexityBackendAdapter.decide()` against `<baseURL>/v1/decisions` with `pplx-decider-v1-27b` (default) and images (field name and encoding unverified)
-- **Inception (Mercury Decide)** - `InceptionBackendAdapter.decide()`; the native endpoint is unverified, so it assumes `<baseURL>/systemone`; should work through OpenRouter, which is untested too
+- **Inception (Mercury Decide)** - Deprecated, see above. `InceptionBackendAdapter.decide()`; the native endpoint is unverified, so it assumes `<baseURL>/systemone`
 - **Together AI (Tev1)** - `TogetherAIBackendAdapter.decide()` for `together/Tev1-4B-experimental` and `together/Tev1-0.8B-experimental`. Not System One: each question is one chat-completions call and the model answers a single letter A-X, so a request makes one call per question (4 at a time by default; `parameters.custom.concurrency`). Native for `choice` only, with **2 to 24 options** (more throws), no images, $0.042 per 1M input tokens. `noul` and `score` are emulated on the same protocol with neutral option keys and each such answer carries a warning (`decisionsEmulatedTypes: ['noul', 'score']`). `probabilities` come from the first token's `top_logprobs` (softmax over the valid letters; letters outside the top 24 get 0) and `confidence` is `1 - H(p) / ln(n)`; if Together returns no logprobs the answer has neither, plus a warning.
 
 **Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity, Inception and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
@@ -88,7 +88,7 @@ precisely so it isn't forced to fake a chat capability it doesn't have.
 | OpenRouter | `/api/alpha/decisions` | choice, score, noul | no | Jev's: 255 options, 10 levels, 32k state tokens |
 | OpenAI | `/v1/decisions` (own shape, not System One) | choice, score, noul (`predicate`) | yes (`data:` URLs only) | 200 questions, 255 options, 10 levels (verified live) |
 | Perplexity | `/v1/decisions` | choice, score, noul | yes (unverified encoding) | undeclared |
-| Inception | `/systemone` (unverified) | choice, score, noul | no | undeclared |
+| Inception (deprecated) | `/systemone` (unverified) | choice, score, noul | no | undeclared |
 | Together AI (Tev1) | chat-completions letter protocol (not System One) | choice native; noul/score emulated | no | 2-24 options |
 
 ```typescript

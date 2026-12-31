@@ -280,7 +280,6 @@ describe('OpenRouterBackendAdapter decisions', () => {
       'typesafe/jev-1.13',
       '~typesafe/jev-latest',
       'jaredpalmer/kev-4b',
-      'inception/mercury-decide',
     ]);
     expect(caps.decisionLimits).toMatchObject({
       maxChoiceOptions: 255,

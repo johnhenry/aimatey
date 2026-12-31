@@ -204,16 +204,10 @@ export class OpenRouterBackendAdapter implements BackendAdapter<
         supportsFrequencyPenalty: true,
         supportsPresencePenalty: true,
         maxStopSequences: 4,
-        // Typed decisions routed to Jev, Kev, Mercury Decide, ... Ids: the
-        // Jev ids are documented; the Kev and Mercury ids are best-effort
-        // guesses at OpenRouter's slugs -- confirm against /models.
+        // Typed decisions routed to Jev, Kev, ... The ids are in OpenRouter's
+        // list of models (read 2026-12-31); no Mercury model is any more.
         decisions: true,
-        decisionModels: [
-          'typesafe/jev-1.13',
-          '~typesafe/jev-latest',
-          'jaredpalmer/kev-4b', // best-effort id
-          'inception/mercury-decide', // best-effort id
-        ],
+        decisionModels: ['typesafe/jev-1.13', '~typesafe/jev-latest', 'jaredpalmer/kev-4b'],
         decisionTypes: ['choice', 'score', 'noul'],
         decisionImages: false,
         // Limits are Jev's (the default route); other models may differ.

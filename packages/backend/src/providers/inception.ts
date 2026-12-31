@@ -4,6 +4,12 @@
  * Adapts Universal IR to Inception Labs API (OpenAI-compatible).
  * Inception Labs offers Mercury, a text diffusion language model with fast generation speeds.
  *
+ * Inception's API stops serving requests after 2026-12-28:
+ * https://docs.inceptionlabs.ai/support/wind-down
+ * This module (the `@johnhenry/aimatey-backend/inception` subpath) is deprecated and will be
+ * removed in the next major version.
+ *
+ * @deprecated Use the adapter of another provider.
  * @module
  */
 
@@ -12,6 +18,8 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
+  IRChatResponse,
+  IRChatStream,
   IRDecisionRequest,
   IRDecisionResponse,
 } from '@johnhenry/aimatey-types';
@@ -23,8 +31,27 @@ import {
 import { safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
 
+const DEPRECATION_MESSAGE =
+  "InceptionBackendAdapter is deprecated: Inception's API stops serving requests after 2026-12-28. " +
+  'The adapter will be removed in the next major version of @johnhenry/aimatey-backend. ' +
+  'Use the adapter of another provider.';
+
+let deprecationWarned = false;
+
+/** Print the deprecation once per process, on the first request. */
+function warnDeprecated(): void {
+  if (!deprecationWarned) {
+    deprecationWarned = true;
+    console.warn(DEPRECATION_MESSAGE);
+  }
+}
+
 /**
  * Backend adapter for Inception Labs (Mercury) API.
+ *
+ * @deprecated Inception's API stops serving requests after 2026-12-28. The first request prints a
+ * warning. Use the adapter of another provider; this class will be removed in the next major
+ * version.
  *
  * Inception Labs provides Mercury, a text diffusion LLM designed for high-speed
  * code generation and text tasks. The API is OpenAI-compatible.
@@ -113,16 +140,30 @@ export class InceptionBackendAdapter
   }
 
   /**
+   * Execute non-streaming request.
+   */
+  override execute(request: IRChatRequest, signal?: AbortSignal): Promise<IRChatResponse> {
+    warnDeprecated();
+    return super.execute(request, signal);
+  }
+
+  /**
+   * Execute streaming request.
+   */
+  override async *executeStream(request: IRChatRequest, signal?: AbortSignal): IRChatStream {
+    warnDeprecated();
+    yield* super.executeStream(request, signal);
+  }
+
+  /**
    * Answer a typed-decision request with Mercury Decide.
    *
-   * UNVERIFIED: Inception has not published Mercury Decide's native
-   * endpoint. This assumes the System One shape at `<baseURL>/systemone`
-   * (the same path Jev and Ollama use). The model is known to work through
-   * OpenRouter today (`OpenRouterBackendAdapter`, model
-   * `inception/mercury-decide`); use that if this path 404s. Images are not
-   * supported and are dropped with a warning.
+   * UNVERIFIED: this assumes the System One shape at `<baseURL>/systemone`
+   * (the same path Jev and Ollama use). Images are not supported and are
+   * dropped with a warning.
    */
   decide(request: IRDecisionRequest, signal?: AbortSignal): Promise<IRDecisionResponse> {
+    warnDeprecated();
     return decideViaSystemOne(request, {
       url: `${this.baseURL.replace(/\/+$/, '')}/systemone`,
       baseURL: this.baseURL,
@@ -179,6 +220,8 @@ export class InceptionBackendAdapter
 
 /**
  * Create an Inception Labs backend adapter.
+ *
+ * @deprecated See {@link InceptionBackendAdapter}.
  *
  * @param config - Adapter configuration
  * @returns Inception Labs backend adapter

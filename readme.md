@@ -512,7 +512,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Hugging Face
 - Cloudflare Workers AI
 - Replicate
-- Inception Labs (Mercury)
+- Inception Labs (Mercury) (deprecated: its API stops serving requests after 2026-12-28; the adapter will be removed in the next major version)
 - Moonshot AI (Kimi)
 - SambaNova
 - GitHub Models (deprecated: retired by GitHub on 2026-07-30; the adapter will be removed in the next major version)
@@ -523,10 +523,10 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - TypeSafe (Jev) -- typed `choice`/`score`/`noul` questions over a state, answered with calibrated probabilities via `Bridge.decide()`, not `chat()`
 - Ollama -- `decide()` on the Ollama backend via `/v1/systemone` (`nimble`, `tev1`, ...), with image support; the same adapter still chats
 - Cloudflare -- `decide()` with Clef / Clef-flash via Workers AI `/ai/run/@cf/cloudflare/...`, with image support; the same adapter still chats
-- OpenRouter -- `decide()` via `/api/alpha/decisions` (Jev, Kev, Mercury Decide), with `provider` routing, `trace` and `usage.cost`
+- OpenRouter -- `decide()` via `/api/alpha/decisions` (Jev, Kev), with `provider` routing, `trace` and `usage.cost`
 - OpenAI -- `decide()` via the Decisions API (`/v1/decisions`, `gpt-6-luna`, preview), with images as `data:` URLs
 - Perplexity -- `decide()` with `pplx-decider-v1-27b` via `/v1/decisions`
-- Inception -- `decide()` for Mercury Decide (native endpoint unverified; should work through OpenRouter, which is untested too)
+- Inception (deprecated, see above) -- `decide()` for Mercury Decide (native endpoint unverified)
 - Together AI (Tev1) -- `decide()` over chat-completions with a one-letter answer protocol (choice native, 2 to 24 options; `noul`/`score` emulated with a warning); probabilities from logprobs
 - SystemOne (generic) -- `SystemOneBackendAdapter` for any System One-compatible server (Kev, Strands Decider, `laya[serve]`, Nimble, Vercel AI Gateway, OpenRouter), with a selectable wire dialect
 - Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime, or via laya-js on MLX/WebGPU/CPU (`@johnhenry/aimatey-native-laya/js`); lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)
@@ -759,7 +759,7 @@ npm run lint
 ## Adding a new backend adapter
 
 The five backend adapters added in this repo's own recent history (Inception
-Labs/Mercury, Moonshot AI/Kimi, SambaNova, GitHub Models (now deprecated), and Alibaba Cloud
+Labs/Mercury (now deprecated), Moonshot AI/Kimi, SambaNova, GitHub Models (now deprecated), and Alibaba Cloud
 Model Studio/DashScope — see `CHANGELOG.md`) are the real worked examples
 this section walks through; every existing adapter in
 [`packages/backend/src/providers`](./packages/backend/src/providers)
