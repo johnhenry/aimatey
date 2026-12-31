@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-tool-protocols
 
+## 0.3.8
+
+### Patch Changes
+
+- 8c149d9: Docs: `silentHint` is measured now. With `qwen2.5:3b` it gave no clear gain (2 instead of 1 right answers in 10 runs) and cost about 24% more tokens, so `silentHint` and `retryHint` stay off by default (#252).
+- Updated dependencies [61353bf]
+- Updated dependencies [1d15a3c]
+  - @johnhenry/aimatey-utils@0.16.0
+
 ## 0.3.7
 
 ### Patch Changes

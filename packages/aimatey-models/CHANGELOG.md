@@ -1,5 +1,52 @@
 # @johnhenry/aimatey-models
 
+## 0.7.0
+
+### Minor Changes
+
+- 8098c61: `InceptionBackendAdapter` is deprecated (#637). Inception says that its API [stops serving requests after 2026-12-28](https://docs.inceptionlabs.ai/support/wind-down).
+  - The adapter prints a warning on the first request, also for `decide()`, and will be removed in the next major version. Use the adapter of another provider. Inception names no replacement.
+  - The catalog marks `mercury-3` as `retired`, and so the new entries `mercury-2.5` and `mercury-2`. `recommendedModel('inception')` returns `undefined`. Before, it was `mercury-3`. The adapter still sends `mercury-3` for a request without a model.
+  - `OpenRouterBackendAdapter` no longer names `inception/mercury-decide` in `capabilities.decisionModels`: OpenRouter lists no Mercury model any more.
+
+- 912c214: **Changed default models**: some adapters sent a request without a model to one that the provider has retired or no longer lists (#629). Now they use:
+
+  | Adapter                     | Before                                                                                           | Now                                                                                        |
+  | --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+  | `GroqBackendAdapter`        | `llama-3.1-8b-instant` (shut down 2026-08-16)                                                    | `openai/gpt-oss-20b`, the replacement that Groq names                                      |
+  | `SambaNovaBackendAdapter`   | `Meta-Llama-3.1-8B-Instruct` (removed 2026-04-14)                                                | `gpt-oss-120b`                                                                             |
+  | `CerebrasBackendAdapter`    | `llama3.1-8b` (deprecated 2026-05-27, no longer listed)                                          | `gpt-oss-120b`, the replacement that Cerebras names                                        |
+  | `AI21BackendAdapter`        | `jamba-1.5-mini` (deprecated 2025-05-06, no longer listed)                                       | `jamba-mini`                                                                               |
+  | `DeepInfraBackendAdapter`   | `meta-llama/Meta-Llama-3.1-8B-Instruct` (deprecated 2026-07-16; the old name is still forwarded) | `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`, the replacement that DeepInfra names        |
+  | `DeepSeekBackendAdapter`    | `deepseek-v4-flash` (retired; the old name is still accepted and forwarded)                      | `deepseek-flash`                                                                           |
+  | `FireworksAIBackendAdapter` | `accounts/fireworks/models/deepseek-v4-flash` (not serverless: needs a deployment of your own)   | `accounts/fireworks/models/deepseek-v4p1-flash`, serverless, 0.30 / 1.20 USD per 1M tokens |
+  | `InceptionBackendAdapter`   | `mercury-coder-small` (no longer listed)                                                         | `mercury-3`                                                                                |
+
+  The new models can have other prices and answer differently. `gpt-oss` thinks before it answers, and DeepSeek Flash does so by default. The thinking counts as output tokens, so a low `maxTokens` can end the answer before its text starts. To choose the model yourself, set `defaultModel` in the config of the adapter or `parameters.model` in the request.
+
+  **`ai-matey create-backend`** offers the recommended model of the catalog and writes it into the file. Before, it was a retired model for Anthropic, Gemini and Groq, for example. The files that it wrote earlier do not change: look at their `defaultModel`.
+
+  **`embed()` of `TogetherAIBackendAdapter`** needs `parameters.model` now. Together removed the old default, `togethercomputer/m2-bert-80M-32k-retrieval`, on 2026-02-06 and lists no other serverless embedding model. Without a model you now get a `ValidationError` that says so.
+
+  **Inception**: its [wind-down page](https://docs.inceptionlabs.ai/support/wind-down) says that the API stops serving requests after 2026-12-28. If you use it, move to another provider.
+
+  **Fireworks**: if you have a deployment of the old default, keep it with `new FireworksAIBackendAdapter({ apiKey, defaultModel: 'accounts/fireworks/models/deepseek-v4-flash' })`. `recommendedModel('fireworks')` also returns `accounts/fireworks/models/deepseek-v4p1-flash` now. Before, it was `kimi-k2-instruct-0905`, which is not serverless either and is `legacy` now.
+
+  **The fallback lists of `listModels()`** for Mistral, Gemini, Cohere and AI21, and `DEFAULT_OPENAI_MODELS`, now come from the catalog of `@johnhenry/aimatey-models`, without the retired models. Before, all models in the list of Mistral were retired. The entries no longer have a `description`.
+
+  The catalog has the retirement of Mistral Small 3, Medium 3 and Large 2.1, of GPT-4.1 nano and of the old defaults above, and new entries for Jamba Large, Command A, Command R and Command R+.
+
+- 8c21474: **Changed recommendations and a changed default model** (#265).
+  - `recommendedModel('mistral')` and `recommendedModel('mistral', 'best')` return `mistral-large-4-0`. Before, it was `mistral-medium-3-5`, which Mistral deprecated on 2026-10-31 and retires on 2027-04-30.
+  - `MistralBackendAdapter` uses `mistral-large-4-0` for a request without a model, at 0.70 / 2.10 USD per 1M tokens. Before, it was `mistral-small-2501`, which Mistral retired on 2025-11-30. Mistral Large 4 always thinks before it answers, and the thinking counts as output tokens: a short answer costs more and takes longer than with a small model, and a low `maxTokens` can end it before the text starts.
+    - To choose another model, set `defaultModel`, for example `new MistralBackendAdapter({ apiKey, defaultModel: 'mistral-small-2603' })`.
+    - To make it think less, send `parameters.custom.reasoning_effort: 'low'`. `MistralBackendAdapter` now passes this on, as `FireworksAIBackendAdapter` does.
+  - `recommendedModel('openrouter')` returns `anthropic/claude-sonnet-5.6`, and `best` returns `anthropic/claude-opus-5.6`, at the same prices as 5.5. The default model of `OpenRouterBackendAdapter` does not change. Bedrock stays with 5.5.
+  - To keep the models that were recommended before, use their ids, for example `getModel('mistral', 'mistral-medium-3-5')` or `getModel('openrouter', 'anthropic/claude-sonnet-5.5')`. They are still served.
+  - Status: Mistral Medium 3.5 and Large 3 are `deprecated`, with their dates and `mistral-large-4-0` as `successor`. Claude Sonnet 5.5 and Opus 5.5 of OpenRouter are `legacy`, as they are for Anthropic.
+
+  Before you take the new Claude models: Anthropic has a data retention requirement for Claude Opus 5.6, and adaptive thinking is always on for Claude Sonnet 5.6.
+
 ## 0.6.0
 
 ### Minor Changes
