@@ -15,6 +15,19 @@ Part of the [aimatey](https://github.com/johnhenry/aimatey) monorepo.
 npm install @johnhenry/aimatey-cli
 ```
 
+## Updating
+
+`npm update` keeps the old versions: before 1.0, `^0.15.0` does not include 0.16.0. Install the new
+ones by name, all that you use in one command:
+
+```bash
+npm install @johnhenry/aimatey-cli@latest \
+  @johnhenry/aimatey-backend@latest
+```
+
+Add `-g` if you installed it globally. If you import `@johnhenry/aimatey-core` yourself, add it to the
+command too. Otherwise npm installs a second one beside your old one, without a warning.
+
 ## Exports
 
 - `toOpenAIRequest`
