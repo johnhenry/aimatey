@@ -1262,7 +1262,9 @@ export class Bridge<
       },
     };
 
-    const context: EmbedContext = { source: (req) => embedSourceOf(backend, req) };
+    const context: EmbedContext = {
+      source: (req) => embedSourceOf(backend, req, options.signal),
+    };
 
     // Compose the embed middleware chain around the core executor
     const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> =>

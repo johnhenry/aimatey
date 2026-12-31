@@ -296,6 +296,15 @@ describe('createReplayBackend', () => {
     expect(bare.execute && bare.executeStream && bare.decide && bare.embed).toBeTruthy();
   });
 
+  it('passes embedSource() of the wrapped backend on (#649)', async () => {
+    const inner: BackendAdapter = Object.assign(new MockBackendAdapter(), {
+      embedSource: () => 'mine',
+    });
+    const backend = createReplayBackend({ mode: 'record', backend: inner });
+    const metadata = { requestId: 'r', timestamp: 0, provenance: {} };
+    expect(await backend.embedSource?.({ input: 'a', metadata })).toBe('mine');
+  });
+
   describe('errors', () => {
     const failing = (): BackendAdapter => ({
       metadata: new MockBackendAdapter().metadata,

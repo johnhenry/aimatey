@@ -22,7 +22,7 @@ import {
   isWebSocketRequestAllowed,
   type WebSocketLike,
 } from '@johnhenry/aimatey-http/websocket';
-import { Bridge } from '@johnhenry/aimatey-core';
+import { Bridge, Router } from '@johnhenry/aimatey-core';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser';
 import type {
@@ -244,6 +244,27 @@ describe('CoreHTTPHandler built-in endpoints', () => {
     } finally {
       handler.dispose();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('tells in a header that a router used another backend (#649)', async () => {
+    const down = embedBackend();
+    down.embed = () => Promise.reject(new Error('down'));
+    const router = new Router().register('down', down).register('up', embedBackend());
+    const body = { model: 'm', input: 'q' };
+    for (const [backend, expected] of [
+      [router, 'model-substituted'],
+      [embedBackend(), undefined],
+    ] as const) {
+      const handler = new CoreHTTPHandler({
+        bridge: makeBridge(backend),
+        embeddings: { enabled: true },
+      });
+      const res = makeResponse();
+      await handler.handle(makeRequest({ method: 'POST', url: '/v1/embeddings', body }), res);
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['X-Aimatey-Warning']).toBe(expected);
+      handler.dispose();
     }
   });
 

@@ -2277,10 +2277,10 @@ export class Router implements IRouter {
   }
 
   /** See {@link BackendAdapter.embedSource}: the source of the backend that is preferred. */
-  async embedSource(request: IREmbedRequest): Promise<string> {
-    const { primary } = await this.embedOrder();
+  async embedSource(request: IREmbedRequest, signal?: AbortSignal): Promise<string> {
+    const { primary } = await this.embedOrder(signal);
     const adapter = primary && this.backends.get(primary)?.adapter;
-    return adapter ? embedSourceOf(adapter, request) : this.metadata.name;
+    return adapter ? embedSourceOf(adapter, request, signal) : this.metadata.name;
   }
 
   /**
@@ -2335,6 +2335,7 @@ export class Router implements IRouter {
       `Backend '${name}' made these embeddings instead of '${primary}'. Do not compare them with those of another model`,
       { source: this.metadata.name, details: { from: primary, to: name } }
     );
+    this.config.onWarning?.(warning);
     return {
       ...response,
       metadata: {

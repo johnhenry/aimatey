@@ -834,6 +834,7 @@ export function createReplayBackend(options: ReplayBackendOptions = {}): ReplayB
     ...(passthrough?.estimateDecisionCost && {
       estimateDecisionCost: passthrough.estimateDecisionCost.bind(passthrough),
     }),
+    ...(passthrough?.embedSource && { embedSource: passthrough.embedSource.bind(passthrough) }),
     ...(passthrough?.discoverCapabilities && {
       discoverCapabilities: passthrough.discoverCapabilities.bind(passthrough),
     }),

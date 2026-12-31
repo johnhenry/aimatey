@@ -632,8 +632,9 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
    *
    * For an adapter that passes requests on to others, such as `Router`. Without it, the
    * name and `baseURL` of the adapter are used, or the instance if they say too little.
+   * Implement it too if a key or header chooses the model at one `baseURL`.
    */
-  embedSource?(request: IREmbedRequest): string | Promise<string>;
+  embedSource?(request: IREmbedRequest, signal?: AbortSignal): string | Promise<string>;
 
   /**
    * Estimate the cost of an embedding request in USD (optional).

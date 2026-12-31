@@ -355,7 +355,12 @@ behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createE
 
 Vectors of two models do not fit together. If a router had to use another backend than the first one,
 the response has a `model-substituted` warning in `metadata.warnings`: check it before you store the
-vectors. The cache does not keep such answers, and has separate entries for each backend.
+vectors. The HTTP server sends the header `X-Aimatey-Warning: model-substituted`. The cache does not
+keep such answers, and has separate entries for each backend.
+
+Two adapters with the same `baseURL` and model count as one backend, also if they have another key or
+routing header: they share entries, and a fallback between them gives no warning. If the key or header
+chooses the model, use one cache for each bridge, or an adapter with its own `embedSource()`.
 
 Always name the model for these, also when the adapter has your own `baseURL`; without one you get a
 `ValidationError`:

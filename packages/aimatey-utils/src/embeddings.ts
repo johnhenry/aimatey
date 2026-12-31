@@ -36,27 +36,30 @@ export function supportsEmbeddings(
   return typeof adapter.embed === 'function' && capabilities.embeddings !== false;
 }
 
-const instances = new WeakMap<BackendAdapter, number>();
+const instances = new WeakMap<BackendAdapter, string>();
+// Random, because the ESM and the CommonJS build can be in one process and both count from 0
+const instancePrefix = Math.random().toString(36).slice(2);
 let instanceCount = 0;
 
 /**
  * Name the backend whose vectors a request should get. Two adapters have the same source if
  * they have the same name and `baseURL` and the request names its model. Without a model, the
  * default of each adapter may differ, so each instance is a source of its own; so is an adapter
- * that has no `metadata.config.baseURL`.
+ * that has no `metadata.config.baseURL`. Keys and headers are not looked at.
  */
 export async function embedSourceOf(
   backend: BackendAdapter,
-  request: IREmbedRequest
+  request: IREmbedRequest,
+  signal?: AbortSignal
 ): Promise<string> {
   if (backend.embedSource) {
-    return backend.embedSource(request);
+    return backend.embedSource(request, signal);
   }
   const { name, config } = backend.metadata;
   if (request.parameters?.model && typeof config?.baseURL === 'string') {
     return JSON.stringify([name, config.baseURL]);
   }
-  const instance = instances.get(backend) ?? ++instanceCount;
+  const instance = instances.get(backend) ?? `${instancePrefix}-${++instanceCount}`;
   instances.set(backend, instance);
   return JSON.stringify([name, instance]);
 }

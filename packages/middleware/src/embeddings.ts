@@ -152,6 +152,9 @@ function defaultCacheKey(
  * router, only answers of the backend that it prefers are stored, not those of a fallback.
  * If a request names no model, each adapter instance has its own entries.
  *
+ * Two adapters with the same name, `baseURL` and model share entries, also if they have
+ * another key or header. If that chooses the model, use one cache for each bridge.
+ *
  * @example
  * ```typescript
  * bridge.useEmbed(createEmbeddingCachingMiddleware({ ttl: 24 * 3600 * 1000 }));
@@ -168,9 +171,10 @@ export function createEmbeddingCachingMiddleware(
   const cache = new Map<string, CacheEntry>();
 
   return async (request, next, context) => {
-    const source = await context?.source(request);
+    let source: string | undefined;
     let key: string;
     if (config.keyGenerator) {
+      source = await context?.source(request);
       key = config.keyGenerator(request, source);
     } else {
       const scope = resolveEmbedCacheScope(request, config.scopeKey);
@@ -186,6 +190,7 @@ export function createEmbeddingCachingMiddleware(
         };
       }
 
+      source = await context?.source(request);
       key = defaultCacheKey(request, scope, source);
     }
 

@@ -622,7 +622,12 @@ describe('embedding middleware', () => {
     const other = makeEmbedBackend({ name: 'other', dimensions: 8 });
     const working = preferred.embed!;
     const down = () => Promise.reject(new Error('down'));
-    const router = new Router({ enableCircuitBreaker: true, circuitBreakerThreshold: 1 });
+    const onWarning = vi.fn();
+    const router = new Router({
+      enableCircuitBreaker: true,
+      circuitBreakerThreshold: 1,
+      onWarning,
+    });
     router.register('other', other).register('preferred', preferred);
     router.setFallbackChain(['preferred', 'other']);
     const bridge = makeBridge(router).useEmbed(
@@ -639,6 +644,8 @@ describe('embedding middleware', () => {
       ]);
     }
 
+    expect(onWarning).toHaveBeenCalledTimes(2);
+
     preferred.embed = working;
     router.closeCircuitBreaker('preferred');
     const response = await bridge.embed('same', { model: 'm' });
@@ -653,6 +660,37 @@ describe('embedding middleware', () => {
     // Another order is another preferred backend
     router.setFallbackChain(['other', 'preferred']);
     expect((await bridge.embed('same', { model: 'm' })).dimensions).toBe(8);
+  });
+
+  it.each([{ unidentified: 'share' }, {}, { keyGenerator: () => 'key' }] as const)(
+    'an abort ends the question what a backend can do, with %o (#649)',
+    async (config) => {
+      const backend = makeEmbedBackend({});
+      backend.discoverCapabilities = (signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      backend.embed = (_request, signal) => {
+        signal?.throwIfAborted();
+        throw new Error('not reached');
+      };
+      const bridge = makeBridge(new Router().register('one', backend)).useEmbed(
+        createEmbeddingCachingMiddleware(config)
+      );
+      const signal = AbortSignal.timeout(50);
+      await expect(bridge.embed('t', { model: 'm', signal })).rejects.toThrow();
+    },
+    1000
+  );
+
+  it('does not ask for the source if nothing is cached (#649)', async () => {
+    const backend = makeEmbedBackend({});
+    backend.embedSource = vi.fn(() => 'mine');
+    const bridge = makeBridge(backend).useEmbed(createEmbeddingCachingMiddleware());
+    await bridge.embed('t');
+    expect(backend.embedSource).not.toHaveBeenCalled();
+    await bridge.embed('t', { principal: 'user' });
+    expect(backend.embedSource).toHaveBeenCalled();
   });
 
   it('keeps the warning of every batch, and does not cache a mixed answer (#649)', async () => {
