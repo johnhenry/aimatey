@@ -439,6 +439,15 @@ const backend = new TogetherAIBackendAdapter({
 
 **Models:** Wide selection of open-source models
 
+`embed()` has no default model, because Together lists no serverless embedding model any more. Name
+the model in the request, also when you set your own `baseURL`:
+
+```typescript
+await backend.embed({ ...request, parameters: { model: 'the-model-that-you-deployed' } });
+```
+
+Without one you get a `ValidationError`.
+
 ## Provider Comparison
 
 ### By Use Case
