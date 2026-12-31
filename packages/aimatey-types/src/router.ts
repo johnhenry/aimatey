@@ -237,6 +237,11 @@ export interface RouterConfig {
    *   clearing `defaultBackend` because the backend it named was removed —
    *   category `routing-config-changed`. There is no request to attach this
    *   one to, so the hook is the only channel for it.
+   * - another backend than the preferred one made embeddings — category
+   *   `model-substituted`. It is also attached to the response metadata.
+   * - a backend is skipped for a typed decision that it cannot serve.
+   *
+   * An error of the hook is ignored, so it does not fail the request.
    */
   readonly onWarning?: (warning: IRWarning) => void;
 }

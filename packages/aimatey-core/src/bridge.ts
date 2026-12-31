@@ -75,6 +75,7 @@ import { mapWithConcurrency } from './concurrency.js';
 import {
   supportsEmbeddings,
   embedSourceOf,
+  assertPositiveInteger,
   embedInBatches,
   normalizeDimensions,
   createWarning,
@@ -1227,21 +1228,9 @@ export class Bridge<
       });
     }
 
-    const { dimensions } = options;
-    if (dimensions !== undefined && !(Number.isInteger(dimensions) && dimensions > 0)) {
-      throw new ValidationError({
-        code: ErrorCode.INVALID_REQUEST,
-        message: `dimensions must be a whole number above 0, got ${dimensions}`,
-        validationDetails: [
-          {
-            field: 'dimensions',
-            value: dimensions,
-            reason: 'not a whole number above 0',
-            expected: 'a whole number above 0',
-          },
-        ],
-        provenance: { frontend: this.frontend.metadata.name },
-      });
+    assertPositiveInteger('dimensions', options.dimensions);
+    if (options.maxBatchSize !== Infinity) {
+      assertPositiveInteger('maxBatchSize', options.maxBatchSize);
     }
 
     const capabilities = backend.metadata.capabilities;

@@ -21,6 +21,7 @@ import {
   InceptionBackendAdapter,
   MoonshotBackendAdapter,
   SambaNovaBackendAdapter,
+  DashScopeBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import {
@@ -473,6 +474,71 @@ describe('Router.embed', () => {
       let calls = 0;
       foreign.embed = (request) => (calls++ ? two : one).backend.embed!(request);
       await expect(makeBridge(foreign).embed(texts(4))).rejects.toThrow(/do not fit together/);
+    });
+
+    it.each([
+      ['qwen3.7-text-embedding', undefined, [20, 5]],
+      ['text-embedding-v4', undefined, [10, 10, 5]],
+      [undefined, undefined, [10, 10, 5]],
+      ['some-new-model', undefined, [10, 10, 5]],
+      ['qwen3.7-text-embedding', 15, [15, 10]],
+      ['text-embedding-v4', 15, [10, 10, 5]],
+    ])('DashScope: %s with maxBatchSize %s gets %j texts', async (model, maxBatchSize, expected) => {
+      const sizes: number[] = [];
+      vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+        const { input } = JSON.parse(init.body) as { input: string[] };
+        sizes.push(input.length);
+        const data = input.map((_, index) => ({ index, embedding: [1] }));
+        return Promise.resolve(Response.json({ data }));
+      });
+      try {
+        const adapter = new DashScopeBackendAdapter({ apiKey: 'k' });
+        const response = await makeBridge(adapter).embed(texts(25), { model, maxBatchSize });
+        expect(response.embeddings).toHaveLength(25);
+        await makeBridge(new Router().register('one', adapter)).embed(texts(25), {
+          model,
+          maxBatchSize,
+        });
+        expect(sizes).toEqual([...expected, ...expected]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it.each([0, -1, 1.5, NaN])('refuses a maxBatchSize of %d', async (maxBatchSize) => {
+      const { backend, sizes } = numbered('one', 2);
+      const router = new Router().register('one', backend);
+      const refused = { name: 'ValidationError', validationDetails: [{ field: 'maxBatchSize' }] };
+      for (const target of [backend, router]) {
+        await expect(makeBridge(target).embed(texts(3), { maxBatchSize })).rejects.toMatchObject(
+          refused
+        );
+      }
+      const metadata = { requestId: 'r', timestamp: 0, provenance: {} };
+      await expect(
+        router.embed({ input: texts(3), parameters: { maxBatchSize }, metadata })
+      ).rejects.toMatchObject(refused);
+      expect(sizes).toEqual([]);
+      expect(router.getBackendStats('one')).toMatchObject({ failedRequests: 0 });
+    });
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('hook');
+        },
+      ],
+      ['rejects', () => Promise.reject(new Error('hook'))],
+    ])('keeps the answer if onWarning %s', async (_name, onWarning) => {
+      const hook = vi.fn(onWarning as () => void);
+      const router = new Router({ onWarning: hook })
+        .register('first', makeEmbedBackend({ name: 'first', fail: true }))
+        .register('second', makeEmbedBackend({ name: 'second' }));
+      const response = await makeBridge(router).embed('a');
+      expect(response.embeddings).toHaveLength(1);
+      expect(hook).toHaveBeenCalledTimes(1);
+      expect(router.getBackendStats('second')).toMatchObject({ failedRequests: 0 });
     });
 
     it.each(

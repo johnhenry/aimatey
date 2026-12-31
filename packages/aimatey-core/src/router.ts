@@ -44,6 +44,7 @@ import type {
 import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
+  assertPositiveInteger,
   embedInBatches,
   embedSourceOf,
   supportsEmbeddings,
@@ -645,7 +646,7 @@ export class Router implements IRouter {
     if (this.config.defaultBackend === name) {
       this.mutableConfig.defaultBackend = undefined;
 
-      this.config.onWarning?.(
+      this.warn(
         createWarning(
           'routing-config-changed',
           `Backend '${name}' was unregistered while it was the router's defaultBackend; defaultBackend has been cleared`,
@@ -2181,6 +2182,10 @@ export class Router implements IRouter {
    * warning, because its vectors do not fit those of the first one.
    */
   async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    const maxBatchSize = request.parameters?.maxBatchSize;
+    if (maxBatchSize !== Infinity) {
+      assertPositiveInteger('maxBatchSize', maxBatchSize);
+    }
     const { ordered, primary, resolved } = await this.embedOrder(signal);
 
     if (ordered.length === 0) {
@@ -2285,6 +2290,17 @@ export class Router implements IRouter {
     });
   }
 
+  /** Call the `onWarning` hook. Its errors are ignored, so that a finished answer is not lost. */
+  private warn(warning: IRWarning): void {
+    try {
+      // An async function is accepted too, although nothing waits for it
+      const result: unknown = this.config.onWarning?.(warning);
+      Promise.resolve(result).catch(() => undefined);
+    } catch {
+      // Like the listeners of the bridge
+    }
+  }
+
   /** Ask one backend for the whole input, in parts that fit its limit. */
   private embedParts(
     adapter: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
@@ -2366,7 +2382,7 @@ export class Router implements IRouter {
       `Backend '${name}' made these embeddings instead of '${primary}'. Do not compare them with those of another model`,
       { source: this.metadata.name, details: { from: primary, to: name } }
     );
-    this.config.onWarning?.(warning);
+    this.warn(warning);
     return {
       ...response,
       metadata: {
@@ -2414,7 +2430,7 @@ export class Router implements IRouter {
         return true;
       } catch (error) {
         firstRejection ??= error as Error;
-        this.config.onWarning?.(
+        this.warn(
           createWarning(
             'capability-unsupported',
             `Backend '${name}' skipped for this decision request: ${(error as Error).message}`,
@@ -3054,7 +3070,7 @@ export class Router implements IRouter {
         },
       };
 
-      this.config.onWarning?.(warning);
+      this.warn(warning);
     }
 
     return translatedRequest;

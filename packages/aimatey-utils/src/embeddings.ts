@@ -8,7 +8,7 @@
  * @module
  */
 
-import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
+import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import type {
   BackendAdapter,
   IRCapabilities,
@@ -119,6 +119,24 @@ export function chunkEmbedInputs(
   }
 
   return batches;
+}
+
+/**
+ * Check an option such as `dimensions` or `maxBatchSize`.
+ *
+ * @throws ValidationError unless it is undefined or a whole number above 0
+ */
+export function assertPositiveInteger(field: string, value: number | undefined): void {
+  if (value === undefined || (Number.isInteger(value) && value > 0)) {
+    return;
+  }
+  const expected = 'a whole number above 0';
+  throw new ValidationError({
+    code: ErrorCode.INVALID_REQUEST,
+    message: `${field} must be ${expected}, got ${value}`,
+    validationDetails: [{ field, value, reason: `not ${expected}`, expected }],
+    provenance: {},
+  });
 }
 
 /** What tells the vectors of two parts apart, as far as the responses say it. */

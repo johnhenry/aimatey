@@ -130,8 +130,8 @@ export interface EmbedOptions {
   readonly inputType?: IREmbedParameters['inputType'];
 
   /**
-   * Override the per-request batch size (defaults to the backend's limit). Behind a router, it
-   * can only lower the limit of each backend.
+   * Override the per-request batch size (defaults to the backend's limit). Behind a router,
+   * and for a backend with `splitsEmbeddings`, it can only lower the limit of the backend.
    */
   readonly maxBatchSize?: number;
 
