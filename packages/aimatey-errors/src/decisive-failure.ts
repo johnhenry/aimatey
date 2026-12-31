@@ -27,3 +27,19 @@ export function decisiveFailure(error: unknown): unknown {
   }
   return current;
 }
+
+/**
+ * Whether the provider took too long, so that a server answers with 504: the code is
+ * `PROVIDER_TIMEOUT`, or the provider itself answered with 504.
+ *
+ * Also for an error made from a chunk of a stream, which has the status of the provider in
+ * `details`. Reads the fields and not the class, as `decisiveFailure()` does.
+ */
+export function isProviderTimeout(error: unknown): boolean {
+  const { code, statusCode, details } = (error ?? {}) as {
+    code?: unknown;
+    statusCode?: unknown;
+    details?: { statusCode?: unknown } | null;
+  };
+  return code === ErrorCode.PROVIDER_TIMEOUT || (statusCode ?? details?.statusCode) === 504;
+}

@@ -19,7 +19,7 @@
  */
 
 import { SYSTEMONE_DIALECTS, type SystemOneDialect } from '@johnhenry/aimatey-backend';
-import { decisiveFailure } from '@johnhenry/aimatey-errors';
+import { decisiveFailure, isProviderTimeout } from '@johnhenry/aimatey-errors';
 import { ErrorCategory, ErrorCode } from '@johnhenry/aimatey-types';
 import type {
   IRDecisionAnswer,
@@ -411,17 +411,19 @@ export function decisionResponseToWire(
 
 /**
  * HTTP status for a thrown error: 400 validation / bad request, 404 unknown
- * model, 413 oversize body, 429 rate limit, 502 upstream failure (provider,
- * network, auth to the upstream, no backend), 500 anything else.
+ * model, 413 oversize body, 429 rate limit, 504 a provider that takes too long,
+ * 502 another upstream failure (provider, network, auth to the upstream, no
+ * backend), 500 anything else.
  */
 export function decisionErrorStatus(error: unknown): number {
   if (error instanceof DecisionWireError) {
     return error.status;
   }
-  const { code, category } = (decisiveFailure(error) ?? {}) as {
-    code?: ErrorCode;
-    category?: string;
-  };
+  const failure = decisiveFailure(error);
+  if (isProviderTimeout(failure)) {
+    return 504;
+  }
+  const { code, category } = (failure ?? {}) as { code?: ErrorCode; category?: string };
   if (code === ErrorCode.UNSUPPORTED_MODEL) {
     return 404;
   }
@@ -450,6 +452,7 @@ const ERROR_TYPES: Readonly<Record<number, string>> = {
   429: 'rate_limit_error',
   500: 'internal_error',
   502: 'upstream_error',
+  504: 'upstream_timeout',
 };
 
 /**
