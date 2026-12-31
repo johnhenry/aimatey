@@ -7,7 +7,12 @@
  */
 
 import type { Bridge } from '@johnhenry/aimatey-core';
-import { decisiveFailure, maskIdentifiers, toUserMessage } from '@johnhenry/aimatey-errors';
+import {
+  decisiveFailure,
+  isProviderTimeout,
+  maskIdentifiers,
+  toUserMessage,
+} from '@johnhenry/aimatey-errors';
 import {
   checkServerBridge,
   createRequestGuard,
@@ -622,8 +627,7 @@ export function createChatHandler(options: CreateChatHandlerOptions) {
       } else {
         console.error('Chat handler error:', error);
       }
-      const { code } = (inOption ? {} : (decisiveFailure(error) ?? {})) as { code?: unknown };
-      const failed = code === 'PROVIDER_TIMEOUT' ? 504 : 500;
+      const failed = !inOption && isProviderTimeout(decisiveFailure(error)) ? 504 : 500;
       return new Response(JSON.stringify({ error: message, userMessage }), {
         status: error instanceof NoMessagesError ? 400 : failed,
         headers: { 'Content-Type': 'application/json' },

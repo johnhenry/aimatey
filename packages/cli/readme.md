@@ -124,7 +124,7 @@ a request to `/api/chat` is streamed unless it says `stream: false`.
 
 An error has the format of the client as well, with the status that the
 provider answered and its `Retry-After`. A provider that cannot be reached is
-a 502.
+a 502, and one that takes too long a 504.
 
 The provider decides about values such as a high `temperature`. The proxy
 itself answers with a 400, which says what is wrong, for: an empty list of
@@ -179,7 +179,8 @@ applied in reverse by `src/decisions.ts`, which this package exports
 each dialect's envelope (`{ error: string }`,
 `{ error: { code, message } }`, `{ error: { type, message } }`) with
 400 for a malformed or invalid request, 404 for an unknown model or
-route, 429, 502 for an upstream failure and 500 otherwise. When the
+route, 429, 504 for a provider that takes too long, 502 for another upstream
+failure and 500 otherwise. When the
 backend's response carries an escalation record (see
 `createDecisionEscalation` in `@johnhenry/aimatey-patterns`), the
 response also gets `x-aimatey-decision-fallback-*` headers and a

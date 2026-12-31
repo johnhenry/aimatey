@@ -33,7 +33,7 @@
 import {
   AdapterError,
   decisiveFailure,
-  ErrorCode,
+  isProviderTimeout,
   ValidationError,
   AuthenticationError,
   RateLimitError,
@@ -50,7 +50,8 @@ import {
  * *for* a response of ours. Deliberately NOT read from `httpContext.statusCode`
  * -- that records what an *upstream provider* answered, and echoing an upstream
  * status as our own would turn e.g. a provider's 404 into our 404 rather than
- * the 502/503 that describes our own failure to serve the request.
+ * the 502/503 that describes our own failure to serve the request. A 504 is the exception, see
+ * `isProviderTimeout()`.
  *
  * Declaring the status this way lets a raiser ask for e.g. 413 without the
  * mapping having to infer it from message text, which breaks silently the first
@@ -94,8 +95,9 @@ export function getHTTPStatusCode(error: Error): number {
     return getHTTPStatusCode(failure);
   }
 
-  // Also for the first error of a stream, which is made anew from its chunk (#619)
-  if (error instanceof AdapterError && error.code === ErrorCode.PROVIDER_TIMEOUT) {
+  // The one status of a provider that is ours too: it means the same for our client. Also for the
+  // first error of a stream, which is made anew from its chunk (#619)
+  if (isProviderTimeout(error)) {
     return 504;
   }
 

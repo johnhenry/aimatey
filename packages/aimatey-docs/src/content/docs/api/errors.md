@@ -549,6 +549,12 @@ if (failure instanceof RateLimitError) {
 }
 ```
 
+#### `isProviderTimeout(error)`
+
+Whether the provider took too long: the code is `PROVIDER_TIMEOUT`, or the provider itself answered
+with 504. The HTTP handlers and the proxy answer such an error with 504. For an error of several
+backends, pass `decisiveFailure(error)`.
+
 ---
 
 ## Middleware Errors
