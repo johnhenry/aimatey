@@ -18,6 +18,7 @@ import type {
   IREmbedUsage,
   IRWarning,
 } from '@johnhenry/aimatey-types';
+import { retryDelay, waitFor } from './retry.js';
 
 // ============================================================================
 // Capability Detection
@@ -146,16 +147,38 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
   return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
 }
 
+/** Most milliseconds that one long input waits for its provider, all retries together. */
+const MAX_RETRY_WAIT = 60_000;
+
+/** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
+function overloadWait(error: unknown): number | undefined {
+  const { isRetryable, statusCode, code, details } = (error ?? {}) as Partial<AdapterError>;
+  const wait = typeof details?.retryAfter === 'number' ? details.retryAfter : undefined;
+  if (isRetryable !== true) {
+    return undefined;
+  }
+  return statusCode === 429 || code === ErrorCode.RATE_LIMIT_EXCEEDED
+    ? (wait ?? 0)
+    : statusCode === 503
+      ? wait
+      : undefined;
+}
+
 /**
  * Embed a long input in parts, one after the other, and put the answers together.
  *
+ * `parameters.retries` says how often a part after the first is tried again when the provider has
+ * too much to do: a 429, or a 503 with `retry-after`. It waits as long as a `Bridge` before a
+ * retry, or longer if the provider asks for it, and at most 60 seconds for the whole input. The
+ * first part is not tried again, because nothing is lost when it fails.
+ *
  * @param maxBatchSize - Most inputs of one part. Without it, nothing is split.
- * @param embed - Embeds one part. An error of it ends the whole.
+ * @param embed - Embeds one part. Any other error of it ends the whole.
  * @throws ValidationError if `maxBatchSize` is not a whole number above 0, nor `Infinity`
  * @throws AdapterError if two parts were answered by different backends or models
  */
 export async function embedInBatches(
-  request: IREmbedRequest,
+  { parameters: { retries = 0, ...parameters } = {}, ...rest }: IREmbedRequest,
   maxBatchSize: number | undefined,
   embed: (part: IREmbedRequest) => Promise<IREmbedResponse>,
   signal?: AbortSignal
@@ -163,6 +186,7 @@ export async function embedInBatches(
   if (maxBatchSize !== Infinity) {
     assertPositiveInteger('maxBatchSize', maxBatchSize);
   }
+  const request: IREmbedRequest = { ...rest, parameters };
   const inputs = typeof request.input === 'string' ? [request.input] : request.input;
   if (maxBatchSize === undefined || inputs.length <= maxBatchSize) {
     return embed(request);
@@ -173,10 +197,34 @@ export async function embedInBatches(
   let usage: IREmbedUsage | undefined;
   let first: IREmbedResponse | undefined;
   let offset = 0;
+  let waited = 0;
+
+  const embedPart = async (part: IREmbedRequest): Promise<IREmbedResponse> => {
+    for (let retry = 1; ; retry++) {
+      try {
+        return await embed(part);
+      } catch (error) {
+        const asked = overloadWait(error);
+        const wait = Math.max(retryDelay(retry), asked ?? 0);
+        if (
+          !first ||
+          asked === undefined ||
+          !(retry <= retries) ||
+          waited + wait > MAX_RETRY_WAIT ||
+          signal?.aborted
+        ) {
+          throw error;
+        }
+        waited += wait;
+        await waitFor(wait, signal);
+        signal?.throwIfAborted();
+      }
+    }
+  };
 
   for (const input of chunkEmbedInputs(inputs, { maxBatchSize })) {
     signal?.throwIfAborted();
-    const response = await embed({ ...request, input });
+    const response = await embedPart({ ...request, input });
     first ??= response;
     if (originOf(response) !== originOf(first)) {
       throw new AdapterError({

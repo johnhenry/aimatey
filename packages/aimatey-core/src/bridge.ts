@@ -67,6 +67,8 @@ import {
   withCancellation,
   withStreamCancellation,
   linkSignals,
+  retryDelay,
+  waitFor,
   withoutBackendChoice,
   withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
@@ -412,7 +414,7 @@ export class Bridge<
         }
 
         // Wait before retrying (simple exponential backoff)
-        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000), options.signal);
+        await waitFor(retryDelay(attempt), options.signal);
         if (options.signal?.aborted) {
           break;
         }
@@ -1272,15 +1274,20 @@ export class Bridge<
     };
 
     // Compose the embed middleware chain around the core executor
-    const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> =>
-      capabilities.splitsEmbeddings
-        ? backend.embed(finalRequest, options.signal)
+    const { retries } = this.config;
+    const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> => {
+      const withRetries: IREmbedRequest = retries
+        ? { ...finalRequest, parameters: { retries, ...finalRequest.parameters } }
+        : finalRequest;
+      return capabilities.splitsEmbeddings
+        ? backend.embed(withRetries, options.signal)
         : embedInBatches(
-            finalRequest,
+            withRetries,
             options.maxBatchSize ?? capabilities.maxEmbeddingBatchSize,
             (part) => backend.embed(part, options.signal),
             options.signal
           );
+    };
 
     const chain = this.embedMiddleware.reduceRight<
       (request: IREmbedRequest) => Promise<IREmbedResponse>
@@ -2203,24 +2210,6 @@ export class Bridge<
     if (this._latencies.length > Bridge.MAX_LATENCY_SAMPLES) {
       this._latencies.shift();
     }
-  }
-
-  /**
-   * Delay execution for a specified number of milliseconds.
-   *
-   * @param ms Milliseconds to delay
-   * @param signal Ends the delay early when it is aborted
-   */
-  private delay(ms: number, signal?: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-      const end = (): void => {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', end);
-        resolve();
-      };
-      const timer = setTimeout(end, ms);
-      signal?.addEventListener('abort', end, { once: true });
-    });
   }
 }
 

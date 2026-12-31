@@ -40,6 +40,14 @@ export interface IREmbedParameters {
    */
   readonly maxBatchSize?: number;
 
+  /**
+   * How often a part of a long input after the first is tried again when the provider has too much
+   * to do. Only for a backend that splits long inputs itself (`splitsEmbeddings`). `Bridge` sets
+   * it to its own `retries`.
+   * @default 0
+   */
+  readonly retries?: number;
+
   /** End-user identifier for abuse monitoring (providers that accept it). */
   readonly user?: string;
 

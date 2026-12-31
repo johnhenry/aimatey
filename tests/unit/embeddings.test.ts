@@ -23,6 +23,7 @@ import {
   SambaNovaBackendAdapter,
   DashScopeBackendAdapter,
 } from '@johnhenry/aimatey-backend';
+import { createErrorFromHttpResponse } from '@johnhenry/aimatey-errors';
 import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
 import {
   chunkEmbedInputs,
@@ -590,6 +591,136 @@ describe('Router.embed', () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+  });
+
+  describe('a part that the provider has no time for (#655)', () => {
+    const input = ['0', '1', '2', '3', '4'];
+    const answer = (status: number, retryAfter?: number) =>
+      createErrorFromHttpResponse(status, '', undefined, {}, {
+        ...(retryAfter !== undefined && { 'retry-after': String(retryAfter) }),
+      });
+
+    /** Takes 2 texts at once. `errors` has what it answers to its first requests, if not vectors. */
+    function busy(name: string, errors: (Error | undefined)[]) {
+      const backend = makeEmbedBackend({ name, maxBatch: 2 });
+      const parts: unknown[] = [];
+      backend.embed = (request) => {
+        const texts = request.input as string[];
+        parts.push(texts.join());
+        expect(request.parameters).not.toHaveProperty('retries');
+        const error = errors[parts.length - 1];
+        return error
+          ? Promise.reject(error)
+          : Promise.resolve({
+              embeddings: texts.map((text, index) => ({ index, vector: [Number(text)] })),
+              model: name,
+              dimensions: 1,
+              metadata: request.metadata,
+            });
+      };
+      return { backend, parts };
+    }
+
+    /** The outcome, and how many milliseconds it took. */
+    async function run(target: BackendAdapter, retries: number | undefined, signal?: AbortSignal) {
+      const start = Date.now();
+      const bridge = new Bridge(new OpenAIFrontendAdapter(), target, { retries });
+      const outcome = bridge.embed(input, { model: 'm', signal }).then(
+        (response) => ({ response, error: undefined, ms: Date.now() - start }),
+        (error: unknown) => ({ response: undefined, error, ms: Date.now() - start })
+      );
+      await vi.runAllTimersAsync();
+      return outcome;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['429', answer(429), 1000 + 2000],
+      ['429 with retry-after', answer(429, 3), 3000 + 3000],
+      ['503 with retry-after', answer(503, 1), 1000 + 2000],
+    ])('is tried again after a %s', async (_, error, ms) => {
+      const errors = [undefined, error, error];
+      const alone = busy('one', errors);
+      expect(await run(alone.backend, 2)).toMatchObject({ ms, response: { model: 'one' } });
+
+      const one = busy('one', errors);
+      const two = busy('two', []);
+      const router = new Router().register('one', one.backend).register('two', two.backend);
+      const { response, ms: waited } = await run(router, 2);
+      expect(response?.embeddings.map(({ vector }) => vector[0])).toEqual([0, 1, 2, 3, 4]);
+      expect(response).toMatchObject({ model: 'one' });
+      expect(waited).toBe(ms);
+      expect(one.parts).toEqual(['0,1', '2,3', '2,3', '2,3', '4']);
+      expect(two.parts).toEqual([]);
+      expect(router.getBackendStats('one')).toMatchObject({ totalRequests: 1, failedRequests: 0 });
+    });
+
+    it.each([
+      ['no retries are set', undefined, [undefined, answer(429)], 2, 0],
+      ['the retries are used up', 1, [undefined, answer(429), answer(429)], 3, 1000],
+      ['it is the first part', 2, [answer(429)], 1, 0],
+      ['it is a 503 without retry-after', 2, [undefined, answer(503)], 2, 0],
+      ['it is a 500', 2, [undefined, answer(500, 1)], 2, 0],
+      ['it is no error of a provider', 2, [undefined, new Error('bug')], 2, 0],
+      ['the wait is too long', 2, [undefined, answer(429, 61)], 2, 0],
+      ['all waits are too long', 9, [undefined, ...Array(9).fill(answer(429, 25))], 4, 50_000],
+    ])('goes to the next backend if %s', async (_, retries, errors, requests, ms) => {
+      const one = busy('one', errors);
+      const two = busy('two', []);
+      const router = new Router().register('one', one.backend).register('two', two.backend);
+      expect(await run(router, retries)).toMatchObject({ ms, response: { model: 'two' } });
+      expect(one.parts).toHaveLength(requests);
+      expect(two.parts).toEqual(['0,1', '2,3', '4']);
+    });
+
+    it('stops to wait when the caller aborts', async () => {
+      for (const routed of [false, true]) {
+        const one = busy('one', [undefined, answer(429, 30)]);
+        const two = busy('two', []);
+        const target = routed
+          ? new Router().register('one', one.backend).register('two', two.backend)
+          : one.backend;
+        const controller = new AbortController();
+        const reason = new Error('stop');
+        setTimeout(() => controller.abort(reason), 5000);
+        expect(await run(target, 3, controller.signal)).toMatchObject({ ms: 5000, error: reason });
+        expect(one.parts).toHaveLength(2);
+        expect(two.parts).toEqual([]);
+      }
+    });
+
+    it('is tried again by an adapter that splits itself', async () => {
+      const bodies: { input: string[]; retries?: number }[] = [];
+      vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as { input: string[] };
+        bodies.push(body);
+        return Promise.resolve(
+          bodies.length === 2
+            ? new Response('{}', { status: 429, headers: { 'retry-after': '7' } })
+            : Response.json({
+                model: 'm',
+                data: body.input.map((_text, index) => ({ index, embedding: [index] })),
+              })
+        );
+      });
+      const adapter = new DashScopeBackendAdapter({ apiKey: 'k' });
+      const outcome = new Bridge(new OpenAIFrontendAdapter(), adapter, { retries: 1 }).embed(
+        Array.from({ length: 11 }, String)
+      );
+      await vi.advanceTimersByTimeAsync(6999);
+      expect(bodies).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await outcome).embeddings).toHaveLength(11);
+      expect(bodies.map(({ input: texts }) => texts.length)).toEqual([10, 1, 1]);
+      expect(bodies.some((body) => 'retries' in body)).toBe(false);
     });
   });
 
