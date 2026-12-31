@@ -1,5 +1,70 @@
 # @johnhenry/aimatey-cli
 
+## 0.7.0
+
+### Minor Changes
+
+- 912c214: **Changed default models**: some adapters sent a request without a model to one that the provider has retired or no longer lists (#629). Now they use:
+
+  | Adapter                     | Before                                                                                           | Now                                                                                        |
+  | --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+  | `GroqBackendAdapter`        | `llama-3.1-8b-instant` (shut down 2026-08-16)                                                    | `openai/gpt-oss-20b`, the replacement that Groq names                                      |
+  | `SambaNovaBackendAdapter`   | `Meta-Llama-3.1-8B-Instruct` (removed 2026-04-14)                                                | `gpt-oss-120b`                                                                             |
+  | `CerebrasBackendAdapter`    | `llama3.1-8b` (deprecated 2026-05-27, no longer listed)                                          | `gpt-oss-120b`, the replacement that Cerebras names                                        |
+  | `AI21BackendAdapter`        | `jamba-1.5-mini` (deprecated 2025-05-06, no longer listed)                                       | `jamba-mini`                                                                               |
+  | `DeepInfraBackendAdapter`   | `meta-llama/Meta-Llama-3.1-8B-Instruct` (deprecated 2026-07-16; the old name is still forwarded) | `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`, the replacement that DeepInfra names        |
+  | `DeepSeekBackendAdapter`    | `deepseek-v4-flash` (retired; the old name is still accepted and forwarded)                      | `deepseek-flash`                                                                           |
+  | `FireworksAIBackendAdapter` | `accounts/fireworks/models/deepseek-v4-flash` (not serverless: needs a deployment of your own)   | `accounts/fireworks/models/deepseek-v4p1-flash`, serverless, 0.30 / 1.20 USD per 1M tokens |
+  | `InceptionBackendAdapter`   | `mercury-coder-small` (no longer listed)                                                         | `mercury-3`                                                                                |
+
+  The new models can have other prices and answer differently. `gpt-oss` thinks before it answers, and DeepSeek Flash does so by default. The thinking counts as output tokens, so a low `maxTokens` can end the answer before its text starts. To choose the model yourself, set `defaultModel` in the config of the adapter or `parameters.model` in the request.
+
+  **`ai-matey create-backend`** offers the recommended model of the catalog and writes it into the file. Before, it was a retired model for Anthropic, Gemini and Groq, for example. The files that it wrote earlier do not change: look at their `defaultModel`.
+
+  **`embed()` of `TogetherAIBackendAdapter`** needs `parameters.model` now. Together removed the old default, `togethercomputer/m2-bert-80M-32k-retrieval`, on 2026-02-06 and lists no other serverless embedding model. Without a model you now get a `ValidationError` that says so.
+
+  **Inception**: its [wind-down page](https://docs.inceptionlabs.ai/support/wind-down) says that the API stops serving requests after 2026-12-28. If you use it, move to another provider.
+
+  **Fireworks**: if you have a deployment of the old default, keep it with `new FireworksAIBackendAdapter({ apiKey, defaultModel: 'accounts/fireworks/models/deepseek-v4-flash' })`. `recommendedModel('fireworks')` also returns `accounts/fireworks/models/deepseek-v4p1-flash` now. Before, it was `kimi-k2-instruct-0905`, which is not serverless either and is `legacy` now.
+
+  **The fallback lists of `listModels()`** for Mistral, Gemini, Cohere and AI21, and `DEFAULT_OPENAI_MODELS`, now come from the catalog of `@johnhenry/aimatey-models`, without the retired models. Before, all models in the list of Mistral were retired. The entries no longer have a `description`.
+
+  The catalog has the retirement of Mistral Small 3, Medium 3 and Large 2.1, of GPT-4.1 nano and of the old defaults above, and new entries for Jamba Large, Command A, Command R and Command R+.
+
+- 1d15a3c: 504 for a provider that takes too long, also in `ai-matey proxy` and for a 504 of the provider itself (#621).
+  - `ai-matey proxy` answers `PROVIDER_TIMEOUT` with 504 on the chat and decision routes. Before, it was 502. On decision routes with an error type, it is `upstream_timeout`.
+  - When the provider itself answers with 504, the HTTP handlers, `createChatHandler()` with `stream: false` and the decision routes of the proxy pass that on. Before, it was 503, 500 or 502.
+  - The same goes for an error of an SDK that is not from this library and has the status in `status` or `statusCode`. For a stream, `errorToStreamChunk()` puts any such status from 400 to 599 into `details.statusCode`, so the proxy also passes on, for example, a 429 there.
+  - New function `isProviderTimeout(error)` in `@johnhenry/aimatey-errors`.
+
+  **To update**, install the new versions by name, for example `npm install @johnhenry/aimatey-http@latest @johnhenry/aimatey-core@latest @johnhenry/aimatey-backend@latest @johnhenry/aimatey-frontend@latest`. `npm update` keeps the old ones, and updating only a server package leaves two versions of `aimatey-core`. See "Updating" in the readme.
+
+### Patch Changes
+
+- 61353bf: A few cases where a stream that fails at its start got another answer than a request without a stream:
+  - `errorToStreamChunk()` puts the `retry-after` header of an SDK's error into `details.retryAfter`, so `ai-matey proxy` sends `Retry-After` for a stream too.
+  - A `status` that is text, such as `"401"`, counts like the number.
+  - `isProviderTimeout()` also looks at the error's own status when an `INTERNAL_ERROR` has a cause.
+
+  The readmes of the server packages say that the other aimatey packages of an application must be updated in the same command.
+
+- Updated dependencies [860fd8b]
+- Updated dependencies [8098c61]
+- Updated dependencies [664d0d9]
+- Updated dependencies [912c214]
+- Updated dependencies [8c21474]
+- Updated dependencies [61353bf]
+- Updated dependencies [6edca15]
+- Updated dependencies [61353bf]
+- Updated dependencies [1d15a3c]
+  - @johnhenry/aimatey-backend@0.22.0
+  - @johnhenry/aimatey-models@0.7.0
+  - @johnhenry/aimatey-core@0.17.0
+  - @johnhenry/aimatey-errors@0.8.0
+  - @johnhenry/aimatey-utils@0.16.0
+  - @johnhenry/aimatey-http-core@0.11.0
+  - @johnhenry/aimatey-frontend@0.14.1
+
 ## 0.6.0
 
 ### Minor Changes

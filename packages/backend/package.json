@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-backend",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Backend provider adapters for Aimatey - Universal AI Adapter System",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -348,12 +348,12 @@
   },
   "dependencies": {
     "@johnhenry/aimatey-types": "^0.18.0",
-    "@johnhenry/aimatey-errors": "^0.7.0",
-    "@johnhenry/aimatey-models": "^0.6.0",
-    "@johnhenry/aimatey-utils": "^0.15.0"
+    "@johnhenry/aimatey-errors": "^0.8.0",
+    "@johnhenry/aimatey-models": "^0.7.0",
+    "@johnhenry/aimatey-utils": "^0.16.0"
   },
   "devDependencies": {
-    "@johnhenry/aimatey-testing": "^0.4.3",
+    "@johnhenry/aimatey-testing": "^0.4.4",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
