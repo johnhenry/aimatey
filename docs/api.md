@@ -66,7 +66,7 @@ new Bridge(frontend: FrontendAdapter, backend: BackendAdapter, config?: Partial<
 ```typescript
 interface BridgeConfig {
   readonly debug?: boolean;                        // default false
-  readonly timeout?: number;                       // ms, default 30000
+  readonly timeout?: number;                       // ms for a whole call, no limit by default
   readonly retries?: number;                       // default 0
   readonly defaultModel?: string;
   readonly routerConfig?: Partial<RouterConfig>;
@@ -955,17 +955,15 @@ const middleware = createRetryMiddleware({
 
 **Built-in Predicates:**
 ```typescript
-import { isRateLimitError, isNetworkError, isServerError, createRetryPredicate } from '@johnhenry/aimatey-middleware';
+import { createRetryPredicate } from '@johnhenry/aimatey-middleware';
 
-const shouldRetry = createRetryPredicate([
-  isRateLimitError,
-  isNetworkError,
-  isServerError
-]);
+const shouldRetry = createRetryPredicate(['rate_limit', 'network', 'server']);
 ```
 
 **Example:**
 ```typescript
+import { createRetryMiddleware, isNetworkError, isRateLimitError } from '@johnhenry/aimatey-middleware';
+
 const retry = createRetryMiddleware({
   maxAttempts: 3,
   shouldRetry: (error) => isRateLimitError(error) || isNetworkError(error)

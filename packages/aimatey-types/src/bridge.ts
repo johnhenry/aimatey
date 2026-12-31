@@ -35,8 +35,11 @@ export interface BridgeConfig {
   readonly debug?: boolean;
 
   /**
-   * Global timeout for requests in milliseconds.
-   * @default 30000
+   * Time limit in milliseconds for each `chat()` and `executeIR()`, and for `chatStream()` and
+   * `executeIRStream()` until the first chunk. It is for the whole call, with all retries, all
+   * backends of a router and the middleware. The call then fails with a retryable
+   * `PROVIDER_TIMEOUT`. `0` is no limit. Not for `embed()` and `decide()`.
+   * @default none
    */
   readonly timeout?: number;
 
@@ -92,7 +95,8 @@ export interface BridgeConfig {
  */
 export interface RequestOptions {
   /**
-   * Request timeout in milliseconds.
+   * Time limit of this call in milliseconds, instead of that of the bridge. `0` is no limit. See
+   * {@link BridgeConfig.timeout}.
    */
   readonly timeout?: number;
 

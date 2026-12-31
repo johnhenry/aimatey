@@ -135,7 +135,7 @@ export interface AzureOpenAIStreamChunk {
 export interface AzureOpenAIConfig extends ApiKeyBackendAdapterConfig {
   resourceName?: string; // Azure resource name
   deploymentId?: string; // Azure deployment ID
-  apiVersion?: string; // Azure API version (default: '2024-10-21', the latest stable one)
+  apiVersion?: string; // Azure API version (default: '2024-10-21', a generally available one)
 }
 
 // ============================================================================

@@ -345,6 +345,7 @@ describe('Bridge.getConfig', () => {
     const config = bridge.getConfig();
 
     expect(config.timeout).toBe(5000);
+    expect(new Bridge(frontend, backend).getConfig().timeout).toBeUndefined();
     expect(config.retries).toBe(3);
     expect(config.debug).toBe(true);
   });

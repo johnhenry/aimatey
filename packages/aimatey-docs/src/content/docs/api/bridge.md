@@ -406,7 +406,7 @@ interface BridgeConfig {
   /** Enable debug mode with detailed logging (default: false) */
   debug?: boolean;
 
-  /** Global request timeout in milliseconds (default: 30000) */
+  /** Time limit of a whole call in milliseconds, for a stream until its first chunk (default: none) */
   timeout?: number;
 
   /** Maximum retries for transient failures (default: 0) */
@@ -434,7 +434,7 @@ Per-request overrides, passed as the second argument to `chat()` and `chatStream
 
 ```typescript
 interface RequestOptions {
-  /** Request timeout in milliseconds */
+  /** Time limit of this call in milliseconds, instead of that of the bridge; 0 for none */
   timeout?: number;
 
   /** AbortSignal for request cancellation */
@@ -596,7 +596,12 @@ try {
 
 There is no `TimeoutError` class. A timeout surfaces as an `AdapterError` whose
 code is `CONNECTION_TIMEOUT` (the network call timed out) or `PROVIDER_TIMEOUT`
-(the provider reported a timeout).
+(the provider reported a timeout, or a `timeout` that you set has passed).
+
+The `timeout` of a bridge or of one call limits the whole call: all retries, all backends of a
+router, and the middleware together. A stream has to begin in this time, and can then take longer.
+It has no default, and `embed()` and `decide()` do not use it. To limit each try, set the `timeout`
+of the backend adapter.
 
 ```typescript
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
