@@ -62,7 +62,7 @@ node demo/demo.mjs
 - Anthropic (claude-3-5-sonnet-20241022)
 - Google Gemini (gemini-1.5-flash-latest)
 - DeepSeek (deepseek-chat)
-- Groq (llama-3.1-8b-instant)
+- Groq (openai/gpt-oss-20b)
 - Mistral (mistral-tiny)
 - HuggingFace (mistralai/Mistral-7B-Instruct-v0.2)
 - NVIDIA (meta/llama3-8b-instruct)

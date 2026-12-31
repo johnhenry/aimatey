@@ -248,7 +248,7 @@ export class AI21BackendAdapter implements BackendAdapter<AI21Request, AI21Respo
       });
     }
 
-    const rawContent = choice.message.content ?? '';
+    const rawContent = openAICompatContentToText(choice.message.content);
     const message: IRMessage = buildOpenAICompatResponseMessage(
       choice.message.role === 'assistant' ? 'assistant' : 'user',
       originalRequest.responseFormat ? extractStructuredOutputJSON(rawContent) : rawContent,

@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as backends from '@johnhenry/aimatey-backend';
-import { getModel, getProvider } from '@johnhenry/aimatey-models';
+import { getModel, getProvider, recommendedModel } from '@johnhenry/aimatey-models';
 import { clearModelPricingOverrides, overrideModelPricing } from '@johnhenry/aimatey-utils';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
 import {
@@ -18,6 +18,7 @@ import {
   DEFAULT_OPENAI_MODELS,
   estimateTokens,
 } from '../../packages/backend/src/shared.js';
+import { BACKEND_PRESETS } from '../../packages/cli/src/create-backend.js';
 
 const config = {
   apiKey: 'test-key',
@@ -138,6 +139,30 @@ describe('defaults and fallback lists have no retired model (#629)', () => {
     expect(listed?.status, id).not.toBe('retired');
   });
 
+  it.each(Object.entries(BACKEND_PRESETS))(
+    'the default of `create-backend` for %s',
+    (provider, { defaultModel }) => {
+      const recommended = recommendedModel(provider);
+      if (recommended && defaultModel) {
+        expect(defaultModel).toBe(recommended.id);
+        expect(recommended.status).not.toBe('retired');
+      } else {
+        // These run what the user has installed
+        expect(['ollama', 'lmstudio', 'chrome-ai', 'node-llamacpp', 'apple']).toContain(provider);
+      }
+    }
+  );
+
+  it.each([
+    ['Inception', 'inception'],
+    ['FireworksAI', 'fireworks'],
+  ])('the default of %s is the recommended model', (name, provider) => {
+    const { model } = adapter(name).fromIR({ ...request(''), parameters: {} }) as {
+      model: string;
+    };
+    expect(model).toBe(recommendedModel(provider)!.id);
+  });
+
   it.each([
     ['ai21', DEFAULT_AI21_MODELS],
     ['anthropic', DEFAULT_ANTHROPIC_MODELS],
@@ -165,6 +190,12 @@ describe('estimateCost of the backend adapters', () => {
     ['AzureOpenAI', 'gpt-6-luna', 'openai', 'gpt-6-luna'],
     ['Cerebras', 'gpt-oss-120b', 'cerebras', 'gpt-oss-120b'],
     ['DeepInfra', 'deepseek-ai/DeepSeek-V3', 'deepinfra', 'deepseek-ai/DeepSeek-V3'],
+    [
+      'FireworksAI',
+      'accounts/fireworks/models/deepseek-v4p1-flash',
+      'fireworks',
+      'accounts/fireworks/models/deepseek-v4p1-flash',
+    ],
     ['Gemini', 'gemini-3.8-flash', 'gemini', 'gemini-3.8-flash'],
     ['Gemini', 'gemini-4-carbon', 'gemini', 'gemini-4-carbon'],
     ['Groq', 'openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b'],

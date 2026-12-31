@@ -2868,22 +2868,42 @@ export const CATALOG: ModelCatalog = {
     },
     "fireworks": {
       "label": "Fireworks AI",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-31",
       "sources": [
-        "https://docs.fireworks.ai/guides/function-calling",
+        "https://docs.fireworks.ai/serverless/pricing",
+        "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash",
         "https://fireworks.ai/models/fireworks/kimi-k2-instruct-0905"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. Fireworks's function-calling guide uses this model in its examples and its model page lists Function Calling as supported. Per-token pricing is not on the model page, so none is recorded. Context is published as 262k.",
+      "notes": "Only the recommended model and the one before it are curated; others come from the live list. Prices are those of the standard serverless mode (priority, spot and US-only differ).",
       "recommended": {
-        "default": "accounts/fireworks/models/kimi-k2-instruct-0905"
+        "default": "accounts/fireworks/models/deepseek-v4p1-flash"
       },
       "models": {
+        "accounts/fireworks/models/deepseek-v4p1-flash": {
+          "id": "accounts/fireworks/models/deepseek-v4p1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "family": "deepseek-v4",
+          "status": "current",
+          "contextWindow": 1048576,
+          "pricing": {
+            "inputPer1M": 0.3,
+            "outputPer1M": 1.2,
+            "cachedInputPer1M": 0.006
+          },
+          "pricingAsOf": "2026-12-31",
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": true
+          }
+        },
         "accounts/fireworks/models/kimi-k2-instruct-0905": {
           "id": "accounts/fireworks/models/kimi-k2-instruct-0905",
           "name": "Kimi K2 Instruct 0905",
           "family": "kimi-k2",
-          "status": "current",
+          "status": "legacy",
           "contextWindow": 262144,
+          "notes": "Not serverless: it needs a deployment of your own, so no price per token is recorded.",
           "capabilities": {
             "tools": true,
             "streaming": true
@@ -3193,7 +3213,7 @@ export const CATALOG: ModelCatalog = {
           "family": "llama-3",
           "status": "retired",
           "successor": "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
-          "notes": "No longer in DeepInfra's public model list (read 2026-12-30).",
+          "notes": "Deprecated 2026-07-16. No longer in the list of DeepInfra's OpenAI-compatible API, but DeepInfra names the successor as its replacement, and the old name is still forwarded (read 2026-12-31).",
           "capabilities": {
             "tools": true,
             "streaming": true

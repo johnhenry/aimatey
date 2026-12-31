@@ -32,10 +32,10 @@ describe('OpenRouter default model', () => {
 });
 
 describe('Fireworks AI default model', () => {
-  it('defaults to deepseek-v4-flash (verified live on fireworks.ai/models), not llama-v3p1-8b', () => {
+  it('defaults to deepseek-v4p1-flash, which is serverless (#633)', () => {
     const adapter = new FireworksAIBackendAdapter({ apiKey: 'test-key' });
     const req = adapter.fromIR(makeRequest());
-    expect(req.model).toBe('accounts/fireworks/models/deepseek-v4-flash');
+    expect(req.model).toBe('accounts/fireworks/models/deepseek-v4p1-flash');
   });
 
   it('advertises a 1M context ceiling matching current models', () => {

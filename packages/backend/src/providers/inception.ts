@@ -47,7 +47,7 @@ import { estimateListedCost } from '../pricing.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Write a function to reverse a string in Python.' }],
  *   parameters: {
- *     model: 'mercury-coder-small', // Fast coding model
+ *     model: 'mercury-3',
  *   },
  * });
  * ```
@@ -57,7 +57,7 @@ import { estimateListedCost } from '../pricing.js';
  * const stream = adapter.executeStream({
  *   messages: [{ role: 'user', content: 'Explain recursion.' }],
  *   parameters: {
- *     model: 'mercury-coder',
+ *     model: 'mercury-3',
  *   },
  * });
  *
@@ -76,7 +76,7 @@ export class InceptionBackendAdapter
     const inceptionConfig: ApiKeyBackendAdapterConfig = {
       ...config,
       baseURL: config.baseURL || 'https://api.inceptionlabs.ai/v1',
-      defaultModel: config.defaultModel || 'mercury-coder-small',
+      defaultModel: config.defaultModel || 'mercury-3',
     };
 
     super(inceptionConfig, {
@@ -90,7 +90,7 @@ export class InceptionBackendAdapter
         multiModal: false,
         tools: true, // Function calling (inherited OpenAI-compatible tools mapping)
         structuredOutput: 'native',
-        maxContextTokens: 32768,
+        maxContextTokens: 1_000_000,
         systemMessageStrategy: 'in-messages',
         supportsMultipleSystemMessages: false,
         supportsTemperature: true,
