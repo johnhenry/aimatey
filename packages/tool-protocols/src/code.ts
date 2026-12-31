@@ -123,7 +123,9 @@ export interface CodeProtocolOptions {
    * Not when no call gave a result: a tool such as `send` has none to show, and must
    * not run again for it.
    * By default it says only that there was no output, which a small model took
-   * for a failed call (#252). Experimental: not measured yet.
+   * for a failed call (#252). Experimental: with a 3B model and `retryHint` it
+   * gave 2 right answers in 10 runs instead of 1, which is within chance, at
+   * about 24% more tokens.
    * @default false
    */
   silentHint?: boolean;
