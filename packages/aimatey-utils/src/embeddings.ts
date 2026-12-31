@@ -162,7 +162,7 @@ export async function embedInBatches(
         message:
           'Two backends or models answered parts of one input, and their vectors do not fit together',
         isRetryable: true,
-        provenance: response.metadata.provenance ?? {},
+        provenance: { backend: response.metadata.provenance?.backend },
       });
     }
     for (const { index, vector } of response.embeddings) {
