@@ -28,7 +28,7 @@ Every AI provider has their own API format:
 {
   model: "gemini-3.5-flash-lite",
   contents: [{ role: "user", parts: [{ text: "Hello" }] }],
-  generationConfig: { maxOutputTokens: 100 }
+  generationConfig: { maxOutputTokens: 2000 }
 }
 ```
 
@@ -115,7 +115,7 @@ const irRequest = {
   parameters: {
     model: 'claude-haiku-4-5-20251001',
     temperature: 0.7,
-    maxTokens: 100
+    maxTokens: 2000
   },
   metadata: {
     requestId: crypto.randomUUID(),

@@ -857,7 +857,6 @@ async function main() {
   router.setModelTranslationMapping({
     // Exact model name translations
     'gpt-6.2-sol': 'claude-sonnet-5-6',
-    'gpt-6.2-sol': 'claude-sonnet-5-6',
     'gpt-6-luna': 'claude-haiku-5-5',
   });
 

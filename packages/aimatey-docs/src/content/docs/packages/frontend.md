@@ -113,7 +113,7 @@ const bridge = new Bridge(
 // Write in Anthropic format
 const response = await bridge.chat({
   model: 'claude-haiku-4-5-20251001',
-  max_tokens: 100,
+  max_tokens: 2000,
   messages: [
     { role: 'user', content: 'Hello!' }
   ],
@@ -174,7 +174,7 @@ const response = await bridge.chat({
   ],
   generationConfig: {
     temperature: 0.7,
-    maxOutputTokens: 100
+    maxOutputTokens: 2000
   }
 });
 ```

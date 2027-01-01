@@ -138,7 +138,7 @@ const bridge = new Bridge(
 // Write in Anthropic format, execute on OpenAI
 const response = await bridge.chat({
   model: 'claude-haiku-4-5-20251001',
-  max_tokens: 100,
+  max_tokens: 2000,
   messages: [
     { role: 'user', content: 'Hello!' }
   ]

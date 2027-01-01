@@ -1625,7 +1625,7 @@ const request: IRChatRequest = {
   ],
   parameters: {
     model: 'gpt-4-vision',
-    maxTokens: 500
+    maxTokens: 2000
   },
   metadata: {
     requestId: 'req_003',
