@@ -255,9 +255,8 @@ const backend = new GroqBackendAdapter({
 
 ### Available Models
 
-- **Llama 3**: `llama3-70b-8192`, `llama3-8b-8192`
-- **Mixtral**: `mixtral-8x7b-32768`
-- **Gemma**: `gemma-7b-it`
+- **GPT OSS 120B**: `openai/gpt-oss-120b` (Most capable)
+- **GPT OSS 20B**: `openai/gpt-oss-20b` (Fast, cheap)
 
 ### Features
 

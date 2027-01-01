@@ -1,4 +1,5 @@
 ---
+'@johnhenry/aimatey-backend': patch
 '@johnhenry/aimatey-core': patch
 '@johnhenry/aimatey-types': patch
 '@johnhenry/aimatey-frontend': patch
