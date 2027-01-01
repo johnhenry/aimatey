@@ -19,6 +19,7 @@ import {
   resetModelRegistry,
   MODEL_REGISTRY_SEED,
 } from '@johnhenry/aimatey-utils';
+import { CATALOG } from '@johnhenry/aimatey-models';
 
 afterEach(() => {
   resetModelRegistry();
@@ -397,6 +398,16 @@ describe('small OpenAI variants have their own price (#194)', () => {
 
 // #194: these two had no entry and nothing to fall back to, so cost tracking
 // could not price them
+it.each(['o3-mini', 'gemini-2.5-pro', 'gemini-2.5-flash', 'grok-build-0.1'])(
+  '%s is shut down, so it is deprecated here and retired in the catalog (#265)',
+  (id) => {
+    const entry = getModelEntry(id)!;
+    expect(entry.deprecated).toBe(true);
+    const provider = CATALOG.providers[entry.provider as 'openai']!;
+    expect(provider.models[id]).toMatchObject({ status: 'retired', pricing: entry.pricing });
+  }
+);
+
 describe('o3-mini and claude-opus-4-6 are priced (#194)', () => {
   it('o3-mini has its own price, not that of o3 or o4-mini', () => {
     expect(getModelEntry('o3-mini')?.id).toBe('o3-mini');
@@ -406,7 +417,6 @@ describe('o3-mini and claude-opus-4-6 are priced (#194)', () => {
       cachedInputPer1M: 0.55,
     });
     expect(getModelEntry('o3')?.id).toBe('o3');
-    expect(getModelEntry('o3-mini')?.deprecated).toBeUndefined();
   });
 
   it('claude-opus-4-6 is priced, under either spelling', () => {

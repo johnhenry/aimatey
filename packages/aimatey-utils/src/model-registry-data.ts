@@ -399,6 +399,8 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     id: 'o3-mini',
     provider: 'openai',
     family: 'o-series',
+    // Shut down by OpenAI on 2026-10-23. Replacement: gpt-5.6-sol.
+    deprecated: true,
     contextWindow: 200000,
     maxOutputTokens: 100000,
     pricing: { inputPer1M: 1.1, outputPer1M: 4.4, cachedInputPer1M: 0.55 },
@@ -1053,9 +1055,12 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'gemini',
     family: 'gemini-2.5',
     releaseDate: '2025-06-17',
+    // Shut down on 2026-12-01: Google routes requests to gemini-3.8-flash,
+    // at its price.
+    deprecated: true,
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    pricing: { inputPer1M: 1.25, outputPer1M: 10.0 },
+    pricing: { inputPer1M: 1.5, outputPer1M: 7.5, cachedInputPer1M: 0.15 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 1500, p95: 3200 },
     qualityScore: 96,
@@ -1065,9 +1070,12 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'gemini',
     family: 'gemini-2.5',
     releaseDate: '2025-06-17',
+    // Shut down on 2026-12-01: Google routes requests to gemini-3.5-flash-lite,
+    // at its price.
+    deprecated: true,
     contextWindow: 1048576,
     maxOutputTokens: 65536,
-    pricing: { inputPer1M: 0.3, outputPer1M: 2.5 },
+    pricing: { inputPer1M: 0.3, outputPer1M: 2.5, cachedInputPer1M: 0.03 },
     capabilities: { streaming: true, vision: true, tools: true, json: true },
     latency: { p50: 700, p95: 1500 },
     qualityScore: 89,
@@ -1589,6 +1597,8 @@ export const MODEL_REGISTRY_SEED: readonly ModelRegistryEntry[] = [
     provider: 'xai',
     family: 'grok-build',
     releaseDate: '2026-06-01',
+    // End of life on 2026-11-19. xAI names no replacement.
+    deprecated: true,
     contextWindow: 256000,
     maxOutputTokens: 32768,
     // Base prices re-confirmed unchanged; only the cache rate is new.

@@ -266,6 +266,20 @@ describe('thinking goes back in the next request (#635)', () => {
     ]);
   });
 
+  it.each([
+    ['only thinking', [thinking('Let me')]],
+    ['an empty text', [thinking('Let me'), text('')]],
+  ])('not of an answer that was cut off: %s', async (_name, content) => {
+    reply({ content }, 'length');
+    const { message } = await mistral().execute(of([system, question]));
+    const history = of([system, question, message, next]);
+    expect(sentAnswer(history)).toBe('');
+    reply({ content: 'ok' });
+    expect((await mistral().execute(history)).metadata.warnings).toMatchObject([
+      { category: 'content-redacted', message: expect.stringContaining('nothing but thinking') },
+    ]);
+  });
+
   it.each([{}, { content: 'x' }, { content: [null] }, { content: whole }, null, 3])(
     'not with %j in the metadata',
     (kept) => {

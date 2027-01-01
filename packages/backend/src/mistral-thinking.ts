@@ -112,7 +112,11 @@ export function restoreThinking<M extends object>(
     if (!content) {
       return message;
     }
-    if (fingerprint !== now[i]) {
+    // With nothing but thinking, as an answer that was cut off, the API might refuse each later turn
+    const isWhole =
+      content.some(({ type, text }) => type !== 'thinking' && (type !== 'text' || !!text)) ||
+      !!(message as { tool_calls?: unknown[] }).tool_calls?.length;
+    if (!isWhole || fingerprint !== now[i]) {
       dropped++;
       return message;
     }
@@ -125,7 +129,7 @@ export function restoreThinking<M extends object>(
 export const thinkingLeftOut = (dropped: number, source: string): IRWarning =>
   createWarning(
     'content-redacted',
-    `The thinking of ${dropped} earlier answer(s) was not sent: the answer, the model, the system prompt, the tools or the messages before it changed since`,
+    `The thinking of ${dropped} earlier answer(s) was not sent: the answer, the model, the system prompt, the tools or the messages before it changed since, or the answer has nothing but thinking`,
     { severity: 'info', field: 'messages', source }
   );
 

@@ -750,7 +750,7 @@ export const CATALOG: ModelCatalog = {
     },
     "openai": {
       "label": "OpenAI",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2027-01-01",
       "sources": [
         "https://developers.openai.com/api/docs/models",
         "https://developers.openai.com/api/docs/pricing",
@@ -778,7 +778,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 40,
             "cachedInputPer1M": 0.4
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
           "notes": "Flagship for complex reasoning and coding.",
           "capabilities": {
@@ -801,7 +801,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
           "notes": "Balances intelligence and cost.",
           "capabilities": {
@@ -824,7 +824,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 5,
             "cachedInputPer1M": 0.05
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
           "notes": "For visual reasoning, computer use and writing.",
           "capabilities": {
@@ -848,7 +848,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 40,
             "cachedInputPer1M": 0.4
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request. Batch is half.",
           "capabilities": {
             "tools": true,
@@ -871,7 +871,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 50,
             "cachedInputPer1M": 1
           },
-          "pricingAsOf": "2026-12-06",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -893,7 +894,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.1
           },
-          "pricingAsOf": "2026-12-06",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -914,7 +916,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.5,
             "cachedInputPer1M": 0.01
           },
-          "pricingAsOf": "2026-12-06",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "notes": "Most efficient; the documented replacement for gpt-4o-mini / gpt-4.1.",
           "capabilities": {
             "tools": true,
@@ -935,6 +938,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 0.2
           },
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -942,7 +947,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -957,7 +961,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 30,
             "cachedInputPer1M": 0.5
           },
-          "pricingAsOf": "2026-12-25",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -979,6 +984,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 12,
             "cachedInputPer1M": 0.2
           },
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -986,7 +993,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -1001,6 +1007,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 1.2,
             "cachedInputPer1M": 0.02
           },
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1008,7 +1016,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -1023,6 +1030,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 30,
             "cachedInputPer1M": 0.5
           },
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1030,7 +1039,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -1045,6 +1053,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 15,
             "cachedInputPer1M": 0.25
           },
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Input above 272K tokens doubles the input and cache prices and makes output 1.5x, for the whole request.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1052,7 +1062,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1050000,
           "maxOutputTokens": 128000
         },
@@ -1067,6 +1076,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 4.5,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1074,7 +1084,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 400000,
           "maxOutputTokens": 128000
         },
@@ -1089,6 +1098,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 14,
             "cachedInputPer1M": 0.175
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1096,7 +1106,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 400000,
           "maxOutputTokens": 128000
         },
@@ -1113,6 +1122,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 1.25,
             "cachedInputPer1M": 0.02
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1120,7 +1130,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 400000,
           "maxOutputTokens": 128000
         },
@@ -1131,12 +1140,13 @@ export const CATALOG: ModelCatalog = {
           "status": "deprecated",
           "deprecatedOn": "2026-10-01",
           "retiresOn": "2027-04-01",
-          "successor": "gpt-6-sol",
+          "successor": "gpt-6.2-sol",
           "pricing": {
             "inputPer1M": 1.25,
             "outputPer1M": 10,
             "cachedInputPer1M": 0.125
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1144,7 +1154,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 400000,
           "maxOutputTokens": 128000
         },
@@ -1155,7 +1164,7 @@ export const CATALOG: ModelCatalog = {
           "status": "deprecated",
           "deprecatedOn": "2026-10-01",
           "retiresOn": "2027-04-01",
-          "successor": "gpt-6-sol",
+          "successor": "gpt-6.2-sol",
           "pricing": {
             "inputPer1M": 1.75,
             "outputPer1M": 14,
@@ -1176,10 +1185,10 @@ export const CATALOG: ModelCatalog = {
           "id": "gpt-5",
           "name": "GPT-5",
           "family": "gpt-5",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-sol",
+          "successor": "gpt-6.2-sol",
           "pricing": {
             "inputPer1M": 1.25,
             "outputPer1M": 10,
@@ -1200,10 +1209,10 @@ export const CATALOG: ModelCatalog = {
           "id": "gpt-5-mini",
           "name": "GPT-5 mini",
           "family": "gpt-5",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-terra",
+          "successor": "gpt-6.1-terra",
           "pricing": {
             "inputPer1M": 0.25,
             "outputPer1M": 2,
@@ -1224,10 +1233,10 @@ export const CATALOG: ModelCatalog = {
           "id": "gpt-5-nano",
           "name": "GPT-5 nano",
           "family": "gpt-5",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-luna",
+          "successor": "gpt-6-luna",
           "pricing": {
             "inputPer1M": 0.05,
             "outputPer1M": 0.4,
@@ -1248,10 +1257,10 @@ export const CATALOG: ModelCatalog = {
           "id": "gpt-5-pro",
           "name": "GPT-5 Pro",
           "family": "gpt-5",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-sol",
+          "successor": "gpt-6.2-sol",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1266,10 +1275,10 @@ export const CATALOG: ModelCatalog = {
           "id": "o3",
           "name": "o3",
           "family": "o-series",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-sol",
+          "successor": "gpt-6.2-sol",
           "pricing": {
             "inputPer1M": 2,
             "outputPer1M": 8,
@@ -1290,10 +1299,10 @@ export const CATALOG: ModelCatalog = {
           "id": "o3-pro",
           "name": "o3-pro",
           "family": "o-series",
-          "status": "deprecated",
+          "status": "retired",
           "deprecatedOn": "2026-06-11",
           "retiresOn": "2026-12-11",
-          "successor": "gpt-5.6-sol",
+          "successor": "gpt-6.2-sol",
           "pricing": {
             "inputPer1M": 20,
             "outputPer1M": 80
@@ -1335,8 +1344,10 @@ export const CATALOG: ModelCatalog = {
           "id": "o3-mini",
           "name": "o3-mini",
           "family": "o-series",
-          "status": "legacy",
-          "successor": "gpt-6-luna",
+          "status": "retired",
+          "deprecatedOn": "2026-04-22",
+          "retiresOn": "2026-10-23",
+          "successor": "gpt-5.6-sol",
           "pricing": {
             "inputPer1M": 1.1,
             "outputPer1M": 4.4,
@@ -1365,6 +1376,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 10,
             "cachedInputPer1M": 1.25
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1372,7 +1384,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 128000,
           "maxOutputTokens": 16384
         },
@@ -1389,6 +1400,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.6,
             "cachedInputPer1M": 0.075
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1396,7 +1408,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 128000,
           "maxOutputTokens": 16384
         },
@@ -1413,6 +1424,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 8,
             "cachedInputPer1M": 0.5
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1420,7 +1432,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1047576,
           "maxOutputTokens": 32768
         },
@@ -1437,6 +1448,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 1.6,
             "cachedInputPer1M": 0.1
           },
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1444,7 +1456,6 @@ export const CATALOG: ModelCatalog = {
             "streaming": true,
             "maxTools": 128
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1047576,
           "maxOutputTokens": 32768
         },
@@ -1475,15 +1486,15 @@ export const CATALOG: ModelCatalog = {
     },
     "gemini": {
       "label": "Google Gemini",
-      "verifiedOn": "2026-12-06",
+      "verifiedOn": "2027-01-01",
       "sources": [
-        "https://ai.google.dev/gemini-api/docs/models",
-        "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-        "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
-        "https://ai.google.dev/gemini-api/docs/pricing",
-        "https://ai.google.dev/gemini-api/docs/deprecations",
-        "https://ai.google.dev/gemini-api/docs/choosing-a-model",
-        "https://ai.google.dev/gemini-api/docs/whats-new-gemini-helium"
+        "https://aistudio.google.com/docs/models",
+        "https://aistudio.google.com/docs/models/gemini-4-carbon",
+        "https://aistudio.google.com/docs/models/gemini-4-argon",
+        "https://aistudio.google.com/docs/pricing",
+        "https://aistudio.google.com/docs/deprecations",
+        "https://aistudio.google.com/docs/choosing-a-model",
+        "https://aistudio.google.com/docs/whats-new-gemini-helium"
       ],
       "notes": "Gemini's list endpoint returns ids as models/<id>; the catalog and mergeLiveModels use the bare id.",
       "recommended": {
@@ -1504,7 +1515,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 7.5,
             "cachedInputPer1M": 0.075
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "pricingNote": "Batch/Flex is half (0.75 / 3.75 / 0.0375). Implicit caching only. Output can reach 1,048,576 tokens.",
           "capabilities": {
             "tools": true,
@@ -1525,8 +1536,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 15,
             "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-30",
-          "pricingNote": "Not on the free tier. Batch/Flex is half (1.50 / 7.50 / 0.075). Implicit caching only. Output can reach 1,048,576 tokens.",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Not on the free tier. Batch/Flex is half (1.50 / 7.50 / 0.075). Implicit caching only. Output can reach 1,048,576 tokens. From 2027-01-12 a cache write costs 1.25x the input price.",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -1547,8 +1558,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 7.5,
             "cachedInputPer1M": 0.075
           },
-          "pricingAsOf": "2026-12-30",
-          "pricingNote": "Batch/Flex is half (0.75 / 3.75 / 0.0375). Implicit caching only. Output can reach 1,048,576 tokens.",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Batch/Flex is half (0.75 / 3.75 / 0.0375). Implicit caching only. Output can reach 1,048,576 tokens. From 2027-01-12 a cache write costs 1.25x the input price.",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -1568,8 +1579,8 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 20,
             "cachedInputPer1M": 0.2
           },
-          "pricingAsOf": "2026-12-06",
-          "pricingNote": "Batch/Flex is half (2 / 10 / 0.10); Priority is 7.20 / 36 / 0.36. Implicit caching only. Not on the free tier. Output can reach 1,048,576 with long decode.",
+          "pricingAsOf": "2027-01-01",
+          "pricingNote": "Batch/Flex is half (2 / 10 / 0.10); Priority is 7.20 / 36 / 0.36. Implicit caching only. Not on the free tier. Output can reach 1,048,576 with long decode. From 2027-01-12 a cache write costs 1.25x the input price.",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -1581,7 +1592,7 @@ export const CATALOG: ModelCatalog = {
           "id": "gemini-4-argon",
           "name": "Gemini 4 Argon",
           "family": "gemini-4",
-          "status": "deprecated",
+          "status": "retired",
           "retiresOn": "2026-12-15",
           "successor": "gemini-4-carbon",
           "contextWindow": 1048576,
@@ -1593,7 +1604,7 @@ export const CATALOG: ModelCatalog = {
           },
           "pricingAsOf": "2026-12-06",
           "pricingNote": "Standard tier since 2026-12-01 (was input 2 / output 10 / cache 0.10). Batch/Flex is half (2 / 10 / 0.10). Implicit caching only. Not on the free tier.",
-          "notes": "Deprecated by Google. From 2026-12-15 it can no longer be selected in Google AI Studio and API requests are routed to Gemini 4 Carbon, billed at Carbon rates.",
+          "notes": "Since 2026-12-15 Google routes requests from existing projects to Gemini 4 Carbon, at its price. New projects cannot call it.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1612,7 +1623,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 7.5,
             "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-31",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1633,7 +1644,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 7.5,
             "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-31",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1653,7 +1664,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2.5,
             "cachedInputPer1M": 0.03
           },
-          "pricingAsOf": "2026-12-06",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1699,20 +1710,22 @@ export const CATALOG: ModelCatalog = {
           "id": "gemini-2.5-flash",
           "name": "Gemini 2.5 Flash",
           "family": "gemini-2.5",
-          "status": "legacy",
-          "successor": "gemini-3.8-flash",
+          "status": "retired",
+          "retiresOn": "2026-12-01",
+          "successor": "gemini-3.5-flash-lite",
           "pricing": {
             "inputPer1M": 0.3,
-            "outputPer1M": 2.5
+            "outputPer1M": 2.5,
+            "cachedInputPer1M": 0.03
           },
-          "notes": "Access limited to accounts that already used 2.5 models.",
+          "pricingAsOf": "2027-01-01",
+          "notes": "Since 2026-12-01 Google routes requests to Gemini 3.5 Flash-Lite, at its price.",
           "capabilities": {
             "tools": true,
             "json": true,
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-10-20",
           "contextWindow": 1048576,
           "maxOutputTokens": 65535
         },
@@ -1728,7 +1741,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.01
           },
           "notes": "Access limited to accounts that already used 2.5 models.",
-          "pricingAsOf": "2026-12-25",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1742,9 +1755,16 @@ export const CATALOG: ModelCatalog = {
           "id": "gemini-2.5-pro",
           "name": "Gemini 2.5 Pro",
           "family": "gemini-2.5",
-          "status": "legacy",
-          "successor": "gemini-4-carbon",
-          "notes": "Access limited to accounts that already used 2.5 models. Price not captured (tiered by prompt size).",
+          "status": "retired",
+          "retiresOn": "2026-12-01",
+          "successor": "gemini-3.8-flash",
+          "pricing": {
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.15
+          },
+          "pricingAsOf": "2027-01-01",
+          "notes": "Since 2026-12-01 Google routes requests to Gemini 3.8 Flash, at its price.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1758,10 +1778,11 @@ export const CATALOG: ModelCatalog = {
     },
     "xai": {
       "label": "xAI (Grok)",
-      "verifiedOn": "2026-12-24",
+      "verifiedOn": "2027-01-01",
       "sources": [
-        "https://docs.x.ai/docs/models",
-        "https://docs.x.ai/developers/tools/function-calling"
+        "https://docs.grok.com/docs/models",
+        "https://docs.grok.com/docs/release-notes",
+        "https://docs.grok.com/developers/tools/function-calling"
       ],
       "notes": "Prices are the under-200k-prompt tier; at 200k or more the whole request bills at about 2x. A request can have up to 1,000 tools; more are rejected with status 400 (function calling page, 2026-12-25).",
       "recommended": {
@@ -1790,7 +1811,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2027-01-01",
           "maxOutputTokens": 450000
         },
         "grok-4.6": {
@@ -1811,7 +1832,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2027-01-01",
           "maxOutputTokens": 450000
         },
         "grok-4.5": {
@@ -1832,7 +1853,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2027-01-01",
           "maxOutputTokens": 450000
         },
         "grok-4.3": {
@@ -1852,7 +1873,7 @@ export const CATALOG: ModelCatalog = {
             "vision": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24",
+          "pricingAsOf": "2027-01-01",
           "maxOutputTokens": 900000
         },
         "grok-4.20-0309-reasoning": {
@@ -1873,7 +1894,7 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24"
+          "pricingAsOf": "2027-01-01"
         },
         "grok-4.20-0309-non-reasoning": {
           "id": "grok-4.20-0309-non-reasoning",
@@ -1893,13 +1914,14 @@ export const CATALOG: ModelCatalog = {
             "json": true,
             "streaming": true
           },
-          "pricingAsOf": "2026-12-24"
+          "pricingAsOf": "2027-01-01"
         },
         "grok-build-0.1": {
           "id": "grok-build-0.1",
           "name": "Grok Build 0.1",
           "family": "grok-build",
-          "status": "current",
+          "status": "retired",
+          "retiresOn": "2026-11-19",
           "contextWindow": 256000,
           "pricing": {
             "inputPer1M": 1,
@@ -1907,8 +1929,7 @@ export const CATALOG: ModelCatalog = {
             "cachedInputPer1M": 0.2
           },
           "pricingAsOf": "2026-10-20",
-          "pricingUnlistedOn": "2026-12-26",
-          "notes": "Not on xAI's models page on 2026-12-24 and 2026-12-26, and it has no page of its own any more, so its price and status could not be checked again.",
+          "notes": "End of life on 2026-11-19 (release notes). xAI names no successor.",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1980,7 +2001,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.6,
             "cachedInputPer1M": 0.025
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "notes": "USD price for the global endpoint; regional inference costs 10% more.",
           "capabilities": {
             "tools": true,
@@ -2001,7 +2022,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 0.3,
             "cachedInputPer1M": 0.0125
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "notes": "USD price for the global endpoint; regional inference costs 10% more.",
           "capabilities": {
             "tools": true,
@@ -2023,7 +2044,7 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 1.5,
             "outputPer1M": 7.5
           },
-          "pricingUnlistedOn": "2026-12-26",
+          "pricingUnlistedOn": "2027-01-01",
           "notes": "Neither its page nor the price list (docs.mistral.ai/inference/pricing) has a price any more.",
           "capabilities": {
             "tools": true,
@@ -2044,7 +2065,7 @@ export const CATALOG: ModelCatalog = {
             "inputPer1M": 0.15,
             "outputPer1M": 0.6
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2087,7 +2108,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 2.1,
             "cachedInputPer1M": 0.07
           },
-          "pricingAsOf": "2026-12-30",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "vision": true,
@@ -2162,7 +2183,7 @@ export const CATALOG: ModelCatalog = {
     },
     "deepseek": {
       "label": "DeepSeek",
-      "verifiedOn": "2026-10-20",
+      "verifiedOn": "2027-01-01",
       "sources": [
         "https://api-docs.deepseek.com/quick_start/pricing",
         "https://api-docs.deepseek.com/updates"
@@ -2193,7 +2214,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 1.2,
             "cachedInputPer1M": 0.006
           },
-          "pricingAsOf": "2026-12-06"
+          "pricingAsOf": "2027-01-01"
         },
         "deepseek-v4-pro": {
           "id": "deepseek-v4-pro",
@@ -2207,7 +2228,7 @@ export const CATALOG: ModelCatalog = {
             "outputPer1M": 3.96,
             "cachedInputPer1M": 0.044
           },
-          "pricingAsOf": "2026-12-06",
+          "pricingAsOf": "2027-01-01",
           "capabilities": {
             "tools": true,
             "json": true,

@@ -148,26 +148,33 @@ function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
 }
 
 const encoder = new TextEncoder();
+const bytes = (text: string): number => encoder.encode(text).length;
 
 /**
- * All but the characters that have up to one token for each byte: digits, emoji, symbols, rare
- * Chinese ones, and the scripts for Armenian, Hebrew, Urdu, Bengali, Punjabi, Gujarati, Tamil,
+ * All but the characters that have up to one token for each byte: digits, emoji, symbols, phonetic
+ * ones, capitals of Greek and Cyrillic, rare Chinese ones, and the scripts for Armenian, Hebrew, Urdu, Bengali, Punjabi, Gujarati, Tamil,
  * Telugu, Kannada, Malayalam, Sinhala, Lao, Tibetan, Burmese, Georgian, Amharic, Khmer and others.
  */
 const LIGHT =
-  /[^0-9\u0530-\u05ff\u0671-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
+  /[^0-9\u0250-\u036f\u0386-\u03ab\u0400-\u042f\u0530-\u05ff\u0671-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
+
+/** All but the common Chinese characters. */
+const NOT_CHINESE = /[^\u4e00-\u9fff]+/g;
 
 /**
  * About how many tokens a text has, on the high side, for the token limit of a provider: one for
- * two bytes of UTF-8, and about one for each byte of the characters that are not {@link LIGHT}.
+ * two bytes of UTF-8, 0.7 for each byte of Chinese, and about one for each byte of the characters
+ * that are not {@link LIGHT}.
  *
- * Measured with OpenAI's cl100k_base, English and code have more than 4 bytes in one token, Chinese,
- * Japanese and Arabic about 2.5, Armenian 1. Too low for old Chinese texts with rare characters,
- * Base64, rows of punctuation marks, and single letters or digits with spaces between them.
+ * Measured with OpenAI's cl100k_base, English and code have more than 4 bytes in one token, Japanese,
+ * Arabic and Simplified Chinese about 2.5, Traditional Chinese 1.5 to 2, Armenian 1. Too low for old
+ * Chinese texts with rare characters, Base64, chemical formulas, rows of punctuation marks, and
+ * single letters or digits with spaces between them.
  */
 function highTokenEstimate(text: string): number {
   const heavy = text.replace(LIGHT, '');
-  return Math.ceil(encoder.encode(text).length / 2 + encoder.encode(heavy).length * 0.6);
+  const chinese = text.replace(NOT_CHINESE, '');
+  return Math.ceil(bytes(text) * 0.5 + bytes(heavy) * 0.6 + bytes(chinese) * 0.2);
 }
 
 /** The wait that a provider asks for when it has too much to do, or undefined for other errors. */

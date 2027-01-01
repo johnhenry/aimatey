@@ -499,6 +499,21 @@ describe('checkCatalog', () => {
     expect(warnings.join()).toContain('no price for it on 2026-10-01');
   });
 
+  it.each(['2026-01-01', 'soon'])('asks to look again when that was long ago: %s', (date) => {
+    const c = base();
+    Object.assign(c.providers.acme.models['a-1'], {
+      pricingAsOf: '2026-01-01',
+      pricingUnlistedOn: date,
+    });
+    expect(checkCatalog(c, { now: NOW }).errors.join()).toContain('is the model retired?');
+  });
+
+  it('warns about a model that is past its last day', () => {
+    const c = base();
+    Object.assign(c.providers.acme.models['a-1'], { retiresOn: '2026-01-01' });
+    expect(checkCatalog(c, { now: NOW }).warnings.join()).toContain('retired on 2026-01-01');
+  });
+
   it.each([
     ['a clean one', '2027-01-01', { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 0 }, null],
     ['no date', undefined, { inputPer1M: 2, outputPer1M: 4, cachedInputPer1M: 1 }, /YYYY-MM-DD/],
