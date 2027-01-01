@@ -4,10 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  PerplexityBackendAdapter,
-  ReplicateBackendAdapter,
-} from '@johnhenry/aimatey-backend';
+import { PerplexityBackendAdapter, ReplicateBackendAdapter } from '@johnhenry/aimatey-backend';
 import type { IRChatRequest, IRMessage, IRWarning } from '@johnhenry/aimatey-types';
 
 const config = { apiKey: 'k', baseURL: 'https://example.test' };
@@ -53,9 +50,7 @@ afterEach(() => void vi.restoreAllMocks());
 
 const text = (value: string) => ({ type: 'text', text: value });
 
-describe.each([
-  ['Perplexity', () => new PerplexityBackendAdapter(config)],
-])('%s', (_, create) => {
+describe.each([['Perplexity', () => new PerplexityBackendAdapter(config)]])('%s', (_, create) => {
   it('gets the calls and results as text, in messages that alternate', () => {
     expect(create().fromIR(request(conversation)).messages).toEqual([
       { role: 'user', content: 'What time is it?' },

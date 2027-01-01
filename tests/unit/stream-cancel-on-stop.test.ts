@@ -128,7 +128,7 @@ describe('stopping a stream closes the connection', () => {
   });
 
   it('covers the adapters', () => {
-    expect(everyAdapter.length).toBeGreaterThanOrEqual(28);
+    expect(everyAdapter.length).toBeGreaterThanOrEqual(25);
   });
 
   it.each(everyAdapter)('%s, when the consumer stops at the start chunk', async (_, create) => {

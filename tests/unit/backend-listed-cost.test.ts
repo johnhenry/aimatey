@@ -165,7 +165,6 @@ describe('defaults and fallback lists have no retired model (#629)', () => {
     expect(recommendedModel('inception')).toBeUndefined();
   });
 
-
   it.each([
     ['ai21', DEFAULT_AI21_MODELS],
     ['anthropic', DEFAULT_ANTHROPIC_MODELS],

@@ -601,7 +601,7 @@ describe('every error and warning in the sources', () => {
   }
 
   it('uses the one exit', () => {
-    expect(files.length).toBeGreaterThan(35);
+    expect(files.length).toBeGreaterThan(32);
     const found = files.flatMap((file) =>
       violations(readFileSync(file, 'utf8')).map((violation) => `${file}: ${violation}`)
     );

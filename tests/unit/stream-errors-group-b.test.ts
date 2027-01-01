@@ -4,10 +4,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import {
-  AzureOpenAIBackendAdapter,
-  PerplexityBackendAdapter,
-} from '@johnhenry/aimatey-backend';
+import { AzureOpenAIBackendAdapter, PerplexityBackendAdapter } from '@johnhenry/aimatey-backend';
 import { describeStreamFailures, openAIFrames, runStream } from './stream-failure-suite.js';
 
 const { content, finish } = openAIFrames;
