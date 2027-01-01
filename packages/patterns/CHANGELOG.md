@@ -1,5 +1,24 @@
 # @johnhenry/aimatey-patterns
 
+## 0.4.3
+
+### Patch Changes
+
+- 3b6d948: The examples in the comments and readmes name current models instead of retired ones, such as `claude-3-5-sonnet-20241022` and `gpt-4` (#638). Nothing else changes.
+- Updated dependencies [b2f7e08]
+- Updated dependencies [3b6d948]
+- Updated dependencies [49be23c]
+- Updated dependencies [9dd07dc]
+- Updated dependencies [f4bb7dd]
+- Updated dependencies [6684c8d]
+- Updated dependencies [9616f7c]
+- Updated dependencies [694c2d3]
+- Updated dependencies [642857c]
+  - @johnhenry/aimatey-core@0.19.0
+  - @johnhenry/aimatey-utils@0.18.0
+  - @johnhenry/aimatey-types@0.19.0
+  - @johnhenry/aimatey-errors@0.8.1
+
 ## 0.4.2
 
 ### Patch Changes

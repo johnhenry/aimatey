@@ -1,5 +1,18 @@
 # @johnhenry/aimatey-errors
 
+## 0.8.1
+
+### Patch Changes
+
+- 642857c: `redactSecrets()` also hides the user and password in a URL, such as `https://[REDACTED]@proxy.example`.
+- Updated dependencies [b2f7e08]
+- Updated dependencies [3b6d948]
+- Updated dependencies [49be23c]
+- Updated dependencies [9dd07dc]
+- Updated dependencies [f4bb7dd]
+- Updated dependencies [6684c8d]
+  - @johnhenry/aimatey-types@0.19.0
+
 ## 0.8.0
 
 ### Minor Changes
