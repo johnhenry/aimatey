@@ -15,6 +15,7 @@
 
 import type { IRMessage, IRWarning } from '@johnhenry/aimatey-types';
 import { createWarning, isAnthropicThinking } from '@johnhenry/aimatey-utils';
+import { Fingerprint } from './fingerprint.js';
 
 interface Block {
   readonly type: string;
@@ -35,32 +36,6 @@ interface Body<B extends Block> {
 /** The models without the check, all older than it. Others are taken to run it. */
 const WITHOUT_CHECK =
   /claude-(?:[23]|instant)|claude-[a-z]+-4\b|claude-[a-z]+-5(?:[-@]\d{8}|-latest)?$|mythos-preview/;
-
-/** A hash of 64 bits, two lanes of FNV-1a. It finds changes, and is not for security. */
-class Fingerprint {
-  private a = 0x811c9dc5;
-  private b = 0x9e3779b9;
-
-  /** Add a JSON value. As for the API, the order of keys does not matter. */
-  add(value: unknown): void {
-    const json = JSON.stringify(value ?? null, (_, v: unknown) =>
-      v && typeof v === 'object' && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
-        : v
-    );
-    for (let i = 0; i <= json.length; i++) {
-      // NaN after the end counts as 0, which JSON never has: it separates the values.
-      const code = json.charCodeAt(i);
-      this.a = Math.imul(this.a ^ code, 0x01000193);
-      this.b = Math.imul(this.b ^ code, 0x5bd1e995);
-      this.b ^= this.b >>> 15;
-    }
-  }
-
-  toString(): string {
-    return [this.a, this.b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
-  }
-}
 
 /**
  * A block or a tool without `cache_control`, which does not matter for the API. A field of that

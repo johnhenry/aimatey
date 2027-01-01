@@ -66,7 +66,7 @@ describe('credentials in transport errors', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('covers every exported adapter', () => {
-    expect(adapters.length).toBeGreaterThan(30);
+    expect(adapters.length).toBeGreaterThan(27);
   });
 
   it.each(adapters)('%s: execute, executeStream, embed and listModels', async (_name, Adapter) => {

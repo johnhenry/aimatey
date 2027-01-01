@@ -2339,7 +2339,7 @@ instead. Every published package is scoped under `@johnhenry/`; the old unscoped
 | `@johnhenry/aimatey-utils` | `.` |
 | `@johnhenry/aimatey-testing` | `.`, `/decisions`, `/replay`, `/replay/file-store` |
 | `@johnhenry/aimatey-frontend` | `.`, `/openai`, `/anthropic`, `/gemini`, `/generic`, `/mistral`, `/ollama`, `/chrome-ai` |
-| `@johnhenry/aimatey-backend` | `.`, `/openai`, `/anthropic`, `/gemini`, `/mistral`, `/cohere`, `/groq`, `/ollama`, `/ai21`, `/anyscale`, `/aws-bedrock`, `/azure-openai`, `/cerebras`, `/cloudflare`, `/deepinfra`, `/deepseek`, `/fireworks`, `/huggingface`, `/lmstudio`, `/nvidia`, `/openrouter`, `/perplexity`, `/replicate`, `/together-ai`, `/xai`, `/inception`, `/moonshot`, `/sambanova`, `/github-models`, `/dashscope`, `/omniroute`, `/shared` |
+| `@johnhenry/aimatey-backend` | `.`, `/openai`, `/anthropic`, `/gemini`, `/mistral`, `/cohere`, `/groq`, `/ollama`, `/ai21`, `/aws-bedrock`, `/azure-openai`, `/cerebras`, `/cloudflare`, `/deepinfra`, `/deepseek`, `/fireworks`, `/huggingface`, `/lmstudio`, `/nvidia`, `/openrouter`, `/perplexity`, `/replicate`, `/together-ai`, `/xai`, `/moonshot`, `/sambanova`, `/dashscope`, `/omniroute`, `/shared` |
 | `@johnhenry/aimatey-backend-browser` | `.`, `/chrome-ai`, `/function`, `/mock` |
 | `@johnhenry/aimatey-middleware` | `.`, `/caching`, `/retry`, `/logging`, `/security`, `/validation`, `/conversation-history`, `/cost-tracking`, `/opentelemetry`, `/telemetry`, `/transform`, `/embeddings` |
 | `@johnhenry/aimatey-patterns` | `.` |

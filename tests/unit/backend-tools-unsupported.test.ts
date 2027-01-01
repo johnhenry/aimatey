@@ -4,12 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  AnyscaleBackendAdapter,
-  GitHubModelsBackendAdapter,
-  PerplexityBackendAdapter,
-  ReplicateBackendAdapter,
-} from '@johnhenry/aimatey-backend';
+import { PerplexityBackendAdapter, ReplicateBackendAdapter } from '@johnhenry/aimatey-backend';
 import type { IRChatRequest, IRMessage, IRWarning } from '@johnhenry/aimatey-types';
 
 const config = { apiKey: 'k', baseURL: 'https://example.test' };
@@ -55,11 +50,7 @@ afterEach(() => void vi.restoreAllMocks());
 
 const text = (value: string) => ({ type: 'text', text: value });
 
-describe.each([
-  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
-  ['GitHub Models', () => new GitHubModelsBackendAdapter(config)],
-  ['Perplexity', () => new PerplexityBackendAdapter(config)],
-])('%s', (_, create) => {
+describe.each([['Perplexity', () => new PerplexityBackendAdapter(config)]])('%s', (_, create) => {
   it('gets the calls and results as text, in messages that alternate', () => {
     expect(create().fromIR(request(conversation)).messages).toEqual([
       { role: 'user', content: 'What time is it?' },
@@ -86,8 +77,6 @@ it('Replicate gets them in the prompt', () => {
 });
 
 describe.each([
-  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
-  ['GitHub Models', () => new GitHubModelsBackendAdapter(config)],
   ['Perplexity', () => new PerplexityBackendAdapter(config)],
   ['Replicate', () => new ReplicateBackendAdapter(config)],
 ])('%s without tools', (name, create) => {

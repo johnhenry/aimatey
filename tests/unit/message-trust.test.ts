@@ -129,7 +129,7 @@ describe('adapters do not send the label', () => {
   const adapters = exported.filter(([name]) => !decisionOnly.includes(name));
 
   it('covers every exported chat adapter', () => {
-    expect(adapters.length).toBeGreaterThanOrEqual(30);
+    expect(adapters.length).toBeGreaterThanOrEqual(27);
     const without = exported.filter(([, A]) => !('fromIR' in A.prototype)).map(([name]) => name);
     expect(without.sort()).toEqual(decisionOnly);
   });

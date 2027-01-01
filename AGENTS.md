@@ -7,7 +7,7 @@ Vitest for tests, orchestrated with Turborepo. Frontend adapters translate
 client formats (OpenAI, Anthropic, Gemini, Mistral, Ollama, Chrome AI) into
 a universal Intermediate Representation (IR); the Bridge/Router core applies
 middleware, routing strategies, circuit breaking, and fallback; backend
-adapters execute the IR against 30 provider APIs. **Packages here do build
+adapters execute the IR against 27 provider APIs. **Packages here do build
 to `dist/`** (ESM + CJS + types) -- cross-package types and imports resolve
 through each package's built output, not its source, so a stale or missing
 build produces misleading failures that look like real bugs.
@@ -27,7 +27,7 @@ a change should generally be made in:
 | [`aimatey-types`](packages/aimatey-types) | All type definitions, IR schema (`src/ir.ts`) -- everything else depends on this |
 | [`aimatey-errors`](packages/aimatey-errors), [`aimatey-utils`](packages/aimatey-utils) | Errors and shared utilities; `aimatey-utils` must not depend on `aimatey-core`/`backend` |
 | [`aimatey-core`](packages/aimatey-core) | `Bridge`, `Router`, `MiddlewareStack` |
-| [`backend`](packages/backend) (`@johnhenry/aimatey-backend`) | 30 backend provider adapters (subpath exports); `backend-browser` is the separate browser-safe subset |
+| [`backend`](packages/backend) (`@johnhenry/aimatey-backend`) | 27 backend provider adapters (subpath exports); `backend-browser` is the separate browser-safe subset |
 | [`frontend`](packages/frontend) (`@johnhenry/aimatey-frontend`) | 7 frontend request-format adapters. Frontend must not depend on backend |
 | [`middleware`](packages/middleware) | 10 middleware types (logging, caching, retry, cost tracking, security, …) |
 | [`http.core`](packages/http.core) + [`http`](packages/http) | Framework-agnostic HTTP handler + 6 framework adapters |

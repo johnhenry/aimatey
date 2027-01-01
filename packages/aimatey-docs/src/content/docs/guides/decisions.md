@@ -142,7 +142,6 @@ Almost every provider speaks the same System One request shape, so aimatey has o
 | `OpenRouterBackendAdapter` | `/api/alpha/decisions` (`decisionsEndpoint: 'systemone'` for `/api/v1/systemone`) | envelope with `id`, `provider`, `usage.cost`; `provider` routing, `trace`, `session_id` via `parameters.custom`; `probabilities` / `confidence` optional | choice, score, noul | no | Jev's |
 | `OpenAIBackendAdapter` | `/v1/decisions` | **Not System One**: `input` plus a `questions` array (`choice` / `predicate` / `score`), answers matched by `name`; `gpt-6-luna` (preview); images as `data:` URLs only; on api.openai.com and its regional hosts, or `decisions: true` | choice, score, noul | yes | 200 questions, 255 options, 10 levels |
 | `PerplexityBackendAdapter` | `/v1/decisions` | System One-shaped; `pplx-decider-v1-27b`; image encoding unverified | choice, score, noul | yes (unverified) | undeclared |
-| `InceptionBackendAdapter` (deprecated: the API stops after 2026-12-28) | assumes `<baseURL>/systemone` (unverified) | Mercury Decide | choice, score, noul | no | undeclared |
 | `TogetherAIBackendAdapter` | chat-completions letter protocol | **Not System One**: one call per question, the model answers a letter A to X; probabilities from `top_logprobs`. `noul` and `score` are emulated, each with a warning | choice native | no | 2 to 24 options |
 | `SystemOneBackendAdapter` | your `baseURL` | any server that speaks System One; pick `dialect`: `'systemone'`, `'openrouter'`, `'vercel-evaluate'`, or `'cloudflare'` | configurable | configurable | configurable |
 | `LayaBackendAdapter` (`@johnhenry/aimatey-native-laya`) | on-device ONNX (`@receptron/laya`) | no network; one session, so concurrency 1 | choice, score, noul | no | about 20 options, 10 levels, 512 state tokens (English) |
@@ -171,7 +170,6 @@ const backend = new SystemOneBackendAdapter({
 | `TypeSafeBackendAdapter` | **no** |
 | `OpenRouterBackendAdapter` | **no** |
 | `PerplexityBackendAdapter` | **no**; the field name for images is a guess |
-| `InceptionBackendAdapter` | **no**; the address is a guess |
 | `TogetherAIBackendAdapter` | **no** |
 
 An adapter with **no** was written from the provider's documentation and announcements, and its tests use made-up answers. The provider may answer differently, so try it with your own key before you depend on it. The limits in the table above come from the providers' announcements. [Issue #166](https://github.com/johnhenry/aimatey/issues/166) follows this; a report of what you saw helps.

@@ -11,7 +11,6 @@ import {
   AnthropicBackendAdapter,
   AWSBedrockBackendAdapter,
   GeminiBackendAdapter,
-  GitHubModelsBackendAdapter,
   OllamaBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import type { BackendAdapter, IRChatRequest } from '@johnhenry/aimatey-types';
@@ -42,12 +41,6 @@ const adapters: Array<[string, () => BackendAdapter, string, string]> = [
     () => new GeminiBackendAdapter(config),
     sse({ candidates: [{ content: { role: 'model', parts: [{ text: 'Hi' }] } }] }),
     sse({ candidates: [{ content: { role: 'model', parts: [] }, finishReason: 'STOP' }] }),
-  ],
-  [
-    'GitHub Models',
-    () => new GitHubModelsBackendAdapter(config),
-    openAIFrames.content('Hi'),
-    openAIFrames.finish,
   ],
   [
     'Ollama',

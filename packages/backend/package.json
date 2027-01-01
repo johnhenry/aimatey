@@ -97,16 +97,6 @@
         "default": "./dist/cjs/providers/ai21.js"
       }
     },
-    "./anyscale": {
-      "import": {
-        "types": "./dist/types/providers/anyscale.d.ts",
-        "default": "./dist/esm/providers/anyscale.js"
-      },
-      "require": {
-        "types": "./dist/types/providers/anyscale.d.ts",
-        "default": "./dist/cjs/providers/anyscale.js"
-      }
-    },
     "./aws-bedrock": {
       "import": {
         "types": "./dist/types/providers/aws-bedrock.d.ts",
@@ -257,16 +247,6 @@
         "default": "./dist/cjs/providers/xai.js"
       }
     },
-    "./inception": {
-      "import": {
-        "types": "./dist/types/providers/inception.d.ts",
-        "default": "./dist/esm/providers/inception.js"
-      },
-      "require": {
-        "types": "./dist/types/providers/inception.d.ts",
-        "default": "./dist/cjs/providers/inception.js"
-      }
-    },
     "./moonshot": {
       "import": {
         "types": "./dist/types/providers/moonshot.d.ts",
@@ -285,16 +265,6 @@
       "require": {
         "types": "./dist/types/providers/sambanova.d.ts",
         "default": "./dist/cjs/providers/sambanova.js"
-      }
-    },
-    "./github-models": {
-      "import": {
-        "types": "./dist/types/providers/github-models.d.ts",
-        "default": "./dist/esm/providers/github-models.js"
-      },
-      "require": {
-        "types": "./dist/types/providers/github-models.d.ts",
-        "default": "./dist/cjs/providers/github-models.js"
       }
     },
     "./dashscope": {

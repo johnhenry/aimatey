@@ -6,7 +6,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AI21BackendAdapter,
-  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
   CloudflareBackendAdapter,
@@ -28,7 +27,6 @@ import type { BackendAdapter, IRChatRequest, IRStreamChunk } from '@johnhenry/ai
 const config = { apiKey: 'k' };
 const adapters: Array<[string, () => BackendAdapter]> = [
   ['AI21', () => new AI21BackendAdapter(config)],
-  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
   [
     'Azure OpenAI',
     () =>

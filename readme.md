@@ -45,7 +45,7 @@ package by category with links to its own readme.
 
 ## Why aimatey?
 
-**Same code, any provider.** Switch between OpenAI, Anthropic, Gemini, Ollama, and 26 other providers (30 total) without changing your application code.
+**Same code, any provider.** Switch between OpenAI, Anthropic, Gemini, Ollama, and 23 other providers (27 total) without changing your application code.
 
 ```typescript
 // Your code stays the same...
@@ -392,7 +392,7 @@ backend.
 The default of OmniRoute is OpenAI's `text-embedding-3-small`. If you did not connect OpenAI to it, name
 another model.
 
-DeepSeek, Groq, Inception, Moonshot and SambaCloud have no embeddings. The bridge and the router do not
+DeepSeek, Groq, Moonshot and SambaCloud have no embeddings. The bridge and the router do not
 use them, also not with a server of your own at `baseURL`. For that, call `embed()` of the adapter itself
 and name the model of your server.
 
@@ -548,7 +548,6 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Together AI
 - Perplexity
 - OpenRouter
-- Anyscale (deprecated: Anyscale removed its shared API on 2024-08-01; the adapter will be removed in the next major version)
 - DeepInfra
 - Cerebras
 - AI21 Labs
@@ -558,10 +557,8 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - Hugging Face
 - Cloudflare Workers AI
 - Replicate
-- Inception Labs (Mercury) (deprecated: its API stops serving requests after 2026-12-28; the adapter will be removed in the next major version)
 - Moonshot AI (Kimi)
 - SambaNova
-- GitHub Models (deprecated: retired by GitHub on 2026-07-30; the adapter will be removed in the next major version)
 - Alibaba Cloud Model Studio / DashScope (Qwen)
 - OmniRoute (self-hosted gateway, 290+ providers, no API key required by default)
 
@@ -572,12 +569,11 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 - OpenRouter -- `decide()` via `/api/alpha/decisions` (Jev, Kev), with `provider` routing, `trace` and `usage.cost`
 - OpenAI -- `decide()` via the Decisions API (`/v1/decisions`, `gpt-6-luna`, preview), with images as `data:` URLs
 - Perplexity -- `decide()` with `pplx-decider-v1-27b` via `/v1/decisions`
-- Inception (deprecated, see above) -- `decide()` for Mercury Decide (native endpoint unverified)
 - Together AI (Tev1) -- `decide()` over chat-completions with a one-letter answer protocol (choice native, 2 to 24 options; `noul`/`score` emulated with a warning); probabilities from logprobs
 - SystemOne (generic) -- `SystemOneBackendAdapter` for any System One-compatible server (Kev, Strands Decider, `laya[serve]`, Nimble, Vercel AI Gateway, OpenRouter), with a selectable wire dialect
 - Laya (ConvAI) -- the same question types, run on-device via ONNX Runtime, or via laya-js on MLX/WebGPU/CPU (`@johnhenry/aimatey-native-laya/js`); lives in [`@johnhenry/aimatey-native-laya`](./packages/native-laya)
 
-**Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity, Inception and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
+**Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
 
 Decision backends declare `decisionModels`, `decisionTypes`, `decisionImages` and `decisionLimits` in their capabilities. On a decision answer, `probabilities` and `confidence` are optional (a provider, or an LLM, may not report them) and `reasoning` is optional free text.
 
@@ -804,9 +800,8 @@ npm run lint
 
 ## Adding a new backend adapter
 
-The five backend adapters added in this repo's own recent history (Inception
-Labs/Mercury (now deprecated), Moonshot AI/Kimi, SambaNova, GitHub Models (now deprecated), and Alibaba Cloud
-Model Studio/DashScope — see `CHANGELOG.md`) are the real worked examples
+The backend adapters added in this repo's own recent history (Moonshot AI/Kimi,
+SambaNova and Alibaba Cloud Model Studio/DashScope — see `CHANGELOG.md`) are the real worked examples
 this section walks through; every existing adapter in
 [`packages/backend/src/providers`](./packages/backend/src/providers)
 follows one of the same two shapes.

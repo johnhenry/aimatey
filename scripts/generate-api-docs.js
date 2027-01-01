@@ -244,15 +244,6 @@ const packageInfo = {
     config: ['apiKey'],
     models: ['openai/gpt-4', 'anthropic/claude-3-opus', 'google/gemini-pro'],
   },
-  'backend-anyscale': {
-    category: 'backend',
-    title: '@johnhenry/aimatey-backend/anyscale',
-    provider: 'Anyscale',
-    description: 'Backend adapter for Anyscale Endpoints',
-    exports: ['AnyscaleBackendAdapter'],
-    config: ['apiKey'],
-    models: ['meta-llama/Llama-2-70b-chat-hf'],
-  },
   'backend-deepinfra': {
     category: 'backend',
     title: '@johnhenry/aimatey-backend/deepinfra',
