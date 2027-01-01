@@ -274,6 +274,22 @@ describe('thinking goes back in the next request (#635)', () => {
     }
   );
 
+  it('a subclass with its own fromIR() decides what is sent', async () => {
+    class Own extends MistralBackendAdapter {
+      override fromIR(ir: IRChatRequest) {
+        return { ...super.fromIR(ir), safe_prompt: true };
+      }
+    }
+    const own = new Own({ apiKey: 'k' });
+    answerStream(FULL);
+    await collect(own);
+    expect(sent).toMatchObject({ safe_prompt: true, stream: true });
+    sent = undefined;
+    answer(() => '{}', 'application/json');
+    await own.execute(request()).catch(() => {});
+    expect(sent).toMatchObject({ safe_prompt: true });
+  });
+
   it('never to another provider, and no metadata without thinking', async () => {
     const message = await first();
     const other = new OpenAIBackendAdapter({ apiKey: 'k' });

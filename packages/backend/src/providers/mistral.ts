@@ -224,7 +224,9 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     const link = linkRequest(signal, this.config.timeout);
     try {
       const converted = this.convert(request);
-      const { body: mistralRequest, plain } = converted;
+      const { plain } = converted;
+      // Not `converted.body`: a subclass can have a `fromIR()` of its own
+      const mistralRequest = this.fromIR(request);
       request = withWarnings(request, converted);
       const startTime = Date.now();
 
@@ -266,7 +268,9 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     const link = linkRequest(signal, this.config.timeout);
     try {
       const converted = this.convert(request);
-      const { body: mistralRequest, plain } = converted;
+      const { plain } = converted;
+      // Not `converted.body`: a subclass can have a `fromIR()` of its own
+      const mistralRequest = this.fromIR(request);
       request = withWarnings(request, converted);
       mistralRequest.stream = true;
 
