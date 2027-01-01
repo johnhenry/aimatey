@@ -91,7 +91,7 @@ precisely so it isn't forced to fake a chat capability it doesn't have.
 - **Perplexity** - `PerplexityBackendAdapter.decide()` against `<baseURL>/v1/decisions` with `pplx-decider-v1-27b` (default) and images (field name and encoding unverified)
 - **Together AI (Tev1)** - `TogetherAIBackendAdapter.decide()` for `together/Tev1-4B-experimental` and `together/Tev1-0.8B-experimental`. Not System One: each question is one chat-completions call and the model answers a single letter A-X, so a request makes one call per question (4 at a time by default; `parameters.custom.concurrency`). Native for `choice` only, with **2 to 24 options** (more throws), no images, $0.042 per 1M input tokens. `noul` and `score` are emulated on the same protocol with neutral option keys and each such answer carries a warning (`decisionsEmulatedTypes: ['noul', 'score']`). `probabilities` come from the first token's `top_logprobs` (softmax over the valid letters; letters outside the top 24 get 0) and `confidence` is `1 - H(p) / ln(n)`; if Together returns no logprobs the answer has neither, plus a warning.
 
-**Not tested against the real service yet:** `decide()` of TypeSafe, OpenRouter, Perplexity and Together AI. Cloudflare, OpenAI and Ollama were tested. See [#166](https://github.com/johnhenry/aimatey/issues/166).
+**Not tested against the real service:** `decide()` of TypeSafe, OpenRouter, Perplexity and Together AI. Cloudflare, OpenAI and Ollama were tested. [This table](https://github.com/johnhenry/aimatey/blob/main/packages/aimatey-docs/src/content/docs/guides/decisions.md#tested-against-the-real-service) says what is not confirmed, and how to test it with your own key.
 
 | Backend | Endpoint | Types | Images | Limits |
 |---------|----------|-------|--------|--------|
