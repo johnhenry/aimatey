@@ -1,5 +1,11 @@
 # @johnhenry/aimatey-backend
 
+## 0.24.1
+
+### Patch Changes
+
+- da8bf47: The readme links to a table of the `decide()` adapters that were never tested against the real service, what is not confirmed in each, and how to test it with your own key (#166). No code changes.
+
 ## 0.24.0
 
 ### Minor Changes

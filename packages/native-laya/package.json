@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/aimatey-native-laya",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Laya (ConvAI) typed-decision backends for Aimatey: ONNX via @receptron/laya, or MLX/WebGPU/CPU via @johnhenry/laya",
   "type": "module",
   "main": "./dist/cjs/index.js",
