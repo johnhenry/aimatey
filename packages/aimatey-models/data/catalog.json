@@ -1605,19 +1605,11 @@
           "status": "legacy",
           "successor": "gemini-helium",
           "pricing": {
-            "inputPer1M": 0.75,
-            "outputPer1M": 3.75,
-            "cachedInputPer1M": 0.075
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-26",
-          "priceChange": {
-            "from": "2027-01-01",
-            "pricing": {
-              "inputPer1M": 1.5,
-              "outputPer1M": 7.5,
-              "cachedInputPer1M": 0.15
-            }
-          },
+          "pricingAsOf": "2026-12-31",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -1634,19 +1626,11 @@
           "status": "legacy",
           "successor": "gemini-3.8-flash",
           "pricing": {
-            "inputPer1M": 0.75,
-            "outputPer1M": 3.75,
-            "cachedInputPer1M": 0.075
+            "inputPer1M": 1.5,
+            "outputPer1M": 7.5,
+            "cachedInputPer1M": 0.15
           },
-          "pricingAsOf": "2026-12-26",
-          "priceChange": {
-            "from": "2027-01-01",
-            "pricing": {
-              "inputPer1M": 1.5,
-              "outputPer1M": 7.5,
-              "cachedInputPer1M": 0.15
-            }
-          },
+          "pricingAsOf": "2026-12-31",
           "capabilities": {
             "tools": true,
             "json": true,
@@ -2869,18 +2853,38 @@
       "sources": [
         "https://docs.fireworks.ai/serverless/pricing",
         "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash",
+        "https://app.fireworks.ai/models/fireworks/deepseek-v4p1-flash-1214",
         "https://fireworks.ai/models/fireworks/kimi-k2-instruct-0905"
       ],
-      "notes": "Only the recommended model and the one before it are curated; others come from the live list. Prices are those of the standard serverless mode (priority, spot and US-only differ).",
+      "notes": "Only the recommended model and the ones before it are curated; others come from the live list. Prices are those of the standard serverless mode (priority, spot and US-only differ).",
       "recommended": {
-        "default": "accounts/fireworks/models/deepseek-v4p1-flash"
+        "default": "accounts/fireworks/models/deepseek-v4p1-flash-1214"
       },
       "models": {
+        "accounts/fireworks/models/deepseek-v4p1-flash-1214": {
+          "id": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214",
+          "family": "deepseek-v4",
+          "status": "current",
+          "contextWindow": 1048576,
+          "pricing": {
+            "inputPer1M": 0.15,
+            "outputPer1M": 0.6,
+            "cachedInputPer1M": 0.003
+          },
+          "pricingAsOf": "2026-12-31",
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": true
+          }
+        },
         "accounts/fireworks/models/deepseek-v4p1-flash": {
           "id": "accounts/fireworks/models/deepseek-v4p1-flash",
           "name": "DeepSeek V4.1 Flash",
           "family": "deepseek-v4",
-          "status": "current",
+          "status": "legacy",
+          "successor": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
           "contextWindow": 1048576,
           "pricing": {
             "inputPer1M": 0.3,
@@ -3326,20 +3330,35 @@
     },
     "nvidia": {
       "label": "NVIDIA NIM",
-      "verifiedOn": "2026-10-23",
+      "verifiedOn": "2026-12-31",
       "sources": [
+        "https://integrate.api.nvidia.com/v1/models",
+        "https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b",
         "https://build.nvidia.com/meta/llama-3_1-8b-instruct"
       ],
-      "notes": "Only the recommended model is curated; others come from the live list. The NVIDIA API Catalog page for this model lists Function Calling as supported (context 131,072); it is the adapter's default on https://integrate.api.nvidia.com/v1. The catalog publishes no per-token pricing, so none is recorded. Self-hosted NIM endpoints differ per deployment.",
+      "notes": "Only the recommended model and the one before it are curated; others come from the live list. The recommended model is the adapter's default on https://integrate.api.nvidia.com/v1; its page lists Function Calling, Structured Output and Reasoning. The catalog publishes no per-token pricing, so none is recorded. Self-hosted NIM endpoints differ per deployment.",
       "recommended": {
-        "default": "meta/llama-3.1-8b-instruct"
+        "default": "nvidia/nemotron-3.5-lightning-30b-a3b"
       },
       "models": {
+        "nvidia/nemotron-3.5-lightning-30b-a3b": {
+          "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "name": "Nemotron 3.5 Lightning 30B A3B",
+          "family": "nemotron-3.5",
+          "status": "current",
+          "contextWindow": 1048576,
+          "capabilities": {
+            "tools": true,
+            "streaming": true
+          }
+        },
         "meta/llama-3.1-8b-instruct": {
           "id": "meta/llama-3.1-8b-instruct",
           "name": "Llama 3.1 8B Instruct",
           "family": "llama-3.1",
-          "status": "current",
+          "status": "retired",
+          "retiresOn": "2026-08-25",
+          "successor": "nvidia/nemotron-3.5-lightning-30b-a3b",
           "contextWindow": 131072,
           "capabilities": {
             "tools": true,

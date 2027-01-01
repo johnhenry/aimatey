@@ -353,6 +353,9 @@ Supported backends: OpenAI, Mistral, Gemini, Cohere, Ollama, Together, Fireworks
 NVIDIA, LM Studio. Routers route embedding requests with the same fallback and circuit-breaker
 behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createEmbeddingCachingMiddleware())`.
 
+Together has no default embedding model, because it lists no serverless one any more. Always name the
+model in `embed()`, also when the adapter has your own `baseURL`; without one you get a `ValidationError`.
+
 ### Agentic Tool Loop
 
 Let the model call your tools until it reaches an answer:
