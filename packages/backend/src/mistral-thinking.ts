@@ -94,7 +94,7 @@ export function keepThinking(
  * answers have some that does not. `sources` are the messages that they were made of.
  */
 export function restoreThinking<M extends object>(
-  conversation: Conversation & { readonly messages: readonly M[] },
+  conversation: Omit<Conversation, 'messages'> & { readonly messages: readonly M[] },
   sources: readonly IRMessage[]
 ): { messages: Array<M | (M & { content: MistralContentChunk[] })>; dropped: number } {
   // A stored history can have anything here

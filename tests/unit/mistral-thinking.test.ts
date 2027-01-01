@@ -298,7 +298,11 @@ describe('thinking goes back in the next request (#635)', () => {
 
 describe('the reasoning_effort of an OpenAI client (#635)', () => {
   const ask = async (model: string, reasoning_effort: string) => {
-    const body = { id: 'x', model, choices: [{ index: 0, message: { role: 'assistant', content: 'a' }, finish_reason: 'stop' }] };
+    const body = {
+      id: 'x',
+      model,
+      choices: [{ index: 0, message: { role: 'assistant', content: 'a' }, finish_reason: 'stop' }],
+    };
     answer(() => JSON.stringify(body), 'application/json');
     const ir = await new OpenAIFrontendAdapter().toIR({
       model,
@@ -340,12 +344,14 @@ describe('the reasoning_effort of an OpenAI client (#635)', () => {
     const cached = createCachingMiddleware({ unidentified: 'share' });
     let calls = 0;
     const run = (effort: string) =>
-      cached({ request: request({ reasoning_effort: effort }), metadata: {}, config: {} } as never, () =>
-        Promise.resolve({
-          message: { role: 'assistant', content: String(++calls) },
-          finishReason: 'stop',
-          metadata: request().metadata,
-        } as never)
+      cached(
+        { request: request({ reasoning_effort: effort }), metadata: {}, config: {} } as never,
+        () =>
+          Promise.resolve({
+            message: { role: 'assistant', content: String(++calls) },
+            finishReason: 'stop',
+            metadata: request().metadata,
+          } as never)
       );
     await run('low');
     await run('low');
