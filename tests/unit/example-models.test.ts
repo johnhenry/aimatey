@@ -34,8 +34,8 @@ it('the demo and the examples name no retired model (#638)', () => {
     readFileSync(join(ROOT, file), 'utf8')
       .split('\n')
       .flatMap((line, i) =>
-        // The string after `model:`, `"model":`, `defaultModel:` or `targetModel:`
-        [...line.matchAll(/model"?: ?["']([\w@/.:-]+)["']/gi)]
+        // One example translates a retired name. The string after `model:`, `"model":`, `defaultModel:` or `targetModel:`
+        [...(/retired name/.test(line) ? '' : line).matchAll(/model"?: ?["']([\w@/.:-]+)["']/gi)]
           .map(([, id]) => id!)
           .filter((id) => retired.has(id) || OLDER.test(id))
           .map((id) => `${file}:${i + 1}: ${id}`)

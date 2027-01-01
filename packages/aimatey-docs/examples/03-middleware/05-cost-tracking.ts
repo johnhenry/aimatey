@@ -94,7 +94,7 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response1 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -111,7 +111,7 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response2 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -128,7 +128,7 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response3 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',

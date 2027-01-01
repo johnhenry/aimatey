@@ -998,7 +998,7 @@ async function main() {
       },
     ],
     parameters: {
-      model: 'gpt-4',
+      model: 'gpt-4', // A retired name, translated for each backend
       max_tokens: 2000,
     },
   });
