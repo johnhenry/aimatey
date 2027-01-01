@@ -1,5 +1,64 @@
 # @johnhenry/aimatey-backend
 
+## 0.24.0
+
+### Minor Changes
+
+- 9dd07dc: **One embedding response never has vectors of two backends** (#651). `Router.embed()` splits a long input itself, by the limit of the backend that it asks. If a part fails, the next backend gets the whole input, and the response has the `model-substituted` warning. The parts that were finished before are then paid twice. With `fallbackStrategy: 'none'`, the error is thrown.
+  - **The limits of the providers are kept behind a router.** Before, nothing was split there by default, so 5,000 texts went to OpenAI in one request, although it takes 2,048.
+  - `maxBatchSize` can lower the limit of a backend behind a router, but no longer raise it. 0, negative and broken numbers are a `ValidationError`.
+  - For the statistics, `latency` and the circuit breaker, all parts together are one request.
+  - `bridge.embed()` throws an error if two parts come back from different backends or models, for example from a router of your own. If your adapter splits long inputs itself, set `capabilities.splitsEmbeddings`.
+
+  **DashScope gets as many texts as it takes:** 20 in one request for `qwen3.7-text-embedding`, 10 for every other model. It was 100, which its reference does not allow. `DashScopeBackendAdapter.embed()` splits long inputs itself now. Also without a router, `maxBatchSize` can now only lower this limit.
+
+  **An `onWarning` hook of the router that throws or rejects no longer fails the request.** Its error is ignored, as for the listeners of the bridge. This is for chat too.
+
+  **The first error of a hook is shown with `console.warn`** (#657), once for each bridge and each router, so that you learn that it is broken. For the bridge, these are the event listeners and `onContractViolation`. An async listener of the bridge that rejects no longer ends the process.
+
+  **`trackCost` of the router has the parts of a long input that a backend answered before it failed** (#656). They are an estimate, as all costs there. For a backend that splits long inputs itself, such as DashScope, only whole inputs are counted.
+
+  **Wrong or unreachable `dimensions` are no longer hidden** (#652). `bridge.embed()` throws a `ValidationError` for 0, negative and broken numbers. If the vectors of the backend are shorter than you asked for, they stay as they are, as before, but `dimensions` in the response is now their real length, with a warning. `dimensionStrategy: 'pad'` still fills them with zeros.
+
+- 6684c8d: **Long inputs for OpenAI are split by tokens too** (#654). OpenAI takes at most 300,000 tokens in one embedding request. Before, only the number of texts was kept, so 2,048 texts with 150 tokens each were refused.
+  - The tokens are estimated: one for two bytes of UTF-8, 0.7 for each byte of Chinese, and about one for each byte of digits, emoji, Greek and Cyrillic capitals, phonetic letters and scripts such as Armenian, Georgian, Hebrew, Amharic, Burmese and Telugu. That leaves a margin for normal text in most languages and for code, so English texts can go out in more requests than needed.
+  - Old Chinese texts with rare characters, Base64, chemical formulas, and single characters with spaces between them have more tokens than estimated. Set a lower `maxBatchSize` for them.
+  - An adapter of your own can set `capabilities.maxEmbeddingTokens`. The adapters for other providers do not have it, and neither has the OpenAI adapter with your own `baseURL`.
+
+- 7910d6b: `MistralBackendAdapter` and models that think (#635):
+  - The thinking of an answer is kept in `metadata.mistral` of the message, also in a stream, and goes back to Mistral in the next request, as Mistral advises. Keep the whole message in a history for that. It adds input tokens. Thinking is left out, with a `content-redacted` warning, when the model, the system prompt, the tools, an earlier message or the answer itself changed since, or when the answer has nothing but thinking because it was cut off.
+  - `reasoning_effort` of an OpenAI client, for example through `ai-matey proxy`, reaches the Mistral models that have such a setting, as the nearest value that the model takes. Mistral Large 4 refuses `none`, `minimal` and `xhigh`, so it gets `low`, `low` and `high`.
+  - `content` of the exported type `MistralMessage` can be a list of chunks (`MistralContentChunk`).
+
+  The caching middleware takes `parameters.custom.reasoning_effort` into its key: two requests with a different effort no longer share an answer. The validation middleware lets an answer pass that has nothing but the thinking of a Mistral model, as it does for Claude.
+
+- 9616f7c: **Breaking: the adapters of three services that no longer exist are removed** (#640, #325).
+
+  | Removed                      | Subpath           | The service ended | Use instead                                                                  |
+  | ---------------------------- | ----------------- | ----------------- | ---------------------------------------------------------------------------- |
+  | `AnyscaleBackendAdapter`     | `./anyscale`      | 2024-08-01        | `OpenAIBackendAdapter` with the `baseURL` of your own deployment at Anyscale |
+  | `GitHubModelsBackendAdapter` | `./github-models` | 2026-07-30        | the adapter of the model's own provider, or `OpenRouterBackendAdapter`       |
+  | `InceptionBackendAdapter`    | `./inception`     | 2026-12-28        | the adapter of another provider                                              |
+
+  All three were deprecated and warned on their first request. Their types (such as `GitHubModelsRequest`) went with them. The model registry of `@johnhenry/aimatey-utils` no longer has `mercury-decide`. The model catalog (`@johnhenry/aimatey-models`) keeps its entries for the three providers as a record: the models of Inception are `retired` there.
+
+### Patch Changes
+
+- 3b6d948: The examples in the comments and readmes name current models instead of retired ones, such as `claude-3-5-sonnet-20241022` and `gpt-4` (#638). Nothing else changes.
+- Updated dependencies [b2f7e08]
+- Updated dependencies [3b6d948]
+- Updated dependencies [49be23c]
+- Updated dependencies [9dd07dc]
+- Updated dependencies [f4bb7dd]
+- Updated dependencies [6684c8d]
+- Updated dependencies [9616f7c]
+- Updated dependencies [694c2d3]
+- Updated dependencies [642857c]
+  - @johnhenry/aimatey-utils@0.18.0
+  - @johnhenry/aimatey-types@0.19.0
+  - @johnhenry/aimatey-models@0.8.1
+  - @johnhenry/aimatey-errors@0.8.1
+
 ## 0.23.0
 
 ### Minor Changes

@@ -1,5 +1,50 @@
 # @johnhenry/aimatey-middleware
 
+## 0.11.0
+
+### Minor Changes
+
+- b2f7e08: **Retries wait as long as the provider asks for** (#660). The `retries` of the bridge, `createRetryMiddleware()` and `createDecisionRetryMiddleware()` did not look at `retry-after`. So after a 429 with `retry-after: 20`, all tries could be over before the provider took requests again.
+  - A retry now waits for `retry-after` if that is longer than the usual delay. The number of tries is the same as before, but a call can take longer. To limit `chat()`, set `timeout` of the bridge.
+  - A `retry-after` above 60 seconds is ignored by the bridge, and one above `maxDelay` (30 seconds by default) by the middleware. The delay is then as before.
+  - When all backends of a router failed, the shortest wait counts, because the retry asks all of them again.
+  - An abort now ends the wait of the middleware at once.
+
+- 49be23c: **The embedding cache no longer returns vectors of another length or another backend** (#649).
+  - **Length:** for a backend that cannot shorten vectors itself, such as Mistral, the cache ignored `dimensions`: `embed('text', { dimensions: 2 })` could return the 4 cached numbers. `bridge.embed()` now shortens or pads after its middleware, so the cache holds the vectors of the backend. Your own `useEmbed()` middleware sees them in this form too.
+  - **Backend:** bridges that share the middleware got each other's vectors if the text and the name of the model were equal. Entries now belong to the name and `baseURL` of the adapter. If a request names no model, or an adapter has no `metadata.config.baseURL`, they belong to the instance of the adapter. So name the model if you create an adapter for each request, else nothing is found in the cache.
+  - **Router:** an answer of a fallback was cached and returned after the first backend was back. Now only the vectors of the backend that the router prefers are cached. While that one is down, its cached vectors are still used, and everything else is asked for each time.
+
+  **The limit:** two adapters with the same `baseURL` and model, but another key or routing header, share entries, and a fallback between them gives no warning. If the key or header chooses the model, use one cache for each bridge, or an adapter with its own `embedSource()`.
+
+  New: the router adds a `model-substituted` warning to an embedding response if another backend than the preferred one answered, and calls `onWarning` with it. The HTTP server then sends the header `X-Aimatey-Warning: model-substituted`. If `bridge.embed()` splits the input, it keeps the warnings of all parts, not only of the last one. A `keyGenerator` gets the name of the backend as its second argument: use it if several backends share the cache. An adapter that passes requests on can implement `embedSource()`; the replay backend of aimatey-testing passes it on.
+
+  The cache is only in memory, so there are no entries of an older version.
+
+### Patch Changes
+
+- 3b6d948: The examples in the comments and readmes name current models instead of retired ones, such as `claude-3-5-sonnet-20241022` and `gpt-4` (#638). Nothing else changes.
+- 7910d6b: `MistralBackendAdapter` and models that think (#635):
+  - The thinking of an answer is kept in `metadata.mistral` of the message, also in a stream, and goes back to Mistral in the next request, as Mistral advises. Keep the whole message in a history for that. It adds input tokens. Thinking is left out, with a `content-redacted` warning, when the model, the system prompt, the tools, an earlier message or the answer itself changed since, or when the answer has nothing but thinking because it was cut off.
+  - `reasoning_effort` of an OpenAI client, for example through `ai-matey proxy`, reaches the Mistral models that have such a setting, as the nearest value that the model takes. Mistral Large 4 refuses `none`, `minimal` and `xhigh`, so it gets `low`, `low` and `high`.
+  - `content` of the exported type `MistralMessage` can be a list of chunks (`MistralContentChunk`).
+
+  The caching middleware takes `parameters.custom.reasoning_effort` into its key: two requests with a different effort no longer share an answer. The validation middleware lets an answer pass that has nothing but the thinking of a Mistral model, as it does for Claude.
+
+- Updated dependencies [b2f7e08]
+- Updated dependencies [3b6d948]
+- Updated dependencies [49be23c]
+- Updated dependencies [9dd07dc]
+- Updated dependencies [f4bb7dd]
+- Updated dependencies [6684c8d]
+- Updated dependencies [9616f7c]
+- Updated dependencies [694c2d3]
+- Updated dependencies [642857c]
+  - @johnhenry/aimatey-core@0.19.0
+  - @johnhenry/aimatey-utils@0.18.0
+  - @johnhenry/aimatey-types@0.19.0
+  - @johnhenry/aimatey-errors@0.8.1
+
 ## 0.10.2
 
 ### Patch Changes
