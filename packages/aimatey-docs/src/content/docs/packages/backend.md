@@ -396,7 +396,17 @@ When a request names no model and the adapter has no `defaultModel`, the adapter
 
 Mistral Large 4 [always thinks](https://docs.mistral.ai/inference/conversations/reasoning) before it answers, and the thinking counts as output tokens. So a short answer costs more and takes longer than with a small model, and a low `maxTokens` can end it before the text starts. To make it think less, send `parameters.custom.reasoning_effort`: `low`, `medium` or `high`, which is what Mistral uses without it. For a model that does not have to think, set `defaultModel: 'mistral-small-2603'`.
 
-The thinking is not part of the answer, also not in a stream. Without a stream, it is in `raw` of the response.
+The `reasoning_effort` of an OpenAI client, such as one of `ai-matey proxy`, goes to Mistral too, as the nearest value that the model takes. A value that changed gives a `parameter-normalized` warning. A model that is not in the table does not get it.
+
+| Model | `none` | `minimal` | `low` | `medium` | `high` | `xhigh`, `max` |
+|---|---|---|---|---|---|---|
+| `mistral-large-4-0` | `low` | `low` | `low` | `medium` | `high` | `high` |
+| `mistral-medium-3-5`, `mistral-small-2603` | `none` | `none` | `none` | `high` | `high` | `high` |
+| `zai-glm-5-3`, `zai-glm-5-3-flash` | `low` | `low` | `low` | `high` | `high` | `max` |
+
+The thinking is not part of the answer, also not in a stream. Mistral [wants it back](https://docs.mistral.ai/inference/conversations/reasoning) in the next request, as the quality drops without it. So the adapter keeps the answer with its thinking in `metadata.mistral` of the message: keep the whole message in a history, not only its text. The thinking counts as input tokens then, which `estimateCost()` does not know. To save them, delete `metadata.mistral`.
+
+As with Claude, thinking is only sent if the conversation is still the same: the model, the system prompt, the tools, the messages before the answer, and the answer itself. Otherwise it is left out, with a `content-redacted` warning. The PII, sanitizing and transform middleware do not look at it, so it can repeat a text that they removed. A client of the OpenAI or Anthropic format does not get the thinking and cannot send it back.
 
 ### Replicate
 

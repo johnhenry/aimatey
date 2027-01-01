@@ -514,6 +514,7 @@ Some fields mean something only to the provider whose format the client speaks. 
 | Client | Backend | Fields |
 |--------|---------|--------|
 | OpenAI | `OpenAIBackendAdapter` | `metadata`, `parallel_tool_calls`, `prompt_cache_key`, `prompt_cache_retention`, `reasoning_effort`, `safety_identifier`, `service_tier`, `store`, `verbosity`, `strict` of a tool, `detail` of an image |
+| OpenAI | `MistralBackendAdapter` | `reasoning_effort`, [as a value that the model takes](/packages/backend#mistral) |
 | Anthropic | `AnthropicBackendAdapter` | `container`, `disable_parallel_tool_use`, `inference_geo`, `output_config`, `service_tier`, `metadata.user_id`, `strict`, `defer_loading` and `allowed_callers` of a tool, [some tools](#tools-that-anthropic-defines) |
 | Anthropic | `AWSBedrockBackendAdapter`, for Claude | `effort` of `output_config` |
 

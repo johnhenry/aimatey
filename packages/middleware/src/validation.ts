@@ -819,7 +819,8 @@ function extractText(content: string | readonly MessageContent[]): string {
 const isEmptyMessage = ({ content, metadata }: IRMessage): boolean =>
   extractText(content).trim().length === 0 &&
   (typeof content === 'string' || content.every(({ type }) => type === 'text')) &&
-  !(metadata?.anthropic as { thinking?: unknown } | undefined)?.thinking;
+  !(metadata?.anthropic as { thinking?: unknown } | undefined)?.thinking &&
+  !(metadata?.mistral as { content?: unknown } | undefined)?.content;
 
 /**
  * Apply one change to the text of a message, and one to the results of tools in it.

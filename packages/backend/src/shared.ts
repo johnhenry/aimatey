@@ -1664,7 +1664,7 @@ class StreamCompletion {
 /**
  * `value` with the text of each delta as a string. A Mistral model that thinks sends a list of
  * chunks first, and the last one can have both thinking and the start of the answer. The thinking
- * is left out, like `reasoning_content` of other providers.
+ * is left out, like `reasoning_content` of other providers; the whole list is in `content_chunks`.
  */
 function withPlainContent(value: unknown): unknown {
   const choices = (value as { choices?: unknown } | null)?.choices;
@@ -1675,7 +1675,14 @@ function withPlainContent(value: unknown): unknown {
     ...(value as object),
     choices: (choices as StreamChoice[]).map((c) =>
       Array.isArray(c?.delta?.content)
-        ? { ...c, delta: { ...c.delta, content: openAICompatContentToText(c.delta.content) } }
+        ? {
+            ...c,
+            delta: {
+              ...c.delta,
+              content: openAICompatContentToText(c.delta.content),
+              content_chunks: c.delta.content,
+            },
+          }
         : c
     ),
   };
