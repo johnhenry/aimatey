@@ -1,5 +1,35 @@
 # @johnhenry/aimatey-cli
 
+## 0.7.1
+
+### Patch Changes
+
+- 11408bc: **Changed default model of `FireworksAIBackendAdapter`**: a request without a model now goes to `accounts/fireworks/models/deepseek-v4p1-flash-1214`, a newer release of DeepSeek V4.1 Flash. `recommendedModel('fireworks')` and `ai-matey create-backend` offer it too. Compared with `deepseek-v4p1-flash`, the default until now:
+  - **Price**: half, 0.15 / 0.60 USD per 1M tokens, and 0.003 instead of 0.006 for cached input.
+  - **The same**: tools, images as input, a context of 1,048,576 tokens, and serverless.
+  - **Different**: the answers, because it is another release. DeepSeek says that it calls several tools in one turn to save round trips, so your code must be able to handle more than one tool call in an answer.
+
+  To keep the old model, set `defaultModel: 'accounts/fireworks/models/deepseek-v4p1-flash'`. It is still served, and stays in the catalog as `legacy`.
+
+- 4c255c8: **Changed default model of `NVIDIABackendAdapter`** (#642): a request without a model now goes to `nvidia/nemotron-3.5-lightning-30b-a3b`. Before, it was `meta/llama-3.1-8b-instruct`, which NVIDIA stopped supporting on 2026-08-25 and no longer lists. `recommendedModel('nvidia')` and `ai-matey create-backend` offer the new model too.
+  - The new model can think before it answers. A low `maxTokens` can then end the answer before its text starts.
+  - NVIDIA's hosted API is for development and tests. For production you need an [NVIDIA AI Enterprise](https://docs.api.nvidia.com/nim/docs/product) licence.
+  - To choose another model, set `defaultModel`, for example `new NVIDIABackendAdapter({ apiKey, defaultModel: 'nvidia/nemotron-3-ultra-550b-a55b' })`.
+  - **If you run your own NIM** with `baseURL` and relied on the old default, set `defaultModel: 'meta/llama-3.1-8b-instruct'`.
+  - The files that `create-backend` wrote earlier do not change: look at their `defaultModel`.
+
+- Updated dependencies [11408bc]
+- Updated dependencies [b2a8b87]
+- Updated dependencies [c482e81]
+- Updated dependencies [4c255c8]
+  - @johnhenry/aimatey-backend@0.23.0
+  - @johnhenry/aimatey-models@0.8.0
+  - @johnhenry/aimatey-utils@0.17.0
+  - @johnhenry/aimatey-core@0.18.0
+  - @johnhenry/aimatey-http-core@0.12.0
+  - @johnhenry/aimatey-types@0.18.1
+  - @johnhenry/aimatey-frontend@0.14.2
+
 ## 0.7.0
 
 ### Minor Changes

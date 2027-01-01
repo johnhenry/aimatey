@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-tool-protocols
 
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [b2a8b87]
+- Updated dependencies [c482e81]
+  - @johnhenry/aimatey-utils@0.17.0
+  - @johnhenry/aimatey-types@0.18.1
+
 ## 0.3.8
 
 ### Patch Changes
