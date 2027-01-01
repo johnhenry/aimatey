@@ -335,7 +335,7 @@ bridge.use(
 interface RetryConfig {
   maxAttempts?: number;         // Total attempts, first included (default: 3)
   initialDelay?: number;        // Initial delay in ms (default: 1000)
-  maxDelay?: number;            // Max delay in ms (default: 30000)
+  maxDelay?: number;            // Max delay in ms, also for retry-after (default: 30000)
   backoffMultiplier?: number;   // Backoff multiplier (default: 2)
   useJitter?: boolean;          // Add randomness (default: true)
   shouldRetry?: (error: unknown, attempt: number) => boolean;

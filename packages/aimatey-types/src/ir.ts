@@ -722,6 +722,18 @@ export interface IRCapabilities {
   readonly maxEmbeddingBatchSize?: number;
 
   /**
+   * Maximum number of tokens in one embedding request, all inputs together. Long inputs are split
+   * by it, with an estimate that keeps a margin.
+   */
+  readonly maxEmbeddingTokens?: number;
+
+  /**
+   * Whether `embed()` splits long inputs itself, as `Router` does, so that `Bridge.embed()`
+   * must pass them on whole.
+   */
+  readonly splitsEmbeddings?: boolean;
+
+  /**
    * Whether the provider accepts a native `dimensions` parameter
    * (e.g. OpenAI text-embedding-3, Matryoshka-style models).
    */

@@ -44,7 +44,11 @@ export interface BridgeConfig {
   readonly timeout?: number;
 
   /**
-   * Maximum retries for transient failures.
+   * Maximum retries for transient failures. The wait before each is 1 second, then 2, 4, 8 and at
+   * last 10, or the `retry-after` of the provider if that is longer, up to 60 seconds. `embed()` uses it for a long input that is sent in
+   * parts: a part after the first is tried again after a 429, or a 503 with `retry-after`, before
+   * a router gives the whole input to the next backend. All waits together are 60
+   * seconds at most for each backend. Not for `decide()`.
    * @default 0
    */
   readonly retries?: number;
@@ -76,7 +80,7 @@ export interface BridgeConfig {
    * string comparison per chunk, so they run only when a callback is supplied.
    * The termination guard always runs; this callback is merely told when it
    * fired. A callback that throws is ignored -- a diagnostic hook must not be
-   * able to fail a stream.
+   * able to fail a stream. The first error of a hook is shown with `console.warn`.
    */
   readonly onContractViolation?: (violation: StreamContractViolation) => void;
 

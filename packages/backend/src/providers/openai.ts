@@ -334,6 +334,9 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
         embeddings: true,
         embeddingModels: ['text-embedding-3-small', 'text-embedding-3-large'],
         maxEmbeddingBatchSize: 2048,
+        // Documented for OpenAI itself, not for the servers that take the same requests:
+        // https://developers.openai.com/api/reference/resources/embeddings/methods/create
+        ...(isOpenAIHost(this.baseURL) && { maxEmbeddingTokens: 300_000 }),
         supportsEmbeddingDimensions: true,
         maxContextTokens: 128000,
         systemMessageStrategy: 'in-messages',

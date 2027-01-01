@@ -8,12 +8,17 @@
  * @module
  */
 
+import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import type {
   BackendAdapter,
   IRCapabilities,
+  IREmbedding,
   IREmbedRequest,
   IREmbedResponse,
+  IREmbedUsage,
+  IRWarning,
 } from '@johnhenry/aimatey-types';
+import { MAX_RETRY_AFTER, retryAfterOf, retryDelay, waitFor } from './retry.js';
 
 // ============================================================================
 // Capability Detection
@@ -34,6 +39,34 @@ export function supportsEmbeddings(
   // flag (e.g. providers subclassing the OpenAI adapter without an
   // embeddings endpoint set `capabilities.embeddings: false`)
   return typeof adapter.embed === 'function' && capabilities.embeddings !== false;
+}
+
+const instances = new WeakMap<BackendAdapter, string>();
+// Random, because the ESM and the CommonJS build can be in one process and both count from 0
+const instancePrefix = Math.random().toString(36).slice(2);
+let instanceCount = 0;
+
+/**
+ * Name the backend whose vectors a request should get. Two adapters have the same source if
+ * they have the same name and `baseURL` and the request names its model. Without a model, the
+ * default of each adapter may differ, so each instance is a source of its own; so is an adapter
+ * that has no `metadata.config.baseURL`. Keys and headers are not looked at.
+ */
+export async function embedSourceOf(
+  backend: BackendAdapter,
+  request: IREmbedRequest,
+  signal?: AbortSignal
+): Promise<string> {
+  if (backend.embedSource) {
+    return backend.embedSource(request, signal);
+  }
+  const { name, config } = backend.metadata;
+  if (request.parameters?.model && typeof config?.baseURL === 'string') {
+    return JSON.stringify([name, config.baseURL]);
+  }
+  const instance = instances.get(backend) ?? `${instancePrefix}-${++instanceCount}`;
+  instances.set(backend, instance);
+  return JSON.stringify([name, instance]);
 }
 
 // ============================================================================
@@ -87,6 +120,175 @@ export function chunkEmbedInputs(
   }
 
   return batches;
+}
+
+/**
+ * Check an option such as `dimensions` or `maxBatchSize`.
+ *
+ * @throws ValidationError unless it is undefined or a whole number above 0
+ */
+export function assertPositiveInteger(field: string, value: number | undefined): void {
+  if (value === undefined || (Number.isInteger(value) && value > 0)) {
+    return;
+  }
+  const expected = 'a whole number above 0';
+  throw new ValidationError({
+    code: ErrorCode.INVALID_REQUEST,
+    message: `${field} must be ${expected}, got ${value}`,
+    validationDetails: [{ field, value, reason: `not ${expected}`, expected }],
+    provenance: {},
+  });
+}
+
+/** What tells the vectors of two parts apart, as far as the responses say it. */
+function originOf({ model, dimensions, metadata }: IREmbedResponse): string {
+  const substitute = metadata.warnings?.find(({ category }) => category === 'model-substituted');
+  const { backend, servedBy } = metadata.provenance ?? {};
+  return JSON.stringify([model, dimensions, backend, servedBy, substitute?.details]);
+}
+
+const encoder = new TextEncoder();
+
+/**
+ * All but the characters that have up to one token for each byte: digits, emoji, symbols, rare
+ * Chinese ones, and the scripts for Armenian, Hebrew, Urdu, Bengali, Punjabi, Gujarati, Tamil,
+ * Telugu, Kannada, Malayalam, Sinhala, Lao, Tibetan, Burmese, Georgian, Amharic, Khmer and others.
+ */
+const LIGHT =
+  /[^0-9\u0530-\u05ff\u0671-\u08ff\u0980-\u0dff\u0e80-\u1dff\u1f00-\u1fff\u2070-\u2dff\u3400-\u4dbf\ua000-\uabff\ud800-\udfff]+/g;
+
+/**
+ * About how many tokens a text has, on the high side, for the token limit of a provider: one for
+ * two bytes of UTF-8, and about one for each byte of the characters that are not {@link LIGHT}.
+ *
+ * Measured with OpenAI's cl100k_base, English and code have more than 4 bytes in one token, Chinese,
+ * Japanese and Arabic about 2.5, Armenian 1. Too low for old Chinese texts with rare characters,
+ * Base64, rows of punctuation marks, and single letters or digits with spaces between them.
+ */
+function highTokenEstimate(text: string): number {
+  const heavy = text.replace(LIGHT, '');
+  return Math.ceil(encoder.encode(text).length / 2 + encoder.encode(heavy).length * 0.6);
+}
+
+/** The wait that a provider asks for when it has too much to do, or undefined for other errors. */
+function overloadWait(error: unknown): number | undefined {
+  const { isRetryable, statusCode, code } = (error ?? {}) as Partial<AdapterError>;
+  const wait = retryAfterOf(error);
+  if (isRetryable !== true) {
+    return undefined;
+  }
+  return statusCode === 429 || code === ErrorCode.RATE_LIMIT_EXCEEDED
+    ? (wait ?? 0)
+    : statusCode === 503
+      ? wait
+      : undefined;
+}
+
+/**
+ * Embed a long input in parts, one after the other, and put the answers together.
+ *
+ * `parameters.retries` says how often a part after the first is tried again when the provider has
+ * too much to do: a 429, or a 503 with `retry-after`. It waits as long as a `Bridge` before a
+ * retry, or longer if the provider asks for it, and at most 60 seconds in all. The
+ * first part is not tried again, because nothing is lost when it fails.
+ *
+ * @param maxBatchSize - Most inputs of one part. Without it, the number does not matter.
+ * @param embed - Embeds one part. Any other error of it ends the whole.
+ * @param maxTokens - Most tokens of one part. They are estimated, on the high side for most texts.
+ * @throws ValidationError if `maxBatchSize` is not a whole number above 0, nor `Infinity`
+ * @throws AdapterError if two parts were answered by different backends or models
+ */
+export async function embedInBatches(
+  { parameters: { retries = 0, ...parameters } = {}, ...rest }: IREmbedRequest,
+  maxBatchSize: number | undefined,
+  embed: (part: IREmbedRequest) => Promise<IREmbedResponse>,
+  signal?: AbortSignal,
+  maxTokens?: number
+): Promise<IREmbedResponse> {
+  if (maxBatchSize !== Infinity) {
+    assertPositiveInteger('maxBatchSize', maxBatchSize);
+  }
+  const request: IREmbedRequest = { ...rest, parameters };
+  const inputs = typeof request.input === 'string' ? [request.input] : request.input;
+  const parts = chunkEmbedInputs(inputs, {
+    maxBatchSize: maxBatchSize ?? Infinity,
+    maxTokensPerBatch: maxTokens,
+    estimateTokens: highTokenEstimate,
+  });
+  if (parts.length <= 1) {
+    return embed(request);
+  }
+
+  const embeddings: IREmbedding[] = [];
+  const warnings: IRWarning[] = [];
+  let usage: IREmbedUsage | undefined;
+  let first: IREmbedResponse | undefined;
+  let offset = 0;
+  let waited = 0;
+
+  const embedPart = async (part: IREmbedRequest): Promise<IREmbedResponse> => {
+    for (let retry = 1; ; retry++) {
+      try {
+        return await embed(part);
+      } catch (error) {
+        const asked = overloadWait(error);
+        const wait = Math.max(retryDelay(retry), asked ?? 0);
+        if (
+          !first ||
+          asked === undefined ||
+          !(retry <= retries) ||
+          waited + wait > MAX_RETRY_AFTER ||
+          signal?.aborted
+        ) {
+          throw error;
+        }
+        waited += wait;
+        await waitFor(wait, signal);
+        signal?.throwIfAborted();
+      }
+    }
+  };
+
+  for (const input of parts) {
+    signal?.throwIfAborted();
+    const response = await embedPart({ ...request, input });
+    first ??= response;
+    if (originOf(response) !== originOf(first)) {
+      throw new AdapterError({
+        code: ErrorCode.PROVIDER_ERROR,
+        message:
+          'Two backends or models answered parts of one input, and their vectors do not fit together',
+        isRetryable: true,
+        provenance: { backend: response.metadata.provenance?.backend },
+      });
+    }
+    for (const { index, vector } of response.embeddings) {
+      embeddings.push({ index: offset + index, vector });
+    }
+    if (response.usage) {
+      usage = {
+        promptTokens: (usage?.promptTokens ?? 0) + response.usage.promptTokens,
+        totalTokens: (usage?.totalTokens ?? 0) + response.usage.totalTokens,
+      };
+    }
+    for (const warning of response.metadata.warnings ?? []) {
+      if (!warnings.some(({ message }) => message === warning.message)) {
+        warnings.push(warning);
+      }
+    }
+    offset += input.length;
+  }
+
+  return {
+    embeddings: embeddings.sort((a, b) => a.index - b.index),
+    model: first?.model ?? '',
+    dimensions: first?.dimensions ?? 0,
+    usage,
+    metadata: {
+      ...(first?.metadata ?? request.metadata),
+      ...(warnings.length > 0 && { warnings }),
+    },
+  };
 }
 
 // ============================================================================
@@ -194,7 +396,8 @@ export function openaiEmbedRequestToIR(body: OpenAIEmbedWireRequest): IREmbedReq
     input: body.input,
     parameters: {
       model: body.model,
-      dimensions: body.dimensions,
+      // `null` stands for the default, as the SDKs of some languages send it
+      dimensions: body.dimensions ?? undefined,
       user: body.user,
       ...(body.input_type === 'query' && { inputType: 'query' as const }),
       ...(body.input_type === 'passage' && { inputType: 'document' as const }),

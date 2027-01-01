@@ -496,6 +496,10 @@ export class CoreHTTPHandler {
           });
           res.status(200);
           res.header('Content-Type', 'application/json');
+          // OpenAI's format has no place for a warning, and its clients ignore other headers
+          if (irResponse.metadata.warnings?.some((w) => w.category === 'model-substituted')) {
+            res.header('X-Aimatey-Warning', 'model-substituted');
+          }
           res.send(irToOpenAIEmbedResponse(irResponse));
         } catch (error) {
           await this.handleError(error as Error, req, res);

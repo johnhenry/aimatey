@@ -34,6 +34,20 @@ export interface IREmbedParameters {
   /** Truncate over-long inputs provider-side when supported. */
   readonly truncate?: boolean;
 
+  /**
+   * Most inputs that one request to a provider may have. Only for a backend that splits long
+   * inputs itself (`splitsEmbeddings`); it also keeps the limit of each provider.
+   */
+  readonly maxBatchSize?: number;
+
+  /**
+   * How often a part of a long input after the first is tried again when the provider has too much
+   * to do. Only for a backend that splits long inputs itself (`splitsEmbeddings`). `Bridge` sets
+   * it to its own `retries`.
+   * @default 0
+   */
+  readonly retries?: number;
+
   /** End-user identifier for abuse monitoring (providers that accept it). */
   readonly user?: string;
 
@@ -107,13 +121,14 @@ export interface EmbedOptions {
   /** Embedding model id. */
   readonly model?: string;
 
-  /** Target output dimensions. */
+  /** Target output dimensions, a whole number above 0. */
   readonly dimensions?: number;
 
   /**
    * How to reach the target dimensions when the provider lacks native
    * support:
-   * - 'truncate' (default): drop trailing components + L2 re-normalize
+   * - 'truncate' (default): drop trailing components + L2 re-normalize; shorter vectors stay
+   *   as they are, with a warning, and `dimensions` of the response is their real length
    * - 'pad': zero-pad shorter vectors
    * - 'native-only': error if the provider cannot do it natively
    */
@@ -122,7 +137,10 @@ export interface EmbedOptions {
   /** Intended downstream use (mapped to provider hints when supported). */
   readonly inputType?: IREmbedParameters['inputType'];
 
-  /** Override the per-request batch size (defaults to the backend's limit). */
+  /**
+   * Override the per-request batch size (defaults to the backend's limit). Behind a router,
+   * and for a backend with `splitsEmbeddings`, it can only lower the limit of the backend.
+   */
   readonly maxBatchSize?: number;
 
   /** Abort signal. */
@@ -145,6 +163,17 @@ export interface EmbedOptions {
 }
 
 /**
+ * What `Bridge.embed()` tells its middleware next to the request.
+ */
+export interface EmbedContext {
+  /**
+   * Which backend a request belongs to; vectors of two sources must not be mixed. Behind a
+   * router it is the first backend that the router prefers, also while that one is down.
+   */
+  readonly source: (request: IREmbedRequest) => Promise<string>;
+}
+
+/**
  * Middleware for embedding requests.
  *
  * A lightweight functional chain, separate from the chat middleware stack
@@ -153,5 +182,7 @@ export interface EmbedOptions {
  */
 export type EmbedMiddleware = (
   request: IREmbedRequest,
-  next: (request: IREmbedRequest) => Promise<IREmbedResponse>
+  next: (request: IREmbedRequest) => Promise<IREmbedResponse>,
+  /** Missing if something other than `Bridge.embed()` calls the middleware. */
+  context?: EmbedContext
 ) => Promise<IREmbedResponse>;

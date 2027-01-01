@@ -628,6 +628,15 @@ export interface BackendAdapter<TRequest = unknown, TResponse = unknown> {
   embed?(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse>;
 
   /**
+   * Optional: name the backend whose vectors a request should get, for caches.
+   *
+   * For an adapter that passes requests on to others, such as `Router`. Without it, the
+   * name and `baseURL` of the adapter are used, or the instance if they say too little.
+   * Implement it too if a key or header chooses the model at one `baseURL`.
+   */
+  embedSource?(request: IREmbedRequest, signal?: AbortSignal): string | Promise<string>;
+
+  /**
    * Estimate the cost of an embedding request in USD (optional).
    */
   estimateEmbedCost?(request: IREmbedRequest): Promise<number | null>;

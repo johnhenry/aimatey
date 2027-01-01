@@ -9,6 +9,7 @@
 import type { Middleware, MiddlewareContext, MiddlewareNext } from '@johnhenry/aimatey-types';
 import type { IRChatResponse, IRMetadata } from '@johnhenry/aimatey-types';
 import { AdapterError, decisiveFailure } from '@johnhenry/aimatey-errors';
+import { waitFor, withRetryAfter } from '@johnhenry/aimatey-utils';
 
 // ============================================================================
 // Types
@@ -37,7 +38,8 @@ export interface RetryConfig {
   backoffMultiplier?: number;
 
   /**
-   * Maximum delay between retries (milliseconds).
+   * Maximum delay between retries (milliseconds). Up to it, a retry waits as long as the provider
+   * asks for with `retry-after`. A longer `retry-after` is ignored.
    * @default 30000 (30 seconds)
    */
   maxDelay?: number;
@@ -139,13 +141,6 @@ function withDetails(error: AdapterError, details: Record<string, unknown>): Ada
   return copy;
 }
 
-/**
- * Sleep for specified duration.
- */
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 // ============================================================================
 // Middleware Factory
 // ============================================================================
@@ -228,12 +223,16 @@ export async function runWithRetry<T extends { readonly metadata: IRMetadata }>(
       }
 
       // Calculate retry delay
-      const delay = calculateDelay(
-        attempt - 1, // 0-indexed for delay calculation
-        initialDelay,
-        backoffMultiplier,
-        maxDelay,
-        useJitter
+      const delay = withRetryAfter(
+        calculateDelay(
+          attempt - 1, // 0-indexed for delay calculation
+          initialDelay,
+          backoffMultiplier,
+          maxDelay,
+          useJitter
+        ),
+        error,
+        maxDelay
       );
 
       // Call retry callback if provided
@@ -247,7 +246,7 @@ export async function runWithRetry<T extends { readonly metadata: IRMetadata }>(
       }
 
       // Wait before retrying
-      await sleep(delay);
+      await waitFor(delay, signal);
 
       // Check again if request was aborted during sleep
       if (signal?.aborted) {

@@ -54,6 +54,32 @@ describe('Router Model Translation - Core Functionality', () => {
     expect(translatedModel).toBe('claude-3-5-sonnet-20241022');
   });
 
+  it('answers even if the onWarning hook throws', async () => {
+    let calls = 0;
+    const router = new Router({
+      fallbackStrategy: 'sequential',
+      onWarning: () => {
+        calls++;
+        throw new Error('hook');
+      },
+    });
+    const primary = createErrorBackend({ errorCode: 'PROVIDER_ERROR', errorMessage: 'failed' });
+    const fallback = new MockBackendAdapter({
+      defaultModel: 'its-default',
+      defaultResponse: 'Success',
+    });
+    router.register('primary', primary).register('fallback', fallback);
+    router.setFallbackChain(['primary', 'fallback']);
+
+    const response = await router.execute({
+      messages: [{ role: 'user', content: 'Hello!' }],
+      parameters: { model: 'gpt-4' },
+      metadata: { requestId: 'r', timestamp: 0, provenance: {} },
+    });
+    expect(response.message.content).toBeTruthy();
+    expect(calls).toBeGreaterThan(0);
+  });
+
   it('should use backend default with hybrid strategy', async () => {
     let receivedModel = '';
 

@@ -53,6 +53,7 @@ import {
   isExpired,
 } from './chunk-error.js';
 import { type Deadline, startDeadline } from './deadline.js';
+import { createHookCaller } from './hooks.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -67,6 +68,10 @@ import {
   withCancellation,
   withStreamCancellation,
   linkSignals,
+  MAX_RETRY_AFTER,
+  retryDelay,
+  waitFor,
+  withRetryAfter,
   withoutBackendChoice,
   withoutProviderTools,
 } from '@johnhenry/aimatey-utils';
@@ -74,7 +79,9 @@ import { createRunTools } from './run-tools.js';
 import { mapWithConcurrency } from './concurrency.js';
 import {
   supportsEmbeddings,
-  chunkEmbedInputs,
+  embedSourceOf,
+  assertPositiveInteger,
+  embedInBatches,
   normalizeDimensions,
   createWarning,
   supportsChat,
@@ -86,6 +93,7 @@ import {
   supportsDecisions,
 } from '@johnhenry/aimatey-utils';
 import type {
+  EmbedContext,
   EmbedMiddleware,
   EmbedOptions,
   IREmbedRequest,
@@ -190,6 +198,7 @@ export class Bridge<
 
   // Event listeners, keyed by event type plus '*' for listeners on every event
   private _eventListeners: Map<string, Set<BridgeEventListener>> = new Map();
+  private readonly callHook = createHookCaller('Bridge');
 
   /**
    * Create a new Bridge instance.
@@ -408,8 +417,8 @@ export class Bridge<
           break;
         }
 
-        // Wait before retrying (simple exponential backoff)
-        await this.delay(Math.min(1000 * Math.pow(2, attempt - 1), 10000), options.signal);
+        // Wait before retrying: exponential backoff, or longer if the provider asks for it
+        await waitFor(withRetryAfter(retryDelay(attempt), error, MAX_RETRY_AFTER), options.signal);
         if (options.signal?.aborted) {
           break;
         }
@@ -861,8 +870,9 @@ export class Bridge<
    * `executeIR()` and `executeIRStream()` are deliberately silent, so a `runTools()`
    * loop reports as the one request the caller made rather than one event per turn.
    *
-   * Listeners are called synchronously and a listener that throws is swallowed, so one
-   * failing listener can neither fail the request nor stop the others from running.
+   * Listeners are called synchronously and the error of one is ignored, also of an async one, so
+   * it can neither fail the request nor stop the others from running. The first error of a hook of
+   * this bridge is shown with `console.warn`.
    *
    * @param event Event type to listen for, or '*' for all events
    * @param listener Callback function
@@ -1225,6 +1235,8 @@ export class Bridge<
       });
     }
 
+    assertPositiveInteger('dimensions', options.dimensions);
+
     const capabilities = backend.metadata.capabilities;
     const nativeDimensions =
       options.dimensions !== undefined && capabilities.supportsEmbeddingDimensions === true;
@@ -1248,6 +1260,8 @@ export class Bridge<
         model: options.model,
         // Only pass dimensions through when natively supported
         ...(nativeDimensions && { dimensions: options.dimensions }),
+        ...(capabilities.splitsEmbeddings &&
+          options.maxBatchSize !== undefined && { maxBatchSize: options.maxBatchSize }),
         inputType: options.inputType,
         custom: options.custom,
       },
@@ -1260,72 +1274,41 @@ export class Bridge<
       },
     };
 
+    const context: EmbedContext = {
+      source: (req) => embedSourceOf(backend, req, options.signal),
+    };
+
     // Compose the embed middleware chain around the core executor
-    const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> =>
-      this.executeEmbed(backend, finalRequest, options);
+    const { retries } = this.config;
+    const execute = (finalRequest: IREmbedRequest): Promise<IREmbedResponse> => {
+      const withRetries: IREmbedRequest = retries
+        ? { ...finalRequest, parameters: { retries, ...finalRequest.parameters } }
+        : finalRequest;
+      return capabilities.splitsEmbeddings
+        ? backend.embed(withRetries, options.signal)
+        : embedInBatches(
+            withRetries,
+            options.maxBatchSize ?? capabilities.maxEmbeddingBatchSize,
+            (part) => backend.embed(part, options.signal),
+            options.signal,
+            capabilities.maxEmbeddingTokens
+          );
+    };
 
     const chain = this.embedMiddleware.reduceRight<
       (request: IREmbedRequest) => Promise<IREmbedResponse>
-    >((next, middleware) => (req) => middleware(req, next), execute);
+    >((next, middleware) => (req) => middleware(req, next, context), execute);
 
-    return chain(request);
+    // Outside the chain, so that a cache holds the vectors as the backend gave them
+    return this.fitDimensions(backend, await chain(request), options);
   }
 
-  /**
-   * Execute an embedding request with batch chunking and dimension
-   * normalization.
-   */
-  private async executeEmbed(
-    backend: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
-    request: IREmbedRequest,
+  /** Client-side dimension normalization when not handled natively. */
+  private fitDimensions(
+    backend: BackendAdapter,
+    response: IREmbedResponse,
     options: EmbedOptions
-  ): Promise<IREmbedResponse> {
-    const inputs = typeof request.input === 'string' ? [request.input] : [...request.input];
-    const maxBatchSize =
-      options.maxBatchSize ?? backend.metadata.capabilities.maxEmbeddingBatchSize ?? inputs.length;
-
-    let response: IREmbedResponse;
-
-    if (inputs.length <= maxBatchSize) {
-      response = await backend.embed(request, options.signal);
-    } else {
-      // Sequential batch execution (rate-limit friendly), merged in order
-      const batches = chunkEmbedInputs(inputs, { maxBatchSize });
-      const merged: { index: number; vector: readonly number[] }[] = [];
-      let promptTokens = 0;
-      let totalTokens = 0;
-      let hasUsage = false;
-      let model = '';
-      let dimensions = 0;
-      let lastMetadata = request.metadata;
-      let offset = 0;
-
-      for (const batch of batches) {
-        const batchResponse = await backend.embed({ ...request, input: batch }, options.signal);
-        for (const embedding of batchResponse.embeddings) {
-          merged.push({ index: offset + embedding.index, vector: embedding.vector });
-        }
-        if (batchResponse.usage) {
-          hasUsage = true;
-          promptTokens += batchResponse.usage.promptTokens;
-          totalTokens += batchResponse.usage.totalTokens;
-        }
-        model = batchResponse.model;
-        dimensions = batchResponse.dimensions;
-        lastMetadata = batchResponse.metadata;
-        offset += batch.length;
-      }
-
-      response = {
-        embeddings: merged.sort((a, b) => a.index - b.index),
-        model,
-        dimensions,
-        usage: hasUsage ? { promptTokens, totalTokens } : undefined,
-        metadata: lastMetadata,
-      };
-    }
-
-    // Client-side dimension normalization when not handled natively
+  ): IREmbedResponse {
     const wantsDimensions = options.dimensions;
     if (
       wantsDimensions !== undefined &&
@@ -1333,6 +1316,26 @@ export class Bridge<
       backend.metadata.capabilities.supportsEmbeddingDimensions !== true
     ) {
       const strategy = options.dimensionStrategy === 'pad' ? 'pad' : 'truncate';
+      // Only `pad` may add numbers. The length is told as it is, not as it was wished.
+      if (strategy === 'truncate' && response.dimensions < wantsDimensions) {
+        const warning = createWarning(
+          'parameter-unsupported',
+          `The vectors have ${response.dimensions} dimensions, fewer than the wished ${wantsDimensions}. Set dimensionStrategy: 'pad' to fill them with zeros`,
+          {
+            field: 'dimensions',
+            originalValue: wantsDimensions,
+            transformedValue: response.dimensions,
+            source: backend.metadata.name,
+          }
+        );
+        return {
+          ...response,
+          metadata: {
+            ...response.metadata,
+            warnings: [...(response.metadata.warnings ?? []), warning],
+          },
+        };
+      }
       const warning = createWarning(
         'parameter-normalized',
         `Embedding dimensions normalized from ${response.dimensions} to ${wantsDimensions} via '${strategy}' (provider has no native dimensions support)`,
@@ -1344,7 +1347,7 @@ export class Bridge<
         }
       );
 
-      response = {
+      return {
         ...response,
         embeddings: response.embeddings.map((embedding) => ({
           index: embedding.index,
@@ -1810,7 +1813,7 @@ export class Bridge<
     ...callOptions: [] | [BackendCallOptions]
   ): IRChatStream {
     this.assertBlobRefsResolved(context.request);
-    const { onContractViolation } = this.config;
+    const onContractViolation = this.violationHook();
     // Non-null: chatStream() and executeIRStream() both check
     // `backend.executeStream` exists before reaching this point.
     const raw = withStreamCancellation(
@@ -1830,6 +1833,12 @@ export class Bridge<
     );
   }
 
+  /** `onContractViolation` of the config, if it is set, so that its errors are ignored. */
+  private violationHook(): BridgeConfig['onContractViolation'] {
+    const hook = this.config.onContractViolation;
+    return hook && ((violation) => this.callHook('onContractViolation', () => hook(violation)));
+  }
+
   /**
    * Re-apply the termination guard to what the stream middleware chain handed
    * back: a middleware that drops or swallows the terminal chunk must not be
@@ -1839,7 +1848,7 @@ export class Bridge<
   private guardStream(stream: IRChatStream, signal?: AbortSignal): IRChatStream {
     return withTerminationGuard(stream, {
       signal,
-      onViolation: this.config.onContractViolation,
+      onViolation: this.violationHook(),
       backend: this.backend.metadata.name,
     });
   }
@@ -2163,11 +2172,7 @@ export class Bridge<
     const specificListeners = this._eventListeners.get(event.type);
     if (specificListeners) {
       for (const listener of specificListeners) {
-        try {
-          void listener(event);
-        } catch {
-          // Ignore listener errors to prevent breaking the chain
-        }
+        this.callHook(`a listener for '${event.type}'`, () => listener(event));
       }
     }
 
@@ -2175,11 +2180,7 @@ export class Bridge<
     const wildcardListeners = this._eventListeners.get('*');
     if (wildcardListeners) {
       for (const listener of wildcardListeners) {
-        try {
-          void listener(event);
-        } catch {
-          // Ignore listener errors to prevent breaking the chain
-        }
+        this.callHook(`a listener for '${event.type}'`, () => listener(event));
       }
     }
   }
@@ -2213,24 +2214,6 @@ export class Bridge<
     if (this._latencies.length > Bridge.MAX_LATENCY_SAMPLES) {
       this._latencies.shift();
     }
-  }
-
-  /**
-   * Delay execution for a specified number of milliseconds.
-   *
-   * @param ms Milliseconds to delay
-   * @param signal Ends the delay early when it is aborted
-   */
-  private delay(ms: number, signal?: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-      const end = (): void => {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', end);
-        resolve();
-      };
-      const timer = setTimeout(end, ms);
-      signal?.addEventListener('abort', end, { once: true });
-    });
   }
 }
 
