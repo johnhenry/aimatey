@@ -93,15 +93,14 @@ async function main() {
   console.log(`\n✓ ${providers.length} providers available for streaming\n`);
 
   const testRequest: OpenAIRequest = {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
         content: 'Explain the concept of parallel processing in 3 sentences.',
       },
     ],
-    temperature: 0.7,
-    max_tokens: 150,
+    max_tokens: 2000,
     stream: true,
   };
 

@@ -55,7 +55,7 @@ async function main() {
   const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Hello!' }],
   });
 
@@ -73,7 +73,7 @@ async function main() {
   answers.set('What is 2+2?', '2+2 equals 4.');
 
   const mathResponse = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'What is 2+2?' }],
   });
 
@@ -88,7 +88,7 @@ async function main() {
 
   console.log('Streaming response: ');
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Count to 5' }],
     stream: true,
   });
@@ -113,7 +113,7 @@ async function main() {
   mockBackend.clearHistory();
 
   await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       { role: 'system', content: 'You are helpful.' },
       { role: 'user', content: 'Test' },
@@ -146,7 +146,7 @@ async function main() {
   answers.set('What is AI?', 'AI stands for Artificial Intelligence...');
 
   const convResponse = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: conversation,
   });
 

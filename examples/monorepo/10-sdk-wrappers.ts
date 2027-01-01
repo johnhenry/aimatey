@@ -43,12 +43,12 @@ async function openaiSdkToAnthropicExample() {
   try {
     // Use exact OpenAI SDK syntax
     const completion = await client.chat.completions.create({
-      model: 'gpt-4', // Will be translated to Claude model
+      model: 'gpt-6.2-sol', // Will be translated to Claude model
       messages: [
         { role: 'system', content: 'You are a helpful assistant.' },
         { role: 'user', content: 'Hello! What AI model are you?' },
       ],
-      max_tokens: 100,
+      max_tokens: 2000,
     });
 
     console.log('  Response:', completion.choices[0]?.message.content);
@@ -69,8 +69,8 @@ async function anthropicSdkToOpenaiExample() {
   try {
     // Use exact Anthropic SDK syntax
     const message = await client.messages.create({
-      model: 'claude-3-opus-20240229', // Will be translated to GPT model
-      max_tokens: 100,
+      model: 'claude-opus-5-6', // Will be translated to GPT model
+      max_tokens: 2000,
       messages: [{ role: 'user', content: 'Hello! What AI model are you?' }],
     });
 
@@ -93,7 +93,7 @@ async function openaiSdkToGeminiExample() {
   try {
     // Use OpenAI SDK syntax, but actually call Gemini
     const completion = await client.chat.completions.create({
-      model: 'gpt-4', // Will be translated to Gemini model
+      model: 'gpt-6.2-sol', // Will be translated to Gemini model
       messages: [{ role: 'user', content: 'What is the capital of France?' }],
     });
 

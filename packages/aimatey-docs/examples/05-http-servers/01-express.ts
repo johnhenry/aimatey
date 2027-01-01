@@ -18,7 +18,7 @@
  * Test:
  *   curl -X POST http://localhost:3000/v1/chat/completions \
  *     -H "Content-Type: application/json" \
- *     -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello!"}]}'
+ *     -d '{"model": "gpt-6.2-sol", "messages": [{"role": "user", "content": "Hello!"}]}'
  *
  * Expected Output:
  *   HTTP server running on port 3000, accepting OpenAI-format requests
@@ -92,8 +92,8 @@ async function main() {
       res.json({
         object: 'list',
         data: [
-          { id: 'gpt-4', object: 'model', created: Date.now() },
-          { id: 'gpt-3.5-turbo', object: 'model', created: Date.now() },
+          { id: 'gpt-6.2-sol', object: 'model', created: Date.now() },
+          { id: 'gpt-6-luna', object: 'model', created: Date.now() },
         ],
       });
     });
@@ -127,7 +127,7 @@ async function main() {
       console.log(`curl -X POST http://localhost:${PORT}/v1/chat/completions \\`);
       console.log(`  -H "Content-Type: application/json" \\`);
       console.log(`  -d '{`);
-      console.log(`    "model": "gpt-4",`);
+      console.log(`    "model": "gpt-6.2-sol",`);
       console.log(`    "messages": [{"role": "user", "content": "Hello!"}]`);
       console.log(`  }'\n`);
 
@@ -135,7 +135,7 @@ async function main() {
       console.log(`curl -X POST http://localhost:${PORT}/v1/chat/completions \\`);
       console.log(`  -H "Content-Type: application/json" \\`);
       console.log(`  -d '{`);
-      console.log(`    "model": "gpt-4",`);
+      console.log(`    "model": "gpt-6.2-sol",`);
       console.log(`    "messages": [{"role": "user", "content": "Count to 5"}],`);
       console.log(`    "stream": true`);
       console.log(`  }'\n`);
@@ -145,7 +145,7 @@ async function main() {
       console.log(`  method: 'POST',`);
       console.log(`  headers: { 'Content-Type': 'application/json' },`);
       console.log(`  body: JSON.stringify({`);
-      console.log(`    model: 'gpt-4',`);
+      console.log(`    model: 'gpt-6.2-sol',`);
       console.log(`    messages: [{ role: 'user', content: 'Hello!' }]`);
       console.log(`  })`);
       console.log(`})\n`);

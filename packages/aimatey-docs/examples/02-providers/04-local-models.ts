@@ -148,14 +148,14 @@ async function main() {
       console.log('Trying local Ollama first, cloud fallback if unavailable...\n');
 
       const response3 = await hybridBridge.chat({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: [
           {
             role: 'user',
             content: 'What is the capital of Japan?',
           },
         ],
-        max_tokens: 50
+        max_tokens: 2000
       });
 
       displayResponse(response3, 'Hybrid Response');

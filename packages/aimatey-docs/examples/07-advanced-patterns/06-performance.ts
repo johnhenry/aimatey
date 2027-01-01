@@ -71,9 +71,9 @@ async function main() {
     );
 
     const testQuery: OpenAIRequest = {
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'What is 2+2?' }],
-      max_tokens: 20,
+      max_tokens: 2000,
     };
 
     // First request
@@ -134,9 +134,9 @@ async function main() {
     const durationSeq = await benchmark.measure('Sequential (4 requests)', async () => {
       for (const query of queries) {
         await bridge1.chat({
-          model: 'gpt-3.5-turbo',
+          model: 'gpt-6-luna',
           messages: [{ role: 'user', content: query }],
-          max_tokens: 10,
+          max_tokens: 2000,
         });
       }
     });
@@ -147,9 +147,9 @@ async function main() {
       await Promise.all(
         queries.map((query) =>
           bridge1.chat({
-            model: 'gpt-3.5-turbo',
+            model: 'gpt-6-luna',
             messages: [{ role: 'user', content: query }],
-            max_tokens: 10,
+            max_tokens: 2000,
           })
         )
       );

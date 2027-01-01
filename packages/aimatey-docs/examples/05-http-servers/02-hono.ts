@@ -19,7 +19,7 @@
  * Test:
  *   curl -X POST http://localhost:3000/v1/chat/completions \
  *     -H "Content-Type: application/json" \
- *     -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello!"}]}'
+ *     -d '{"model": "gpt-6.2-sol", "messages": [{"role": "user", "content": "Hello!"}]}'
  *
  * Expected Output:
  *   Lightweight HTTP server with minimal memory footprint,
@@ -78,8 +78,8 @@ async function main() {
       return c.json({
         object: 'list',
         data: [
-          { id: 'gpt-4', object: 'model', created: Date.now() },
-          { id: 'gpt-3.5-turbo', object: 'model', created: Date.now() },
+          { id: 'gpt-6.2-sol', object: 'model', created: Date.now() },
+          { id: 'gpt-6-luna', object: 'model', created: Date.now() },
         ],
       });
     });

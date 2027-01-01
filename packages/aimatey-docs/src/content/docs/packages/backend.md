@@ -40,7 +40,7 @@ const bridge = new Bridge(
 
 // Write in OpenAI format, execute with Claude
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -215,9 +215,9 @@ const backend = new GeminiBackendAdapter({
 
 ### Available Models
 
-- **Gemini 1.5 Pro**: `gemini-1.5-pro-latest` (Most capable)
-- **Gemini 1.5 Flash**: `gemini-1.5-flash-latest` (Fast, efficient)
-- **Gemini 1.0 Pro**: `gemini-1.0-pro` (Previous generation)
+- **Gemini 4 Carbon**: `gemini-4-carbon` (Most capable)
+- **Gemini Helium**: `gemini-helium`
+- **Gemini 3.5 Flash-Lite**: `gemini-3.5-flash-lite` (Fast, cheap)
 
 ### Features
 
@@ -290,8 +290,8 @@ const backend = new DeepSeekBackendAdapter({
 
 ### Available Models
 
-- **DeepSeek V3**: `deepseek-chat` (Latest)
-- **DeepSeek Coder**: `deepseek-coder` (Code specialist)
+- **DeepSeek V4 Pro**: `deepseek-v4-pro` (Most capable)
+- **DeepSeek Flash**: `deepseek-flash` (Fast, cheap)
 
 ### Features
 
@@ -540,7 +540,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // Automatically tries Anthropic, then OpenAI, then Groq
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -588,7 +588,7 @@ const bridge = new Bridge(
 );
 
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Return a user object' }],
   response_format: { type: 'json_object' }
 });
@@ -622,7 +622,7 @@ const bridge = new Bridge(
 );
 
 const response = await bridge.chat({
-  model: 'gemini-1.5-pro',
+  model: 'gemini-helium',
   contents: [{ role: 'user', parts: [{ text: 'Latest AI news?' }] }],
   tools: [{ google_search_retrieval: {} }] // Enable grounding
 });

@@ -37,11 +37,11 @@ export interface ModelTranslationOptions {
  *
  * @example
  * ```typescript
- * const backend = new OpenAIBackend({ defaultModel: 'gpt-4o' });
- * backend.modelMapping = { 'llama3.1': 'gpt-4o' };
+ * const backend = new OpenAIBackend({ defaultModel: 'gpt-6.2-sol' });
+ * backend.modelMapping = { 'llama3.1': 'gpt-6.2-sol' };
  *
  * const translated = translateModel('llama3.1', { backend });
- * // → 'gpt-4o'
+ * // → 'gpt-6.2-sol'
  * ```
  */
 export function translateModel(modelName: string, options: ModelTranslationOptions): string {

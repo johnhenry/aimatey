@@ -20,7 +20,7 @@ async function main() {
 
   // Standard Anthropic SDK call - but powered by OpenAI!
   const message = await client.messages.create({
-    model: 'claude-3-5-sonnet-20241022',
+    model: 'claude-sonnet-5-6',
     max_tokens: 1024,
     messages: [
       {
@@ -38,7 +38,7 @@ async function main() {
 
   // Streaming also works
   const stream = await client.messages.create({
-    model: 'claude-3-5-sonnet-20241022',
+    model: 'claude-sonnet-5-6',
     max_tokens: 1024,
     messages: [
       {

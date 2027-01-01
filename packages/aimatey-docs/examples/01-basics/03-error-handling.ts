@@ -47,7 +47,7 @@ async function main() {
     );
 
     await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: 'Hello!' }]
     });
 
@@ -102,11 +102,11 @@ async function main() {
     console.log('Making request...\n');
 
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         { role: 'user', content: 'Say "Hello from aimatey!"' }
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
 
     displayResponse(response, 'Success!');
@@ -138,9 +138,9 @@ async function main() {
       );
 
       const response = await bridge.chat({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: [{ role: 'user', content: 'Primary backend test' }],
-        max_tokens: 20
+        max_tokens: 2000
       });
 
       console.log('✓ Primary backend successful\n');
@@ -160,9 +160,9 @@ async function main() {
         );
 
         const response = await bridge.chat({
-          model: 'gpt-4',
+          model: 'gpt-6.2-sol',
           messages: [{ role: 'user', content: 'Backup backend test' }],
-          max_tokens: 20
+          max_tokens: 2000
         });
 
         console.log('✓ Backup backend successful\n');

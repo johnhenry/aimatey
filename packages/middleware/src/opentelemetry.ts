@@ -336,7 +336,7 @@ export function shouldSample(samplingRate: number): boolean {
  * The model that actually generated a response, or `undefined` if it cannot be determined.
  *
  * The OpenTelemetry GenAI semantic conventions draw a deliberate distinction:
- * `request.model` is "the name of the GenAI model a request is being made to" (e.g. `gpt-4`)
+ * `request.model` is "the name of the GenAI model a request is being made to" (e.g. `gpt-6.2-sol`)
  * while `response.model` is "the name of the model that generated the response"
  * (e.g. `gpt-4-0613`). The two attributes exist in order to differ -- a provider may resolve
  * an alias to a dated snapshot, and aimatey's own router may substitute a model outright

@@ -299,7 +299,7 @@ bridge.useDecision(
 import { createEscalatingDecisionBackend, createEmulatedDecisionBackend } from '@johnhenry/aimatey-patterns';
 
 const backend = createEscalatingDecisionBackend(
-  [smallDecisionBackend, createEmulatedDecisionBackend(chatBackend, { model: 'gpt-4o' })],
+  [smallDecisionBackend, createEmulatedDecisionBackend(chatBackend, { model: 'gpt-6.2-sol' })],
   {
     policy: {
       choice: { minTopProbability: 0.7, minMargin: 0.2 },

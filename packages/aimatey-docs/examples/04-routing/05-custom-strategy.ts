@@ -58,8 +58,8 @@ function modelBasedStrategy(request: OpenAIRequest, backends: any[]): number {
   const model = request.model;
 
   // Map model requests to specific providers
-  if (model.includes('gpt-4')) {
-    // GPT-4 requests → OpenAI if available
+  if (model.includes('gpt-6.2-sol')) {
+    // GPT requests → OpenAI if available
     const openaiIndex = backends.findIndex(b => b.constructor.name.includes('OpenAI'));
     if (openaiIndex >= 0) return openaiIndex;
   }
@@ -151,7 +151,7 @@ async function main() {
   ];
 
   for (const req of requests) {
-    const backendIndex = complexityBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: req.content }] } as OpenAIRequest, backends);
+    const backendIndex = complexityBasedStrategy({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content: req.content }] } as OpenAIRequest, backends);
 
     console.log(`Query (${req.complexity}): "${req.content.substring(0, 50)}${req.content.length > 50 ? '...' : ''}"`);
     console.log(`→ Routed to: ${backendNames[backendIndex]}\n`);
@@ -165,9 +165,9 @@ async function main() {
   console.log('Strategy: Route to provider matching requested model\n');
 
   const modelRequests = [
-    { model: 'gpt-4', desc: 'GPT-4 request' },
-    { model: 'claude-3-sonnet', desc: 'Claude request' },
-    { model: 'gemini-pro', desc: 'Gemini request' },
+    { model: 'gpt-6.2-sol', desc: 'GPT request' },
+    { model: 'claude-sonnet-5-6', desc: 'Claude request' },
+    { model: 'gemini-helium', desc: 'Gemini request' },
   ];
 
   for (const req of modelRequests) {
@@ -188,7 +188,7 @@ async function main() {
   console.log(`Current time: ${hour}:00 (${timeOfDay} hours)`);
   console.log('Strategy: Use cheaper providers during off-peak hours\n');
 
-  const backendIndex = timeBasedStrategy({ model: 'gpt-4', messages: [{ role: 'user', content: 'test' }] } as OpenAIRequest, backends);
+  const backendIndex = timeBasedStrategy({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content: 'test' }] } as OpenAIRequest, backends);
 
   console.log(`→ Current routing: ${backendNames[backendIndex]}\n`);
 
@@ -215,9 +215,9 @@ async function main() {
 
     const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: testContent }],
-      max_tokens: 150
+      max_tokens: 2000
     });
 
     console.log('Response:');

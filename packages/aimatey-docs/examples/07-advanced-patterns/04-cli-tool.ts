@@ -70,10 +70,9 @@ class AIChatCLI {
 
     try {
       const stream = await this.bridge.chatStream({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: this.conversationHistory,
-        temperature: 0.7,
-        max_tokens: 500,
+        max_tokens: 2000,
         stream: true,
       });
 

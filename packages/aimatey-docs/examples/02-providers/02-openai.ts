@@ -3,7 +3,7 @@
  *
  * Demonstrates:
  * - Using OpenAI GPT models as backend
- * - GPT-4, GPT-3.5, and model variants
+ * - GPT-6 models
  * - Function calling capabilities
  * - JSON mode and structured outputs
  * - Streaming with GPT models
@@ -39,8 +39,8 @@ async function main() {
   try {
     const openaiKey = requireAPIKey('openai');
 
-    // Example 1: Using GPT-4
-    console.log('\n📝 Example 1: GPT-4 (Most Capable)');
+    // Example 1: Using GPT-6.2 Sol
+    console.log('\n📝 Example 1: GPT-6.2 Sol');
     console.log('─'.repeat(60) + '\n');
 
     const bridge = new Bridge(
@@ -48,70 +48,67 @@ async function main() {
       new OpenAIBackendAdapter({ apiKey: openaiKey })
     );
 
-    console.log('Using GPT-4 - most capable reasoning and understanding\n');
+    console.log('Using GPT-6.2 Sol\n');
 
     const response1 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain the concept of recursion in programming in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100
+      max_tokens: 2000
     });
 
-    displayResponse(response1, 'GPT-4 Response');
+    displayResponse(response1, 'GPT-6.2 Sol Response');
 
-    // Example 2: Using GPT-3.5 Turbo (faster, cheaper)
-    console.log('\n📝 Example 2: GPT-3.5 Turbo (Fast & Economical)');
+    // Example 2: Using GPT-6 Luna (faster, cheaper)
+    console.log('\n📝 Example 2: GPT-6 Luna (Fast & Economical)');
     console.log('─'.repeat(60) + '\n');
 
-    console.log('Using GPT-3.5 Turbo - faster and more economical\n');
+    console.log('Using GPT-6 Luna - faster and more economical\n');
 
     const response2 = await bridge.chat({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [
         {
           role: 'user',
           content: 'What is the capital of France?',
         },
       ],
-      temperature: 0,
-      max_tokens: 50
+      max_tokens: 2000
     });
 
-    displayResponse(response2, 'GPT-3.5 Turbo Response');
+    displayResponse(response2, 'GPT-6 Luna Response');
 
     // Example 3: Streaming with GPT
     console.log('\n📝 Example 3: Streaming Responses');
     console.log('─'.repeat(60) + '\n');
 
-    console.log('Streaming response from GPT-4...\n');
+    console.log('Streaming response from GPT-6.2 Sol...\n');
 
     const stream = await bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Write a short poem about coding.',
         },
       ],
-      temperature: 0.9,
-      max_tokens: 150
+      max_tokens: 2000
     });
 
-    await displayStream(stream, 'GPT-4 Streaming Response');
+    await displayStream(stream, 'GPT-6.2 Sol Streaming Response');
 
     // Example 4: JSON Mode
     console.log('\n\n📝 Example 4: JSON Mode (Structured Output)');
     console.log('─'.repeat(60) + '\n');
 
-    console.log('Requesting structured JSON output from GPT-4...\n');
+    console.log('Requesting structured JSON output from GPT-6.2 Sol...\n');
 
     const response4 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'system',
@@ -122,8 +119,7 @@ async function main() {
           content: 'Generate a person profile with name, age, and occupation.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 150
+      max_tokens: 2000
     });
 
     console.log('📄 JSON Response:');
@@ -135,9 +131,9 @@ async function main() {
     console.log('─'.repeat(60));
     console.log('Model         Speed      Capability    Cost       Use Case');
     console.log('─'.repeat(60));
-    console.log('GPT-4         Moderate   Highest       High       Complex reasoning');
-    console.log('GPT-4 Turbo   Fast       Very High     Medium     General use');
-    console.log('GPT-3.5 Turbo Fastest    High          Low        Simple tasks');
+    console.log('GPT-6.3 Astra Moderate   Highest       High       Complex reasoning');
+    console.log('GPT-6.2 Sol   Fast       Very High     Medium     General use');
+    console.log('GPT-6 Luna    Fastest    High          Low        Simple tasks');
     console.log('─'.repeat(60) + '\n');
 
     console.log('🎯 GPT Strengths:');
@@ -148,8 +144,7 @@ async function main() {
     console.log('   ✓ Wide range of use cases\n');
 
     console.log('⚙️  Configuration Options:');
-    console.log('   • model: gpt-4, gpt-4-turbo, gpt-3.5-turbo');
-    console.log('   • temperature: 0-2 (creativity control)');
+    console.log('   • model: gpt-6.3-astra, gpt-6.2-sol, gpt-6-luna');
     console.log('   • max_tokens: response length limit');
     console.log('   • response_format: json_object for structured output');
     console.log('   • functions: enable function calling\n');

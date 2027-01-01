@@ -90,19 +90,19 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // First request → anthropic
 const response1 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }],
 });
 
 // Second request → openai
 const response2 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hi' }],
 });
 
 // Third request → anthropic (cycles back)
 const response3 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hey' }],
 });
 ```
@@ -184,7 +184,7 @@ router
   .register('anthropic', new AnthropicBackendAdapter({ apiKey: process.env.ANTHROPIC_API_KEY! }));
 
 router.setModelMapping({
-  'gpt-4': 'openai',
+  'gpt-6.2-sol': 'openai',
   'gpt-5.6-luna': 'openai',
   'claude-haiku-4-5-20251001': 'anthropic',
 });
@@ -273,7 +273,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // If Anthropic is down, this automatically uses OpenAI, then Groq
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }],
 });
 ```
@@ -344,7 +344,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // Always routes to cheapest available provider
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Short query' }],
 });
 // → Uses deepseek or groq (cheapest)
@@ -405,13 +405,13 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // Simple query → groq
 await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'What is 2+2?' }],
 });
 
 // Complex query → anthropic
 await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{
     role: 'user',
     content: 'Analyze the philosophical implications of AI consciousness and compare different theories',
@@ -508,13 +508,13 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // Use the router's configured routing
 const response1 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }]
 });
 
 // Force a specific backend for this request only
 const response2 = await bridge.chat(
-  { model: 'gpt-4', messages: [{ role: 'user', content: 'Hello' }] },
+  { model: 'gpt-6.2-sol', messages: [{ role: 'user', content: 'Hello' }] },
   { backend: 'anthropic' } // Force Anthropic
 );
 ```
@@ -621,7 +621,7 @@ bridge.use(createLoggingMiddleware({ level: 'info' }));
 // Use it
 async function chat(message: string) {
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: message }],
   });
   return response.choices[0].message.content;

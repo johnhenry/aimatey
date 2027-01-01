@@ -172,8 +172,8 @@ async function runDemo() {
   console.log('='.repeat(60));
 
   const response1 = await bridge.chat({
-    model: 'claude-3-opus-20240229',
-    max_tokens: 100,
+    model: 'claude-opus-5-6',
+    max_tokens: 2000,
     messages: [{ role: 'user', content: 'Hello, what can you help me with?' }],
   });
 
@@ -191,8 +191,8 @@ async function runDemo() {
   console.log('='.repeat(60));
 
   const response2 = await bridge.chat({
-    model: 'claude-3-opus-20240229',
-    max_tokens: 100,
+    model: 'claude-opus-5-6',
+    max_tokens: 2000,
     messages: [{ role: 'user', content: 'Hello, what can you help me with?' }],
   });
 
@@ -210,8 +210,8 @@ async function runDemo() {
   console.log('='.repeat(60));
 
   const response3 = await bridge.chat({
-    model: 'claude-3-opus-20240229',
-    max_tokens: 100,
+    model: 'claude-opus-5-6',
+    max_tokens: 2000,
     messages: [{ role: 'user', content: 'Tell me about the weather.' }],
   });
 

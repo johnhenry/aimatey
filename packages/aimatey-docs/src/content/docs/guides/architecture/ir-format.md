@@ -147,9 +147,8 @@ live on `parameters` - and that `metadata` is required.
     { role: 'user', content: 'Hello!' }
   ],
   parameters: {
-    model: 'gpt-4',
-    temperature: 0.7,
-    maxTokens: 150
+    model: 'gpt-6.2-sol',
+    maxTokens: 2000
   },
   metadata: {
     requestId: 'req_abc123xyz',

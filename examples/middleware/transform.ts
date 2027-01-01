@@ -29,7 +29,7 @@ async function main() {
   console.log('Making request with automatic system message injection...\n');
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

@@ -123,7 +123,7 @@ bridge.use(logger);
 
 ```
 [INFO] Request: POST /chat/completions
-[INFO] Model: gpt-4
+[INFO] Model: gpt-6.2-sol
 [INFO] Messages: 1
 [INFO] Response: 200 OK (1.2s)
 [INFO] Tokens: 50 (cost: $0.0015)
@@ -191,13 +191,13 @@ const cache = createCachingMiddleware({
 bridge.use(cache);
 
 // First request - cache miss
-await bridge.chat({ model: 'gpt-4', messages }, { principal: userId }); // ~1200ms
+await bridge.chat({ model: 'gpt-6.2-sol', messages }, { principal: userId }); // ~1200ms
 
 // Same prompt, same caller - cache hit
-await bridge.chat({ model: 'gpt-4', messages }, { principal: userId }); // ~0.5ms ⚡
+await bridge.chat({ model: 'gpt-6.2-sol', messages }, { principal: userId }); // ~0.5ms ⚡
 
 // Same prompt, different caller - cache miss, and rightly so
-await bridge.chat({ model: 'gpt-4', messages }, { principal: otherUserId });
+await bridge.chat({ model: 'gpt-6.2-sol', messages }, { principal: otherUserId });
 ```
 
 **Cache entries belong to a caller.** The key mixes in a scope taken from
@@ -672,12 +672,12 @@ bridge.use(history.middleware);
 
 // Messages are automatically maintained across requests
 await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }]
 });
 
 await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'What did I just say?' }]
 });
 // Previous message is automatically included

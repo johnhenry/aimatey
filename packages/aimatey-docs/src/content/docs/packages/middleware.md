@@ -46,7 +46,7 @@ bridge.use(createCachingMiddleware({ ttl: 3_600_000 })); // ttl is milliseconds
 
 // All requests now have logging, retry, and caching!
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -102,7 +102,7 @@ bridge.use(
 );
 
 // Output:
-// [INFO] Request: Model=gpt-4, Messages=1, Temperature=0.7
+// [INFO] Request: Model=gpt-6.2-sol, Messages=1, Temperature=0.7
 // [INFO] Response: 200 OK (1234ms), Tokens=50
 ```
 
@@ -198,13 +198,13 @@ bridge.use(
 
 // First request hits the API
 const response1 = await bridge.chat(
-  { model: 'gpt-4', messages: [{ role: 'user', content: 'What is 2+2?' }] },
+  { model: 'gpt-6.2-sol', messages: [{ role: 'user', content: 'What is 2+2?' }] },
   { principal: userId }
 );
 
 // Same prompt, same caller: served from cache (<1ms)
 const response2 = await bridge.chat(
-  { model: 'gpt-4', messages: [{ role: 'user', content: 'What is 2+2?' }] },
+  { model: 'gpt-6.2-sol', messages: [{ role: 'user', content: 'What is 2+2?' }] },
   { principal: userId }
 );
 ```
@@ -499,8 +499,8 @@ thresholds. The middleware logs a warning once for each such model.
 bridge.use(
   createCostTrackingMiddleware({
     models: [
-      { model: 'gpt-4', pricing: { inputCostPer1M: 30, outputCostPer1M: 60 } },
-      { model: /^claude-3-5-sonnet/, pricing: { inputCostPer1M: 3, outputCostPer1M: 15 } }
+      { model: 'gpt-6.2-sol', pricing: { inputCostPer1M: 2, outputCostPer1M: 10 } },
+      { model: /^claude-sonnet-5-6/, pricing: { inputCostPer1M: 2, outputCostPer1M: 10 } }
     ],
     providers: {
       openai: { inputCostPer1M: 0.5, outputCostPer1M: 1.5 }

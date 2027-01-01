@@ -34,7 +34,7 @@ async function main() {
   console.log('First request (will hit API)...');
   const start1 = Date.now();
   const response1 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -49,7 +49,7 @@ async function main() {
   console.log('Second request (will use cache)...');
   const start2 = Date.now();
   const response2 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

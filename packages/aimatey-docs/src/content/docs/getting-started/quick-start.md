@@ -46,7 +46,7 @@ const bridge = new Bridge(
 
 // Make a request using OpenAI format
 const response = await bridge.chat({
-  model: 'gpt-4', // Will be mapped to claude-opus-5
+  model: 'gpt-6.2-sol', // Will be mapped to claude-opus-5
   messages: [
     { role: 'user', content: 'What is aimatey?' }
   ]
@@ -119,7 +119,7 @@ Stream responses in real-time:
 
 ```typescript
 const stream = bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [
     { role: 'user', content: 'Write a haiku about TypeScript' }
   ],
@@ -162,7 +162,7 @@ const bridge = new Bridge(
 
 // If OpenAI fails, automatically tries Anthropic
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -188,7 +188,7 @@ const bridge = new Bridge(
 
 // Now all requests are logged and automatically retried on failure
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -220,7 +220,7 @@ const bridge = new Bridge(
 
 // Same code works with both!
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -308,8 +308,8 @@ npm install @johnhenry/aimatey-core @johnhenry/aimatey-frontend @johnhenry/aimat
 ### Model Mapping
 
 By default, models are automatically mapped between providers:
-- `gpt-4` → `claude-opus-5` (OpenAI → Anthropic)
-- `gpt-3.5-turbo` → `claude-haiku-4-5-20251001` (OpenAI → Anthropic)
+- `gpt-6.2-sol` → `claude-opus-5` (OpenAI → Anthropic)
+- `gpt-6-luna` → `claude-haiku-4-5-20251001` (OpenAI → Anthropic)
 
 To use specific models, check the [Backend Adapters](/packages/backend) documentation.
 

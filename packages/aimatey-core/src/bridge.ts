@@ -2062,7 +2062,7 @@ export class Bridge<
    * const result = await bridge.generateObject({
    *   schema: UserSchema,
    *   prompt: 'Generate a user profile for Alice, age 30',
-   *   model: 'gpt-4',
+   *   model: 'gpt-6.2-sol',
    * });
    *
    * console.log(result.object); // { name: 'Alice', age: 30, email: '...' }

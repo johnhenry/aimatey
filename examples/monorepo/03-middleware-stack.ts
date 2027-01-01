@@ -98,7 +98,7 @@ async function main() {
   // First request - will be processed and cached
   console.log('Request 1 (will be cached):');
   const response1 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -111,7 +111,7 @@ async function main() {
   // Second identical request - will hit cache
   console.log('\nRequest 2 (cache hit):');
   const response2 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -124,7 +124,7 @@ async function main() {
   // Different request - will not hit cache
   console.log('\nRequest 3 (different question):');
   const response3 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

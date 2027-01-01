@@ -107,7 +107,7 @@ const bridge = new Bridge(
 );
 
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -134,7 +134,7 @@ synchronously, so there is nothing to `await` before iterating.
 **Example:**
 ```typescript
 const stream = bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }],
   stream: true
 });
@@ -380,7 +380,7 @@ router.register('anthropic', new AnthropicBackendAdapter({ apiKey: 'sk-ant-...' 
 router.register('openai', new OpenAIBackendAdapter({ apiKey: 'sk-...' }));
 
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
-const response = await bridge.chat({ model: 'gpt-4', messages: [...] });
+const response = await bridge.chat({ model: 'gpt-6.2-sol', messages: [...] });
 ```
 
 #### Constructor
@@ -757,7 +757,7 @@ import { AnthropicBackendAdapter } from '@johnhenry/aimatey-backend/anthropic';
 const adapter = new AnthropicBackendAdapter({
   apiKey: 'sk-ant-...',
   baseURL?: 'https://api.anthropic.com',
-  defaultModel?: 'claude-3-5-sonnet-20241022',
+  defaultModel?: 'claude-sonnet-5-6',
   timeout?: 60000
 });
 ```
@@ -781,7 +781,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 const adapter = new OpenAIBackendAdapter({
   apiKey: 'sk-...',
   baseURL?: 'https://api.openai.com/v1',
-  defaultModel?: 'gpt-4',
+  defaultModel?: 'gpt-6.2-sol',
   organization?: 'org-...'
 });
 ```
@@ -1849,7 +1849,7 @@ Deno.serve({ port: 8080 }, handler);
 curl http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
 ```
@@ -1881,7 +1881,7 @@ const client = new OpenAI({
 });
 
 const completion = await client.chat.completions.create({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -1899,7 +1899,7 @@ const client = new Anthropic({
 });
 
 const message = await client.messages.create({
-  model: 'claude-3-5-sonnet-20241022',
+  model: 'claude-sonnet-5-6',
   max_tokens: 1024,
   messages: [{ role: 'user', content: 'Hello!' }]
 });

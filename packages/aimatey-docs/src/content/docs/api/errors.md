@@ -114,7 +114,7 @@ class AdapterError extends Error {
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages: [{ role: 'user', content: 'Hi' }] });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content: 'Hi' }] });
 } catch (error) {
   if (error instanceof AdapterError) {
     console.log('Code:', error.code);
@@ -207,7 +207,7 @@ new AuthenticationError({
 import { AuthenticationError } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Auth failed at:', error.provenance.backend);
@@ -272,14 +272,14 @@ class RateLimitError extends AdapterError {
 import { RateLimitError } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof RateLimitError) {
     // retryAfter is in milliseconds and may be undefined
     const waitMs = error.retryAfter ?? 1000;
     console.log(`Rate limited, waiting ${waitMs}ms (${error.remaining ?? '?'} left of ${error.limit ?? '?'})`);
     await new Promise((resolve) => setTimeout(resolve, waitMs));
-    await bridge.chat({ model: 'gpt-4', messages });
+    await bridge.chat({ model: 'gpt-6.2-sol', messages });
   }
 }
 ```
@@ -317,7 +317,7 @@ new ValidationError({
 import { ValidationError } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages: [] }); // empty messages
+  await bridge.chat({ model: 'gpt-6.2-sol', messages: [] }); // empty messages
 } catch (error) {
   if (error instanceof ValidationError) {
     for (const detail of error.validationDetails) {
@@ -404,7 +404,7 @@ new AdapterConversionError({
 import { AdapterConversionError } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof AdapterConversionError) {
     console.error(
@@ -469,7 +469,7 @@ new StreamError({
 import { StreamError } from '@johnhenry/aimatey-errors';
 
 try {
-  for await (const chunk of bridge.chatStream({ model: 'gpt-4', messages })) {
+  for await (const chunk of bridge.chatStream({ model: 'gpt-6.2-sol', messages })) {
     process.stdout.write(chunk.choices?.[0]?.delta?.content ?? '');
   }
 } catch (error) {
@@ -526,7 +526,7 @@ rest of the chunk is from the last backend.
 import { AdapterError, ErrorCode } from '@johnhenry/aimatey-errors';
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof AdapterError && error.code === ErrorCode.ALL_BACKENDS_FAILED) {
     console.error('Every backend failed:', error.message);
@@ -662,7 +662,7 @@ import {
 } from '@johnhenry/aimatey-errors';
 
 try {
-  const response = await bridge.chat({ model: 'gpt-4', messages });
+  const response = await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof RateLimitError) {
     await new Promise((resolve) => setTimeout(resolve, error.retryAfter ?? 1000));
@@ -799,7 +799,7 @@ router.setFallbackChain(['anthropic']);
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 try {
-  const response = await bridge.chat({ model: 'gpt-4', messages });
+  const response = await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   if (error instanceof AdapterError) {
     switch (error.code) {
@@ -878,7 +878,7 @@ function logError(error: unknown): void {
 }
 
 try {
-  await bridge.chat({ model: 'gpt-4', messages });
+  await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   logError(error);
 }
@@ -944,13 +944,13 @@ The category constants are `authentication`, `authorization`, `rate_limit`,
 ```typescript
 // ✅ Good
 try {
-  const response = await bridge.chat({ model: 'gpt-4', messages });
+  const response = await bridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
   logError(error);
 }
 
 // ❌ Bad
-const response = await bridge.chat({ model: 'gpt-4', messages }); // Unhandled errors
+const response = await bridge.chat({ model: 'gpt-6.2-sol', messages }); // Unhandled errors
 ```
 
 ---
@@ -1004,14 +1004,14 @@ catch (error) {
 // ✅ Good - the subclasses already computed this
 catch (error) {
   if (error instanceof AdapterError && error.isRetryable) {
-    return await bridge.chat({ model: 'gpt-4', messages });
+    return await bridge.chat({ model: 'gpt-6.2-sol', messages });
   }
   throw error;
 }
 
 // ❌ Bad
 catch (error) {
-  return await bridge.chat({ model: 'gpt-4', messages }); // Retries auth failures forever
+  return await bridge.chat({ model: 'gpt-6.2-sol', messages }); // Retries auth failures forever
 }
 ```
 
@@ -1028,9 +1028,9 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // ❌ Bad - hand-rolled fallback in every call site
 try {
-  return await primaryBridge.chat({ model: 'gpt-4', messages });
+  return await primaryBridge.chat({ model: 'gpt-6.2-sol', messages });
 } catch (error) {
-  return await fallbackBridge.chat({ model: 'gpt-4', messages });
+  return await fallbackBridge.chat({ model: 'gpt-6.2-sol', messages });
 }
 ```
 

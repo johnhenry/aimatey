@@ -69,7 +69,7 @@ export function useAIChat(apiKey: string) {
 
       try {
         const response = await bridge.chat({
-          model: 'gpt-4',
+          model: 'gpt-6.2-sol',
           messages: [...messages, userMessage],
         });
 
@@ -112,7 +112,7 @@ export function StreamingChat({ apiKey }: { apiKey: string }) {
     );
 
     const stream = await bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: query }],
       stream: true,
     });
@@ -163,7 +163,7 @@ export async function POST(request: Request) {
 
   // Streaming response
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages,
     stream: true,
   });

@@ -75,7 +75,7 @@ export default {
 
       // Stream response
       const stream = await bridge.chatStream({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages,
         stream: true,
       });
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
   );
 
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages,
     stream: true,
   });
@@ -211,7 +211,7 @@ serve(async (request: Request) => {
     );
 
     const response = await bridge.chat({
-      model: "gpt-4",
+      model: "gpt-6.2-sol",
       messages,
     });
 
@@ -263,7 +263,7 @@ export const handler = async (event: any) => {
   );
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: body.messages,
   });
 

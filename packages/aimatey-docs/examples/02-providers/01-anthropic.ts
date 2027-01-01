@@ -40,7 +40,7 @@ async function main() {
     const anthropicKey = requireAPIKey('anthropic');
 
     // Example 1: Using Claude Sonnet (balanced performance)
-    console.log('\n📝 Example 1: Claude 3.5 Sonnet (Balanced)');
+    console.log('\n📝 Example 1: Claude Sonnet 5.6 (Balanced)');
     console.log('─'.repeat(60) + '\n');
 
     const bridge1 = new Bridge(
@@ -48,38 +48,36 @@ async function main() {
       new AnthropicBackendAdapter({ apiKey: anthropicKey })
     );
 
-    console.log('Using Claude 3.5 Sonnet - balanced speed and intelligence\n');
+    console.log('Using Claude Sonnet 5.6 - balanced speed and intelligence\n');
 
     const response1 = await bridge1.chat({
-      model: 'gpt-4', // Maps to claude-3-5-sonnet-20241022
+      model: 'gpt-6.2-sol', // Maps to claude-sonnet-5-6
       messages: [
         {
           role: 'user',
           content: 'Explain quantum computing in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     displayResponse(response1, 'Claude Sonnet Response');
 
     // Example 2: Using Claude Haiku (fastest, most economical)
-    console.log('\n📝 Example 2: Claude 3 Haiku (Fast & Economical)');
+    console.log('\n📝 Example 2: Claude Haiku 5.5 (Fast & Economical)');
     console.log('─'.repeat(60) + '\n');
 
-    console.log('Using Claude 3 Haiku - fastest responses, lowest cost\n');
+    console.log('Using Claude Haiku 5.5 - fastest responses, lowest cost\n');
 
     const response2 = await bridge1.chat({
-      model: 'gpt-3.5-turbo', // Maps to claude-3-haiku-20240307
+      model: 'gpt-6-luna', // Maps to claude-haiku-5-5
       messages: [
         {
           role: 'user',
           content: 'What is 15 × 24?',
         },
       ],
-      temperature: 0,
-      max_tokens: 50
+      max_tokens: 2000
     });
 
     displayResponse(response2, 'Claude Haiku Response');
@@ -91,15 +89,14 @@ async function main() {
     console.log('Streaming response from Claude Sonnet...\n');
 
     const stream = await bridge1.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Count from 1 to 10 with brief descriptions.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 200
+      max_tokens: 2000
     });
 
     await displayStream(stream, 'Claude Streaming Response');
@@ -109,7 +106,7 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response4 = await bridge1.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'system',
@@ -120,8 +117,7 @@ async function main() {
           content: 'How do I create a type-safe event emitter?',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 200
+      max_tokens: 2000
     });
 
     displayResponse(response4, 'Claude with System Prompt');
@@ -143,8 +139,7 @@ async function main() {
     console.log('   ✓ Honest about limitations\n');
 
     console.log('⚙️  Configuration Options:');
-    console.log('   • model: claude-3-5-sonnet, claude-3-haiku, claude-3-opus');
-    console.log('   • temperature: 0-1 (creativity control)');
+    console.log('   • model: claude-sonnet-5-6, claude-haiku-5-5, claude-opus-5-6');
     console.log('   • max_tokens: response length limit');
     console.log('   • top_p: nucleus sampling');
     console.log('   • top_k: top-k sampling\n');

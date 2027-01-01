@@ -432,7 +432,7 @@ export interface OpenAIConstructor {
  * const client2 = new OpenAI({ backend });
  *
  * const completion = await client1.chat.completions.create({
- *   model: 'claude-3-5-sonnet',
+ *   model: 'claude-sonnet-5-6',
  *   messages: [
  *     { role: 'user', content: 'Hello!' }
  *   ],

@@ -102,9 +102,9 @@ async function main() {
   for (let i = 1; i <= numRequests; i++) {
     try {
       await bridge.chat({
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: `Request ${i}` }],
-        max_tokens: 10
+        max_tokens: 2000
       });
 
       if (i % 10 === 0) {

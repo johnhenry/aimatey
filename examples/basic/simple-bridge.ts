@@ -19,7 +19,7 @@ async function main() {
 
   // Make request using OpenAI format
   const response = await bridge.chat({
-    model: 'gpt-4', // Will be mapped to Claude model
+    model: 'gpt-6.2-sol', // Will be mapped to Claude model
     messages: [
       {
         role: 'user',

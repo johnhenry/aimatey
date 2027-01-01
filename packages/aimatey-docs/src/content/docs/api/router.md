@@ -15,7 +15,7 @@ const router = new Router({ routingStrategy: 'round-robin' });
 router.register('openai', openaiBackend).register('anthropic', anthropicBackend);
 
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
-const response = await bridge.chat({ model: 'gpt-4', messages: [...] });
+const response = await bridge.chat({ model: 'gpt-6.2-sol', messages: [...] });
 ```
 
 Middleware belongs to the bridge as well (`bridge.use()`); `Router` has no
@@ -251,7 +251,7 @@ Map model names to backend names, for `routingStrategy: 'model-based'`.
 
 ```typescript
 router.setModelMapping({
-  'gpt-4': 'openai',
+  'gpt-6.2-sol': 'openai',
   'claude-haiku-4-5-20251001': 'anthropic',
 });
 ```
@@ -761,7 +761,7 @@ const router = new Router({ routingStrategy: 'model-based' });
 router.register('openai', openaiBackend).register('anthropic', anthropicBackend);
 
 router.setModelMapping({
-  'gpt-4': 'openai',
+  'gpt-6.2-sol': 'openai',
   'gpt-5.6-luna': 'openai',
   'claude-haiku-4-5-20251001': 'anthropic',
 });

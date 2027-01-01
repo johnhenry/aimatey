@@ -19,11 +19,11 @@ const router = createComplexityRouter({
   backends: {
     fast: new OpenAIBackendAdapter({
       apiKey: process.env.OPENAI_API_KEY!,
-      defaultModel: 'gpt-5-mini',
+      defaultModel: 'gpt-6-luna',
     }),
     powerful: new AnthropicBackendAdapter({
       apiKey: process.env.ANTHROPIC_API_KEY!,
-      defaultModel: 'claude-sonnet-4-5-20250929',
+      defaultModel: 'claude-sonnet-5-6',
     }),
   },
 });

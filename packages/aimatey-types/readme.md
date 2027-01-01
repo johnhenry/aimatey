@@ -68,7 +68,7 @@ const request: IRChatRequest = {
     { role: 'user', content: 'Hello!' }
   ],
   parameters: {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     temperature: 0.7
   },
   metadata: {

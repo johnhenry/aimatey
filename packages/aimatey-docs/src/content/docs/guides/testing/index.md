@@ -51,7 +51,7 @@ describe('Bridge', () => {
     );
 
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: 'Hello' }]
     });
 
@@ -77,9 +77,9 @@ describe('OpenAI Integration', () => {
     );
 
     const response = await bridge.chat({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Say hello' }],
-      max_tokens: 10
+      max_tokens: 2000
     });
 
     expect(response.choices).toHaveLength(1);
@@ -101,7 +101,7 @@ describe('HTTP API E2E', () => {
     const response = await request(app)
       .post('/v1/chat/completions')
       .send({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: [{ role: 'user', content: 'Test' }]
       })
       .expect(200);
@@ -124,7 +124,7 @@ import { MockBackendAdapter } from '@johnhenry/aimatey-backend-browser/mock';
 const backend = new MockBackendAdapter({
   defaultResponse: 'Default mock response',
   modelResponses: {
-    'gpt-4': 'A response only gpt-4 gets',
+    'gpt-6.2-sol': 'A response only gpt-6.2-sol gets',
   },
   simulateStreaming: true,
   streamChunkDelay: 0,
@@ -262,7 +262,7 @@ The [village example](https://github.com/johnhenry/aimatey/tree/main/examples/vi
 ```typescript
 it('should handle streaming responses', async () => {
   const stream = bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Count to 5' }],
     stream: true
   });
@@ -296,7 +296,7 @@ it('should handle backend errors gracefully', async () => {
 
   await expect(
     bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: 'Hello' }]
     })
   ).rejects.toThrow('API Error');
@@ -373,7 +373,7 @@ it('should failover to secondary backend', async () => {
   const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Test' }]
   });
 
@@ -482,9 +482,9 @@ it('should meet latency requirements', async () => {
   const start = Date.now();
 
   await bridge.chat({
-    model: 'gpt-3.5-turbo',
+    model: 'gpt-6-luna',
     messages: [{ role: 'user', content: 'Quick test' }],
-    max_tokens: 10
+    max_tokens: 2000
   });
 
   const duration = Date.now() - start;

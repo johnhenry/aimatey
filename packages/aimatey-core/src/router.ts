@@ -1035,8 +1035,8 @@ export class Router implements IRouter {
    * @example
    * ```typescript
    * router.setModelTranslationMapping({
-   *   'gpt-4': 'claude-3-5-sonnet-20241022',
-   *   'gpt-3.5-turbo': 'claude-3-5-haiku-20241022'
+   *   'gpt-6.2-sol': 'claude-sonnet-5-6',
+   *   'gpt-6-luna': 'claude-haiku-5-5'
    * });
    * ```
    */
@@ -1066,8 +1066,8 @@ export class Router implements IRouter {
    * @example
    * ```typescript
    * router.setBackendTranslationMapping('anthropic', {
-   *   'gpt-4': 'claude-3-5-sonnet-20241022',
-   *   'gpt-3.5-turbo': 'claude-3-5-haiku-20241022'
+   *   'gpt-6.2-sol': 'claude-sonnet-5-6',
+   *   'gpt-6-luna': 'claude-haiku-5-5'
    * });
    * ```
    */

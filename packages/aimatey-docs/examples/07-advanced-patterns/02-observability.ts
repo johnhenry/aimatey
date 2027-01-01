@@ -96,19 +96,19 @@ async function main() {
     await tracer.startActiveSpan('user-query', async (span) => {
       try {
         span.setAttribute('user.query', 'What is observability?');
-        span.setAttribute('model.requested', 'gpt-4');
+        span.setAttribute('model.requested', 'gpt-6.2-sol');
 
         console.log('Making traced request...\n');
 
         const response = await bridge.chat({
-          model: 'gpt-4',
+          model: 'gpt-6.2-sol',
           messages: [
             {
               role: 'user',
               content: 'Explain observability in software systems in 2 sentences.',
             },
           ],
-          max_tokens: 100,
+          max_tokens: 2000,
         });
 
         // Add response metadata to span
@@ -158,9 +158,9 @@ async function main() {
           console.log('Step 1: Initial query...');
 
           const response = await bridge.chat({
-            model: 'gpt-3.5-turbo',
+            model: 'gpt-6-luna',
             messages: [{ role: 'user', content: 'What is 2+2?' }],
-            max_tokens: 20,
+            max_tokens: 2000,
           });
 
           stepSpan.setAttribute('step', 1);
@@ -175,9 +175,9 @@ async function main() {
           console.log('Step 2: Follow-up query...');
 
           const response = await bridge.chat({
-            model: 'gpt-3.5-turbo',
+            model: 'gpt-6-luna',
             messages: [{ role: 'user', content: 'Now multiply that by 3' }],
-            max_tokens: 20,
+            max_tokens: 2000,
           });
 
           stepSpan.setAttribute('step', 2);

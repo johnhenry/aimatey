@@ -94,7 +94,7 @@ curl -X POST http://localhost:${PORT}/v1/chat/completions \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer your-api-key" \\
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
     `);

@@ -48,13 +48,12 @@ const bridge = new Bridge(
 
 // Write in OpenAI format
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [
     { role: 'system', content: 'You are helpful.' },
     { role: 'user', content: 'Hello!' }
   ],
-  temperature: 0.7,
-  max_tokens: 100
+  max_tokens: 2000
 });
 ```
 
@@ -166,7 +165,7 @@ const bridge = new Bridge(
 
 // Write in Gemini format
 const response = await bridge.chat({
-  model: 'gemini-1.5-pro',
+  model: 'gemini-helium',
   contents: [
     {
       role: 'user',
@@ -409,7 +408,7 @@ If your codebase already uses a specific API format, use that frontend adapter:
 ```typescript
 // Existing OpenAI code
 const openaiResponse = await openai.chat.completions.create({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }]
 });
 
@@ -452,7 +451,7 @@ const bridge = new Bridge(
 );
 
 const request: OpenAIRequest = {
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello' }]
 };
 

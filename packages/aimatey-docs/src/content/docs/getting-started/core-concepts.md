@@ -12,21 +12,21 @@ Every AI provider has their own API format:
 ```typescript
 // OpenAI format
 {
-  model: "gpt-4",
+  model: "gpt-6.2-sol",
   messages: [{ role: "user", content: "Hello" }],
-  max_tokens: 100
+  max_tokens: 2000
 }
 
 // Anthropic format
 {
   model: "claude-haiku-4-5-20251001",
   messages: [{ role: "user", content: "Hello" }],
-  max_tokens: 100
+  max_tokens: 2000
 }
 
 // Gemini format
 {
-  model: "gemini-1.5-flash",
+  model: "gemini-3.5-flash-lite",
   contents: [{ role: "user", parts: [{ text: "Hello" }] }],
   generationConfig: { maxOutputTokens: 100 }
 }
@@ -233,7 +233,7 @@ const router = createRouter({
   .register('openai', openaiBackend)
   .register('anthropic', anthropicBackend);
 
-// gpt-4 → openai
+// gpt-6.2-sol → openai
 // claude-3 → anthropic
 ```
 
@@ -506,7 +506,7 @@ const bridge = new Bridge(
 
 // 5. Use it
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 

@@ -118,9 +118,9 @@ async function main() {
 
   try {
     const response1 = await bridge.chat({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'What is 2 + 2?' }],
-      max_tokens: 20
+      max_tokens: 2000
     });
 
     const tokens = response1.usage || { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
@@ -145,9 +145,9 @@ async function main() {
   for (let i = 1; i <= 10; i++) {
     try {
       const response = await bridge.chat({
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: `Request ${i}: Quick math ${i}×3 = ?` }],
-        max_tokens: 15
+        max_tokens: 2000
       });
 
       const tokens = response.usage || { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
@@ -210,7 +210,7 @@ async function main() {
   console.log('🎯 Smart Routing Rules:');
   console.log('   • Simple Q&A → Groq or Gemini Flash');
   console.log('   • Analysis → Anthropic Claude');
-  console.log('   • Code generation → OpenAI GPT-4');
+  console.log('   • Code generation → OpenAI GPT');
   console.log('   • Long context → Gemini Pro (2M tokens)\n');
 }
 

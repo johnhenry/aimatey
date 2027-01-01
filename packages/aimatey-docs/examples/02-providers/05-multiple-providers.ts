@@ -62,7 +62,7 @@ async function main() {
 
   if (keys.openai) {
     providers.push({
-      name: 'OpenAI (GPT-4)',
+      name: 'OpenAI (GPT)',
       bridge: new Bridge(
         new OpenAIFrontendAdapter(),
         new OpenAIBackendAdapter({ apiKey: keys.openai })
@@ -99,15 +99,14 @@ async function main() {
 
   // Test question
   const testRequest: OpenAIRequest = {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
         content: 'Explain the benefits of using a universal AI adapter pattern in 3 bullet points.',
       },
     ],
-    temperature: 0.7,
-    max_tokens: 200
+    max_tokens: 2000
   };
 
   console.log('═'.repeat(60));
@@ -228,7 +227,7 @@ async function main() {
 
   console.log('🎯 Choosing a Provider:');
   console.log('   • Complex reasoning → Anthropic Claude Opus');
-  console.log('   • General purpose → OpenAI GPT-4 or Claude Sonnet');
+  console.log('   • General purpose → OpenAI GPT or Claude Sonnet');
   console.log('   • Speed & cost → Gemini Flash or Claude Haiku');
   console.log('   • Long context → Google Gemini Pro (2M tokens)');
   console.log('   • Privacy → Local models (Ollama, LM Studio)\n');

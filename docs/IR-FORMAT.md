@@ -354,7 +354,7 @@ interface IRChatRequest {
   ],
   toolChoice: 'auto',
   parameters: {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     temperature: 0.7,
     maxTokens: 1000,
     topP: 0.9
@@ -1229,7 +1229,7 @@ interface IRParameters {
 
 ```typescript
 {
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   temperature: 0.7,
   maxTokens: 1000,
   topP: 0.9,
@@ -1284,7 +1284,7 @@ const openaiCapabilities: IRCapabilities = {
   multiModal: true,
   tools: true,
   maxContextTokens: 128000,
-  supportedModels: ['gpt-4', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+  supportedModels: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna'],
   systemMessageStrategy: 'in-messages',
   supportsMultipleSystemMessages: true,
   supportsTemperature: true,
@@ -1555,7 +1555,7 @@ const request: IRChatRequest = {
     { role: 'user', content: 'Hello!' }
   ],
   parameters: {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     temperature: 0.7
   },
   metadata: {
@@ -1589,7 +1589,7 @@ const request: IRChatRequest = {
     }
   ],
   parameters: {
-    model: 'claude-3-5-sonnet',
+    model: 'claude-sonnet-5-6',
     temperature: 0.5,
     maxTokens: 2000
   },
@@ -1667,7 +1667,7 @@ const request: IRChatRequest = {
   ],
   toolChoice: 'auto',
   parameters: {
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     temperature: 0.3
   },
   metadata: {
@@ -1776,7 +1776,7 @@ const followUpRequest: IRChatRequest = {
     }
   ],
   parameters: {
-    model: 'gpt-4'
+    model: 'gpt-6.2-sol'
   },
   metadata: {
     requestId: 'req_005',

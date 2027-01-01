@@ -60,7 +60,7 @@ async function main() {
           content: 'What is the capital of France? Answer in one sentence.',
         },
       ],
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
     });
 
     console.log('✅ Response:', response.choices[0]?.message.content);

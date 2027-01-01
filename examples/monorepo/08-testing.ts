@@ -50,7 +50,7 @@ async function basicMockTest() {
   const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Hello!' }],
   });
 
@@ -78,7 +78,7 @@ async function customMockTest() {
   });
   const bridge = new Bridge(new OpenAIFrontendAdapter(), mockBackend);
   const ask = async (content: string) => {
-    const response = await bridge.chat({ model: 'gpt-4', messages: [{ role: 'user', content }] });
+    const response = await bridge.chat({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content }] });
     return textOf(response);
   };
 

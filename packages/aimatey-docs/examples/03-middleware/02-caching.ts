@@ -70,15 +70,14 @@ async function main() {
     console.log('  - Key: model + messages + temperature\n');
 
     const testRequest: OpenAIRequest = {
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain caching in software systems in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100
+      max_tokens: 2000
     };
 
     // First request - will hit the API

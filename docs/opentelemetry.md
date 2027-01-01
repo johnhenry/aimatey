@@ -90,7 +90,7 @@ async function main() {
   // Make request - automatically traced!
   const response = await bridge.chat({
     messages: [{ role: 'user', content: 'Hello!' }],
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
   });
 }
 

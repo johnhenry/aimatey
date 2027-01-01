@@ -69,15 +69,14 @@ async function main() {
 
     // Make a request - logging middleware will automatically log it
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain the importance of logging in software systems in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     console.log('\n' + '═'.repeat(60));
