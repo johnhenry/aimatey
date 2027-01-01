@@ -85,7 +85,7 @@ async function main() {
 
   // Make request using OpenAI format
   const response = await bridge.chat({
-    model: 'gpt-4', // Will be mapped to Claude model
+    model: 'gpt-6.2-sol', // Will be mapped to Claude model
     messages: [
       {
         role: 'user',
@@ -134,7 +134,7 @@ async function main() {
 
   // Request with streaming enabled
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -190,7 +190,7 @@ async function main() {
 
   // Make request using Anthropic format
   const response = await bridge.chat({
-    model: 'claude-3-5-sonnet-20241022', // Will be mapped to GPT model
+    model: 'claude-sonnet-5-6', // Will be mapped to GPT model
     max_tokens: 1024,
     messages: [
       {
@@ -388,7 +388,7 @@ async function main() {
   console.log('Making request with logging...\n');
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -455,7 +455,7 @@ async function main() {
 
   try {
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -517,7 +517,7 @@ async function main() {
   console.log('First request (will hit API)...');
   const start1 = Date.now();
   const response1 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -532,7 +532,7 @@ async function main() {
   console.log('Second request (will use cache)...');
   const start2 = Date.now();
   const response2 = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -592,7 +592,7 @@ async function main() {
   console.log('Making request with automatic system message injection...\n');
 
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -676,7 +676,7 @@ async function main() {
     console.log(`\nRequest ${i}:`);
 
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -744,7 +744,7 @@ async function main() {
 
   try {
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -817,23 +817,22 @@ async function main() {
   // Set model translation mappings
   router.setModelTranslationMapping({
     // Exact model name translations
-    'gpt-4': 'claude-3-5-sonnet-20241022',
-    'gpt-4-turbo': 'claude-3-5-sonnet-20241022',
-    'gpt-3.5-turbo': 'claude-3-5-haiku-20241022',
+    'gpt-6.2-sol': 'claude-sonnet-5-6',
+    'gpt-6-luna': 'claude-haiku-5-5',
   });
 
   // Set pattern-based translations
   router.setModelPatterns([
     {
-      pattern: /^gpt-4/i,
+      pattern: /^gpt-6.2-sol/i,
       backend: 'anthropic',
-      targetModel: 'claude-3-5-sonnet-20241022',
+      targetModel: 'claude-sonnet-5-6',
       priority: 1,
     },
     {
       pattern: /^claude/i,
       backend: 'openai',
-      targetModel: 'gpt-4o',
+      targetModel: 'gpt-6.2-sol',
       priority: 1,
     },
   ]);
@@ -841,7 +840,7 @@ async function main() {
   // Set fallback chain
   router.setFallbackChain(['openai', 'anthropic', 'gemini']);
 
-  console.log('Making request with GPT-4...');
+  console.log('Making request with GPT-6.2 Sol...');
   console.log('If OpenAI fails, will automatically translate to Claude model\n');
 
   // Request uses OpenAI model name, but can fallback to Anthropic with translation
@@ -853,9 +852,8 @@ async function main() {
       },
     ],
     parameters: {
-      model: 'gpt-4-turbo',
-      temperature: 0.7,
-      max_tokens: 100,
+      model: 'gpt-6.2-sol',
+      max_tokens: 2000,
     },
   });
 
@@ -931,13 +929,13 @@ async function main() {
 
   // Set global default translation
   router.setModelTranslationMapping({
-    'gpt-4': 'gpt-4-turbo', // Default for OpenAI
+    'gpt-4': 'gpt-6.2-sol', // Default for OpenAI
   });
 
   // Set backend-specific translations (override global)
   router.setBackendTranslationMapping('anthropic', {
-    'gpt-4': 'claude-3-5-sonnet-20241022', // Anthropic-specific
-    'gpt-3.5-turbo': 'claude-3-5-haiku-20241022',
+    'gpt-4': 'claude-sonnet-5-6', // Anthropic-specific
+    'gpt-6-luna': 'claude-haiku-5-5',
   });
 
   router.setBackendTranslationMapping('mistral', {
@@ -947,8 +945,8 @@ async function main() {
   router.setFallbackChain(['openai', 'anthropic', 'mistral']);
 
   console.log('Translation Priority Example:');
-  console.log('- OpenAI backend: gpt-4 → gpt-4-turbo (global)');
-  console.log('- Anthropic backend: gpt-4 → claude-3-5-sonnet-20241022 (backend-specific)');
+  console.log('- OpenAI backend: gpt-4 → gpt-6.2-sol (global)');
+  console.log('- Anthropic backend: gpt-4 → claude-sonnet-5-6 (backend-specific)');
   console.log('- Mistral backend: gpt-4 → mistral-large-latest (backend-specific)\n');
 
   // Make request - translation depends on which backend handles it
@@ -960,9 +958,8 @@ async function main() {
       },
     ],
     parameters: {
-      model: 'gpt-4',
-      temperature: 0.7,
-      max_tokens: 150,
+      model: 'gpt-4', // A retired name, translated for each backend
+      max_tokens: 2000,
     },
   });
 
@@ -1040,8 +1037,7 @@ async function main() {
       { role: 'user', content: 'Explain quantum computing' },
     ],
     parameters: {
-      model: 'gpt-4', // Requested model (will find best equivalent)
-      temperature: 0.7,
+      model: 'gpt-6.2-sol', // Requested model (will find best equivalent)
       maxTokens: 1000,
     },
     metadata: {
@@ -1136,9 +1132,8 @@ async function main() {
         { role: 'user', content: `Write a haiku about ${['ocean', 'mountains', 'forest', 'desert', 'sky'][i]}` },
       ],
       parameters: {
-        model: 'gpt-4',
-        temperature: 0.7,
-        maxTokens: 100,
+        model: 'gpt-6.2-sol',
+        maxTokens: 2000,
       },
       metadata: {
         requestId: crypto.randomUUID(),
@@ -1237,9 +1232,8 @@ async function main() {
         { role: 'user', content: `What is ${i + 1} + ${i + 2}?` },
       ],
       parameters: {
-        model: 'gpt-4',
-        temperature: 0.0,
-        maxTokens: 50,
+        model: 'gpt-6.2-sol',
+        maxTokens: 2000,
       },
       metadata: {
         requestId: crypto.randomUUID(),
@@ -1340,8 +1334,7 @@ async function main() {
       },
     ],
     parameters: {
-      model: 'gpt-4',
-      temperature: 0.7,
+      model: 'gpt-6.2-sol',
       maxTokens: 2000,
     },
     metadata: {
@@ -1380,7 +1373,7 @@ main().catch(console.error);
 ```
 
 **Quality Benefits:**
-- Routes to best models (opus, gpt-4o, gemini-1.5-pro)
+- Routes to best models (opus, gpt-6.2-sol, gemini-helium)
 - Ensures high accuracy for critical tasks
 - Supports complex reasoning
 - Handles multi-modal requirements
@@ -1441,7 +1434,7 @@ Example request:
 curl -X POST http://localhost:${PORT}/v1/chat/completions \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
 
@@ -1449,7 +1442,7 @@ Streaming request:
 curl -X POST http://localhost:${PORT}/v1/chat/completions \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Count to 10"}],
     "stream": true
   }'
@@ -1590,7 +1583,7 @@ async function main() {
 
   // Standard OpenAI SDK call - but powered by Anthropic!
   const completion = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'system',
@@ -1601,8 +1594,7 @@ async function main() {
         content: 'What is the speed of light?',
       },
     ],
-    temperature: 0.7,
-    max_tokens: 150,
+    max_tokens: 2000,
   });
 
   console.log('Response:');
@@ -1612,7 +1604,7 @@ async function main() {
 
   // Streaming also works
   const stream = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

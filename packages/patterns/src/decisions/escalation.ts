@@ -387,7 +387,7 @@ export interface DecisionEscalationOptions {
  * ```typescript
  * bridge.useDecision(
  *   createDecisionEscalation({
- *     fallback: createEmulatedDecisionBackend(new OpenAIBackendAdapter(), { model: 'gpt-4o' }),
+ *     fallback: createEmulatedDecisionBackend(new OpenAIBackendAdapter(), { model: 'gpt-6.2-sol' }),
  *     when: { any: [{ confidenceBelow: 0.7 }, { probabilityBetween: [0.4, 0.6] }] },
  *   })
  * );

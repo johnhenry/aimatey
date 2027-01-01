@@ -548,7 +548,7 @@ export interface IRResponseFormat {
  * @example
  * ```typescript
  * const params: IRParameters = {
- *   model: 'gpt-4',
+ *   model: 'gpt-6.2-sol',
  *   temperature: 0.7,
  *   maxTokens: 1000,
  *   topP: 0.9,
@@ -650,7 +650,7 @@ export type SystemMessageStrategy =
  *   multiModal: true,
  *   tools: true,
  *   maxContextTokens: 128000,
- *   supportedModels: ['gpt-4', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+ *   supportedModels: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna'],
  *   systemMessageStrategy: 'in-messages',
  *   supportsMultipleSystemMessages: true,
  *   supportsTemperature: true,
@@ -1359,7 +1359,7 @@ export interface IRMetadata {
  *     { role: 'user', content: 'Hello!' }
  *   ],
  *   parameters: {
- *     model: 'gpt-4',
+ *     model: 'gpt-6.2-sol',
  *     temperature: 0.7,
  *     maxTokens: 1000
  *   },

@@ -16,7 +16,7 @@
  * // Request and response are both in IR format
  * const response = await bridge.chat({
  *   messages: [{ role: 'user', content: 'Hello!' }],
- *   parameters: { model: 'gpt-4' },
+ *   parameters: { model: 'gpt-6.2-sol' },
  *   metadata: { requestId: 'req_123', timestamp: Date.now(), provenance: {} },
  * });
  * ```
@@ -148,7 +148,7 @@ export class GenericFrontendAdapter implements FrontendAdapter<
    * const adapter = new GenericFrontendAdapter();
    * const irRequest = await adapter.toIR({
    *   messages: [{ role: 'user', content: 'Hello!' }],
-   *   parameters: { model: 'gpt-4', temperature: 0.7 },
+   *   parameters: { model: 'gpt-6.2-sol', temperature: 0.7 },
    *   metadata: { requestId: 'req_123', timestamp: Date.now(), provenance: {} }
    * });
    * // Returns the same request with provenance.frontend = 'generic-frontend'

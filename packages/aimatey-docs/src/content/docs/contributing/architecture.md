@@ -727,7 +727,7 @@ describe('OpenAI → Anthropic Integration', () => {
     );
 
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: 'Hello' }]
     });
 

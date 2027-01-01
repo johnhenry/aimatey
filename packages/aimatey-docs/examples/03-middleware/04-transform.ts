@@ -73,14 +73,14 @@ async function main() {
     console.log('   Injecting system message for pirate personality\n');
 
     const response1 = await bridge1.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'What is the weather like?',
         },
       ],
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     console.log('📝 Response (with pirate personality):');
@@ -119,14 +119,14 @@ async function main() {
     console.log('   Adding "[AI Response]" prefix to all responses\n');
 
     const response2 = await bridge2.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Say hello!',
         },
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
 
     console.log('📝 Response (with prefix):');
@@ -169,14 +169,14 @@ async function main() {
     console.log('   Filtering "REDACTED" keyword from requests\n');
 
     const response3 = await bridge3.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'The password is REDACTED. What do you think?',
         },
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
 
     console.log('📝 Response (keyword was filtered):');

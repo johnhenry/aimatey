@@ -33,7 +33,7 @@ const bridge = new Bridge(
 );
 
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -77,13 +77,12 @@ The request and response types come from the frontend adapter - with
 **Example:**
 ```typescript
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [
     { role: 'system', content: 'You are helpful.' },
     { role: 'user', content: 'What is 2+2?' }
   ],
-  temperature: 0.7,
-  max_tokens: 100
+  max_tokens: 2000
 });
 
 console.log(response.choices[0].message.content); // "4"
@@ -107,7 +106,7 @@ async *chatStream(request, options?): AsyncGenerator<StreamChunk, void, undefine
 **Example:**
 ```typescript
 const stream = bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Count to 5' }],
   stream: true
 });
@@ -187,7 +186,7 @@ router.register('openai', new OpenAIBackendAdapter({ apiKey: process.env.OPENAI_
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -252,7 +251,7 @@ Routes on the requested model name, using the router's model mapping:
 ```typescript
 const router = new Router({ routingStrategy: 'model-based' });
 router.setModelMapping({
-  'gpt-4': 'openai',
+  'gpt-6.2-sol': 'openai',
   'claude-haiku-4-5-20251001': 'anthropic'
 });
 ```
@@ -584,13 +583,13 @@ Create Bridge/Router instances once and reuse:
 const bridge = new Bridge(frontend, backend);
 
 async function chat(message) {
-  return await bridge.chat({ model: 'gpt-4', messages: [{ role: 'user', content: message }] });
+  return await bridge.chat({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content: message }] });
 }
 
 // ❌ Bad - creates new instance each call
 async function chat(message) {
   const bridge = new Bridge(frontend, backend);
-  return await bridge.chat({ model: 'gpt-4', messages: [{ role: 'user', content: message }] });
+  return await bridge.chat({ model: 'gpt-6.2-sol', messages: [{ role: 'user', content: message }] });
 }
 ```
 

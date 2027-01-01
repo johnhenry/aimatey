@@ -46,7 +46,7 @@ async function main() {
   for (let i = 1; i <= 5; i++) {
     try {
       const response = await bridge.chat({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: [
           {
             role: 'user',

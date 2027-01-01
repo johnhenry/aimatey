@@ -101,7 +101,8 @@ const { api_keys } = await import('../web.env.local.mjs')
     process.exit(1);
   });
 
-// Backend configurations - only include backends with API keys
+// Backend configurations - only include backends with API keys. The requests below have no
+// `temperature` and a high `maxTokens`: newer models refuse the one, and can think before they answer.
 const backendConfigs = {
   // Always include mock backend
   mock: {
@@ -116,7 +117,7 @@ const backendConfigs = {
     openai: {
       adapter: OpenAIBackendAdapter,
       config: { apiKey: api_keys.openai },
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
     }
   } : {}),
 
@@ -124,7 +125,7 @@ const backendConfigs = {
     anthropic: {
       adapter: AnthropicBackendAdapter,
       config: { apiKey: api_keys.anthropic },
-      model: 'claude-3-5-sonnet-20241022',
+      model: 'claude-sonnet-5-6',
     }
   } : {}),
 
@@ -132,7 +133,7 @@ const backendConfigs = {
     gemini: {
       adapter: GeminiBackendAdapter,
       config: { apiKey: api_keys.gemini },
-      model: 'gemini-1.5-flash-latest',
+      model: 'gemini-3.5-flash-lite',
     }
   } : {}),
 
@@ -140,7 +141,7 @@ const backendConfigs = {
     deepseek: {
       adapter: DeepSeekBackendAdapter,
       config: { apiKey: api_keys.deepseek },
-      model: 'deepseek-chat',
+      model: 'deepseek-flash',
     }
   } : {}),
 
@@ -156,7 +157,7 @@ const backendConfigs = {
     mistral: {
       adapter: MistralBackendAdapter,
       config: { apiKey: api_keys.mistral },
-      model: 'mistral-tiny',
+      model: 'mistral-small-2603',
     }
   } : {}),
 
@@ -164,7 +165,7 @@ const backendConfigs = {
     huggingface: {
       adapter: HuggingFaceBackendAdapter,
       config: { apiKey: api_keys.huggingface },
-      model: 'mistralai/Mistral-7B-Instruct-v0.2',
+      model: 'Qwen/Qwen3.5-9B',
     }
   } : {}),
 
@@ -323,8 +324,7 @@ demo('PART 1: Backend Adapters - Basic Usage', async () => {
     messages: [{ role: 'user', content: 'What is 2+2?' }],
     parameters: {
       model,
-      temperature: 0.7,
-      maxTokens: 100,
+      maxTokens: 2000,
     },
     metadata: {
       requestId: `basic-${Date.now()}`,
@@ -369,7 +369,6 @@ demo('PART 2: Streaming Responses', async () => {
     ],
     parameters: {
       model,
-      temperature: 0.7,
     },
     metadata: {
       requestId: `stream-demo-${Date.now()}`,
@@ -416,8 +415,7 @@ demo('PART 3: Multi-Backend Comparison', { skip: Object.keys(backends).length <=
         ],
         parameters: {
           model,
-          temperature: 0.8,
-          maxTokens: 100,
+          maxTokens: 2000,
         },
         metadata: {
           requestId: `demo-${name}-${Date.now()}`,
@@ -464,9 +462,8 @@ demo('PART 4: Request/Response Conversion', async () => {
       { role: 'user', content: 'Hello, how are you?' }
     ],
     parameters: {
-      model: 'gpt-4',
-      temperature: 0.7,
-      maxTokens: 100,
+      model: 'gpt-6.2-sol',
+      maxTokens: 2000,
     },
     metadata: {
       requestId: 'demo-conversion',
@@ -555,9 +552,9 @@ demo('PART 5: Router System', { skip: Object.keys(backends).length < 2 }, async 
   const backendNames = Object.keys(backends);
   if (backendNames.length >= 2) {
     const modelMapping = {};
-    if (backends.openai) modelMapping['gpt-4'] = 'openai';
-    if (backends.anthropic) modelMapping['claude-3-opus'] = 'anthropic';
-    if (backends.gemini) modelMapping['gemini-pro'] = 'gemini';
+    if (backends.openai) modelMapping['gpt-6.2-sol'] = 'openai';
+    if (backends.anthropic) modelMapping['claude-opus-5-6'] = 'anthropic';
+    if (backends.gemini) modelMapping['gemini-helium'] = 'gemini';
 
     router.setModelMapping(modelMapping);
     console.log('✓ Set model mapping:', Object.keys(modelMapping).length, 'models\n');
@@ -566,13 +563,13 @@ demo('PART 5: Router System', { skip: Object.keys(backends).length < 2 }, async 
   // Test routing
   const testRequest = {
     messages: [{ role: 'user', content: 'Hello' }],
-    parameters: { model: 'gpt-4' },
+    parameters: { model: 'gpt-6.2-sol' },
     metadata: { requestId: 'router-test', timestamp: Date.now() },
   };
 
   try {
     const selectedBackend = await router.selectBackend(testRequest);
-    console.log(`✓ Selected backend for model "gpt-4": ${selectedBackend}\n`);
+    console.log(`✓ Selected backend for model "gpt-6.2-sol": ${selectedBackend}\n`);
   } catch (error) {
     console.log(`  Using default backend (model not mapped)\n`);
   }
@@ -612,8 +609,7 @@ demo('PART 6: Parallel Dispatch', { skip: Object.keys(backends).length < 2 }, as
     messages: [{ role: 'user', content: 'Say hello in a unique way' }],
     parameters: {
       model: 'test-model',
-      temperature: 0.7,
-      maxTokens: 50,
+      maxTokens: 2000,
     },
   };
 
@@ -681,7 +677,7 @@ demo('PART 7: Bridge Testing', async () => {
     messages: [
       { role: 'user', content: 'Hello from Bridge!' }
     ],
-    max_tokens: 100,
+    max_tokens: 2000,
   };
 
   try {
@@ -700,7 +696,7 @@ demo('PART 7: Bridge Testing', async () => {
     messages: [
       { role: 'user', content: 'Count to 3' }
     ],
-    max_tokens: 50,
+    max_tokens: 2000,
     stream: true,
   };
 
@@ -780,7 +776,7 @@ demo('PART 8: HTTP Listener', async () => {
   req.socket = { remoteAddress: '127.0.0.1' };
   req.push(JSON.stringify({
     model: 'test-model',
-    max_tokens: 1024,
+    max_tokens: 2000,
     messages: [{ role: 'user', content: 'Hello!' }],
   }));
   req.push(null);
@@ -835,12 +831,11 @@ demo('PART 9A: OpenAI SDK Wrapper', { skip: !api_keys.anthropic }, async () => {
   const openaiClient = OpenAI(anthropicBackend);
 
   const completion = await openaiClient.chat.completions.create({
-    model: 'claude-3-5-sonnet-20241022',
+    model: 'claude-sonnet-5-6',
     messages: [
       { role: 'user', content: 'Tell me a short joke about programming.' }
     ],
-    temperature: 0.7,
-    max_tokens: 100,
+    max_tokens: 2000,
   });
 
   console.log(`Response: ${completion.choices[0].message.content}\n`);
@@ -859,8 +854,8 @@ demo('PART 9B: Anthropic SDK Wrapper', { skip: !api_keys.openai }, async () => {
   const anthropicClient = Anthropic(openaiBackend);
 
   const message = await anthropicClient.messages.create({
-    model: 'gpt-4o-mini',
-    max_tokens: 100,
+    model: 'gpt-6-luna',
+    max_tokens: 2000,
     messages: [
       { role: 'user', content: 'What is the meaning of life in one sentence?' }
     ],
@@ -880,7 +875,6 @@ demo('PART 9C: Chrome AI Non-streaming', { skip: !api_keys.openai }, async () =>
   });
 
   const LanguageModel = ChromeAILanguageModel(backend, {
-    temperature: 0.7,
     topK: 40,
   });
 
@@ -917,7 +911,6 @@ demo('PART 9D: Chrome AI Streaming (Delta)', { skip: !api_keys.openai }, async (
   });
 
   const LanguageModel = ChromeAILanguageModel(backend, {
-    temperature: 0.7,
     topK: 40,
     streamMode: 'delta',
   });
@@ -953,7 +946,6 @@ demo('PART 9E: Chrome AI Streaming (Accumulated)', { skip: !api_keys.openai }, a
   });
 
   const LanguageModelAccumulated = ChromeAILanguageModel(backend, {
-    temperature: 0.7,
     topK: 40,
     streamMode: 'accumulated',
   });

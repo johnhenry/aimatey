@@ -70,7 +70,7 @@ async function main() {
             content: `Request ${i}`,
           },
         ],
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-6-luna',
       });
 
       // Note: We can't directly detect if a request was sampled from the response

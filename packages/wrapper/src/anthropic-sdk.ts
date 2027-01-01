@@ -379,7 +379,7 @@ export interface AnthropicConstructor {
  * const client2 = new Anthropic({ backend });
  *
  * const message = await client1.messages.create({
- *   model: 'gpt-4',
+ *   model: 'gpt-6.2-sol',
  *   max_tokens: 1024,
  *   messages: [
  *     { role: 'user', content: 'Hello!' }

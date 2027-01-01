@@ -214,7 +214,7 @@ import {
 const backend = createEscalatingDecisionBackend(
   [
     smallDecisionBackend, // or { backend, model } to pin a model on a tier
-    createEmulatedDecisionBackend(chatBackend, { model: 'gpt-4o' }),
+    createEmulatedDecisionBackend(chatBackend, { model: 'gpt-6.2-sol' }),
   ],
   {
     policy: {
@@ -226,7 +226,7 @@ const backend = createEscalatingDecisionBackend(
 );
 const res = await new Bridge(frontend, backend).decide(ticket, questions);
 res.metadata.custom.decisionTiers.answeredBy.team;
-// => { tier: 1, backend: '...', model: 'gpt-4o', confident: true }
+// => { tier: 1, backend: '...', model: 'gpt-6.2-sol', confident: true }
 ```
 
 The policy (`DecisionConfidencePolicy`) has no default numbers, for the same reason the bands have

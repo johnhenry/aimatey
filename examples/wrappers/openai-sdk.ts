@@ -20,7 +20,7 @@ async function main() {
 
   // Standard OpenAI SDK call - but powered by Anthropic!
   const completion = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'system',
@@ -31,8 +31,7 @@ async function main() {
         content: 'What is the speed of light?',
       },
     ],
-    temperature: 0.7,
-    max_tokens: 150,
+    max_tokens: 2000,
   });
 
   console.log('Response:');
@@ -42,7 +41,7 @@ async function main() {
 
   // Streaming also works
   const stream = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

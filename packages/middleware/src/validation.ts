@@ -1247,7 +1247,7 @@ export function sanitizeRequest(
  *   preventPromptInjection: true,
  *   sanitizeMessages: true,
  *   validateModel: true,
- *   allowedModels: ['gpt-4', 'claude-3-sonnet', 'gemini-pro'],
+ *   allowedModels: ['gpt-6.2-sol', 'claude-sonnet-5-6', 'gemini-helium'],
  *   validateTemperature: true,
  *   temperatureRange: [0, 2],
  *   throwOnError: true,

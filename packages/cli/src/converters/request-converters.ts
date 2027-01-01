@@ -45,7 +45,7 @@ import { MistralBackendAdapter, type MistralRequest } from '@johnhenry/aimatey-b
  * ```typescript
  * const openaiReq = toOpenAIRequest({
  *   messages: [{ role: 'user', content: 'Hello!' }],
- *   parameters: { model: 'gpt-4', temperature: 0.7 }
+ *   parameters: { model: 'gpt-6.2-sol', temperature: 0.7 }
  * });
  * console.log(openaiReq.messages); // OpenAI format
  * ```
@@ -85,7 +85,7 @@ export function toAnthropicRequest(request: IRChatRequest): AnthropicRequest {
  * ```typescript
  * const geminiReq = toGeminiRequest({
  *   messages: [{ role: 'user', content: 'Hello!' }],
- *   parameters: { model: 'gemini-pro', temperature: 0.7 }
+ *   parameters: { model: 'gemini-helium', temperature: 0.7 }
  * });
  * console.log(geminiReq.contents); // Gemini uses 'contents' array
  * ```

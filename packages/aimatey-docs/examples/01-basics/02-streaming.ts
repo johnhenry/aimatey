@@ -48,14 +48,13 @@ async function main() {
     // Request a streaming response
     // The stream option tells the backend to return chunks as they're generated
     const stream = await bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Write a haiku about coding with AI. Be creative!',
         },
       ],
-      temperature: 0.8,
       stream: true, // Enable streaming
     });
 

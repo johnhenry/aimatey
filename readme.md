@@ -50,7 +50,7 @@ package by category with links to its own readme.
 ```typescript
 // Your code stays the same...
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }],
 });
 
@@ -80,7 +80,7 @@ const bridge = new Bridge(
 );
 
 const response = await bridge.chat({
-  model: 'gpt-4',  // Mapped to claude-3-5-sonnet automatically
+  model: 'gpt-6.2-sol',  // Mapped to claude-sonnet-5-6 automatically
   messages: [{ role: 'user', content: 'Hello!' }],
 });
 ```
@@ -89,7 +89,7 @@ const response = await bridge.chat({
 
 ```typescript
 const stream = await bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Tell me a story' }],
   stream: true,
 });
@@ -147,7 +147,7 @@ const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // If OpenAI fails, automatically falls back to Anthropic
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }],
 });
 
@@ -175,7 +175,7 @@ const router = createRouter()
 // Create IR request
 const request = {
   messages: [{ role: 'user', content: 'What is 2+2?' }],
-  parameters: { model: 'gpt-4' },
+  parameters: { model: 'gpt-6.2-sol' },
   metadata: { requestId: crypto.randomUUID(), timestamp: Date.now(), provenance: {} },
 };
 
@@ -329,7 +329,7 @@ const client = OpenAI(backend);
 
 // Use familiar OpenAI SDK patterns - works with any backend!
 const response = await client.chat.completions.create({
-  model: 'claude-3-5-sonnet',
+  model: 'claude-sonnet-5-6',
   messages: [{ role: 'user', content: 'Hello!' }],
 });
 
@@ -534,7 +534,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 ```
 
 **Included Providers:**
-- OpenAI (GPT-4, GPT-3.5)
+- OpenAI (GPT)
 - Anthropic (Claude)
 - Google Gemini
 - Mistral AI

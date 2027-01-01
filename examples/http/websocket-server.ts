@@ -5,7 +5,7 @@
  * (requires OPENAI_API_KEY)
  *
  * Client protocol (JSON text frames):
- *   → { "type": "chat", "id": "1", "request": { "model": "gpt-5-mini", "messages": [...], "stream": true } }
+ *   → { "type": "chat", "id": "1", "request": { "model": "gpt-6-luna", "messages": [...], "stream": true } }
  *   ← { "type": "start" | "chunk" | "done" | "error", "id": "1", ... }
  *   → { "type": "cancel", "id": "1" }   // aborts an in-flight stream
  */

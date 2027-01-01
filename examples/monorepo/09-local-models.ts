@@ -107,7 +107,7 @@ async function hybridExample() {
 
   try {
     const response = await bridge.chat({
-      model: 'gpt-4', // Request GPT-4 format, will be handled by available backend
+      model: 'gpt-6.2-sol', // Request in the format of OpenAI, will be handled by available backend
       messages: [{ role: 'user', content: 'What is the capital of Japan?' }],
     });
 

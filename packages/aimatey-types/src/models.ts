@@ -19,7 +19,7 @@
  */
 export interface AIModel {
   /**
-   * Unique model identifier (e.g., "gpt-4", "claude-3-opus-20240229").
+   * Unique model identifier (e.g., "gpt-6.2-sol", "claude-opus-5-6").
    * This is the ID used in API requests.
    */
   readonly id: string;
@@ -134,7 +134,7 @@ export interface ModelCapabilities {
   readonly qualityScore?: number;
 
   /**
-   * Model family identifier (e.g., "gpt-4", "claude-3", "gemini-1.5").
+   * Model family identifier (e.g., "gpt-6", "claude-sonnet", "gemini-3").
    * Used for capability inference and similarity matching.
    */
   readonly modelFamily?: string;
@@ -233,7 +233,7 @@ export interface ModelPricingInfo {
  * for a library release.
  */
 export interface ModelRegistryEntry {
-  /** Canonical model identifier (e.g. 'claude-sonnet-4-5-20250929'). */
+  /** Canonical model identifier (e.g. 'claude-sonnet-5-6'). */
   readonly id: string;
 
   /** Provider key (e.g. 'openai', 'anthropic', 'gemini', 'mistral'). */

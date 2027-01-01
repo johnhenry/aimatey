@@ -166,7 +166,7 @@ Perfect for displaying multiple model responses in a chat UI:
 ```typescript
 const result = await router.dispatchParallel(request, {
   strategy: 'all',
-  backends: ['gpt-4', 'claude-3', 'gemini-pro']
+  backends: ['openai', 'anthropic', 'gemini']
 });
 
 // Create array of messages for UI
@@ -530,7 +530,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 
 const backend = new OpenAIBackendAdapter({
   apiKey: process.env.OPENAI_API_KEY,
-  defaultModel: 'gpt-4o',
+  defaultModel: 'gpt-6.2-sol',
 });
 
 export default backend;
@@ -630,7 +630,7 @@ import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend';
 
 export default new OpenAIBackendAdapter({
   apiKey: process.env.OPENAI_API_KEY,
-  defaultModel: 'gpt-4o',
+  defaultModel: 'gpt-6.2-sol',
 });
 ```
 
@@ -638,9 +638,9 @@ Supply the translation table as a JSON file (`model-map.json`) and point `--mode
 
 ```json
 {
-  "llama3.1": "gpt-4o",
-  "llama3.1:8b": "gpt-4o-mini",
-  "codellama": "gpt-4o"
+  "llama3.1": "gpt-6.2-sol",
+  "llama3.1:8b": "gpt-6-luna",
+  "codellama": "gpt-6.2-sol"
 }
 ```
 
@@ -679,12 +679,12 @@ cat > prod-backend.mjs << 'EOF'
 import { OpenAIBackendAdapter } from '@johnhenry/aimatey-backend/openai';
 export default new OpenAIBackendAdapter({
   apiKey: process.env.OPENAI_API_KEY,
-  defaultModel: 'gpt-4o',
+  defaultModel: 'gpt-6.2-sol',
 });
 EOF
 
 alias ollama="ai-matey emulate-ollama --backend prod-backend.mjs --model-map ./model-map.json"
-ollama run llama3.1 "Production prompt"  # → Uses gpt-4o
+ollama run llama3.1 "Production prompt"  # → Uses gpt-6.2-sol
 ```
 
 ### Backend Generator

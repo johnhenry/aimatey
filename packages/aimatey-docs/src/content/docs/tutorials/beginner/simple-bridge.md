@@ -68,7 +68,7 @@ const bridge = new Bridge(
 
 // Make a request using OpenAI format
 const response = await bridge.chat({
-  model: 'gpt-4',  // Any model name - will be mapped to Claude
+  model: 'gpt-6.2-sol',  // Any model name - will be mapped to Claude
   messages: [
     { role: 'user', content: 'What is aimatey?' }
   ]
@@ -138,7 +138,7 @@ const bridge = new Bridge(
 // Write in Anthropic format, execute on OpenAI
 const response = await bridge.chat({
   model: 'claude-haiku-4-5-20251001',
-  max_tokens: 100,
+  max_tokens: 2000,
   messages: [
     { role: 'user', content: 'Hello!' }
   ]
@@ -166,7 +166,7 @@ The Bridge also supports streaming responses:
 
 ```typescript
 const stream = await bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [
     { role: 'user', content: 'Count to 10' }
   ],
@@ -188,7 +188,7 @@ Always wrap your Bridge calls in try-catch:
 ```typescript
 try {
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: 'Hello!' }]
   });
   console.log(response.choices[0].message.content);
@@ -224,7 +224,7 @@ const bridge = new Bridge(
 // Reuse many times
 async function chat(userMessage) {
   return await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: userMessage }]
   });
 }
@@ -303,7 +303,7 @@ async function main() {
     // Non-streaming example
     console.log('Non-streaming response:');
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         { role: 'user', content: 'Explain aimatey in one sentence' }
       ]
@@ -313,7 +313,7 @@ async function main() {
     // Streaming example
     console.log('\n\nStreaming response:');
     const stream = await bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         { role: 'user', content: 'Count to 5' }
       ],

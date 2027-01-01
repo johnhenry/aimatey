@@ -19,7 +19,7 @@ async function main() {
 
   // Make request using Anthropic format
   const response = await bridge.chat({
-    model: 'claude-3-5-sonnet-20241022', // Will be mapped to GPT model
+    model: 'claude-sonnet-5-6', // Will be mapped to GPT model
     max_tokens: 1024,
     messages: [
       {

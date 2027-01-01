@@ -98,12 +98,11 @@ export const bridge = new Bridge(
 // Helper function for chat
 export async function chat(message: string) {
   const response = await bridge.chat({
-    model: 'gpt-4', // Will be mapped to Claude
+    model: 'gpt-6.2-sol', // Will be mapped to Claude
     messages: [
       { role: 'user', content: message }
     ],
-    temperature: 0.7,
-    max_tokens: 500
+    max_tokens: 2000
   });
 
   return response.choices[0].message.content;
@@ -161,10 +160,9 @@ export const bridge = new Bridge(
 export async function chat(message: string) {
   try {
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: message }],
-      temperature: 0.7,
-      max_tokens: 500
+      max_tokens: 2000
     });
 
     return response.choices[0].message.content;
@@ -194,9 +192,8 @@ Add streaming to `src/bridge.ts`:
 export async function chatStream(message: string) {
   try {
     const stream = bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: message }],
-      temperature: 0.7,
       stream: true
     });
 
@@ -284,9 +281,8 @@ export class Conversation {
 
     // Get AI response
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: this.messages,
-      temperature: 0.7
     });
 
     const assistantMessage = response.choices[0].message.content;

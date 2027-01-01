@@ -94,9 +94,9 @@ async function main() {
   for (let i = 1; i <= Math.min(5, backends.length * 2); i++) {
     try {
       await roundRobinBridge.chat({
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: `Request ${i}: What is ${i} squared?` }],
-        max_tokens: 20
+        max_tokens: 2000
       });
     } catch (error) {
       console.log(`Request ${i} failed`);
@@ -130,14 +130,14 @@ async function main() {
 
   try {
     const response = await priorityBridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain priority routing in one sentence.',
         },
       ],
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     const used = Object.entries(priorityRouter.getStats().backendStats).find(
@@ -185,14 +185,14 @@ async function main() {
 
   try {
     const response = await costBridge.chat({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [
         {
           role: 'user',
           content: 'Simple math: 7 + 8 = ?',
         },
       ],
-      max_tokens: 20
+      max_tokens: 2000
     });
 
     console.log('✓ Response from cheapest available provider');

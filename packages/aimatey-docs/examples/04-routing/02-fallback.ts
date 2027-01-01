@@ -77,14 +77,14 @@ async function main() {
 
   try {
     const response1 = await bridge1.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain what automatic failover means in one sentence.',
         },
       ],
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     displayResponse(response1, 'Success via Fallback Backend');
@@ -132,14 +132,14 @@ async function main() {
     const bridge2 = new Bridge(new OpenAIFrontendAdapter(), router2);
 
     const response2 = await bridge2.chat({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [
         {
           role: 'user',
           content: 'What is 2 + 2?',
         },
       ],
-      max_tokens: 20
+      max_tokens: 2000
     });
 
     const used = Object.entries(router2.getStats().backendStats).find(
@@ -169,9 +169,9 @@ async function main() {
     for (let i = 1; i <= 5; i++) {
       try {
         const response = await bridge3.chat({
-          model: 'gpt-3.5-turbo',
+          model: 'gpt-6-luna',
           messages: [{ role: 'user', content: `Request ${i}: Quick math ${i}×2 = ?` }],
-          max_tokens: 20
+          max_tokens: 2000
         });
 
         console.log(`Request ${i}: ✓ ${extractText(response).substring(0, 40)}`);

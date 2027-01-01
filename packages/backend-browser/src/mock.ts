@@ -204,8 +204,8 @@ export interface MockBackendConfig {
  * ```typescript
  * const backend = new MockBackendAdapter({
  *   modelResponses: {
- *     'gpt-4': 'GPT-4 response',
- *     'claude-3': 'Claude response',
+ *     'gpt-6.2-sol': 'GPT response',
+ *     'claude-sonnet-5-6': 'Claude response',
  *   },
  * });
  * ```

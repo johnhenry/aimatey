@@ -60,8 +60,8 @@ async function main() {
 
     // This looks like Anthropic SDK code...
     const message1 = await client.messages.create({
-      model: 'claude-3-5-sonnet-20241022', // Requested as Claude
-      max_tokens: 150,
+      model: 'claude-sonnet-5-6', // Requested as Claude
+      max_tokens: 2000,
       messages: [
         {
           role: 'user',
@@ -71,7 +71,7 @@ async function main() {
     });
 
     console.log('Request: "Explain the adapter pattern..."');
-    console.log('Model: claude-3-5-sonnet (maps to gpt-4)');
+    console.log('Model: claude-sonnet-5-6 (maps to gpt-6.2-sol)');
     console.log('Backend: OpenAI\n');
 
     console.log('Response:');
@@ -94,8 +94,8 @@ async function main() {
     console.log('Streaming: "Write a short poem about bridges"\n');
 
     const stream = await client.messages.create({
-      model: 'claude-3-5-sonnet-20241022',
-      max_tokens: 200,
+      model: 'claude-sonnet-5-6',
+      max_tokens: 2000,
       messages: [
         {
           role: 'user',
@@ -120,8 +120,8 @@ async function main() {
     console.log('═'.repeat(60) + '\n');
 
     const message3 = await client.messages.create({
-      model: 'claude-3-haiku-20240307', // Faster, cheaper model
-      max_tokens: 100,
+      model: 'claude-haiku-5-5', // Faster, cheaper model
+      max_tokens: 2000,
       system: 'You are a concise math tutor. Answer only with the result and one line of explanation.',
       messages: [
         {
@@ -141,8 +141,8 @@ async function main() {
     console.log('═'.repeat(60) + '\n');
 
     const message4 = await client.messages.create({
-      model: 'claude-3-5-sonnet-20241022',
-      max_tokens: 100,
+      model: 'claude-sonnet-5-6',
+      max_tokens: 2000,
       messages: [
         {
           role: 'user',
@@ -173,8 +173,8 @@ async function main() {
     // This function expects Anthropic SDK client
     async function existingAnthropicFunction(anthropic: typeof client) {
       const msg = await anthropic.messages.create({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 50,
+        model: 'claude-sonnet-5-6',
+        max_tokens: 2000,
         messages: [{ role: 'user', content: 'Say "Hello from Anthropic SDK wrapper!"' }],
       });
       return textOf(msg);

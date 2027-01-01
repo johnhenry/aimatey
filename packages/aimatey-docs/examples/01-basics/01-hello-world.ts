@@ -52,15 +52,14 @@ async function main() {
     // Make a request using OpenAI's chat completion format
     // The bridge automatically converts this to Anthropic's format
     const response = await bridge.chat({
-      model: 'gpt-4', // Will be mapped to claude-3-5-sonnet-20241022
+      model: 'gpt-6.2-sol', // Will be mapped to claude-sonnet-5-6
       messages: [
         {
           role: 'user',
           content: 'Say hello and explain what you are in one sentence.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100,
+      max_tokens: 2000,
     });
 
     // Display the response

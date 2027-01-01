@@ -32,7 +32,7 @@ An HTTP server that exposes an OpenAI-compatible `/v1/chat/completions` endpoint
 curl http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
 ```
@@ -140,7 +140,7 @@ Test with curl:
 curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [
       {"role": "user", "content": "What is aimatey?"}
     ]
@@ -218,7 +218,7 @@ Test streaming:
 curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Count to 5"}],
     "stream": true
   }'
@@ -376,7 +376,7 @@ curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-test-123" \
   -d '{
-    "model": "gpt-4",
+    "model": "gpt-6.2-sol",
     "messages": [{"role": "user", "content": "Hello"}]
   }'
 ```
@@ -619,13 +619,13 @@ process.on('SIGTERM', () => {
 curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-test-123" \
-  -d '{"model":"gpt-4","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"gpt-6.2-sol","messages":[{"role":"user","content":"Hello"}]}'
 
 # Streaming
 curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-test-123" \
-  -d '{"model":"gpt-4","messages":[{"role":"user","content":"Count to 5"}],"stream":true}'
+  -d '{"model":"gpt-6.2-sol","messages":[{"role":"user","content":"Count to 5"}],"stream":true}'
 ```
 
 ### JavaScript Client
@@ -640,7 +640,7 @@ async function chat(message) {
       'Authorization': 'Bearer sk-test-123'
     },
     body: JSON.stringify({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: message }]
     })
   });
@@ -663,7 +663,7 @@ async function chatStream(message) {
       'Authorization': 'Bearer sk-test-123'
     },
     body: JSON.stringify({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: message }],
       stream: true
     })

@@ -308,7 +308,7 @@ export interface BackendAdapterConfig {
    * Default model to use when no model is specified in the request.
    * This provides a fallback model for requests that don't specify one.
    *
-   * @example 'gpt-4o' for OpenAI, 'claude-3-5-sonnet-20241022' for Anthropic
+   * @example 'gpt-6.2-sol' for OpenAI, 'claude-sonnet-5-6' for Anthropic
    */
   readonly defaultModel?: string;
 

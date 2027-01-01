@@ -40,7 +40,7 @@ async function main() {
     const googleKey = requireAPIKey('gemini');
 
     // Example 1: Using Gemini Pro
-    console.log('\n📝 Example 1: Gemini 1.5 Pro');
+    console.log('\n📝 Example 1: Gemini Helium');
     console.log('─'.repeat(60) + '\n');
 
     const bridge = new Bridge(
@@ -48,38 +48,36 @@ async function main() {
       new GeminiBackendAdapter({ apiKey: googleKey })
     );
 
-    console.log('Using Gemini 1.5 Pro - powerful multimodal model\n');
+    console.log('Using Gemini Helium - powerful multimodal model\n');
 
     const response1 = await bridge.chat({
-      model: 'gpt-4', // Maps to gemini-1.5-pro
+      model: 'gpt-6.2-sol', // Maps to gemini-helium
       messages: [
         {
           role: 'user',
           content: 'Explain machine learning in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     displayResponse(response1, 'Gemini Pro Response');
 
     // Example 2: Using Gemini Flash (faster)
-    console.log('\n📝 Example 2: Gemini 1.5 Flash (Fast)');
+    console.log('\n📝 Example 2: Gemini 3.5 Flash-Lite (Fast)');
     console.log('─'.repeat(60) + '\n');
 
-    console.log('Using Gemini 1.5 Flash - faster, more efficient\n');
+    console.log('Using Gemini 3.5 Flash-Lite - faster, more efficient\n');
 
     const response2 = await bridge.chat({
-      model: 'gpt-3.5-turbo', // Maps to gemini-1.5-flash
+      model: 'gpt-6-luna', // Maps to gemini-3.5-flash-lite
       messages: [
         {
           role: 'user',
           content: 'What is the square root of 144?',
         },
       ],
-      temperature: 0,
-      max_tokens: 50
+      max_tokens: 2000
     });
 
     displayResponse(response2, 'Gemini Flash Response');
@@ -91,15 +89,14 @@ async function main() {
     console.log('Streaming response from Gemini Pro...\n');
 
     const stream = await bridge.chatStream({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'List 5 benefits of using AI in software development.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 200
+      max_tokens: 2000
     });
 
     await displayStream(stream, 'Gemini Streaming Response');
@@ -123,15 +120,14 @@ all requests and responses, making your code provider-agnostic.
     `.trim();
 
     const response4 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: `Based on this description: ${longContext}\n\nWhat are the main benefits?`,
         },
       ],
-      temperature: 0.7,
-      max_tokens: 150
+      max_tokens: 2000
     });
 
     displayResponse(response4, 'Gemini Long Context Response');
@@ -152,7 +148,7 @@ all requests and responses, making your code provider-agnostic.
     console.log('   ✓ Strong reasoning capabilities\n');
 
     console.log('⚙️  Configuration Options:');
-    console.log('   • model: gemini-1.5-pro, gemini-1.5-flash');
+    console.log('   • model: gemini-helium, gemini-3.5-flash-lite');
     console.log('   • temperature: 0-2 (creativity control)');
     console.log('   • maxOutputTokens: response length limit');
     console.log('   • topP: nucleus sampling');

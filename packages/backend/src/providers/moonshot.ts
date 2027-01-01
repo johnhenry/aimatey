@@ -40,7 +40,7 @@ import { estimateListedCost } from '../pricing.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Summarize this long document...' }],
  *   parameters: {
- *     model: 'moonshot-v1-128k', // 128K context window
+ *     model: 'kimi-k3.1-pro',
  *   },
  * });
  * ```

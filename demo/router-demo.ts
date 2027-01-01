@@ -122,22 +122,22 @@ async function testRoutingStrategies() {
 
     // Set model mapping
     router.setModelMapping({
-      'gpt-4': 'openai',
-      'gpt-3.5-turbo': 'openai',
-      'claude-3-opus': 'anthropic',
-      'claude-3-sonnet': 'anthropic',
+      'gpt-6.2-sol': 'openai',
+      'gpt-6-luna': 'openai',
+      'claude-opus-5-6': 'anthropic',
+      'claude-sonnet-5-6': 'anthropic',
     });
     success('Set model mapping');
 
     // Test model-based routing
     const request1: IRChatRequest = {
       messages: [{ role: 'user', content: 'Hello' }],
-      parameters: { model: 'gpt-4' },
+      parameters: { model: 'gpt-6.2-sol' },
       metadata: { requestId: 'test-1', timestamp: Date.now() },
     };
 
     const selected1 = await router.selectBackend(request1);
-    console.log('Selected backend for gpt-4:', selected1);
+    console.log('Selected backend for gpt-6.2-sol:', selected1);
     if (selected1 !== 'openai') {
       throw new Error(`Expected 'openai', got '${selected1}'`);
     }
@@ -145,12 +145,12 @@ async function testRoutingStrategies() {
 
     const request2: IRChatRequest = {
       messages: [{ role: 'user', content: 'Hello' }],
-      parameters: { model: 'claude-3-opus' },
+      parameters: { model: 'claude-opus-5-6' },
       metadata: { requestId: 'test-2', timestamp: Date.now() },
     };
 
     const selected2 = await router.selectBackend(request2);
-    console.log('Selected backend for claude-3-opus:', selected2);
+    console.log('Selected backend for claude-opus-5-6:', selected2);
     if (selected2 !== 'anthropic') {
       throw new Error(`Expected 'anthropic', got '${selected2}'`);
     }
@@ -165,12 +165,12 @@ async function testRoutingStrategies() {
 
     const request3: IRChatRequest = {
       messages: [{ role: 'user', content: 'Hello' }],
-      parameters: { model: 'gpt-4-turbo' },
+      parameters: { model: 'gpt-6.2-sol' },
       metadata: { requestId: 'test-3', timestamp: Date.now() },
     };
 
     const selected3 = await router.selectBackend(request3);
-    console.log('Selected backend for gpt-4-turbo (pattern):', selected3);
+    console.log('Selected backend for gpt-6.2-sol (pattern):', selected3);
     if (selected3 !== 'openai') {
       throw new Error(`Expected 'openai', got '${selected3}'`);
     }
@@ -438,8 +438,8 @@ async function testBridgeIntegration() {
     router.register('anthropic', anthropicAdapter);
 
     router.setModelMapping({
-      'gpt-4': 'openai',
-      'claude-3-opus': 'anthropic',
+      'gpt-6.2-sol': 'openai',
+      'claude-opus-5-6': 'anthropic',
     });
 
     // Create bridge with router as backend
@@ -527,7 +527,7 @@ async function testParallelDispatch() {
 
     const request: IRChatRequest = {
       messages: [{ role: 'user', content: 'Hello' }],
-      parameters: { model: 'gpt-3.5-turbo' },
+      parameters: { model: 'gpt-6-luna' },
       metadata: { requestId: 'test-parallel', timestamp: Date.now() },
     };
 

@@ -137,14 +137,14 @@ async function main() {
 
     const start1 = Date.now();
     const response1 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'What is 2 + 2?',
         },
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
     const duration1 = Date.now() - start1;
 
@@ -157,14 +157,14 @@ async function main() {
 
     const start2 = Date.now();
     const response2 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'What is 2 + 2?',
         },
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
     const duration2 = Date.now() - start2;
 
@@ -177,14 +177,14 @@ async function main() {
 
     const start3 = Date.now();
     const response3 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'What is the square root of 16?',
         },
       ],
-      max_tokens: 50
+      max_tokens: 2000
     });
     const duration3 = Date.now() - start3;
 

@@ -164,7 +164,7 @@ export interface GeminiGenerationConfig {
  * @example
  * ```typescript
  * const request: GeminiRequest = {
- *   model: 'gemini-2.5-flash',
+ *   model: 'gemini-3.5-flash-lite',
  *   contents: [{ role: 'user', parts: [{ text: 'Weather in Paris?' }] }],
  *   systemInstruction: { parts: [{ text: 'Be brief.' }] },
  *   tools: [{ functionDeclarations: [{ name: 'get_weather', parameters: { type: 'object' } }] }],
@@ -173,7 +173,7 @@ export interface GeminiGenerationConfig {
  * ```
  */
 export interface GeminiRequest {
-  /** Model name (from the URL), e.g. `gemini-2.5-flash` or `models/gemini-2.5-flash` */
+  /** Model name (from the URL), e.g. `gemini-3.5-flash-lite` or `models/gemini-3.5-flash-lite` */
   model?: string;
 
   /** Conversation contents (user and model turns) */
@@ -239,7 +239,7 @@ export interface GeminiUsageMetadata {
  *     index: 0,
  *   }],
  *   usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 8, totalTokenCount: 23 },
- *   modelVersion: 'gemini-2.5-flash',
+ *   modelVersion: 'gemini-3.5-flash-lite',
  * };
  * ```
  */

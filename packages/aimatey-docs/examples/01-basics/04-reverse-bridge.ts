@@ -62,15 +62,14 @@ async function main() {
     // Make a request using Anthropic's API format
     // Notice the Anthropic-specific fields like max_tokens (required there)
     const response = await bridge.chat({
-      model: 'claude-3-5-sonnet-20241022', // Will be mapped to a GPT model
-      max_tokens: 150, // Anthropic requires max_tokens
+      model: 'claude-sonnet-5-6', // Will be mapped to a GPT model
+      max_tokens: 2000, // Anthropic requires max_tokens
       messages: [
         {
           role: 'user',
           content: 'Explain in one sentence why adapter patterns are useful in software design.',
         },
       ],
-      temperature: 0.7,
     });
 
     // The response is in Anthropic's format too
@@ -99,7 +98,7 @@ async function main() {
     console.log('Anthropic Format        →  OpenAI Format');
     console.log('─'.repeat(60));
     console.log('max_tokens             →  max_tokens');
-    console.log('claude-3-5-sonnet      →  gpt-4');
+    console.log('claude-sonnet-5-6      →  gpt-6.2-sol');
     console.log('model-specific options  →  model-specific options');
     console.log('─'.repeat(60) + '\n');
 

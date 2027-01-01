@@ -179,7 +179,7 @@ export function TokenCounterExample() {
   const [text, setText] = React.useState('');
   const { tokenCount, isEstimating } = useTokenCount({
     text,
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     debounceMs: 300,
   });
 

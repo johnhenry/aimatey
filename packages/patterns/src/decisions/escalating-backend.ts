@@ -459,7 +459,7 @@ function messageOf(error: unknown): string {
  * const backend = createEscalatingDecisionBackend(
  *   [
  *     smallDecisionBackend,
- *     createEmulatedDecisionBackend(new OpenAIBackendAdapter(), { model: 'gpt-4o' }),
+ *     createEmulatedDecisionBackend(new OpenAIBackendAdapter(), { model: 'gpt-6.2-sol' }),
  *   ],
  *   {
  *     policy: {

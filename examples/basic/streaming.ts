@@ -21,7 +21,7 @@ async function main() {
 
   // Request with streaming enabled
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',

@@ -172,7 +172,7 @@ export interface AnthropicMessage {
  * @example
  * ```typescript
  * const request: AnthropicRequest = {
- *   model: 'claude-3-5-sonnet-20241022',
+ *   model: 'claude-sonnet-5-6',
  *   max_tokens: 1024,
  *   messages: [
  *     { role: 'user', content: 'Hello, Claude!' }
@@ -183,7 +183,7 @@ export interface AnthropicMessage {
  * ```
  */
 export interface AnthropicRequest {
-  /** Model ID (e.g., 'claude-3-5-sonnet-20241022', 'claude-3-opus-20240229') */
+  /** Model ID (e.g., 'claude-sonnet-5-6', 'claude-opus-5-6') */
   model: string;
 
   /** Array of conversation messages (user and assistant only) */
@@ -281,7 +281,7 @@ export interface AnthropicRequest {
  *   content: [
  *     { type: 'text', text: 'Hello! How can I help you today?' }
  *   ],
- *   model: 'claude-3-5-sonnet-20241022',
+ *   model: 'claude-sonnet-5-6',
  *   stop_reason: 'end_turn',
  *   usage: {
  *     input_tokens: 12,
@@ -372,7 +372,7 @@ export interface AnthropicResponse {
  * // Message start event
  * const start: AnthropicStreamEvent = {
  *   type: 'message_start',
- *   message: { id: 'msg_123', type: 'message', role: 'assistant', content: [], model: 'claude-3-5-sonnet-20241022', stop_reason: null, stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } }
+ *   message: { id: 'msg_123', type: 'message', role: 'assistant', content: [], model: 'claude-sonnet-5-6', stop_reason: null, stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } }
  * };
  *
  * // Text delta event
@@ -547,7 +547,7 @@ export class AnthropicFrontendAdapter implements FrontendAdapter<
    * ```typescript
    * const adapter = new AnthropicFrontendAdapter();
    * const irRequest = await adapter.toIR({
-   *   model: 'claude-3-5-sonnet-20241022',
+   *   model: 'claude-sonnet-5-6',
    *   max_tokens: 1024,
    *   messages: [{ role: 'user', content: 'Hello!' }],
    *   system: 'You are a helpful assistant'

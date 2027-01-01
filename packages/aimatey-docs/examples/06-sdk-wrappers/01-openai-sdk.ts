@@ -53,7 +53,7 @@ async function main() {
 
     // This looks like OpenAI SDK code...
     const completion1 = await client.chat.completions.create({
-      model: 'gpt-4', // Requested as GPT-4
+      model: 'gpt-6.2-sol', // Requested as a GPT model
       messages: [
         {
           role: 'system',
@@ -64,12 +64,11 @@ async function main() {
           content: 'Explain what a software wrapper is in 2 sentences.',
         },
       ],
-      temperature: 0.7,
-      max_tokens: 100,
+      max_tokens: 2000,
     });
 
     console.log('Request: "Explain what a software wrapper is..."');
-    console.log('Model: gpt-4 (maps to claude-3-5-sonnet)');
+    console.log('Model: gpt-6.2-sol (maps to claude-sonnet-5-6)');
     console.log('Backend: Anthropic\n');
 
     console.log('Response:');
@@ -92,7 +91,7 @@ async function main() {
     console.log('Streaming: "Count from 1 to 5"\n');
 
     const stream = await client.chat.completions.create({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
@@ -100,7 +99,7 @@ async function main() {
         },
       ],
       stream: true, // Enable streaming
-      max_tokens: 150,
+      max_tokens: 2000,
     });
 
     // Standard OpenAI SDK streaming API
@@ -117,14 +116,14 @@ async function main() {
     console.log('═'.repeat(60) + '\n');
 
     const completion3 = await client.chat.completions.create({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       messages: [
         { role: 'system', content: 'You are a helpful math tutor.' },
         { role: 'user', content: 'What is 15 × 8?' },
         { role: 'assistant', content: '15 × 8 = 120' },
         { role: 'user', content: 'Now divide that by 3' },
       ],
-      max_tokens: 50,
+      max_tokens: 2000,
     });
 
     console.log('Conversation:');
@@ -141,9 +140,9 @@ async function main() {
     // This function expects OpenAI SDK client
     async function existingOpenAIFunction(openai: typeof client) {
       const response = await openai.chat.completions.create({
-        model: 'gpt-4',
+        model: 'gpt-6.2-sol',
         messages: [{ role: 'user', content: 'Say "Hello from OpenAI SDK wrapper!"' }],
-        max_tokens: 20,
+        max_tokens: 2000,
       });
       return response.choices[0].message.content;
     }

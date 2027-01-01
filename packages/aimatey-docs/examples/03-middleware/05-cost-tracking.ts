@@ -94,14 +94,14 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response1 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'What is 2 + 2?',
         },
       ],
-      max_tokens: 20
+      max_tokens: 2000
     });
 
     console.log('Response:', response1.choices[0].message.content + '\n');
@@ -111,14 +111,14 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response2 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Explain the concept of middleware in 2 sentences.',
         },
       ],
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     console.log('Response:', response2.choices[0].message.content + '\n');
@@ -128,14 +128,14 @@ async function main() {
     console.log('─'.repeat(60) + '\n');
 
     const response3 = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [
         {
           role: 'user',
           content: 'Describe the benefits of cost tracking in AI applications.',
         },
       ],
-      max_tokens: 150
+      max_tokens: 2000
     });
 
     console.log('Response:', response3.choices[0].message.content + '\n');

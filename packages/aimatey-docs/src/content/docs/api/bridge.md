@@ -62,7 +62,7 @@ Execute a chat completion request.
 
 ```typescript
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [
     { role: 'user', content: 'Hello!' }
   ]
@@ -95,7 +95,7 @@ is an async generator, so it returns the stream synchronously - do not `await` t
 
 ```typescript
 const stream = bridge.chatStream({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Count to 10' }],
   stream: true
 });
@@ -497,10 +497,10 @@ router.register('anthropic', new AnthropicBackendAdapter({ apiKey: process.env.A
 const bridge = new Bridge(new OpenAIFrontendAdapter(), router);
 
 // Routed by the router's configured strategy
-await bridge.chat({ model: 'gpt-4', messages });
+await bridge.chat({ model: 'gpt-6.2-sol', messages });
 
 // Forced to Anthropic for this request only
-await bridge.chat({ model: 'gpt-4', messages }, { backend: 'anthropic' });
+await bridge.chat({ model: 'gpt-6.2-sol', messages }, { backend: 'anthropic' });
 ```
 
 The bridge writes the override onto `metadata.custom.backend`, which is the channel

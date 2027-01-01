@@ -85,8 +85,8 @@ async function main() {
             content: query,
           },
         ],
-        model: 'gpt-3.5-turbo',
-        max_tokens: 50,
+        model: 'gpt-6-luna',
+        max_tokens: 2000,
       });
 
       console.log(`✅ Response: ${response.choices[0]?.message.content}`);

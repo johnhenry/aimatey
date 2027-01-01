@@ -108,10 +108,10 @@ export interface TranslationResult {
  *
  * @example
  * ```typescript
- * const result = translateModel('gpt-4', {
- *   mapping: { 'gpt-4': 'claude-3-5-sonnet-20241022' }
+ * const result = translateModel('gpt-6.2-sol', {
+ *   mapping: { 'gpt-6.2-sol': 'claude-sonnet-5-6' }
  * });
- * // → { translated: 'claude-3-5-sonnet-20241022', source: 'exact', wasTranslated: true }
+ * // → { translated: 'claude-sonnet-5-6', source: 'exact', wasTranslated: true }
  * ```
  */
 export function translateModel(
@@ -159,13 +159,13 @@ export function translateModel(
  * @example
  * ```typescript
  * const translator = createModelTranslator({
- *   mapping: { 'gpt-4': 'claude-3-5-sonnet-20241022' },
+ *   mapping: { 'gpt-6.2-sol': 'claude-sonnet-5-6' },
  *   strategy: 'hybrid',
- *   defaultModel: 'claude-3-5-haiku-20241022'
+ *   defaultModel: 'claude-haiku-5-5'
  * });
  *
- * const result = translator('gpt-4');
- * // → { translated: 'claude-3-5-sonnet-20241022', source: 'exact', wasTranslated: true }
+ * const result = translator('gpt-6.2-sol');
+ * // → { translated: 'claude-sonnet-5-6', source: 'exact', wasTranslated: true }
  * ```
  */
 export function createModelTranslator(
@@ -184,9 +184,9 @@ export function createModelTranslator(
  *
  * @example
  * ```typescript
- * const forward = { 'gpt-4': 'claude-3-5-sonnet' };
+ * const forward = { 'gpt-6.2-sol': 'claude-sonnet-5-6' };
  * const reverse = reverseMapping(forward);
- * // → { 'claude-3-5-sonnet': 'gpt-4' }
+ * // → { 'claude-sonnet-5-6': 'gpt-6.2-sol' }
  * ```
  */
 export function reverseMapping(mapping: ModelMapping): ModelMapping {
@@ -206,8 +206,8 @@ export function reverseMapping(mapping: ModelMapping): ModelMapping {
  *
  * @example
  * ```typescript
- * const mapping = { 'gpt-4': 'claude-3-5-sonnet' };
- * hasTranslation('gpt-4', mapping); // → true
+ * const mapping = { 'gpt-6.2-sol': 'claude-sonnet-5-6' };
+ * hasTranslation('gpt-6.2-sol', mapping); // → true
  * hasTranslation('gpt-3.5', mapping); // → false
  * ```
  */
@@ -225,10 +225,10 @@ export function hasTranslation(modelName: string, mapping: ModelMapping): boolea
  *
  * @example
  * ```typescript
- * const mapping1 = { 'gpt-4': 'claude-3-opus' };
- * const mapping2 = { 'gpt-4': 'claude-3-5-sonnet' }; // Override
+ * const mapping1 = { 'gpt-6.2-sol': 'claude-opus-5-6' };
+ * const mapping2 = { 'gpt-6.2-sol': 'claude-sonnet-5-6' }; // Override
  * const merged = mergeMappings(mapping1, mapping2);
- * // → { 'gpt-4': 'claude-3-5-sonnet' }
+ * // → { 'gpt-6.2-sol': 'claude-sonnet-5-6' }
  * ```
  */
 export function mergeMappings(...mappings: ModelMapping[]): ModelMapping {
@@ -247,8 +247,8 @@ export function mergeMappings(...mappings: ModelMapping[]): ModelMapping {
  *
  * @example
  * ```typescript
- * validateMapping({ 'gpt-4': 'claude-3-5-sonnet' }); // OK
- * validateMapping({ 'gpt-4': '' }); // Throws: empty target model
+ * validateMapping({ 'gpt-6.2-sol': 'claude-sonnet-5-6' }); // OK
+ * validateMapping({ 'gpt-6.2-sol': '' }); // Throws: empty target model
  * ```
  */
 export function validateMapping(mapping: ModelMapping): void {

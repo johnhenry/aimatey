@@ -90,14 +90,14 @@ async function main() {
       console.log(`Request ${i}:`);
 
       const response = await bridge.chat({
-        model: 'gpt-3.5-turbo',
+        model: 'gpt-6-luna',
         messages: [
           {
             role: 'user',
             content: `Count to ${i}`,
           },
         ],
-        max_tokens: 50
+        max_tokens: 2000
       });
 
       const content = extractText(response);

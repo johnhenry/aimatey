@@ -85,7 +85,7 @@ bridge.use(
 
 // Now all requests will be logged
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
@@ -93,7 +93,7 @@ const response = await bridge.chat({
 **Console output:**
 ```
 [INFO] Request: POST /chat/completions
-[INFO] Model: gpt-4
+[INFO] Model: gpt-6.2-sol
 [INFO] Messages: 1
 [INFO] Response: 200 OK (1.2s)
 [INFO] Tokens: 50
@@ -122,14 +122,14 @@ bridge.use(
 
 // First request - hits the API
 const response1 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'What is 2+2?' }]
 });
 console.log('First request took:', response1.latency, 'ms');
 
 // Second identical request - served from cache!
 const response2 = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'What is 2+2?' }]
 });
 console.log('Second request took:', response2.latency, 'ms'); // < 1ms
@@ -137,10 +137,10 @@ console.log('Second request took:', response2.latency, 'ms'); // < 1ms
 
 **Console output:**
 ```
-[INFO] Request: Model=gpt-4, Messages=1
+[INFO] Request: Model=gpt-6.2-sol, Messages=1
 [INFO] Cache miss - fetching from API
 [INFO] Response: 200 OK (1200ms)
-[INFO] Request: Model=gpt-4, Messages=1
+[INFO] Request: Model=gpt-6.2-sol, Messages=1
 [INFO] Cache hit! ✓
 [INFO] Response: 200 OK (0.5ms)
 ```
@@ -176,17 +176,17 @@ bridge.use(
 
 // If this fails, it will automatically retry
 const response = await bridge.chat({
-  model: 'gpt-4',
+  model: 'gpt-6.2-sol',
   messages: [{ role: 'user', content: 'Hello!' }]
 });
 ```
 
 **Console output (if provider fails):**
 ```
-[INFO] Request: Model=gpt-4, Messages=1
+[INFO] Request: Model=gpt-6.2-sol, Messages=1
 [WARN] Request failed: RATE_LIMIT_EXCEEDED
 [INFO] Retrying in 1000ms (attempt 1/3)
-[INFO] Request: Model=gpt-4, Messages=1
+[INFO] Request: Model=gpt-6.2-sol, Messages=1
 [INFO] Response: 200 OK (1100ms)
 ```
 
@@ -260,7 +260,7 @@ bridge.use(
 // Use it
 async function chat(message) {
   const response = await bridge.chat({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: message }]
   });
   return response.choices[0].message.content;
@@ -372,8 +372,8 @@ Only apply middleware for certain requests:
 
 ```typescript
 bridge.use(async (context, next) => {
-  // Only cache if model is gpt-3.5-turbo
-  if (context.request.parameters?.model === 'gpt-3.5-turbo') {
+  // Only cache if model is gpt-6-luna
+  if (context.request.parameters?.model === 'gpt-6-luna') {
     return cacheMiddleware(context, next);
   }
   return next();
@@ -519,7 +519,7 @@ const bridge = createProductionBridge(process.env.ANTHROPIC_API_KEY);
 async function main() {
   try {
     const response = await bridge.chat({
-      model: 'gpt-4',
+      model: 'gpt-6.2-sol',
       messages: [{ role: 'user', content: 'Explain middleware' }]
     });
     console.log(response.choices[0].message.content);

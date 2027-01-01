@@ -133,7 +133,7 @@ export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content' | 'role'> & {
  * @example
  * ```typescript
  * const request: OpenAIRequest = {
- *   model: 'gpt-4',
+ *   model: 'gpt-6.2-sol',
  *   messages: [
  *     { role: 'system', content: 'You are a helpful assistant.' },
  *     { role: 'user', content: 'Hello!' }
@@ -144,7 +144,7 @@ export type OpenAIRequestMessage = Omit<OpenAIMessage, 'content' | 'role'> & {
  * ```
  */
 export interface OpenAIRequest {
-  /** Model ID (e.g., 'gpt-4', 'gpt-3.5-turbo') */
+  /** Model ID (e.g., 'gpt-6.2-sol', 'gpt-6-luna') */
   model: string;
 
   /** Array of conversation messages */
@@ -242,7 +242,7 @@ export interface OpenAIRequest {
  *   id: 'chatcmpl-123',
  *   object: 'chat.completion',
  *   created: 1677652288,
- *   model: 'gpt-4',
+ *   model: 'gpt-6.2-sol',
  *   choices: [{
  *     index: 0,
  *     message: {
@@ -318,7 +318,7 @@ export interface OpenAIResponse {
  *   id: 'chatcmpl-123',
  *   object: 'chat.completion.chunk',
  *   created: 1677652288,
- *   model: 'gpt-4',
+ *   model: 'gpt-6.2-sol',
  *   choices: [{
  *     index: 0,
  *     delta: { content: 'Hello' },
@@ -531,7 +531,7 @@ export class OpenAIFrontendAdapter implements FrontendAdapter<
    * ```typescript
    * const adapter = new OpenAIFrontendAdapter();
    * const irRequest = await adapter.toIR({
-   *   model: 'gpt-4',
+   *   model: 'gpt-6.2-sol',
    *   messages: [{ role: 'user', content: 'Hello!' }],
    *   temperature: 0.7
    * });

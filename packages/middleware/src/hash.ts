@@ -140,7 +140,7 @@ function toHex8(value: number): string {
  *
  * @example
  * ```typescript
- * stableHash(JSON.stringify({ model: 'gpt-4o', messages }));
+ * stableHash(JSON.stringify({ model: 'gpt-6.2-sol', messages }));
  * // => '3f2a...'  (32 hex chars)
  * ```
  */

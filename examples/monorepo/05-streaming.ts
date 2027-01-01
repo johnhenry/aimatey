@@ -47,7 +47,7 @@ async function asyncGeneratorExample() {
   );
 
   const stream = await bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [
       {
         role: 'user',
@@ -85,7 +85,7 @@ async function streamFromProvider(
   const bridge = new Bridge(new OpenAIFrontendAdapter(), backend);
 
   return bridge.chatStream({
-    model: 'gpt-4',
+    model: 'gpt-6.2-sol',
     messages: [{ role: 'user', content: prompt }],
     stream: true,
   });

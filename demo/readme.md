@@ -58,13 +58,13 @@ node demo/demo.mjs
 - **PART 10:** Summary
 
 **Supported Backends:**
-- OpenAI (gpt-4o-mini)
-- Anthropic (claude-3-5-sonnet-20241022)
-- Google Gemini (gemini-1.5-flash-latest)
-- DeepSeek (deepseek-chat)
+- OpenAI (gpt-6-luna)
+- Anthropic (claude-sonnet-5-6)
+- Google Gemini (gemini-3.5-flash-lite)
+- DeepSeek (deepseek-flash)
 - Groq (openai/gpt-oss-20b)
-- Mistral (mistral-tiny)
-- HuggingFace (mistralai/Mistral-7B-Instruct-v0.2)
+- Mistral (mistral-small-2603)
+- HuggingFace (Qwen/Qwen3.5-9B)
 - NVIDIA (nvidia/nemotron-3.5-lightning-30b-a3b)
 - Ollama (llama3.2) - local, requires Ollama running
 - LM Studio (phi-4-mini-reasoning-mlx) - local, requires LM Studio app
@@ -101,7 +101,7 @@ Disabled backends: 8 (missing API keys)
 ================================================================================
 
 Using backend: OPENAI
-Model: gpt-4o-mini
+Model: gpt-6-luna
 
 Response: The answer is 4.
 
@@ -293,9 +293,8 @@ const response = await backend.execute({
     { role: 'user', content: 'Your message here' }
   ],
   parameters: {
-    model: 'gpt-4o-mini',
-    temperature: 0.7,
-    maxTokens: 100,
+    model: 'gpt-6-luna',
+    maxTokens: 2000,
   },
   metadata: {
     requestId: `req-${Date.now()}`,
@@ -309,7 +308,7 @@ const response = await backend.execute({
 ```javascript
 const stream = backend.executeStream({
   messages: [{ role: 'user', content: 'Your message' }],
-  parameters: { model: 'gpt-4o-mini' },
+  parameters: { model: 'gpt-6-luna' },
   metadata: { requestId: `req-${Date.now()}`, timestamp: Date.now() },
 });
 
