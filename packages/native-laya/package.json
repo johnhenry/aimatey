@@ -52,7 +52,7 @@
     "@johnhenry/aimatey-native-onnx": "^0.1.6"
   },
   "peerDependencies": {
-    "@johnhenry/laya": "^0.3.2",
+    "@johnhenry/laya": "^0.4.0",
     "@receptron/laya": "^0.1.2 || ^0.2.0"
   },
   "peerDependenciesMeta": {
