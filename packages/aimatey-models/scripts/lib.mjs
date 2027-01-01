@@ -359,8 +359,7 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
         // An unusable date is as old as can be
         if (daysSince(m.pricingUnlistedOn) <= maxPricingAgeDays) warnings.push(text);
         else errors.push(`${text}. Look again: is the model retired? If not, set today's date`);
-      }
-      else if (!m.pricingAsOf || age > maxPricingAgeDays)
+      } else if (!m.pricingAsOf || age > maxPricingAgeDays)
         errors.push(
           `${pid}/${m.id}: pricingAsOf ${m.pricingAsOf ?? 'missing'} is ${m.pricingAsOf ? `${age} days` : 'unknown age'} old (limit ${maxPricingAgeDays})`
         );
