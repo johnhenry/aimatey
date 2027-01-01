@@ -162,17 +162,25 @@ const backend = new SystemOneBackendAdapter({
 
 ### Tested against the real service
 
-| Adapter | `decide()` tested against the real service |
-|---|---|
-| `CloudflareBackendAdapter` | yes, `clef` and `clef-flash` (2026-10-06) |
-| `OpenAIBackendAdapter` | yes, `gpt-6-luna` (2026-10-06) |
-| `OllamaBackendAdapter` | yes, `tev1:0.8b` on Ollama 0.35.1 |
-| `TypeSafeBackendAdapter` | **no** |
-| `OpenRouterBackendAdapter` | **no** |
-| `PerplexityBackendAdapter` | **no**; the field name for images is a guess |
-| `TogetherAIBackendAdapter` | **no** |
+| Adapter | Tested | Not confirmed | Test with your own key |
+|---|---|---|---|
+| `CloudflareBackendAdapter` | yes, `clef` and `clef-flash` (2026-10-06) | | `CLOUDFLARE_LIVE=1`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| `OpenAIBackendAdapter` | yes, `gpt-6-luna` (2026-10-06) | | `OPENAI_LIVE=1`, `OPENAI_API_KEY` |
+| `OllamaBackendAdapter` | yes, `tev1:0.8b` on Ollama 0.35.1 | | `OLLAMA_LIVE=1`, no key |
+| `OpenRouterBackendAdapter` | **no** | the answers of `/api/alpha/decisions`. The ids of Jev and Kev are in OpenRouter's list of models (read 2026-12-31), but no request was sent to them. Mercury is not in that list any more | `OPENROUTER_LIVE=1`, `OPENROUTER_API_KEY` |
+| `PerplexityBackendAdapter` | **no** | the field name and the encoding of images. The live test sends no image | `PERPLEXITY_LIVE=1`, `PERPLEXITY_API_KEY` |
+| `TogetherAIBackendAdapter` | **no** | the ids of the two Tev1 models, and the system prompt, which was rebuilt from a description | `TOGETHER_LIVE=1`, `TOGETHER_API_KEY` |
+| `TypeSafeBackendAdapter` | **no** | the whole request and answer | there is no live test |
 
-An adapter with **no** was written from the provider's documentation and announcements, and its tests use made-up answers. The provider may answer differently, so try it with your own key before you depend on it. The limits in the table above come from the providers' announcements. [Issue #166](https://github.com/johnhenry/aimatey/issues/166) follows this; a report of what you saw helps.
+An adapter with **no** was written from the provider's documentation and announcements, and its tests use made-up answers. The provider may answer differently, so try it with your own key before you depend on it. The limits in the table of backends above come from the providers' announcements.
+
+The live tests are in the repository. They send a few small requests, which the provider can charge for. In a clone, after `npm ci`, set the variables of the table and run the file:
+
+```bash
+OPENROUTER_LIVE=1 OPENROUTER_API_KEY=... npx vitest run tests/integration/hosted-decisions-live.test.ts
+```
+
+This file has the tests for Cloudflare, OpenRouter and Perplexity. The others are in `tests/unit/together-tev1.test.ts`, `tests/integration/openai-decisions-live.test.ts` and `tests/integration/ollama-decisions-live.test.ts`. If you run one of the **no** tests, please [open an issue](https://github.com/johnhenry/aimatey/issues) with what you saw.
 
 ## Local setup with Ollama
 

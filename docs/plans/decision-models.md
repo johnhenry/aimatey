@@ -317,7 +317,7 @@ Decisions 1 to 3 in section 7 held: probabilities are optional, emulation is opt
 ### Deferred
 
 - **Strands and Nimble ONNX ports.** No ONNX exports exist; the local story is Ollama plus self-hosted System One servers. Re-evaluate GLiNER2.5-Decide if it ships ONNX.
-- **Live verification of the hosted providers.** OpenRouter, Perplexity, Together and TypeSafe are covered by unit tests against stubbed HTTP, but have not been run against the real services (no API keys; #166). Ollama (0.35.1, `tev1:0.8b`), OpenAI (`gpt-6-luna`, `OPENAI_LIVE=1`) and Cloudflare (`clef` and `clef-flash`, `CLOUDFLARE_LIVE=1`), all by 2026-10-06, have been exercised live; the `OLLAMA_LIVE=1` bench run is the first end-to-end measurement. Perplexity's image encoding remains unverified.
+- **Live verification of the hosted providers.** `decide()` of OpenRouter, Perplexity, Together and TypeSafe was only tested against made-up answers, as there are no API keys (#166, closed for that reason). Cloudflare, OpenAI and Ollama were tested live. The [Decisions guide](../../packages/aimatey-docs/src/content/docs/guides/decisions.md#tested-against-the-real-service) has the details and the commands.
 - **`anymethod` sugar** (`ai.decide.isSpam(text)`, `classifyX`, `rateX`): not built.
 - **Typed Decisions and Decision Index runs.** The bench loader accepts both formats, but no public-dataset result is committed (nothing is downloaded at build time); see `examples/decisions/bench/fetch-datasets.md`.
 - **Hook DOM tests in CI.** `jsdom` and `@testing-library/react` are not root devDependencies, so the `useDecision` tests that need a DOM skip in CI. Recommendation: add both to the root `devDependencies` so they run.
