@@ -36,9 +36,10 @@ export interface EmbeddingCachingConfig {
    * Supplying one takes over key derivation completely: `scopeKey`,
    * `metadata.principal` and `unidentified` are all bypassed, and the
    * generator MUST itself mix in caller identity if the cache is shared
-   * across users.
+   * across users. If the cache is shared by several backends, it must also mix in `source`,
+   * which names the backend (see `EmbedContext`).
    */
-  keyGenerator?: (request: IREmbedRequest) => string;
+  keyGenerator?: (request: IREmbedRequest, source?: string) => string;
 
   /**
    * A tenant/user/session identifier (or a function deriving one from the
@@ -116,13 +117,16 @@ const CACHE_BYPASSED_WARNING: IRWarning = {
  * The default embedding cache key for a request within a resolved caller
  * `scope`.
  *
- * `scope` is dropped from the hashed payload when undefined, so an
- * explicitly shared cache keeps the keys it had before caller scoping
- * existed.
+ * `source` names the backend: the same model name can stand for another model there.
  */
-function defaultCacheKey(request: IREmbedRequest, scope: string | undefined): string {
+function defaultCacheKey(
+  request: IREmbedRequest,
+  scope: string | undefined,
+  source: string | undefined
+): string {
   const payload = JSON.stringify({
     scope,
+    source,
     input: request.input,
     model: request.parameters?.model,
     dimensions: request.parameters?.dimensions,
@@ -144,6 +148,13 @@ function defaultCacheKey(request: IREmbedRequest, scope: string | undefined): st
  * `metadata.principal` is not cached at all unless the deployment declares
  * itself single-tenant with `unidentified: 'share'`.
  *
+ * Entries also belong to one backend, so several bridges can share the middleware. Behind a
+ * router, only answers of the backend that it prefers are stored, not those of a fallback.
+ * If a request names no model, each adapter instance has its own entries.
+ *
+ * Two adapters with the same name, `baseURL` and model share entries, also if they have
+ * another key or header. If that chooses the model, use one cache for each bridge.
+ *
  * @example
  * ```typescript
  * bridge.useEmbed(createEmbeddingCachingMiddleware({ ttl: 24 * 3600 * 1000 }));
@@ -159,10 +170,12 @@ export function createEmbeddingCachingMiddleware(
   const unidentified = config.unidentified ?? 'bypass';
   const cache = new Map<string, CacheEntry>();
 
-  return async (request, next) => {
+  return async (request, next, context) => {
+    let source: string | undefined;
     let key: string;
     if (config.keyGenerator) {
-      key = config.keyGenerator(request);
+      source = await context?.source(request);
+      key = config.keyGenerator(request, source);
     } else {
       const scope = resolveEmbedCacheScope(request, config.scopeKey);
 
@@ -177,7 +190,8 @@ export function createEmbeddingCachingMiddleware(
         };
       }
 
-      key = defaultCacheKey(request, scope);
+      source = await context?.source(request);
+      key = defaultCacheKey(request, scope, source);
     }
 
     const cached = cache.get(key);
@@ -187,6 +201,15 @@ export function createEmbeddingCachingMiddleware(
     }
 
     const response = await next(request);
+
+    // Vectors of a substitute would be mixed with those of the preferred backend later. The
+    // second look at the source is for a router that was changed during the request.
+    if (
+      response.metadata.warnings?.some(({ category }) => category === 'model-substituted') ||
+      (await context?.source(request)) !== source
+    ) {
+      return response;
+    }
 
     if (cache.size >= maxEntries) {
       // Evict the oldest entry (Map preserves insertion order)

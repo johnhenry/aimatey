@@ -45,7 +45,7 @@ import type {
   IRStreamChunk,
 } from '@johnhenry/aimatey-types';
 import { ProviderError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
+import { embedInBatches, normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import { httpError, safeFetch } from '../safe-fetch.js';
 
@@ -131,6 +131,13 @@ export interface DashScopeStreamChunk {
 // ============================================================================
 
 /**
+ * Most texts in one embedding request, for `text-embedding-v3` and `-v4`. Also for models that
+ * are not known here, because it is the lowest one.
+ * https://www.alibabacloud.com/help/en/model-studio/text-embedding-synchronous-api
+ */
+const MAX_EMBED_TEXTS = 10;
+
+/**
  * Backend adapter for Alibaba Cloud Model Studio's OpenAI-compatible mode.
  *
  * Features:
@@ -158,7 +165,8 @@ export class DashScopeBackendAdapter implements BackendAdapter<
       provider: 'Alibaba Cloud Model Studio (DashScope)',
       capabilities: {
         embeddings: true,
-        maxEmbeddingBatchSize: 100,
+        maxEmbeddingBatchSize: MAX_EMBED_TEXTS,
+        splitsEmbeddings: true, // the limit depends on the model
         streaming: true,
         multiModal: true, // Qwen-VL family
         tools: true, // Function calling (OpenAI-compatible tools / tool_calls)
@@ -279,17 +287,26 @@ export class DashScopeBackendAdapter implements BackendAdapter<
   }
 
   /**
-   * Generate embeddings via the OpenAI-compatible /embeddings endpoint.
+   * Generate embeddings via the OpenAI-compatible /embeddings endpoint. A long input is sent in
+   * parts that fit the limit of the model.
    */
   embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
-    return executeOpenAICompatibleEmbed({
-      baseURL: this.baseURL,
-      headers: this.getHeaders(),
+    const { model, maxBatchSize = Infinity } = request.parameters ?? {};
+    const limit = model === 'qwen3.7-text-embedding' ? 20 : MAX_EMBED_TEXTS;
+    return embedInBatches(
       request,
-      backendName: this.metadata.name,
-      defaultModel: 'text-embedding-v4',
-      signal,
-    });
+      Math.min(limit, maxBatchSize),
+      (part) =>
+        executeOpenAICompatibleEmbed({
+          baseURL: this.baseURL,
+          headers: this.getHeaders(),
+          request: part,
+          backendName: this.metadata.name,
+          defaultModel: 'text-embedding-v4',
+          signal,
+        }),
+      signal
+    );
   }
 
   /**

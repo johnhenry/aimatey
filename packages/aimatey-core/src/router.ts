@@ -44,6 +44,9 @@ import type {
 import { AdapterError, decisiveFailure, ErrorCode, RouterError } from '@johnhenry/aimatey-errors';
 import {
   createWarning,
+  assertPositiveInteger,
+  embedInBatches,
+  embedSourceOf,
   supportsEmbeddings,
   supportsDecisions,
   supportsChat,
@@ -68,6 +71,7 @@ import type { AIModel } from '@johnhenry/aimatey-types';
 import type { CapabilityRequirements, BackendModel } from './capability-matcher.js';
 import { findBestModel } from './capability-matcher.js';
 import { inferCapabilities } from './capability-inference.js';
+import { createHookCaller } from './hooks.js';
 
 // ============================================================================
 // Internal Types
@@ -316,6 +320,7 @@ export class Router implements IRouter {
   private backends: Map<string, BackendState> = new Map();
   /** Abort errors minted by `unregister({ abort: true })`; see {@link Router.isRevocation}. */
   private readonly revocations = new WeakSet<DOMException>();
+  private readonly callHook = createHookCaller('Router');
   private modelMapping: Map<string, string> = new Map(); // model -> backend (for routing)
   private modelTranslationMapping: Map<string, string> = new Map(); // model -> model (for translation)
   private backendTranslationMappings: Map<string, Map<string, string>> = new Map(); // backend -> (model -> model)
@@ -390,6 +395,7 @@ export class Router implements IRouter {
         tools: true,
         systemMessageStrategy: 'in-messages',
         supportsMultipleSystemMessages: true,
+        splitsEmbeddings: true,
       },
       config: this.config as Record<string, unknown>,
     };
@@ -642,7 +648,7 @@ export class Router implements IRouter {
     if (this.config.defaultBackend === name) {
       this.mutableConfig.defaultBackend = undefined;
 
-      this.config.onWarning?.(
+      this.warn(
         createWarning(
           'routing-config-changed',
           `Backend '${name}' was unregistered while it was the router's defaultBackend; defaultBackend has been cleared`,
@@ -2169,27 +2175,21 @@ export class Router implements IRouter {
    *
    * If a backend needs the request to name a model and it does not, no further backend is
    * tried: a local backend may come first so that the texts stay on the machine.
+   *
+   * A long input is split by the limit of the backend that is asked. If a part fails, the next
+   * backend gets the whole input, so a response never has vectors of two backends. For the
+   * statistics and the circuit breaker, all parts together are one request.
+   *
+   * If another backend than the first one answers, the response has a `model-substituted`
+   * warning, because its vectors do not fit those of the first one.
    */
   async embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
-    const resolved = await this.capabilitiesFor(
-      this.getAvailableBackends('any'),
-      (adapter) => typeof adapter.embed === 'function',
-      signal
-    );
-    const candidates = this.getAvailableBackends('any').filter((name) => {
-      const adapter = this.backends.get(name)?.adapter;
-      const caps = resolved.get(name);
-      return adapter !== undefined && caps !== undefined && supportsEmbeddings(adapter, caps);
-    });
-
-    // Prefer fallback-chain order, then default backend, then registration order
-    const ordered = [
-      ...this.fallbackChain.filter((name) => candidates.includes(name)),
-      ...(this.config.defaultBackend && candidates.includes(this.config.defaultBackend)
-        ? [this.config.defaultBackend]
-        : []),
-      ...candidates,
-    ].filter((name, index, all) => all.indexOf(name) === index);
+    // Here too, so that no backend gets the blame
+    const maxBatchSize = request.parameters?.maxBatchSize;
+    if (maxBatchSize !== Infinity) {
+      assertPositiveInteger('maxBatchSize', maxBatchSize);
+    }
+    const { ordered, primary, resolved } = await this.embedOrder(signal);
 
     if (ordered.length === 0) {
       throw new AdapterError({
@@ -2221,13 +2221,18 @@ export class Router implements IRouter {
       state.totalRequests++;
       const startTime = Date.now();
       const call = this.beginCall(state, request.metadata?.requestId, signal);
+      // What the backend answered, also if it fails later
+      const paid: IREmbedRequest[] = [];
 
       try {
         const adapter = state.adapter;
         if (!supportsEmbeddings(adapter, resolved.get(name))) {
           continue;
         }
-        const response = await this.raceRevocation(call, adapter.embed(request, call.signal));
+        const response = await this.raceRevocation(
+          call,
+          this.embedParts(adapter, resolved.get(name), request, call.signal, paid)
+        );
 
         state.successfulRequests++;
         state.consecutiveFailures = 0;
@@ -2237,15 +2242,12 @@ export class Router implements IRouter {
             state.latencies.shift();
           }
         }
-        if (this.config.trackCost && adapter.estimateEmbedCost) {
-          this.addCost(state, await adapter.estimateEmbedCost(request));
-        }
         if (state.circuitBreakerState === 'half-open') {
           state.circuitBreakerState = 'closed';
           state.failureTimes = [];
         }
 
-        return response;
+        return await this.markSubstitute(name, primary, request, response);
       } catch (error) {
         // A revoked call fails with the abort error, whatever the adapter threw,
         // and is never failed over to the next candidate.
@@ -2268,6 +2270,7 @@ export class Router implements IRouter {
         }
       } finally {
         this.endCall(state, call);
+        await this.addEmbedCost(state, paid);
       }
     }
 
@@ -2288,6 +2291,135 @@ export class Router implements IRouter {
       message: 'All embedding-capable backends failed',
       provenance: { router: this.metadata.name },
     });
+  }
+
+  /** Call the `onWarning` hook. Its errors are ignored, so that a finished answer is not lost. */
+  private warn(warning: IRWarning): void {
+    this.callHook('onWarning', () => this.config.onWarning?.(warning));
+  }
+
+  /**
+   * Count the cost of the parts of one input that a backend answered, as one request. Of an input
+   * that an adapter splits itself, it is known only whether all of it was answered.
+   */
+  private async addEmbedCost(state: BackendState, paid: readonly IREmbedRequest[]): Promise<void> {
+    const { adapter } = state;
+    if (!this.config.trackCost || !adapter.estimateEmbedCost || paid.length === 0) {
+      return;
+    }
+    try {
+      const costs: unknown[] = [];
+      for (const part of paid) {
+        costs.push(await adapter.estimateEmbedCost(part));
+      }
+      const known = costs.filter((cost): cost is number => Number.isFinite(cost));
+      if (known.length > 0) {
+        this.addCost(
+          state,
+          known.reduce((sum, cost) => sum + cost)
+        );
+      }
+    } catch {
+      // The vectors are there, or the error of the request is more important
+    }
+  }
+
+  /** Ask one backend for the whole input, in parts that fit its limit. They are added to `paid`. */
+  private async embedParts(
+    adapter: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
+    capabilities: IRCapabilities | undefined,
+    request: IREmbedRequest,
+    signal: AbortSignal,
+    paid: IREmbedRequest[]
+  ): Promise<IREmbedResponse> {
+    const { splitsEmbeddings, maxEmbeddingBatchSize, maxEmbeddingTokens } =
+      capabilities ?? adapter.metadata.capabilities;
+    const ask = async (part: IREmbedRequest): Promise<IREmbedResponse> => {
+      const response = await adapter.embed(part, signal);
+      paid.push(part);
+      return response;
+    };
+    if (splitsEmbeddings) {
+      return ask(request);
+    }
+    const { maxBatchSize, ...parameters } = request.parameters ?? {};
+    const limit = Math.min(maxBatchSize ?? Infinity, maxEmbeddingBatchSize ?? Infinity);
+    return embedInBatches(
+      maxBatchSize === undefined ? request : { ...request, parameters },
+      limit,
+      ask,
+      signal,
+      maxEmbeddingTokens
+    );
+  }
+
+  /** See {@link BackendAdapter.embedSource}: the source of the backend that is preferred. */
+  async embedSource(request: IREmbedRequest, signal?: AbortSignal): Promise<string> {
+    const { primary } = await this.embedOrder(signal);
+    const adapter = primary && this.backends.get(primary)?.adapter;
+    return adapter ? embedSourceOf(adapter, request, signal) : this.metadata.name;
+  }
+
+  /**
+   * Backends for embeddings: fallback-chain order, then default backend, then registration
+   * order. `primary` is the first one even if it is down, `ordered` has those to ask now.
+   */
+  private async embedOrder(signal?: AbortSignal): Promise<{
+    ordered: string[];
+    primary: string | undefined;
+    resolved: Map<string, IRCapabilities>;
+  }> {
+    const available = this.getAvailableBackends('any');
+    const resolved = await this.capabilitiesFor(
+      available,
+      (adapter) => typeof adapter.embed === 'function',
+      signal
+    );
+    const { defaultBackend } = this.config;
+    const all = [
+      ...this.fallbackChain,
+      ...(defaultBackend ? [defaultBackend] : []),
+      ...this.backends.keys(),
+    ].filter((name, index, names) => {
+      const adapter = this.backends.get(name)?.adapter;
+      if (!adapter || names.indexOf(name) !== index) {
+        return false;
+      }
+      // One that is down is not asked what it can do now
+      const caps = resolved.get(name) ?? this.capabilityCache.get(adapter)?.caps;
+      return supportsEmbeddings(adapter, caps);
+    });
+    return { ordered: all.filter((name) => available.includes(name)), primary: all[0], resolved };
+  }
+
+  /** Vectors of two models do not fit together, so say when another backend answered. */
+  private async markSubstitute(
+    name: string,
+    primary: string | undefined,
+    request: IREmbedRequest,
+    response: IREmbedResponse
+  ): Promise<IREmbedResponse> {
+    const used = this.backends.get(name)?.adapter;
+    const preferred = primary && this.backends.get(primary)?.adapter;
+    if (name === primary || !used || !preferred) {
+      return response;
+    }
+    if ((await embedSourceOf(used, request)) === (await embedSourceOf(preferred, request))) {
+      return response;
+    }
+    const warning = createWarning(
+      'model-substituted',
+      `Backend '${name}' made these embeddings instead of '${primary}'. Do not compare them with those of another model`,
+      { source: this.metadata.name, details: { from: primary, to: name } }
+    );
+    this.warn(warning);
+    return {
+      ...response,
+      metadata: {
+        ...response.metadata,
+        warnings: [...(response.metadata.warnings ?? []), warning],
+      },
+    };
   }
 
   /**
@@ -2328,7 +2460,7 @@ export class Router implements IRouter {
         return true;
       } catch (error) {
         firstRejection ??= error as Error;
-        this.config.onWarning?.(
+        this.warn(
           createWarning(
             'capability-unsupported',
             `Backend '${name}' skipped for this decision request: ${(error as Error).message}`,
@@ -2968,7 +3100,7 @@ export class Router implements IRouter {
         },
       };
 
-      this.config.onWarning?.(warning);
+      this.warn(warning);
     }
 
     return translatedRequest;

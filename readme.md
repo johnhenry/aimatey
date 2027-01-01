@@ -353,6 +353,31 @@ Supported backends: OpenAI, Mistral, Gemini, Cohere, Ollama, Together, Fireworks
 DashScope, NVIDIA, LM Studio, OmniRoute. Routers route embedding requests with the same fallback and circuit-breaker
 behavior as chat. Caching and cost-tracking middleware: `bridge.useEmbed(createEmbeddingCachingMiddleware())`.
 
+Vectors of two models do not fit together. If a router had to use another backend than the first one,
+the response has a `model-substituted` warning in `metadata.warnings`: check it before you store the
+vectors. The HTTP server sends the header `X-Aimatey-Warning: model-substituted`. The cache does not
+keep such answers, and has separate entries for each backend.
+
+A long input is split by the limit of the provider. If a part fails behind a router, the next backend
+gets the whole input, so one response never has vectors of two backends. The parts that were finished
+before are paid twice then. The costs of the router (`trackCost`) have them too, except for a backend
+that splits long inputs itself, such as DashScope.
+
+To make that rare, set `retries` of the bridge. A later part that gets a 429, or a 503 with `retry-after`,
+is then tried again at the same backend first. The wait is as long as the provider asks for, but 60
+seconds at most for each backend. The first part goes to the next backend at once.
+
+OpenAI also takes at most 300,000 tokens in one request, so long texts are split by that too. The tokens
+are estimated from the bytes and the script of the text. That leaves a margin for normal text in most
+languages and for code, a large one for English and a small one for Chinese and Greek. Old Chinese texts
+with rare characters, Base64, and single characters with spaces between them have more tokens than
+estimated: set a lower `maxBatchSize` for them. Do that also for long texts at other
+providers, and at OpenAI behind your own `baseURL`: only the number of texts is kept there.
+
+Two adapters with the same `baseURL` and model count as one backend, also if they have another key or
+routing header: they share entries, and a fallback between them gives no warning. If the key or header
+chooses the model, use one cache for each bridge, or an adapter with its own `embedSource()`.
+
 Always name the model for these, also when the adapter has your own `baseURL`; without one you get a
 `ValidationError`:
 
@@ -439,6 +464,9 @@ const handler = new CoreHTTPHandler({
   embeddings: { enabled: true },  // POST /v1/embeddings (OpenAI-compatible)
 });
 ```
+
+For a page on another origin, add `X-Aimatey-Warning` to `exposedHeaders` of the `cors` option, or the
+browser hides this header of the embeddings endpoint.
 
 Real-time streaming over WebSocket (any socket implementation — ws, Deno, Bun):
 
