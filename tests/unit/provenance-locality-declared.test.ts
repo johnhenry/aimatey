@@ -145,7 +145,7 @@ describe('every shipped adapter declares locality (grep guard)', () => {
   const providers = sources('backend/src/providers');
 
   it('finds the providers it is supposed to guard', () => {
-    expect(providers.length).toBeGreaterThanOrEqual(30);
+    expect(providers.length).toBeGreaterThanOrEqual(27);
   });
 
   it.each(providers)('%s', (file) => {

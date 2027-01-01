@@ -608,8 +608,6 @@ describe('tool-capable adapters have a recommended tool-capable model', () => {
     'azure-openai',
     // no model is curated: they come from the live list
     'cloudflare',
-    // its API stops after 2026-12-28 (#637)
-    'inception',
   ]);
 
   it('finds the tool-capable adapters', () => {

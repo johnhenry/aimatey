@@ -82,7 +82,6 @@ import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';           
 @johnhenry/aimatey-backend/cohere
 @johnhenry/aimatey-backend/groq
 @johnhenry/aimatey-backend/ai21
-@johnhenry/aimatey-backend/anyscale        # deprecated: Anyscale removed its shared API on 2024-08-01
 @johnhenry/aimatey-backend/aws-bedrock
 @johnhenry/aimatey-backend/azure-openai
 @johnhenry/aimatey-backend/cerebras
@@ -91,9 +90,7 @@ import { GroqBackendAdapter } from '@johnhenry/aimatey-backend/groq';           
 @johnhenry/aimatey-backend/deepinfra
 @johnhenry/aimatey-backend/deepseek
 @johnhenry/aimatey-backend/fireworks
-@johnhenry/aimatey-backend/github-models   # deprecated: GitHub retired the service on 2026-07-30
 @johnhenry/aimatey-backend/huggingface
-@johnhenry/aimatey-backend/inception       # deprecated: its API stops serving requests after 2026-12-28
 @johnhenry/aimatey-backend/moonshot
 @johnhenry/aimatey-backend/nvidia
 @johnhenry/aimatey-backend/omniroute

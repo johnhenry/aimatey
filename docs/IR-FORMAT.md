@@ -1163,9 +1163,9 @@ Backends handle `responseFormat` one of two ways, reported via `IRCapabilities.s
 | OpenAI | Native (`response_format: { type: 'json_schema', json_schema: { schema } }`) |
 | Anthropic | Native (`output_config: { format: { type: 'json_schema', schema } }`) |
 | Gemini | Native (`generationConfig.responseSchema` + `responseMimeType: 'application/json'`) |
-| Groq, DeepSeek, Inception, Moonshot, NVIDIA, LM Studio, SambaNova, OmniRoute | Native (OpenAI-compatible - inherit OpenAI's mapping unchanged) |
+| Groq, DeepSeek, Moonshot, NVIDIA, LM Studio, SambaNova, OmniRoute | Native (OpenAI-compatible - inherit OpenAI's mapping unchanged) |
 | Ollama | Native (`format: <schema>` on `/api/chat`, Ollama >= 0.5) |
-| All other backends (AI21, Anyscale, AWS Bedrock, Azure OpenAI, Cerebras, Cloudflare, Cohere, DeepInfra, Fireworks, Hugging Face, Mistral, OpenRouter, Perplexity, Replicate, Together AI, xAI, GitHub Models, DashScope) | Fallback (prompt injection + best-effort JSON extraction) |
+| All other backends (AI21, AWS Bedrock, Azure OpenAI, Cerebras, Cloudflare, Cohere, DeepInfra, Fireworks, Hugging Face, Mistral, OpenRouter, Perplexity, Replicate, Together AI, xAI, DashScope) | Fallback (prompt injection + best-effort JSON extraction) |
 
 ### Example
 
@@ -1359,7 +1359,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 
 **The bags are not typed `JsonValue` yet, deliberately.** Tightening them rejects
 every existing caller that stores a class instance or an optional `undefined`
-property — a breaking change for 30 adapters and everything built on them, for a
+property — a breaking change for 27 adapters and everything built on them, for a
 guarantee a transport can have today. Instead, `@johnhenry/aimatey-utils` ships
 one shared answer to "can this cross the wire unchanged?":
 

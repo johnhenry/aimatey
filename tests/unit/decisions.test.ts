@@ -783,7 +783,6 @@ describe('decision model registry seeds', () => {
     ['nimble', 'ollama', 0],
     ['tev1', 'together', 0.042],
     ['kev-4b', 'openrouter', 0.042],
-    ['mercury-decide', 'inception', 0],
   ])('%s is a seeded decision model on %s priced at %d per 1M input', (id, provider, input) => {
     const entry = getModelEntry(id);
     expect(entry?.id).toBe(id);

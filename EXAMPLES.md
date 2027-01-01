@@ -211,46 +211,7 @@ npx tsx examples/basic/reverse-bridge.ts
 
 ---
 
-### 4. GitHub Models (`basic/github-models.ts`)
-
-**Deprecated.** GitHub retired GitHub Models on 2026-07-30, so this example no longer reaches a live service. The adapter will be removed in the next major version.
-
-**What it demonstrates:**
-- Using an OpenAI-compatible gateway
-- `publisher/model-name` model IDs (e.g. `openai/gpt-4o-mini`)
-
-**Code:**
-
-```typescript
-import { Bridge } from '@johnhenry/aimatey-core';
-import { OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend/openai';
-import { GitHubModelsBackendAdapter } from '@johnhenry/aimatey-backend/github-models';
-
-async function main() {
-  const bridge = new Bridge(
-    new OpenAIFrontendAdapter(),
-    new GitHubModelsBackendAdapter({
-      apiKey: process.env.GITHUB_TOKEN || 'ghp_...',
-    })
-  );
-
-  const response = await bridge.chat({
-    model: 'openai/gpt-4o-mini', // see https://models.github.ai/catalog/models
-    messages: [{ role: 'user', content: 'What is the capital of France?' }],
-  });
-
-  console.log('Response:', response);
-}
-```
-
-**Run:**
-```bash
-npx tsx examples/basic/github-models.ts
-```
-
----
-
-### 5. DashScope / Alibaba Cloud Model Studio (`basic/dashscope.ts`)
+### 4. DashScope / Alibaba Cloud Model Studio (`basic/dashscope.ts`)
 
 The Qwen model family via DashScope's OpenAI-compatible mode.
 
@@ -290,7 +251,7 @@ npx tsx examples/basic/dashscope.ts
 
 ---
 
-### 6. OmniRoute (`basic/omniroute.ts`)
+### 5. OmniRoute (`basic/omniroute.ts`)
 
 A self-hosted gateway fronting 290+ providers (90+ free) behind one OpenAI-compatible
 endpoint - no API key required for keyless/local usage.
@@ -333,7 +294,7 @@ npx tsx examples/basic/omniroute.ts
 
 ## Structured Output
 
-### 7. Schema-Constrained JSON Output (`basic/structured-output.ts`)
+### 6. Schema-Constrained JSON Output (`basic/structured-output.ts`)
 
 Request JSON output that conforms to a schema, via `responseFormat` on `IRChatRequest`.
 
@@ -388,7 +349,7 @@ support matrix.
 
 ## Middleware
 
-### 8. Logging Middleware (`middleware/logging.ts`)
+### 7. Logging Middleware (`middleware/logging.ts`)
 
 Add logging to track requests and responses for debugging and monitoring.
 
@@ -447,7 +408,7 @@ npx tsx examples/middleware/logging.ts
 
 ---
 
-### 9. Retry Middleware (`middleware/retry.ts`)
+### 8. Retry Middleware (`middleware/retry.ts`)
 
 Automatic retry logic for failed requests with exponential backoff.
 
@@ -518,7 +479,7 @@ npx tsx examples/middleware/retry.ts
 
 ---
 
-### 10. Caching Middleware (`middleware/caching.ts`)
+### 9. Caching Middleware (`middleware/caching.ts`)
 
 Cache responses to reduce API calls and costs.
 
@@ -594,7 +555,7 @@ npx tsx examples/middleware/caching.ts
 
 ---
 
-### 11. Transform Middleware (`middleware/transform.ts`)
+### 10. Transform Middleware (`middleware/transform.ts`)
 
 Transform requests and responses (e.g., inject system messages).
 
@@ -652,7 +613,7 @@ npx tsx examples/middleware/transform.ts
 
 ---
 
-### 12. Middleware Chaining (`middleware-demo.ts`)
+### 11. Middleware Chaining (`middleware-demo.ts`)
 
 Demonstrates chaining multiple middleware together for powerful request/response processing.
 
@@ -671,7 +632,7 @@ npx tsx examples/middleware-demo.ts
 
 ## Routing
 
-### 13. Round-Robin Router (`routing/round-robin.ts`)
+### 12. Round-Robin Router (`routing/round-robin.ts`)
 
 Distribute requests across multiple backends for load balancing.
 
@@ -740,7 +701,7 @@ npx tsx examples/routing/round-robin.ts
 
 ---
 
-### 14. Fallback Router (`routing/fallback.ts`)
+### 13. Fallback Router (`routing/fallback.ts`)
 
 Automatic failover to backup backends when primary fails.
 
@@ -812,7 +773,7 @@ npx tsx examples/routing/fallback.ts
 
 ---
 
-### 15. Router with Model Translation
+### 14. Router with Model Translation
 
 Automatic model name translation during fallback for cross-provider compatibility.
 
@@ -929,7 +890,7 @@ main().catch(console.error);
 
 ---
 
-### 16. Router with Per-Backend Translation
+### 15. Router with Per-Backend Translation
 
 Backend-specific model translation mappings that override global translations.
 
@@ -1036,7 +997,7 @@ main().catch(console.error);
 
 ---
 
-### 17. Capability-Based Routing
+### 16. Capability-Based Routing
 
 Automatically select backends based on model capabilities and requirements.
 
@@ -1124,7 +1085,7 @@ main().catch(console.error);
 
 ---
 
-### 18. Cost-Optimized Routing
+### 17. Cost-Optimized Routing
 
 Automatically route to the cheapest backend that meets requirements.
 
@@ -1222,7 +1183,7 @@ main().catch(console.error);
 
 ---
 
-### 19. Speed-Optimized Routing
+### 18. Speed-Optimized Routing
 
 Route to the fastest backend for low-latency applications.
 
@@ -1326,7 +1287,7 @@ main().catch(console.error);
 
 ---
 
-### 20. Quality-Optimized Routing
+### 19. Quality-Optimized Routing
 
 Route to the highest quality models for critical tasks.
 
@@ -1434,7 +1395,7 @@ main().catch(console.error);
 
 ## HTTP Servers
 
-### 21. Node.js HTTP Server (`http/node-server.ts`)
+### 20. Node.js HTTP Server (`http/node-server.ts`)
 
 Create a basic HTTP server using Node.js http module.
 
@@ -1513,7 +1474,7 @@ npx tsx examples/http/node-server.ts
 
 ---
 
-### 22. Express Server (`http/express-server.ts`)
+### 21. Express Server (`http/express-server.ts`)
 
 HTTP server using Express framework.
 
@@ -1574,7 +1535,7 @@ npx tsx examples/http/express-server.ts
 
 ---
 
-### 23. Hono Server (`http/hono-server.ts`)
+### 22. Hono Server (`http/hono-server.ts`)
 
 Lightweight HTTP server using Hono framework.
 
@@ -1592,7 +1553,7 @@ npx tsx examples/http/hono-server.ts
 
 ## SDK Wrappers
 
-### 24. OpenAI SDK Wrapper (`wrappers/openai-sdk.ts`)
+### 23. OpenAI SDK Wrapper (`wrappers/openai-sdk.ts`)
 
 Drop-in replacement for OpenAI SDK - use any backend!
 
@@ -1677,7 +1638,7 @@ npx tsx examples/wrappers/openai-sdk.ts
 
 ---
 
-### 25. Anthropic SDK Wrapper (`wrappers/anthropic-sdk.ts`)
+### 24. Anthropic SDK Wrapper (`wrappers/anthropic-sdk.ts`)
 
 Drop-in replacement for Anthropic SDK - use any backend!
 
@@ -1695,7 +1656,7 @@ npx tsx examples/wrappers/anthropic-sdk.ts
 
 ## Tool Calling
 
-### 26. Agentic Tool-Call Loop (`tools/run-tools.ts`)
+### 25. Agentic Tool-Call Loop (`tools/run-tools.ts`)
 
 `Bridge.runTools()` - execute → extract tool calls → run them → append results →
 re-execute, looping until the model answers or `maxIterations` is hit.
@@ -1726,7 +1687,7 @@ const result = await runMcpTools(bridge.runTools, {
 
 ## Browser APIs
 
-### 27. Chrome AI Language Model (`chrome-ai-wrapper.js`)
+### 26. Chrome AI Language Model (`chrome-ai-wrapper.js`)
 
 Mimic the Chrome AI API with any backend adapter.
 
@@ -1752,7 +1713,7 @@ node examples/chrome-ai-wrapper.js
 
 ---
 
-### 28. Legacy Chrome AI Wrapper (`chrome-ai-legacy-wrapper.js`)
+### 27. Legacy Chrome AI Wrapper (`chrome-ai-legacy-wrapper.js`)
 
 Support for the legacy Chrome AI API (pre-recent changes).
 
@@ -1779,7 +1740,7 @@ node examples/chrome-ai-legacy-wrapper.js
 
 ## Model Runners
 
-### 29. LlamaCpp Backend (`model-runner-llamacpp.ts`)
+### 28. LlamaCpp Backend (`model-runner-llamacpp.ts`)
 
 Run local GGUF models via llama.cpp binaries.
 

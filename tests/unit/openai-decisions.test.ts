@@ -8,7 +8,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   OpenAIBackendAdapter,
-  InceptionBackendAdapter,
   LMStudioBackendAdapter,
   OmniRouteBackendAdapter,
   GroqBackendAdapter,
@@ -444,18 +443,6 @@ describe('decisions stay off for OpenAI-compatible subclasses', () => {
       expect(supportsDecisions(adapter)).toBe(false);
       expect(typeof (adapter as { decide?: unknown }).decide).not.toBe('function');
     }
-  });
-
-  it("Inception keeps its own System One decide() (not OpenAI's /decisions)", async () => {
-    const adapter = new InceptionBackendAdapter({ apiKey: 'k' });
-    expect(supportsDecisions(adapter)).toBe(true);
-    expect(adapter.metadata.capabilities.decisionModels).toEqual(['mercury-decide']);
-    const fn = mockFetch({
-      model: 'mercury-decide',
-      answers: { team: { choice: 'billing' }, refund: { noul: 0.5 }, urgency: { score: 1 } },
-    });
-    await adapter.decide(request);
-    expect(callOf(fn).url).toMatch(/\/systemone$/);
   });
 
   it('an OpenAI-compatible server opts in with decisions: true', () => {

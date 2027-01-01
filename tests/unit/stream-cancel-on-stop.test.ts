@@ -15,7 +15,6 @@ import {
   AWSBedrockBackendAdapter,
   CohereBackendAdapter,
   GeminiBackendAdapter,
-  GitHubModelsBackendAdapter,
   OllamaBackendAdapter,
   OpenAIBackendAdapter,
   XAIBackendAdapter,
@@ -54,7 +53,6 @@ const adapters: Array<[string, () => BackendAdapter, string]> = [
     () => new GeminiBackendAdapter(config),
     sse({ candidates: [{ content: { role: 'model', parts: [{ text: 'Hi' }] } }] }),
   ],
-  ['GitHub Models', () => new GitHubModelsBackendAdapter(config), openAI],
   [
     'Ollama',
     () => new OllamaBackendAdapter({}),
@@ -130,7 +128,7 @@ describe('stopping a stream closes the connection', () => {
   });
 
   it('covers the adapters', () => {
-    expect(everyAdapter.length).toBeGreaterThanOrEqual(28);
+    expect(everyAdapter.length).toBeGreaterThanOrEqual(25);
   });
 
   it.each(everyAdapter)('%s, when the consumer stops at the start chunk', async (_, create) => {

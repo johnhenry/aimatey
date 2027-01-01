@@ -1,13 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   OpenAIBackendAdapter,
   AnthropicBackendAdapter,
   DeepSeekBackendAdapter,
   GroqBackendAdapter,
-  InceptionBackendAdapter,
   MoonshotBackendAdapter,
   SambaNovaBackendAdapter,
-  GitHubModelsBackendAdapter,
   DashScopeBackendAdapter,
   OmniRouteBackendAdapter,
 } from '@johnhenry/aimatey-backend';
@@ -129,42 +127,6 @@ describe('Backend Adapters', () => {
     });
   });
 
-  describe('InceptionBackendAdapter', () => {
-    it('should create adapter with config', () => {
-      const adapter = new InceptionBackendAdapter({
-        apiKey: 'test-key',
-      });
-
-      expect(adapter).toBeDefined();
-      expect(adapter.metadata.name).toBe('inception-backend');
-    });
-
-    it('should provide metadata', () => {
-      const adapter = new InceptionBackendAdapter({ apiKey: 'test-key' });
-      const metadata = adapter.metadata;
-
-      expect(metadata.name).toBe('inception-backend');
-      expect(metadata.provider).toBe('Inception Labs');
-      expect(metadata.capabilities.streaming).toBe(true);
-      expect(metadata.capabilities.multiModal).toBe(false);
-    });
-
-    it('should use default model and base URL', () => {
-      const adapter = new InceptionBackendAdapter({ apiKey: 'test-key' });
-
-      expect(adapter.metadata.config?.baseURL).toBe('https://api.inceptionlabs.ai/v1');
-    });
-
-    it('should accept custom base URL', () => {
-      const adapter = new InceptionBackendAdapter({
-        apiKey: 'test-key',
-        baseURL: 'https://custom.inception.api/v1',
-      });
-
-      expect(adapter).toBeDefined();
-    });
-  });
-
   describe('MoonshotBackendAdapter', () => {
     it('should create adapter with config', () => {
       const adapter = new MoonshotBackendAdapter({
@@ -235,76 +197,6 @@ describe('Backend Adapters', () => {
       });
 
       expect(adapter).toBeDefined();
-    });
-  });
-
-  describe('GitHubModelsBackendAdapter', () => {
-    it('should create adapter with config', () => {
-      const adapter = new GitHubModelsBackendAdapter({
-        apiKey: 'test-key',
-      });
-
-      expect(adapter).toBeDefined();
-      expect(adapter.metadata.name).toBe('github-models-backend');
-    });
-
-    it('should provide metadata', () => {
-      const adapter = new GitHubModelsBackendAdapter({ apiKey: 'test-key' });
-      const metadata = adapter.metadata;
-
-      expect(metadata.name).toBe('github-models-backend');
-      expect(metadata.provider).toBe('GitHub Models');
-      expect(metadata.capabilities.streaming).toBe(true);
-      expect(metadata.capabilities.tools).toBe(false);
-      expect(metadata.capabilities.multiModal).toBe(true);
-    });
-
-    it('should use default base URL', () => {
-      const adapter = new GitHubModelsBackendAdapter({ apiKey: 'test-key' });
-
-      expect(adapter.metadata.config?.baseURL).toBe('https://models.github.ai/inference');
-    });
-
-    it('should accept custom base URL', () => {
-      const adapter = new GitHubModelsBackendAdapter({
-        apiKey: 'test-key',
-        baseURL: 'https://custom.github-models.api/inference',
-      });
-
-      expect(adapter).toBeDefined();
-    });
-
-    it('warns once per process that it is deprecated, on the first request and not before (#203)', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const fetchMock = vi
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation(() => Promise.resolve(new Response('gone', { status: 410 })));
-      try {
-        const adapter = new GitHubModelsBackendAdapter({ apiKey: 'test-key' });
-        adapter.fromIR(mockRequest);
-        expect(warn).not.toHaveBeenCalled();
-
-        await expect(adapter.execute(mockRequest)).rejects.toThrow();
-        await expect(adapter.execute(mockRequest)).rejects.toThrow();
-        for await (const _chunk of adapter.executeStream(mockRequest)) {
-          // drain
-        }
-        await expect(
-          new GitHubModelsBackendAdapter({ apiKey: 'other' }).execute(mockRequest)
-        ).rejects.toThrow();
-        expect(fetchMock).toHaveBeenCalledTimes(4);
-        expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn.mock.calls[0]?.[0]).toMatch(/deprecated.*retired GitHub Models on 2026-07-30/);
-      } finally {
-        warn.mockRestore();
-        fetchMock.mockRestore();
-      }
-    });
-
-    it('estimateCost returns null (free via Copilot subscription tier)', async () => {
-      const adapter = new GitHubModelsBackendAdapter({ apiKey: 'test-key' });
-
-      await expect(adapter.estimateCost(mockRequest)).resolves.toBeNull();
     });
   });
 
@@ -502,7 +394,6 @@ describe('Backend Adapters', () => {
       { name: 'Anthropic', adapter: new AnthropicBackendAdapter({ apiKey: 'test' }) },
       { name: 'DeepSeek', adapter: new DeepSeekBackendAdapter({ apiKey: 'test' }) },
       { name: 'Groq', adapter: new GroqBackendAdapter({ apiKey: 'test' }) },
-      { name: 'Inception', adapter: new InceptionBackendAdapter({ apiKey: 'test' }) },
       { name: 'Moonshot', adapter: new MoonshotBackendAdapter({ apiKey: 'test' }) },
       { name: 'SambaNova', adapter: new SambaNovaBackendAdapter({ apiKey: 'test' }) },
       { name: 'Mock', adapter: new MockBackendAdapter() },
