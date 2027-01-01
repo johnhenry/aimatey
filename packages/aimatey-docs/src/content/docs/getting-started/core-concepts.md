@@ -234,7 +234,7 @@ const router = createRouter({
   .register('anthropic', anthropicBackend);
 
 // gpt-6.2-sol → openai
-// claude-3 → anthropic
+// claude-sonnet-5-6 → anthropic
 ```
 
 #### 3. Custom Strategy

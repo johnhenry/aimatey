@@ -101,7 +101,7 @@ async function main() {
           content: 'What is 2 + 2?',
         },
       ],
-      max_tokens: 20
+      max_tokens: 2000
     });
 
     console.log('Response:', response1.choices[0].message.content + '\n');
@@ -118,7 +118,7 @@ async function main() {
           content: 'Explain the concept of middleware in 2 sentences.',
         },
       ],
-      max_tokens: 100
+      max_tokens: 2000
     });
 
     console.log('Response:', response2.choices[0].message.content + '\n');
@@ -135,7 +135,7 @@ async function main() {
           content: 'Describe the benefits of cost tracking in AI applications.',
         },
       ],
-      max_tokens: 150
+      max_tokens: 2000
     });
 
     console.log('Response:', response3.choices[0].message.content + '\n');
