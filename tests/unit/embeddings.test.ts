@@ -543,6 +543,23 @@ describe('embedding middleware', () => {
     expect(backend.embedCalls).toHaveLength(2);
   });
 
+  it('keeps requests with other custom or truncate parameters apart (#647)', async () => {
+    const backend = makeEmbedBackend({});
+    const middleware = createEmbeddingCachingMiddleware({ unidentified: 'share' });
+    const embed = (parameters: IREmbedRequest['parameters']) => {
+      const metadata = { requestId: 'r', timestamp: 0, provenance: {} };
+      return middleware({ input: 'same input', parameters, metadata }, (r) => backend.embed!(r));
+    };
+
+    for (let i = 0; i < 2; i++) {
+      await embed({ model: 'm' });
+      await embed({ model: 'm', custom: { input_type: 'query' } });
+      await embed({ model: 'm', truncate: false });
+    }
+
+    expect(backend.embedCalls).toHaveLength(3);
+  });
+
   it('does not serve one caller the embedding cached for another (#44)', async () => {
     // A single shared middleware instance -- i.e. one process serving two
     // users. Identical input, different principal: the second caller must
