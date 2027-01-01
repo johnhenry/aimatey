@@ -19,9 +19,15 @@ import type {
 } from '@johnhenry/aimatey-types';
 
 const http = (status: number, retryAfter?: number) =>
-  createErrorFromHttpResponse(status, '', undefined, {}, {
-    ...(retryAfter !== undefined && { 'retry-after': String(retryAfter) }),
-  });
+  createErrorFromHttpResponse(
+    status,
+    '',
+    undefined,
+    {},
+    {
+      ...(retryAfter !== undefined && { 'retry-after': String(retryAfter) }),
+    }
+  );
 
 /** Fails with each of `errors` in turn, then answers. */
 function backend(name: string, ...errors: unknown[]) {
