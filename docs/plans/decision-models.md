@@ -166,7 +166,7 @@ Build `packages/backend/src/decisions/systemone-client.ts`: request builder,
 | `CloudflareBackendAdapter` | `/ai/run/@cf/cloudflare/{clef,clef-flash}` (note: not under the adapter's `/ai/v1` OpenAI-compat base) | `result` wrapper, `images` ≤ 4, `model` must be `clef`/`clef-flash`; register both models with $0.24/$0.09 pricing |
 | `OpenRouterBackendAdapter` | `/api/alpha/decisions` (fallback `/api/v1/systemone`) | `provider` prefs, `trace`, `session_id` from `parameters.custom`; `id`/`provider`/`cost` into the response |
 | `PerplexityBackendAdapter` | `/v1/decisions` | images; `pplx-decider-v1-27b` |
-| `InceptionBackendAdapter` | Mercury Decide (verify native endpoint; works via OpenRouter today) | |
+| `InceptionBackendAdapter` | Mercury Decide. Removed again in 2027-01: Inception's API stopped after 2026-12-28 | |
 | `TogetherAIBackendAdapter` | chat-completions letter protocol | `decisionTypes: ['choice']`; probabilities from `logprobs`; noul/score emulated as 2-/N-option choice with neutral letter keys |
 | **new `SystemOneBackendAdapter`** (`baseURL`, optional `apiKey`, `dialect: 'systemone' \| 'openrouter' \| 'vercel-evaluate' \| 'cloudflare'`) | any self-hosted server: Kev, Strands Decider, `laya[serve]`, Nimble, Vercel `/typesafe` | the pydantic-ai `SystemOneModel` equivalent |
 | **new `createEmulatedDecisionBackend(chatBackend, opts)`** in `aimatey-patterns` | any chat backend | one structured-output call → `{answers}`; `decisionsEmulated: true` capability + warning; `reasoning` populated; optional logprob-derived probabilities for OpenAI-compatible backends |
@@ -317,7 +317,7 @@ Decisions 1 to 3 in section 7 held: probabilities are optional, emulation is opt
 ### Deferred
 
 - **Strands and Nimble ONNX ports.** No ONNX exports exist; the local story is Ollama plus self-hosted System One servers. Re-evaluate GLiNER2.5-Decide if it ships ONNX.
-- **Live verification of the hosted providers.** OpenRouter, Perplexity, Inception, Together and TypeSafe are covered by unit tests against stubbed HTTP, but have not been run against the real services (no API keys; #166). Ollama (0.35.1, `tev1:0.8b`), OpenAI (`gpt-6-luna`, `OPENAI_LIVE=1`) and Cloudflare (`clef` and `clef-flash`, `CLOUDFLARE_LIVE=1`), all by 2026-10-06, have been exercised live; the `OLLAMA_LIVE=1` bench run is the first end-to-end measurement. Perplexity's image encoding and Inception's endpoint remain unverified.
+- **Live verification of the hosted providers.** OpenRouter, Perplexity, Together and TypeSafe are covered by unit tests against stubbed HTTP, but have not been run against the real services (no API keys; #166). Ollama (0.35.1, `tev1:0.8b`), OpenAI (`gpt-6-luna`, `OPENAI_LIVE=1`) and Cloudflare (`clef` and `clef-flash`, `CLOUDFLARE_LIVE=1`), all by 2026-10-06, have been exercised live; the `OLLAMA_LIVE=1` bench run is the first end-to-end measurement. Perplexity's image encoding remains unverified.
 - **`anymethod` sugar** (`ai.decide.isSpam(text)`, `classifyX`, `rateX`): not built.
 - **Typed Decisions and Decision Index runs.** The bench loader accepts both formats, but no public-dataset result is committed (nothing is downloaded at build time); see `examples/decisions/bench/fetch-datasets.md`.
 - **Hook DOM tests in CI.** `jsdom` and `@testing-library/react` are not root devDependencies, so the `useDecision` tests that need a DOM skip in CI. Recommendation: add both to the root `devDependencies` so they run.

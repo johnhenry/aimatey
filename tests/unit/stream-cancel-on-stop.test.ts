@@ -15,7 +15,6 @@ import {
   AWSBedrockBackendAdapter,
   CohereBackendAdapter,
   GeminiBackendAdapter,
-  GitHubModelsBackendAdapter,
   OllamaBackendAdapter,
   OpenAIBackendAdapter,
   XAIBackendAdapter,
@@ -54,7 +53,6 @@ const adapters: Array<[string, () => BackendAdapter, string]> = [
     () => new GeminiBackendAdapter(config),
     sse({ candidates: [{ content: { role: 'model', parts: [{ text: 'Hi' }] } }] }),
   ],
-  ['GitHub Models', () => new GitHubModelsBackendAdapter(config), openAI],
   [
     'Ollama',
     () => new OllamaBackendAdapter({}),

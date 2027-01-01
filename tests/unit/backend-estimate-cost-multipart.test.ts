@@ -24,7 +24,6 @@ const PROVIDERS_DIR = join(__dirname, '..', '..', 'packages', 'backend', 'src', 
 
 const AFFECTED_PROVIDER_FILES = [
   'ai21.ts',
-  'anyscale.ts',
   'aws-bedrock.ts',
   'azure-openai.ts',
   'cerebras.ts',
@@ -37,7 +36,6 @@ const AFFECTED_PROVIDER_FILES = [
   'sambanova.ts',
   'together-ai.ts',
   'xai.ts',
-  'inception.ts',
   'cohere.ts',
   'mistral.ts',
 ];

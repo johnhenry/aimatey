@@ -1924,7 +1924,7 @@ export type JsonPrimitive = string | number | boolean | null;
  * library limitation. They stay typed `unknown` rather than `JsonValue` in this
  * release because tightening them rejects every existing caller that stores a
  * class instance or an optional `undefined` property (a breaking change for the
- * whole ecosystem of 30 adapters and their consumers); `assertJsonSerializable()`
+ * whole ecosystem of 27 adapters and their consumers); `assertJsonSerializable()`
  * and `findNonJsonValues()` in `@johnhenry/aimatey-utils` give a transport one
  * shared answer in the meantime, and are the migration path to typing the bags
  * `JsonValue` at the next major.

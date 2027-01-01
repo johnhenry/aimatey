@@ -1,6 +1,6 @@
 /**
  * Hosted decision backends (#143): `decide()` on the Cloudflare (Clef),
- * OpenRouter, Perplexity and Inception adapters. Fixtures are hand-built from
+ * OpenRouter and Perplexity adapters. Fixtures are hand-built from
  * the wire shapes in docs/plans/decision-models.md. The URL tests for
  * Cloudflare and OpenRouter matter most: both endpoints live outside the
  * adapters' chat base URLs.
@@ -11,7 +11,6 @@ import {
   CloudflareBackendAdapter,
   OpenRouterBackendAdapter,
   PerplexityBackendAdapter,
-  InceptionBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { ProviderError } from '@johnhenry/aimatey-errors';
 import { supportsDecisions } from '@johnhenry/aimatey-utils';
@@ -425,46 +424,5 @@ describe('PerplexityBackendAdapter decisions', () => {
       JSON.stringify({ state: request.state, questions: request.questions }).length / 4
     );
     expect(cost).toBeCloseTo((tokens / 1_000_000) * 0.04, 12);
-  });
-});
-
-// ============================================================================
-// Inception (Mercury Decide; native endpoint unverified)
-// ============================================================================
-
-describe('InceptionBackendAdapter decisions', () => {
-  const make = () => new InceptionBackendAdapter({ apiKey: 'inc-key' });
-  const wire = { model: 'mercury-decide', answers };
-
-  it('declares mercury-decide and still chats', () => {
-    const backend = make();
-    expect(supportsDecisions(backend)).toBe(true);
-    expect(backend.execute).toBeDefined();
-    expect(backend.metadata.capabilities.decisionModels).toEqual(['mercury-decide']);
-    expect(backend.metadata.capabilities.decisionImages).toBe(false);
-  });
-
-  it('POSTs System One to <baseURL>/systemone with the default model', async () => {
-    const fetchMock = mockFetch(wire);
-    const response = await make().decide(request);
-    const { url, init, body } = callOf(fetchMock);
-    expect(url).toBe('https://api.inceptionlabs.ai/v1/systemone');
-    expect(init.headers.Authorization).toBe('Bearer inc-key');
-    expect(body.model).toBe('mercury-decide');
-    expect(response.answers.department).toMatchObject({ type: 'choice', value: 'billing' });
-    expect(response.provider).toBe('inception');
-  });
-
-  it('drops images with a warning', async () => {
-    const fetchMock = mockFetch(wire);
-    const response = await make().decide({ ...request, images: [image] });
-    expect(callOf(fetchMock).body).not.toHaveProperty('images');
-    expect(response.metadata.warnings?.some((w) => w.category === 'capability-unsupported')).toBe(
-      true
-    );
-  });
-
-  it('prices mercury-decide from the registry (free)', async () => {
-    expect(await make().estimateDecisionCost(request)).toBe(0);
   });
 });

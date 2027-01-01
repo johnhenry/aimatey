@@ -14,9 +14,6 @@ import {
   CerebrasBackendAdapter,
   DashScopeBackendAdapter,
   DeepInfraBackendAdapter,
-  InceptionBackendAdapter,
-  AnyscaleBackendAdapter,
-  GitHubModelsBackendAdapter,
   HuggingFaceBackendAdapter,
   AI21BackendAdapter,
   AzureOpenAIBackendAdapter,
@@ -42,7 +39,6 @@ const ADAPTERS: Array<[string, () => any]> = [
   ['Cerebras', () => new CerebrasBackendAdapter({ apiKey: 'k' })],
   ['DashScope', () => new DashScopeBackendAdapter({ apiKey: 'k' })],
   ['DeepInfra', () => new DeepInfraBackendAdapter({ apiKey: 'k' })],
-  ['Inception', () => new InceptionBackendAdapter({ apiKey: 'k' })],
   ['AI21', () => new AI21BackendAdapter({ apiKey: 'k' })],
   ['Azure OpenAI', () => new AzureOpenAIBackendAdapter({ apiKey: 'k', resourceName: 'r' })],
   ['Cloudflare', () => new CloudflareBackendAdapter({ apiKey: 'k', accountId: 'a' })],
@@ -335,14 +331,5 @@ describe.each(ADAPTERS)('%s native tool calling', (_name, make) => {
     const d = chunks.find((c) => c.type === 'done') as any;
     expect(d.message.content).toBe('Hello');
     expect(d.finishReason).toBe('stop');
-  });
-});
-
-describe('adapters whose provider cannot take tools stay false', () => {
-  it.each([
-    ['Anyscale', () => new AnyscaleBackendAdapter({ apiKey: 'k' })],
-    ['GitHub Models', () => new GitHubModelsBackendAdapter({ apiKey: 'k' })],
-  ])('%s', (_name, make) => {
-    expect(make().metadata.capabilities.tools).toBe(false);
   });
 });

@@ -6,7 +6,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   AI21BackendAdapter,
-  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
   CloudflareBackendAdapter,
@@ -42,7 +41,6 @@ const DONE = 'data: [DONE]\n\n';
 /** Whether the adapter asks for usage with `stream_options`. */
 const adapters: Array<[string, () => BackendAdapter, boolean]> = [
   ['AI21', () => new AI21BackendAdapter(config), false],
-  ['Anyscale', () => new AnyscaleBackendAdapter(config), false],
   ['Azure OpenAI', azure('2024-10-21'), true],
   ['Cerebras', () => new CerebrasBackendAdapter(config), false],
   ['Cloudflare', () => new CloudflareBackendAdapter({ ...config, accountId: 'a' }), true],

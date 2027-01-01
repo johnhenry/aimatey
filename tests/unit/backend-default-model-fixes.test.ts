@@ -14,7 +14,6 @@ import {
   NVIDIABackendAdapter,
   LMStudioBackendAdapter,
   OllamaBackendAdapter,
-  AnyscaleBackendAdapter,
   PerplexityBackendAdapter,
   AWSBedrockBackendAdapter,
   ReplicateBackendAdapter,
@@ -59,14 +58,6 @@ describe('Ollama default model', () => {
     const adapter = new OllamaBackendAdapter({});
     const req = adapter.fromIR(makeRequest());
     expect(req.model).toBe('llama3.2');
-  });
-});
-
-describe('Anyscale default model', () => {
-  it('defaults to a Llama 3.1 model, not the retired Llama 2', () => {
-    const adapter = new AnyscaleBackendAdapter({ apiKey: 'test-key' });
-    const req = adapter.fromIR(makeRequest());
-    expect(req.model).toBe('meta-llama/Meta-Llama-3.1-8B-Instruct');
   });
 });
 

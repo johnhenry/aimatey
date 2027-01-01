@@ -17,7 +17,6 @@ import {
   LMStudioBackendAdapter,
   OmniRouteBackendAdapter,
   DeepSeekBackendAdapter,
-  InceptionBackendAdapter,
   MoonshotBackendAdapter,
   SambaNovaBackendAdapter,
 } from '@johnhenry/aimatey-backend';
@@ -441,7 +440,6 @@ describe('embed() of the adapters that extend the one of OpenAI (#643)', () => {
   const none = [
     DeepSeekBackendAdapter,
     GroqBackendAdapter,
-    InceptionBackendAdapter,
     MoonshotBackendAdapter,
     SambaNovaBackendAdapter,
   ] as const;

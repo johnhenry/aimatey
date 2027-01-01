@@ -378,7 +378,7 @@ export class OpenAIBackendAdapter implements BackendAdapter<OpenAIRequest, OpenA
 
     // Not a decision backend: hide the methods, so `typeof adapter.decide`
     // (what the router and `supportsDecisions` test) is not 'function'. A
-    // subclass that brings its own `decide()` (Inception) is left alone.
+    // subclass that brings its own `decide()` is left alone.
     if (!decisions && this.decide === OpenAIBackendAdapter.prototype.decide) {
       Object.defineProperty(this, 'decide', { value: undefined });
       Object.defineProperty(this, 'estimateDecisionCost', { value: undefined });

@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AI21BackendAdapter,
   AnthropicBackendAdapter,
-  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
   CloudflareBackendAdapter,
@@ -292,7 +291,6 @@ describe.each(compatible)('%s, arguments that are an object', (_, create, format
 });
 
 describe.each<[string, () => BackendAdapter]>([
-  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
   ['Perplexity', () => new PerplexityBackendAdapter(config)],
 ])('%s, which does not deliver tool calls', (_, create) => {
   it('is not disturbed by arguments that are an object', async () => {

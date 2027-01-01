@@ -49,7 +49,6 @@ const PROVIDERS: Record<string, string | null | 0> = {
   AI21: 'ai21',
   AWSBedrock: 'aws-bedrock',
   Anthropic: 'anthropic',
-  Anyscale: 'anyscale',
   AzureOpenAI: 'openai',
   Cerebras: 'cerebras',
   Cloudflare: 'cloudflare',
@@ -59,10 +58,8 @@ const PROVIDERS: Record<string, string | null | 0> = {
   DeepSeek: 'deepseek',
   FireworksAI: 'fireworks',
   Gemini: 'gemini',
-  GitHubModels: null,
   Groq: 'groq',
   HuggingFace: null,
-  Inception: 'inception',
   LMStudio: 0,
   Mistral: 'mistral',
   Moonshot: 'moonshot',
@@ -125,10 +122,7 @@ describe('estimateCost of every backend adapter', () => {
 });
 
 describe('defaults and fallback lists have no retired model (#629)', () => {
-  // The API of Inception ends as a whole (#637): no model of it could be a better default.
-  const served = Object.keys(PROVIDERS).filter((name) => name !== 'Inception');
-
-  it.each(served)('the default of %s', async (name) => {
+  it.each(Object.keys(PROVIDERS))('the default of %s', async (name) => {
     const sent = (await (adapter(name) as unknown as { fromIR(r: IRChatRequest): unknown }).fromIR({
       ...request(''),
       parameters: {},
@@ -163,15 +157,14 @@ describe('defaults and fallback lists have no retired model (#629)', () => {
     expect(model).toBe(recommendedModel('fireworks')!.id);
   });
 
-  it('Inception: no model is recommended, and the default is still a named one', () => {
+  it('Inception: its models are retired, and none is recommended', () => {
     const models = Object.values(getProvider('inception')!.models);
     expect(models.map(({ status, retiresOn }) => [status, retiresOn])).toEqual(
       models.map(() => ['retired', '2026-12-28'])
     );
     expect(recommendedModel('inception')).toBeUndefined();
-    const sent = adapter('Inception').fromIR({ ...request(''), parameters: {} });
-    expect((sent as { model?: string }).model).toBe('mercury-3');
   });
+
 
   it.each([
     ['ai21', DEFAULT_AI21_MODELS],
@@ -215,7 +208,6 @@ describe('estimateCost of the backend adapters', () => {
     ['Gemini', 'gemini-3.8-flash', 'gemini', 'gemini-3.8-flash'],
     ['Gemini', 'gemini-4-carbon', 'gemini', 'gemini-4-carbon'],
     ['Groq', 'openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b'],
-    ['Inception', 'mercury-3', 'inception', 'mercury-3'],
     ['Mistral', 'mistral-large-4-0', 'mistral', 'mistral-large-4-0'],
     ['Moonshot', 'kimi-k3', 'moonshot', 'kimi-k3'],
     ['OpenRouter', 'openai/gpt-4o', 'openrouter', 'openai/gpt-4o'],
@@ -228,7 +220,6 @@ describe('estimateCost of the backend adapters', () => {
   });
 
   it.each([
-    ['Anyscale', 'meta-llama/Llama-2-70b-chat-hf'],
     ['AWSBedrock', 'us.anthropic.claude-opus-5-6'],
     ['Cloudflare', '@cf/meta/llama-3.1-8b-instruct'],
     ['Cohere', 'command-r'],

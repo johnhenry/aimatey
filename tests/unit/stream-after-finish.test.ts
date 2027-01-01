@@ -12,7 +12,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AI21BackendAdapter,
-  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
   CerebrasBackendAdapter,
   CloudflareBackendAdapter,
@@ -42,7 +41,6 @@ const cohereFrames = {
 
 const adapters: Array<[string, () => BackendAdapter]> = [
   ['AI21', () => new AI21BackendAdapter(config)],
-  ['Anyscale', () => new AnyscaleBackendAdapter(config)],
   [
     'Azure OpenAI',
     () => new AzureOpenAIBackendAdapter({ ...config, resourceName: 'r', deploymentId: 'd' }),

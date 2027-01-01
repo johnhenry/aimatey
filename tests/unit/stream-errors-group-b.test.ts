@@ -5,9 +5,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  AnyscaleBackendAdapter,
   AzureOpenAIBackendAdapter,
-  GitHubModelsBackendAdapter,
   PerplexityBackendAdapter,
 } from '@johnhenry/aimatey-backend';
 import { describeStreamFailures, openAIFrames, runStream } from './stream-failure-suite.js';
@@ -17,9 +15,7 @@ const azure = () =>
   new AzureOpenAIBackendAdapter({ apiKey: 'k', resourceName: 'r', deploymentId: 'd' });
 const perplexity = () => new PerplexityBackendAdapter({ apiKey: 'k' });
 
-describeStreamFailures('Anyscale', () => new AnyscaleBackendAdapter({ apiKey: 'k' }));
 describeStreamFailures('Azure OpenAI', azure);
-describeStreamFailures('GitHub Models', () => new GitHubModelsBackendAdapter({ apiKey: 'k' }));
 describeStreamFailures('Perplexity', perplexity);
 
 describe('what these adapters add to the stream is kept (#197)', () => {
