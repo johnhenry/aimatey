@@ -172,7 +172,7 @@ const backendConfigs = {
     nvidia: {
       adapter: NVIDIABackendAdapter,
       config: { apiKey: api_keys.nvidia },
-      model: 'meta/llama3-8b-instruct',
+      model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     }
   } : {}),
 

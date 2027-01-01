@@ -79,6 +79,7 @@ export class GroqBackendAdapter
       version: '1.0.0',
       provider: 'Groq',
       capabilities: {
+        // The provider's API has no embeddings endpoint (docs read on 2026-12-31)
         embeddings: false,
         streaming: true,
         multiModal: false, // Groq currently focuses on text

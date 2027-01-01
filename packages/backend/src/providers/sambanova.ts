@@ -78,7 +78,7 @@ export class SambaNovaBackendAdapter
       version: '1.0.0',
       provider: 'SambaNova',
       capabilities: {
-        // No verified embeddings endpoint; opt out of the inherited embed()
+        // Only SambaStack has embeddings, SambaCloud does not (docs read on 2026-12-31)
         embeddings: false,
         streaming: true,
         multiModal: false,

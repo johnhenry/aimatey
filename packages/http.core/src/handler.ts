@@ -491,6 +491,7 @@ export class CoreHTTPHandler {
           const irResponse = await this.bridge.embed(irRequest.input, {
             model: irRequest.parameters?.model,
             dimensions: irRequest.parameters?.dimensions,
+            inputType: irRequest.parameters?.inputType,
             signal: res.signal,
           });
           res.status(200);

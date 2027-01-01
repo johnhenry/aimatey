@@ -65,7 +65,7 @@ node demo/demo.mjs
 - Groq (openai/gpt-oss-20b)
 - Mistral (mistral-tiny)
 - HuggingFace (mistralai/Mistral-7B-Instruct-v0.2)
-- NVIDIA (meta/llama3-8b-instruct)
+- NVIDIA (nvidia/nemotron-3.5-lightning-30b-a3b)
 - Ollama (llama3.2) - local, requires Ollama running
 - LM Studio (phi-4-mini-reasoning-mlx) - local, requires LM Studio app
 - LlamaCpp - local models via node-llama-cpp

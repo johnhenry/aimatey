@@ -12,15 +12,21 @@ import type {
   BackendAdapter,
   ApiKeyBackendAdapterConfig,
   IRChatRequest,
+  IREmbedRequest,
+  IREmbedResponse,
 } from '@johnhenry/aimatey-types';
+import { createWarning } from '@johnhenry/aimatey-utils';
 import { safeFetch } from '../safe-fetch.js';
+
+const DEFAULT_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
 
 /**
  * Backend adapter for NVIDIA NIM API.
  *
  * NVIDIA NIM (NVIDIA Inference Microservices) provides optimized inference
  * with OpenAI-compatible API. Supports various models including Llama,
- * Mistral, and other popular open-source models.
+ * Mistral, and other popular open-source models. The hosted API is for development and
+ * tests; production needs an NVIDIA AI Enterprise licence.
  *
  * @example Basic Usage
  * ```typescript
@@ -40,7 +46,7 @@ import { safeFetch } from '../safe-fetch.js';
  * const response = await adapter.execute({
  *   messages: [{ role: 'user', content: 'Hello!' }],
  *   parameters: {
- *     model: 'qwen/qwen4-35b-a3b',
+ *     model: 'nvidia/nemotron-3-ultra-550b-a55b',
  *   },
  * });
  * ```
@@ -90,6 +96,7 @@ export class NVIDIABackendAdapter
       version: '1.0.0',
       provider: 'NVIDIA',
       capabilities: {
+        embeddings: true,
         streaming: true,
         multiModal: false, // Most NIM models are text-only
         tools: true,
@@ -109,6 +116,49 @@ export class NVIDIABackendAdapter
         baseURL: nvidiaConfig.baseURL,
       },
     });
+  }
+
+  protected override get defaultEmbedModel(): string {
+    return DEFAULT_EMBED_MODEL;
+  }
+
+  /**
+   * Generate embeddings. NVIDIA's models tell a query from a passage: `inputType: 'query'` is
+   * sent as `input_type: 'query'`, every other one as `'passage'`. Without an `inputType`, only
+   * the default model gets one (`'passage'`), because a server of your own may not know the field.
+   */
+  override embed(request: IREmbedRequest, signal?: AbortSignal): Promise<IREmbedResponse> {
+    const { model, inputType, truncate, custom } = request.parameters ?? {};
+    const typed = inputType !== undefined || !model || model === DEFAULT_EMBED_MODEL;
+    const assumed = typed && inputType === undefined && custom?.input_type === undefined;
+    const metadata = assumed
+      ? {
+          ...request.metadata,
+          warnings: [
+            ...(request.metadata.warnings ?? []),
+            createWarning(
+              'parameter-normalized',
+              "The request does not say what the text is for, so it was embedded as a passage. For a search query, set inputType: 'query'",
+              { field: 'inputType', transformedValue: 'passage', source: this.metadata.name }
+            ),
+          ],
+        }
+      : request.metadata;
+    return super.embed(
+      {
+        ...request,
+        metadata,
+        parameters: {
+          ...request.parameters,
+          custom: {
+            ...(typed && { input_type: inputType === 'query' ? 'query' : 'passage' }),
+            ...(truncate !== undefined && { truncate: truncate ? 'END' : 'NONE' }),
+            ...custom,
+          },
+        },
+      },
+      signal
+    );
   }
 
   /**
