@@ -789,7 +789,7 @@ describe('Router.embed', () => {
     }
 
     it('splits by it, with a margin, for OpenAI', async () => {
-      const expected = [60, 40, 40, 40, 20, 1, 1, 1];
+      const expected = [60, 40, 28, 28, 28, 16, 1, 1, 1];
       expect(await sizes((adapter) => adapter)).toEqual(expected);
       expect(await sizes((adapter) => new Router().register('one', adapter))).toEqual(expected);
     });
@@ -800,6 +800,9 @@ describe('Router.embed', () => {
       ['Telugu', '\u0c05'.repeat(3334)],
       ['digits', '7'.repeat(10_000)],
       ['emoji', '\u{1f600}'.repeat(2500)],
+      ['Greek capitals', '\u0391'.repeat(5000)],
+      ['Russian capitals', '\u0416'.repeat(5000)],
+      ['phonetic letters', '\u0259'.repeat(5000)],
     ])('counts about one token for each byte of %s', async (_, text) => {
       const requests: number[] = [];
       const backend = makeEmbedBackend({ dimensions: 1 });

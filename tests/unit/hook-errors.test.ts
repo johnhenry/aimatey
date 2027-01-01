@@ -73,11 +73,13 @@ it.each(hooks)('for onContractViolation that %s', async (_, onContractViolation)
 it('without a key that is in the error', async () => {
   const bridge = create();
   const key = `sk-${'a1B2'.repeat(10)}`;
+  const login = 'me:p@ss:w0rd';
   bridge.on('*', () => {
-    throw new Error(`no answer for ${key}`);
+    throw new Error(`no answer for ${key} from https://${login}@logs.test/a?b=c@d`);
   });
   await bridge.chat(request);
   const [text] = await shown();
   expect(text).toContain('no answer for');
   expect(text).not.toContain(key);
+  expect(text).toContain('from https://[REDACTED]@logs.test/a?b=c@d');
 });

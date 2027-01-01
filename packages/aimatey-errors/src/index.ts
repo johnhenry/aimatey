@@ -408,7 +408,7 @@ const REDACTED = '[REDACTED]';
 /**
  * Strip credentials a provider (or proxy) may echo back in an error body:
  * `Authorization`/`x-api-key`-style header lines, bearer tokens, `key=`/`api_key=`
- * query or JSON values, and well-known key shapes (OpenAI `sk-`, Google `AIza`,
+ * query or JSON values, the user and password of a URL, and well-known key shapes (OpenAI `sk-`, Google `AIza`,
  * Anthropic `sk-ant-`, GitHub `ghp_`, Hugging Face `hf_`, Groq `gsk_`, AWS `AKIA`).
  */
 export function redactSecrets(text: string): string {
@@ -419,6 +419,7 @@ export function redactSecrets(text: string): string {
     )
     .replace(/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, `$1 ${REDACTED}`)
     .replace(/\b(api[_-]?key|access[_-]?token|token|secret|key)=([^\s&"']+)/gi, `$1=${REDACTED}`)
+    .replace(/:\/\/[^\s/?#"'<>]+@/g, `://${REDACTED}@`)
     .replace(
       /\b(?:sk-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{16,}|AKIA[A-Z0-9]{12,}|xox[abp]-[A-Za-z0-9-]{10,})/g,
       REDACTED

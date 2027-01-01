@@ -406,7 +406,7 @@ The `reasoning_effort` of an OpenAI client, such as one of `ai-matey proxy`, goe
 
 The thinking is not part of the answer, also not in a stream. Mistral [wants it back](https://docs.mistral.ai/inference/conversations/reasoning) in the next request, as the quality drops without it. So the adapter keeps the answer with its thinking in `metadata.mistral` of the message: keep the whole message in a history, not only its text. The thinking counts as input tokens then, which `estimateCost()` does not know. To save them, delete `metadata.mistral`.
 
-As with Claude, thinking is only sent if the conversation is still the same: the model, the system prompt, the tools, the messages before the answer, and the answer itself. Otherwise it is left out, with a `content-redacted` warning. The PII, sanitizing and transform middleware do not look at it, so it can repeat a text that they removed. A client of the OpenAI or Anthropic format does not get the thinking and cannot send it back.
+As with Claude, thinking is only sent if the conversation is still the same: the model, the system prompt, the tools, the messages before the answer, and the answer itself. The answer also needs a text or a tool call, which one that was cut off while the model thinks does not have. Otherwise it is left out, with a `content-redacted` warning. The PII, sanitizing and transform middleware do not look at it, so it can repeat a text that they removed. A client of the OpenAI or Anthropic format does not get the thinking and cannot send it back.
 
 ### Replicate
 
