@@ -16,7 +16,13 @@ import {
 } from '@johnhenry/aimatey-backend';
 import { Bridge } from '@johnhenry/aimatey-core';
 import { AnthropicFrontendAdapter, OpenAIFrontendAdapter } from '@johnhenry/aimatey-frontend';
-import type { BackendAdapter, IRChatRequest, IRStreamChunk } from '@johnhenry/aimatey-types';
+import { createCachingMiddleware, createValidationMiddleware } from '@johnhenry/aimatey-middleware';
+import type {
+  BackendAdapter,
+  IRChatRequest,
+  IRMessage,
+  IRStreamChunk,
+} from '@johnhenry/aimatey-types';
 import { createHandler } from '../../packages/cli/src/proxy.js';
 
 const ANSWER = '17 * 23 = 391';
@@ -170,4 +176,202 @@ it.each<[string, () => BackendAdapter]>([
 it('sends `reasoning_effort` only when the request has it', async () => {
   expect(mistral().fromIR(request({ reasoning_effort: 'low' })).reasoning_effort).toBe('low');
   expect(mistral().fromIR(request())).not.toHaveProperty('reasoning_effort');
+});
+
+describe('thinking goes back in the next request (#635)', () => {
+  const system = { role: 'system' as const, content: 'Be brief.' };
+  const question = { role: 'user' as const, content: '17 * 23?' };
+  const next = { role: 'user' as const, content: 'And plus 1?' };
+  const tools = [{ name: 'add', description: 'Adds', parameters: { type: 'object' as const } }];
+  const whole = [thinking('Let me multiply. Done.'), text(ANSWER)];
+  const of = (messages: IRMessage[], more: Partial<IRChatRequest> = {}): IRChatRequest => ({
+    ...request(),
+    messages,
+    tools,
+    ...more,
+  });
+  const reply = (message: object, finish_reason = 'stop') =>
+    answer(
+      () =>
+        JSON.stringify({
+          id: 'x',
+          model: 'm',
+          choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason }],
+        }),
+      'application/json'
+    );
+  const first = async (): Promise<IRMessage> => {
+    reply({ content: whole });
+    return (await mistral().execute(of([system, question]))).message;
+  };
+  const sentAnswer = (req: IRChatRequest, backend = mistral()) =>
+    backend.fromIR(req).messages.find(({ role }) => role === 'assistant')?.content;
+
+  it('without a stream, also from a stored history', async () => {
+    const message = JSON.parse(JSON.stringify(await first())) as IRMessage;
+    expect(message.content).toBe(ANSWER);
+    expect(sentAnswer(of([system, question, message, next]))).toEqual(whole);
+
+    reply({ content: 'ok' });
+    const { metadata } = await mistral().execute(of([system, question, message, next]));
+    expect((sent?.messages as Array<{ content: unknown }>)[2]?.content).toEqual(whole);
+    expect(metadata.warnings).toBeUndefined();
+  });
+
+  it('from a stream, in one piece', async () => {
+    answerStream(FULL);
+    const chunks: IRStreamChunk[] = [];
+    for await (const chunk of mistral().executeStream(of([system, question]))) chunks.push(chunk);
+    const { message } = chunks.at(-1) as { message: IRMessage };
+    expect(sentAnswer(of([system, question, message, next]))).toEqual(whole);
+  });
+
+  it('with the call of a tool, and later thinking too', async () => {
+    const call = { id: 'c1', type: 'function', function: { name: 'add', arguments: '{"a":1}' } };
+    reply({ content: [thinking('I need a tool.')], tool_calls: [call] }, 'tool_calls');
+    const history: IRMessage[] = [system, question];
+    history.push((await mistral().execute(of(history))).message, {
+      role: 'tool',
+      content: [{ type: 'tool_result', toolUseId: 'c1', content: '392' }],
+    });
+    reply({ content: whole });
+    history.push((await mistral().execute(of(history))).message, next);
+    expect(mistral().fromIR(of(history)).messages).toMatchObject([
+      system,
+      question,
+      { content: [thinking('I need a tool.')], tool_calls: [call] },
+      { role: 'tool', content: '392' },
+      { content: whole },
+      next,
+    ]);
+  });
+
+  it.each<[string, (message: IRMessage) => IRChatRequest]>([
+    ['the answer', (m) => of([system, question, { ...m, content: '[REDACTED]' }, next])],
+    ['a message before it', (m) => of([system, { ...question, content: 'Hi' }, m, next])],
+    ['the length of the history', (m) => of([system, m, next])],
+    ['the system prompt', (m) => of([{ ...system, content: 'Be long.' }, question, m, next])],
+    ['the tools', (m) => of([system, question, m, next], { tools: undefined })],
+    [
+      'the model',
+      (m) => of([system, question, m, next], { parameters: { model: 'mistral-small-2603' } }),
+    ],
+  ])('not after a change of %s, with a warning', async (_name, change) => {
+    const changed = change(await first());
+    expect(typeof sentAnswer(changed)).toBe('string');
+    reply({ content: 'ok' });
+    const { metadata } = await mistral().execute(changed);
+    expect(metadata.warnings).toMatchObject([
+      { category: 'content-redacted', source: 'mistral-backend' },
+    ]);
+  });
+
+  it.each([{}, { content: 'x' }, { content: [null] }, { content: whole }, null, 3])(
+    'not with %j in the metadata',
+    (kept) => {
+      const message = { role: 'assistant' as const, content: 'a', metadata: { mistral: kept } };
+      expect(sentAnswer(of([question, message as IRMessage, next]))).toBe('a');
+    }
+  );
+
+  it('a subclass with its own fromIR() decides what is sent', async () => {
+    class Own extends MistralBackendAdapter {
+      override fromIR(ir: IRChatRequest) {
+        return { ...super.fromIR(ir), safe_prompt: true };
+      }
+    }
+    const own = new Own({ apiKey: 'k' });
+    answerStream(FULL);
+    await collect(own);
+    expect(sent).toMatchObject({ safe_prompt: true, stream: true });
+    sent = undefined;
+    answer(() => '{}', 'application/json');
+    await own.execute(request()).catch(() => {});
+    expect(sent).toMatchObject({ safe_prompt: true });
+  });
+
+  it('never to another provider, and no metadata without thinking', async () => {
+    const message = await first();
+    const other = new OpenAIBackendAdapter({ apiKey: 'k' });
+    expect(JSON.stringify(other.fromIR(of([system, question, message, next])))).not.toContain(
+      'multiply'
+    );
+    reply({ content: ANSWER });
+    expect((await mistral().execute(of([question]))).message).toEqual({
+      role: 'assistant',
+      content: ANSWER,
+    });
+  });
+
+  it('an answer with only thinking is not empty for the validation middleware', async () => {
+    reply({ content: [thinking('Hm')] }, 'length');
+    const { message } = await mistral().execute(of([question]));
+    const pass = () => Promise.resolve('passed' as never);
+    const context = { request: of([question, message, next]), metadata: {}, config: {} };
+    await expect(createValidationMiddleware()(context as never, pass)).resolves.toBe('passed');
+  });
+});
+
+describe('the reasoning_effort of an OpenAI client (#635)', () => {
+  const ask = async (model: string, reasoning_effort: string) => {
+    const body = {
+      id: 'x',
+      model,
+      choices: [{ index: 0, message: { role: 'assistant', content: 'a' }, finish_reason: 'stop' }],
+    };
+    answer(() => JSON.stringify(body), 'application/json');
+    const ir = await new OpenAIFrontendAdapter().toIR({
+      model,
+      messages: [{ role: 'user', content: 'q' }],
+      reasoning_effort,
+    });
+    const { metadata } = await mistral().execute(ir);
+    return [sent?.reasoning_effort, metadata.warnings?.map(({ category }) => category)];
+  };
+
+  it.each([
+    ['mistral-large-4-0', 'none', 'low'],
+    ['mistral-large-4-0', 'minimal', 'low'],
+    ['mistral-large-4-0', 'xhigh', 'high'],
+    ['mistral-small-2603', 'low', 'none'],
+    ['mistral-small-2603', 'medium', 'high'],
+    ['zai-glm-5-3', 'xhigh', 'max'],
+  ])('%s: %s is sent as %s', async (model, asked, effort) => {
+    expect(await ask(model, asked)).toEqual([effort, ['parameter-normalized']]);
+  });
+
+  it('is sent as it is when the model takes it', async () => {
+    expect(await ask('mistral-large-4-0', 'medium')).toEqual(['medium', undefined]);
+  });
+
+  it.each([
+    ['mistral-5-flash', 'high'],
+    ['mistral-large-4-0', 'toString'],
+  ])('%s does not get %s', async (model, asked) => {
+    expect(await ask(model, asked)).toEqual([undefined, ['parameter-unsupported']]);
+  });
+
+  it('the setting of the IR comes first', () => {
+    const custom = { reasoning_effort: 'high', openai: { reasoning_effort: 'none' } };
+    expect(mistral().fromIR(request(custom)).reasoning_effort).toBe('high');
+  });
+
+  it('another effort is another entry of the cache', async () => {
+    const cached = createCachingMiddleware({ unidentified: 'share' });
+    let calls = 0;
+    const run = (effort: string) =>
+      cached(
+        { request: request({ reasoning_effort: effort }), metadata: {}, config: {} } as never,
+        () =>
+          Promise.resolve({
+            message: { role: 'assistant', content: String(++calls) },
+            finishReason: 'stop',
+            metadata: request().metadata,
+          } as never)
+      );
+    await run('low');
+    await run('low');
+    await run('high');
+    expect(calls).toBe(2);
+  });
 });

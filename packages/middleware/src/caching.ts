@@ -197,6 +197,7 @@ function defaultCacheKey(request: IRChatRequest, scope: string | undefined): str
     toolChoice: request.toolChoice,
     // Claude answers otherwise with another setting
     thinking: request.parameters?.custom?.thinking,
+    reasoningEffort: request.parameters?.custom?.reasoning_effort,
     // What a client asked of its own provider, such as `reasoning_effort`
     openai: answerFields(request, 'openai'),
     anthropic: answerFields(request, 'anthropic'),

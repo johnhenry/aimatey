@@ -19,9 +19,10 @@ import type {
   IRChatStream,
   IRMessage,
   IRStreamChunk,
+  IRWarning,
 } from '@johnhenry/aimatey-types';
 import { AdapterConversionError, StreamError, ErrorCode } from '@johnhenry/aimatey-errors';
-import { normalizeSystemMessages } from '@johnhenry/aimatey-utils';
+import { createWarning, nativeFields, normalizeSystemMessages } from '@johnhenry/aimatey-utils';
 import { getModelCache } from '@johnhenry/aimatey-utils';
 import { getEffectiveStreamMode, mergeStreamingConfig } from '@johnhenry/aimatey-utils';
 import {
@@ -56,6 +57,16 @@ import { linkRequest } from '../stream-abort.js';
 import type { ListModelsOptions, ListModelsResult, AIModel } from '@johnhenry/aimatey-types';
 import { httpError, safeFetch } from '../safe-fetch.js';
 import { estimateListedCost } from '../pricing.js';
+import {
+  addContent,
+  effortFor,
+  keepThinking,
+  type MistralContentChunk,
+  restoreThinking,
+  thinkingLeftOut,
+} from '../mistral-thinking.js';
+
+export type { MistralContentChunk };
 
 /** The model of a request that names none, when the config has no `defaultModel`. */
 const DEFAULT_MODEL = 'mistral-large-4-0';
@@ -66,7 +77,8 @@ const DEFAULT_MODEL = 'mistral-large-4-0';
 
 export interface MistralMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
-  content: string | null;
+  /** A list if the model thinks: its thinking, and then the text. */
+  content: string | null | MistralContentChunk[];
   tool_call_id?: string;
   tool_calls?: Array<{
     id: string;
@@ -109,7 +121,12 @@ export interface MistralResponse {
 /** One `data:` frame of a streamed Mistral response. */
 interface MistralStreamChunk {
   choices?: Array<{
-    delta?: { content?: string | null; tool_calls?: ToolCallDelta[] };
+    delta?: {
+      content?: string | null;
+      /** The whole `content`, if it was a list; `content` has only its text then. */
+      content_chunks?: MistralContentChunk[];
+      tool_calls?: ToolCallDelta[];
+    };
     finish_reason?: string | null;
   }>;
 }
@@ -117,6 +134,38 @@ interface MistralStreamChunk {
 // ============================================================================
 // Mistral Backend Adapter
 // ============================================================================
+
+/** A request in the format of Mistral. */
+interface Converted {
+  readonly body: MistralRequest;
+  /** The messages of `body` without thinking. */
+  readonly plain: MistralMessage[];
+  /** What was changed or left out. */
+  readonly warnings: readonly IRWarning[];
+  /** Whether the `reasoning_effort` is from an OpenAI client. */
+  readonly sendsClientEffort: boolean;
+}
+
+/** `request` with the `warnings` of `convert()`, and without the one for a field that is sent. */
+function withWarnings(
+  request: IRChatRequest,
+  { warnings, sendsClientEffort }: Pick<Converted, 'warnings' | 'sendsClientEffort'>
+): IRChatRequest {
+  const before = request.metadata.warnings ?? [];
+  const kept = sendsClientEffort
+    ? before.filter(
+        ({ source, field }) => source !== 'openai-frontend' || field !== 'reasoning_effort'
+      )
+    : before;
+  if (warnings.length === 0 && kept.length === before.length) {
+    return request;
+  }
+  const all = [...kept, ...warnings];
+  return {
+    ...request,
+    metadata: { ...request.metadata, warnings: all.length > 0 ? all : undefined },
+  };
+}
 
 export class MistralBackendAdapter implements BackendAdapter<MistralRequest, MistralResponse> {
   readonly metadata: AdapterMetadata;
@@ -174,7 +223,11 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     });
     const link = linkRequest(signal, this.config.timeout);
     try {
+      const converted = this.convert(request);
+      const { plain } = converted;
+      // Not `converted.body`: a subclass can have a `fromIR()` of its own
       const mistralRequest = this.fromIR(request);
+      request = withWarnings(request, converted);
       const startTime = Date.now();
 
       const response = await safeFetch(`${this.baseURL}/chat/completions`, {
@@ -194,7 +247,12 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       }
 
       const data = (await response.json()) as MistralResponse;
-      return this.toIR(data, request, Date.now() - startTime);
+      const answer = this.toIR(data, request, Date.now() - startTime);
+      const content = data.choices[0]?.message.content;
+      return {
+        ...answer,
+        message: this.withThinking(answer.message, content, { ...mistralRequest, messages: plain }),
+      };
     } catch (error) {
       throw requestError(error, 'Mistral', this.metadata.name, signal);
     } finally {
@@ -209,7 +267,11 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
     let sequence = 0;
     const link = linkRequest(signal, this.config.timeout);
     try {
+      const converted = this.convert(request);
+      const { plain } = converted;
+      // Not `converted.body`: a subclass can have a `fromIR()` of its own
       const mistralRequest = this.fromIR(request);
+      request = withWarnings(request, converted);
       mistralRequest.stream = true;
 
       // Get effective streaming configuration
@@ -259,6 +321,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
       };
 
       let contentBuffer = '';
+      const contentChunks: MistralContentChunk[] = [];
       const toolAssembler = new ToolCallAssembler();
 
       // Frame parsing, in-stream error events and malformed frames are handled
@@ -277,6 +340,7 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
         const chunk = event.value as MistralStreamChunk;
         const choice = chunk.choices?.[0];
         const delta = choice?.delta?.content;
+        addContent(contentChunks, choice?.delta?.content_chunks ?? delta);
         const finishReason = choice?.finish_reason;
 
         if (delta) {
@@ -304,7 +368,11 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
 
         if (finishReason && !doneYielded) {
           doneYielded = true;
-          const message: IRMessage = buildStreamDoneMessage(contentBuffer, toolAssembler.calls);
+          const message: IRMessage = this.withThinking(
+            buildStreamDoneMessage(contentBuffer, toolAssembler.calls),
+            contentChunks,
+            { ...mistralRequest, messages: plain }
+          );
           yield {
             type: 'done',
             sequence: sequence++,
@@ -443,34 +511,82 @@ export class MistralBackendAdapter implements BackendAdapter<MistralRequest, Mis
    * Public method for testing and debugging - see what will be sent to Mistral.
    */
   public fromIR(request: IRChatRequest): MistralRequest {
+    return this.convert(request).body;
+  }
+
+  /** `answer` with the thinking in `content`. `request` has the messages without thinking. */
+  private withThinking(answer: IRMessage, content: unknown, request: MistralRequest): IRMessage {
+    return keepThinking(answer, content, {
+      ...request,
+      messages: [...request.messages, ...this.convertMessage(answer)],
+    });
+  }
+
+  /** Mistral chat is text-only here: flatten content parts to a string. */
+  private convertMessage(message: IRMessage): MistralMessage[] {
+    return convertIRMessageToOpenAICompat(message, this.metadata.name).map((msg) => ({
+      ...msg,
+      content: msg.tool_calls && !msg.content?.length ? '' : openAICompatContentToText(msg.content),
+    }));
+  }
+
+  private convert(request: IRChatRequest): Converted {
     const { messages } = normalizeSystemMessages(
       buildStructuredOutputFallbackMessages(mediaToNotes(request.messages), request.responseFormat),
       this.metadata.capabilities.systemMessageStrategy,
       this.metadata.capabilities.supportsMultipleSystemMessages
     );
 
-    // Mistral chat is text-only here: flatten content parts to a string.
-    const mistralMessages: MistralMessage[] = messages
-      .flatMap((msg) => convertIRMessageToOpenAICompat(msg, this.metadata.name))
-      .map((msg) => ({
-        ...msg,
-        content:
-          msg.tool_calls && !msg.content?.length ? '' : openAICompatContentToText(msg.content),
-      }));
+    const converted = messages.flatMap((source) =>
+      this.convertMessage(source).map((message) => ({ source, message }))
+    );
+    const plain = converted.map(({ message }) => message);
+    const model = modelOf(request, this.config, DEFAULT_MODEL);
+    const toolFields = buildOpenAICompatToolFields(request);
+    const { messages: whole, dropped } = restoreThinking(
+      { model, tools: toolFields.tools, messages: plain },
+      converted.map(({ source }) => source)
+    );
 
-    return {
-      model: modelOf(request, this.config, DEFAULT_MODEL),
-      messages: mistralMessages,
+    const own = request.parameters?.custom?.reasoning_effort;
+    const asked = nativeFields(request, 'openai').reasoning_effort;
+    const clientEffort = typeof own === 'string' ? undefined : effortFor(model, asked);
+    const effort = typeof own === 'string' ? own : clientEffort;
+
+    const body: MistralRequest = {
+      model,
+      messages: whole,
       temperature: request.parameters?.temperature,
       max_tokens: request.parameters?.maxTokens,
       top_p: request.parameters?.topP,
       stream: request.stream,
       random_seed: request.parameters?.seed,
       stop: request.parameters?.stopSequences ? [...request.parameters.stopSequences] : undefined,
-      ...(typeof request.parameters?.custom?.reasoning_effort === 'string' && {
-        reasoning_effort: request.parameters.custom.reasoning_effort,
-      }),
-      ...buildOpenAICompatToolFields(request),
+      ...(effort !== undefined && { reasoning_effort: effort }),
+      ...toolFields,
+    };
+    return {
+      body,
+      plain,
+      warnings: [
+        ...(dropped > 0 ? [thinkingLeftOut(dropped, this.metadata.name)] : []),
+        ...(clientEffort !== undefined && clientEffort !== asked
+          ? [
+              createWarning(
+                'parameter-normalized',
+                `${model} does not take reasoning_effort '${String(asked)}'; '${clientEffort}' was sent`,
+                {
+                  severity: 'info',
+                  field: 'reasoning_effort',
+                  originalValue: asked,
+                  transformedValue: clientEffort,
+                  source: this.metadata.name,
+                }
+              ),
+            ]
+          : []),
+      ],
+      sendsClientEffort: clientEffort !== undefined,
     };
   }
 
