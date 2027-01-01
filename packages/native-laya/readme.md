@@ -141,7 +141,7 @@ npm install @johnhenry/backend-mlx      # macOS on Apple Silicon
 npm install @johnhenry/backend-webgpu   # browsers; Node/Bun through Dawn
 ```
 
-`@johnhenry/laya` is an optional peer dependency (Node 24+, Bun 1.2+, or a
+`@johnhenry/laya` 0.4 is an optional peer dependency (Node 26+, Bun 1.2+, or a
 browser). The GPU backends are optional peers of `@johnhenry/laya` itself.
 
 ```typescript
