@@ -557,6 +557,27 @@ describe('Router.embed', () => {
       expect(router.getBackendStats('second')).toMatchObject({ failedRequests: 0 });
     });
 
+    it('counts the cost of the parts that were answered before a failure (#656)', async () => {
+      const { backend: one } = numbered('one', 2, 3);
+      const { backend: two } = numbered('two', 4);
+      for (const backend of [one, two]) {
+        backend.estimateEmbedCost = (request) => Promise.resolve(request.input.length);
+      }
+      const router = new Router({ trackCost: true }).register('one', one).register('two', two);
+      await makeBridge(router).embed(texts(10));
+      expect(router.getBackendStats('one')).toMatchObject({ averageCost: 4, failedRequests: 1 });
+      expect(router.getBackendStats('two')).toMatchObject({ averageCost: 10 });
+    });
+
+    it('keeps the answer if the cost cannot be estimated', async () => {
+      const { backend, sizes } = numbered('one', 2);
+      backend.estimateEmbedCost = () => Promise.reject(new Error('no price'));
+      const router = new Router({ trackCost: true }).register('one', backend);
+      expect((await makeBridge(router).embed(texts(3))).embeddings).toHaveLength(3);
+      expect(sizes).toEqual([2, 1]);
+      expect(router.getBackendStats('one')).toMatchObject({ failedRequests: 0 });
+    });
+
     it.each(
       Object.entries(backends)
         .filter(([name]) => name.endsWith('BackendAdapter'))

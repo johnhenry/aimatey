@@ -71,6 +71,7 @@ import type { AIModel } from '@johnhenry/aimatey-types';
 import type { CapabilityRequirements, BackendModel } from './capability-matcher.js';
 import { findBestModel } from './capability-matcher.js';
 import { inferCapabilities } from './capability-inference.js';
+import { createHookCaller } from './hooks.js';
 
 // ============================================================================
 // Internal Types
@@ -319,6 +320,7 @@ export class Router implements IRouter {
   private backends: Map<string, BackendState> = new Map();
   /** Abort errors minted by `unregister({ abort: true })`; see {@link Router.isRevocation}. */
   private readonly revocations = new WeakSet<DOMException>();
+  private readonly callHook = createHookCaller('Router');
   private modelMapping: Map<string, string> = new Map(); // model -> backend (for routing)
   private modelTranslationMapping: Map<string, string> = new Map(); // model -> model (for translation)
   private backendTranslationMappings: Map<string, Map<string, string>> = new Map(); // backend -> (model -> model)
@@ -2219,6 +2221,8 @@ export class Router implements IRouter {
       state.totalRequests++;
       const startTime = Date.now();
       const call = this.beginCall(state, request.metadata?.requestId, signal);
+      // What the backend answered, also if it fails later
+      const paid: IREmbedRequest[] = [];
 
       try {
         const adapter = state.adapter;
@@ -2227,7 +2231,7 @@ export class Router implements IRouter {
         }
         const response = await this.raceRevocation(
           call,
-          this.embedParts(adapter, resolved.get(name), request, call.signal)
+          this.embedParts(adapter, resolved.get(name), request, call.signal, paid)
         );
 
         state.successfulRequests++;
@@ -2237,9 +2241,6 @@ export class Router implements IRouter {
           if (state.latencies.length > 100) {
             state.latencies.shift();
           }
-        }
-        if (this.config.trackCost && adapter.estimateEmbedCost) {
-          this.addCost(state, await adapter.estimateEmbedCost(request));
         }
         if (state.circuitBreakerState === 'half-open') {
           state.circuitBreakerState = 'closed';
@@ -2269,6 +2270,7 @@ export class Router implements IRouter {
         }
       } finally {
         this.endCall(state, call);
+        await this.addEmbedCost(state, paid);
       }
     }
 
@@ -2293,33 +2295,59 @@ export class Router implements IRouter {
 
   /** Call the `onWarning` hook. Its errors are ignored, so that a finished answer is not lost. */
   private warn(warning: IRWarning): void {
+    this.callHook('onWarning', () => this.config.onWarning?.(warning));
+  }
+
+  /**
+   * Count the cost of the parts of one input that a backend answered, as one request. Of an input
+   * that an adapter splits itself, it is known only whether all of it was answered.
+   */
+  private async addEmbedCost(state: BackendState, paid: readonly IREmbedRequest[]): Promise<void> {
+    const { adapter } = state;
+    if (!this.config.trackCost || !adapter.estimateEmbedCost || paid.length === 0) {
+      return;
+    }
     try {
-      // An async function is accepted too, although nothing waits for it
-      const result: unknown = this.config.onWarning?.(warning);
-      Promise.resolve(result).catch(() => undefined);
+      const costs: unknown[] = [];
+      for (const part of paid) {
+        costs.push(await adapter.estimateEmbedCost(part));
+      }
+      const known = costs.filter((cost): cost is number => Number.isFinite(cost));
+      if (known.length > 0) {
+        this.addCost(
+          state,
+          known.reduce((sum, cost) => sum + cost)
+        );
+      }
     } catch {
-      // Like the listeners of the bridge
+      // The vectors are there, or the error of the request is more important
     }
   }
 
-  /** Ask one backend for the whole input, in parts that fit its limit. */
-  private embedParts(
+  /** Ask one backend for the whole input, in parts that fit its limit. They are added to `paid`. */
+  private async embedParts(
     adapter: BackendAdapter & Required<Pick<BackendAdapter, 'embed'>>,
     capabilities: IRCapabilities | undefined,
     request: IREmbedRequest,
-    signal: AbortSignal
+    signal: AbortSignal,
+    paid: IREmbedRequest[]
   ): Promise<IREmbedResponse> {
     const { splitsEmbeddings, maxEmbeddingBatchSize, maxEmbeddingTokens } =
       capabilities ?? adapter.metadata.capabilities;
+    const ask = async (part: IREmbedRequest): Promise<IREmbedResponse> => {
+      const response = await adapter.embed(part, signal);
+      paid.push(part);
+      return response;
+    };
     if (splitsEmbeddings) {
-      return adapter.embed(request, signal);
+      return ask(request);
     }
     const { maxBatchSize, ...parameters } = request.parameters ?? {};
     const limit = Math.min(maxBatchSize ?? Infinity, maxEmbeddingBatchSize ?? Infinity);
     return embedInBatches(
       maxBatchSize === undefined ? request : { ...request, parameters },
       limit,
-      (part) => adapter.embed(part, signal),
+      ask,
       signal,
       maxEmbeddingTokens
     );

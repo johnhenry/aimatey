@@ -241,7 +241,8 @@ export interface RouterConfig {
    *   `model-substituted`. It is also attached to the response metadata.
    * - a backend is skipped for a typed decision that it cannot serve.
    *
-   * An error of the hook is ignored, so it does not fail the request.
+   * An error of the hook is ignored, so it does not fail the request. The first one is shown with
+   * `console.warn`.
    */
   readonly onWarning?: (warning: IRWarning) => void;
 }

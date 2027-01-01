@@ -360,7 +360,8 @@ keep such answers, and has separate entries for each backend.
 
 A long input is split by the limit of the provider. If a part fails behind a router, the next backend
 gets the whole input, so one response never has vectors of two backends. The parts that were finished
-before are paid twice then, and the costs of the router (`trackCost`) do not have them.
+before are paid twice then. The costs of the router (`trackCost`) have them too, except for a backend
+that splits long inputs itself, such as DashScope.
 
 To make that rare, set `retries` of the bridge. A later part that gets a 429, or a 503 with `retry-after`,
 is then tried again at the same backend first. The wait is as long as the provider asks for, but 60

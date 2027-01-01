@@ -80,7 +80,7 @@ export interface BridgeConfig {
    * string comparison per chunk, so they run only when a callback is supplied.
    * The termination guard always runs; this callback is merely told when it
    * fired. A callback that throws is ignored -- a diagnostic hook must not be
-   * able to fail a stream.
+   * able to fail a stream. The first error of a hook is shown with `console.warn`.
    */
   readonly onContractViolation?: (violation: StreamContractViolation) => void;
 

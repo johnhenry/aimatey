@@ -53,6 +53,7 @@ import {
   isExpired,
 } from './chunk-error.js';
 import { type Deadline, startDeadline } from './deadline.js';
+import { createHookCaller } from './hooks.js';
 import { AdapterError, ErrorCode, ValidationError } from '@johnhenry/aimatey-errors';
 import {
   validateIRChatRequest,
@@ -197,6 +198,7 @@ export class Bridge<
 
   // Event listeners, keyed by event type plus '*' for listeners on every event
   private _eventListeners: Map<string, Set<BridgeEventListener>> = new Map();
+  private readonly callHook = createHookCaller('Bridge');
 
   /**
    * Create a new Bridge instance.
@@ -868,8 +870,9 @@ export class Bridge<
    * `executeIR()` and `executeIRStream()` are deliberately silent, so a `runTools()`
    * loop reports as the one request the caller made rather than one event per turn.
    *
-   * Listeners are called synchronously and a listener that throws is swallowed, so one
-   * failing listener can neither fail the request nor stop the others from running.
+   * Listeners are called synchronously and the error of one is ignored, also of an async one, so
+   * it can neither fail the request nor stop the others from running. The first error of a hook of
+   * this bridge is shown with `console.warn`.
    *
    * @param event Event type to listen for, or '*' for all events
    * @param listener Callback function
@@ -1810,7 +1813,7 @@ export class Bridge<
     ...callOptions: [] | [BackendCallOptions]
   ): IRChatStream {
     this.assertBlobRefsResolved(context.request);
-    const { onContractViolation } = this.config;
+    const onContractViolation = this.violationHook();
     // Non-null: chatStream() and executeIRStream() both check
     // `backend.executeStream` exists before reaching this point.
     const raw = withStreamCancellation(
@@ -1830,6 +1833,12 @@ export class Bridge<
     );
   }
 
+  /** `onContractViolation` of the config, if it is set, so that its errors are ignored. */
+  private violationHook(): BridgeConfig['onContractViolation'] {
+    const hook = this.config.onContractViolation;
+    return hook && ((violation) => this.callHook('onContractViolation', () => hook(violation)));
+  }
+
   /**
    * Re-apply the termination guard to what the stream middleware chain handed
    * back: a middleware that drops or swallows the terminal chunk must not be
@@ -1839,7 +1848,7 @@ export class Bridge<
   private guardStream(stream: IRChatStream, signal?: AbortSignal): IRChatStream {
     return withTerminationGuard(stream, {
       signal,
-      onViolation: this.config.onContractViolation,
+      onViolation: this.violationHook(),
       backend: this.backend.metadata.name,
     });
   }
@@ -2163,11 +2172,7 @@ export class Bridge<
     const specificListeners = this._eventListeners.get(event.type);
     if (specificListeners) {
       for (const listener of specificListeners) {
-        try {
-          void listener(event);
-        } catch {
-          // Ignore listener errors to prevent breaking the chain
-        }
+        this.callHook(`a listener for '${event.type}'`, () => listener(event));
       }
     }
 
@@ -2175,11 +2180,7 @@ export class Bridge<
     const wildcardListeners = this._eventListeners.get('*');
     if (wildcardListeners) {
       for (const listener of wildcardListeners) {
-        try {
-          void listener(event);
-        } catch {
-          // Ignore listener errors to prevent breaking the chain
-        }
+        this.callHook(`a listener for '${event.type}'`, () => listener(event));
       }
     }
   }
