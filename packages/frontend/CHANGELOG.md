@@ -1,5 +1,14 @@
 # @johnhenry/aimatey-frontend
 
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies [b2a8b87]
+- Updated dependencies [c482e81]
+  - @johnhenry/aimatey-utils@0.17.0
+  - @johnhenry/aimatey-types@0.18.1
+
 ## 0.14.1
 
 ### Patch Changes

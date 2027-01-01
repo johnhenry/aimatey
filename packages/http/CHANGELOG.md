@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-http
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [b2a8b87]
+- Updated dependencies [c482e81]
+  - @johnhenry/aimatey-utils@0.17.0
+  - @johnhenry/aimatey-core@0.18.0
+  - @johnhenry/aimatey-http-core@0.12.0
+  - @johnhenry/aimatey-types@0.18.1
+
 ## 0.9.0
 
 ### Minor Changes

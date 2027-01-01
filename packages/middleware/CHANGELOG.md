@@ -1,5 +1,16 @@
 # @johnhenry/aimatey-middleware
 
+## 0.10.2
+
+### Patch Changes
+
+- fb169c2: **The embedding cache keeps requests with different `custom` or `truncate` apart** (#647). Before, `custom: { input_type: 'query' }` could get the vector that was cached for the same text without it.
+- Updated dependencies [b2a8b87]
+- Updated dependencies [c482e81]
+  - @johnhenry/aimatey-utils@0.17.0
+  - @johnhenry/aimatey-core@0.18.0
+  - @johnhenry/aimatey-types@0.18.1
+
 ## 0.10.1
 
 ### Patch Changes
