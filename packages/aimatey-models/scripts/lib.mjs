@@ -325,6 +325,8 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
         );
     }
     for (const m of Object.values(p.models)) {
+      if (m.retiresOn && m.retiresOn <= today && m.status !== 'retired')
+        warnings.push(`${pid}/${m.id}: retired on ${m.retiresOn}, but still ${m.status}`);
       if (m.successor && !p.models[m.successor])
         errors.push(`${pid}/${m.id}: successor "${m.successor}" is not in the catalog`);
       if (m.priceChange) {
@@ -350,11 +352,14 @@ export function checkCatalog(catalog, { now = Date.now(), maxPricingAgeDays = 60
         warnings.push(`${pid}/${m.id}: current model has no pricing`);
         continue;
       }
-      const age = Math.floor((Date.parse(today) - Date.parse(m.pricingAsOf ?? '1970-01-01')) / DAY);
-      if (m.pricingUnlistedOn)
-        warnings.push(
-          `${pid}/${m.id}: the provider had no price for it on ${m.pricingUnlistedOn}; the one of ${m.pricingAsOf} is the last known`
-        );
+      const daysSince = (date) => Math.floor((Date.parse(today) - Date.parse(date)) / DAY);
+      const age = daysSince(m.pricingAsOf ?? '1970-01-01');
+      if (m.pricingUnlistedOn) {
+        const text = `${pid}/${m.id}: the provider had no price for it on ${m.pricingUnlistedOn}; the one of ${m.pricingAsOf} is the last known`;
+        // An unusable date is as old as can be
+        if (daysSince(m.pricingUnlistedOn) <= maxPricingAgeDays) warnings.push(text);
+        else errors.push(`${text}. Look again: is the model retired? If not, set today's date`);
+      }
       else if (!m.pricingAsOf || age > maxPricingAgeDays)
         errors.push(
           `${pid}/${m.id}: pricingAsOf ${m.pricingAsOf ?? 'missing'} is ${m.pricingAsOf ? `${age} days` : 'unknown age'} old (limit ${maxPricingAgeDays})`
